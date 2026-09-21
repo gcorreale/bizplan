@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Controllers\Admin\DashboardController as AdminDashboard;
+use App\Controllers\Admin\PageController as AdminPages;
+use App\Controllers\Admin\ProfileController as AdminProfile;
+use App\Controllers\Admin\SettingsController as AdminSettings;
+use App\Controllers\Admin\TemplateController as AdminTemplates;
+use App\Controllers\Admin\UserController as AdminUsers;
+use App\Controllers\Admin\VisitController as AdminVisits;
+use App\Controllers\App\AccountController;
+use App\Controllers\App\BudgetController;
+use App\Controllers\App\DashboardController;
+use App\Controllers\App\EventController;
+use App\Controllers\App\MemberController;
+use App\Controllers\App\ProfileController;
+use App\Controllers\App\TransactionController;
+use App\Controllers\AuthController;
+use App\Controllers\HomeController;
+use App\Core\Router;
+use App\Middleware\AdminMiddleware;
+use App\Middleware\AuthMiddleware;
+use App\Middleware\CsrfMiddleware;
+use App\Middleware\GuestMiddleware;
+
+/** @var Router $router */
+
+$router->get('/', [HomeController::class, 'index']);
+$router->get('/robots.txt', [HomeController::class, 'robots']);
+$router->get('/sitemap.xml', [HomeController::class, 'sitemap']);
+
+$router->group('', [GuestMiddleware::class], function (Router $router): void {
+    $router->get('/login', [AuthController::class, 'showLogin']);
+    $router->post('/login', [AuthController::class, 'login']);
+    $router->get('/login/2fa', [AuthController::class, 'showTwoFactor']);
+    $router->post('/login/2fa', [AuthController::class, 'verifyTwoFactor']);
+    $router->get('/register', [AuthController::class, 'showRegister']);
+    $router->post('/register', [AuthController::class, 'register']);
+});
+
+$router->group('', [CsrfMiddleware::class], function (Router $router): void {
+    $router->post('/logout', [AuthController::class, 'logout']);
+});
+
+$router->group('', [CsrfMiddleware::class], function (Router $router): void {
+    $router->get('/admin/login', [AuthController::class, 'showAdminLogin']);
+    $router->post('/admin/login', [AuthController::class, 'adminLogin']);
+    $router->get('/admin/login/2fa', [AuthController::class, 'showAdminTwoFactor']);
+    $router->post('/admin/login/2fa', [AuthController::class, 'verifyAdminTwoFactor']);
+    $router->post('/admin/logout', [AuthController::class, 'adminLogout']);
+});
+
+$router->group('/app', [AuthMiddleware::class], function (Router $router): void {
+    $router->get('/', [DashboardController::class, 'index']);
+    $router->get('/conti', [AccountController::class, 'index']);
+    $router->post('/conti', [AccountController::class, 'store']);
+    $router->post('/conti/{id}', [AccountController::class, 'update']);
+    $router->post('/conti/{id}/elimina', [AccountController::class, 'destroy']);
+    $router->get('/movimenti', [TransactionController::class, 'index']);
+    $router->post('/movimenti', [TransactionController::class, 'store']);
+    $router->post('/movimenti/{id}/elimina', [TransactionController::class, 'destroy']);
+    $router->get('/categorie', [TransactionController::class, 'categories']);
+    $router->post('/categorie', [TransactionController::class, 'storeCategory']);
+    $router->post('/categorie/{id}/elimina', [TransactionController::class, 'destroyCategory']);
+    $router->get('/budget', [BudgetController::class, 'index']);
+    $router->post('/budget', [BudgetController::class, 'store']);
+    $router->post('/budget/{id}/elimina', [BudgetController::class, 'destroy']);
+    $router->get('/avvenimenti', [EventController::class, 'index']);
+    $router->post('/avvenimenti', [EventController::class, 'store']);
+    $router->post('/avvenimenti/{id}/elimina', [EventController::class, 'destroy']);
+    $router->get('/famiglia', [MemberController::class, 'index']);
+    $router->post('/famiglia', [MemberController::class, 'store']);
+    $router->post('/famiglia/{id}/elimina', [MemberController::class, 'destroy']);
+    $router->get('/profilo', [ProfileController::class, 'show']);
+    $router->post('/profilo', [ProfileController::class, 'update']);
+    $router->get('/sicurezza', [ProfileController::class, 'security']);
+    $router->post('/sicurezza/2fa', [ProfileController::class, 'enableTwoFactor']);
+    $router->post('/sicurezza/2fa/conferma', [ProfileController::class, 'confirmTwoFactor']);
+    $router->post('/sicurezza/2fa/disattiva', [ProfileController::class, 'disableTwoFactor']);
+});
+
+$router->group('/admin', [AdminMiddleware::class], function (Router $router): void {
+    $router->get('/', [AdminDashboard::class, 'index']);
+    $router->get('/impostazioni', [AdminSettings::class, 'general']);
+    $router->post('/impostazioni', [AdminSettings::class, 'saveGeneral']);
+    $router->get('/aspetto', [AdminSettings::class, 'appearance']);
+    $router->post('/aspetto', [AdminSettings::class, 'saveAppearance']);
+    $router->get('/seo', [AdminSettings::class, 'seo']);
+    $router->post('/seo', [AdminSettings::class, 'saveSeo']);
+    $router->get('/smtp', [AdminSettings::class, 'smtp']);
+    $router->post('/smtp', [AdminSettings::class, 'saveSmtp']);
+    $router->post('/smtp/test', [AdminSettings::class, 'testSmtp']);
+    $router->get('/pagine', [AdminPages::class, 'index']);
+    $router->post('/pagine', [AdminPages::class, 'store']);
+    $router->get('/pagine/{id}', [AdminPages::class, 'edit']);
+    $router->post('/pagine/{id}', [AdminPages::class, 'update']);
+    $router->post('/pagine/{id}/elimina', [AdminPages::class, 'destroy']);
+    $router->get('/template', [AdminTemplates::class, 'index']);
+    $router->post('/template', [AdminTemplates::class, 'store']);
+    $router->get('/template/{id}', [AdminTemplates::class, 'edit']);
+    $router->post('/template/{id}', [AdminTemplates::class, 'update']);
+    $router->post('/template/{id}/elimina', [AdminTemplates::class, 'destroy']);
+    $router->get('/utenti', [AdminUsers::class, 'index']);
+    $router->post('/utenti/{id}/stato', [AdminUsers::class, 'toggle']);
+    $router->get('/visite', [AdminVisits::class, 'index']);
+    $router->get('/account', [AdminProfile::class, 'show']);
+    $router->post('/account', [AdminProfile::class, 'update']);
+    $router->post('/account/2fa', [AdminProfile::class, 'enableTwoFactor']);
+    $router->post('/account/2fa/conferma', [AdminProfile::class, 'confirmTwoFactor']);
+});
+
+$router->get('/{slug}', [HomeController::class, 'show']);

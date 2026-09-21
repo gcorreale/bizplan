@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\App;
+
+use App\Core\Auth;
+use App\Core\Database;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\Validator;
+use App\Core\View;
+use App\Models\Account;
+use App\Models\Category;
+use App\Models\FamilyMember;
+use App\Models\Transaction;
+
+final class TransactionController
+{
+    public function index(Request $request): void
+    {
+        $uid = Auth::userId();
+        $items = Transaction::recent($uid, 200);
+        View::render('app.transactions', [
+            'title' => 'Spese e movimenti',
+            'items' => $items,
+            'accounts' => Account::forUser($uid),
+            'categories' => Category::forUser($uid),
+            'members' => FamilyMember::forUser($uid),
+        ], 'app');
+    }
+
+    public function store(Request $request): void
+    {
+        $uid = Auth::userId();
+        $errors = Validator::validate($request->all(), [
+            'account_id' => 'required|numeric',
+            'type' => 'required|in:income,expense',
+            'amount' => 'required|numeric',
+            'occurred_on' => 'required',
+        ]);
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        Account::findOwned($request->int('account_id'), $uid);
+        $categoryId = $request->int('category_id');
+        if ($categoryId > 0) {
+            Category::findOwned($categoryId, $uid);
+        }
+        $memberId = $request->int('member_id');
+        if ($memberId > 0) {
+            FamilyMember::findOwned($memberId, $uid);
+        }
+        Transaction::create([
+            'user_id' => $uid,
+            'account_id' => $request->int('account_id'),
+            'category_id' => $categoryId > 0 ? $categoryId : null,
+            'member_id' => $memberId > 0 ? $memberId : null,
+            'type' => $request->string('type'),
+            'amount' => abs((float) $request->input('amount')),
+            'description' => $request->string('description'),
+            'occurred_on' => $request->string('occurred_on'),
+        ]);
+        Session::flash('success', 'Movimento registrato.');
+        Response::redirect('/app/movimenti');
+    }
+
+    public function destroy(Request $request): void
+    {
+        $uid = Auth::userId();
+        Transaction::deleteOwned((int) $request->param('id'), $uid);
+        Session::flash('success', 'Movimento eliminato.');
+        Response::redirect('/app/movimenti');
+    }
+
+    public function categories(Request $request): void
+    {
+        $uid = Auth::userId();
+        View::render('app.categories', [
+            'title' => 'Categorie',
+            'categories' => Category::forUser($uid),
+        ], 'app');
+    }
+
+    public function storeCategory(Request $request): void
+    {
+        $uid = Auth::userId();
+        $errors = Validator::validate($request->all(), [
+            'name' => 'required|max:60',
+            'type' => 'required|in:income,expense',
+        ]);
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        Category::create([
+            'user_id' => $uid,
+            'name' => $request->string('name'),
+            'type' => $request->string('type'),
+            'color' => $request->string('color', '#D4784A'),
+        ]);
+        Session::flash('success', 'Categoria creata.');
+        Response::redirect('/app/categorie');
+    }
+
+    public function destroyCategory(Request $request): void
+    {
+        $uid = Auth::userId();
+        $id = (int) $request->param('id');
+        Category::deleteOwned($id, $uid);
+        Database::execute('UPDATE transactions SET category_id = NULL WHERE user_id = ? AND category_id = ?', [$uid, $id]);
+        Session::flash('success', 'Categoria eliminata.');
+        Response::redirect('/app/categorie');
+    }
+}

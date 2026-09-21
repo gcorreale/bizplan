@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+
+final class User extends Model
+{
+    protected static string $table = 'users';
+    protected static array $fillable = [
+        'name', 'email', 'password', 'twofa_secret', 'twofa_enabled', 'twofa_backup',
+        'status', 'last_login_at', 'last_login_ip',
+    ];
+
+    public static function findByEmail(string $email): ?array
+    {
+        return Database::fetch('SELECT * FROM users WHERE email = ? LIMIT 1', [strtolower($email)]);
+    }
+}

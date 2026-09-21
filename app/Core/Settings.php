@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+final class Settings
+{
+    /** @var array<string, string> */
+    private static array $cache = [];
+
+    public static function hydrate(): void
+    {
+        try {
+            $rows = Database::fetchAll('SELECT setting_key, setting_value FROM settings');
+        } catch (\Throwable) {
+            self::$cache = self::defaults();
+            return;
+        }
+        self::$cache = self::defaults();
+        foreach ($rows as $row) {
+            self::$cache[(string) $row['setting_key']] = (string) $row['setting_value'];
+        }
+    }
+
+    public static function get(string $key, string $default = ''): string
+    {
+        return self::$cache[$key] ?? $default;
+    }
+
+    /** @return array<string, string> */
+    public static function all(): array
+    {
+        return self::$cache;
+    }
+
+    public static function put(string $key, string $value): void
+    {
+        $existing = Database::fetch('SELECT id FROM settings WHERE setting_key = ?', [$key]);
+        if ($existing) {
+            Database::execute('UPDATE settings SET setting_value = ?, updated_at = CURRENT_TIMESTAMP WHERE setting_key = ?', [$value, $key]);
+        } else {
+            Database::insert('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)', [$key, $value]);
+        }
+        self::$cache[$key] = $value;
+    }
+
+    /** @param array<string, string> $pairs */
+    public static function putMany(array $pairs): void
+    {
+        foreach ($pairs as $key => $value) {
+            self::put($key, $value);
+        }
+    }
+
+    /** @return array<string, string> */
+    public static function defaults(): array
+    {
+        return [
+            'site_name' => 'FamilyPlan',
+            'site_tagline' => 'La vita familiare, in un solo posto',
+            'contact_email' => 'hello@familyplan.local',
+            'logo_path' => '',
+            'favicon_path' => '',
+            'color_primary' => '#1F5C45',
+            'color_accent' => '#D4784A',
+            'color_bg' => '#FBF8F3',
+            'color_ink' => '#14221C',
+            'color_muted' => '#5C6B63',
+            'font_heading' => 'Fraunces',
+            'font_body' => 'Sora',
+            'timezone' => 'Europe/Rome',
+            'seo_title_suffix' => 'FamilyPlan',
+            'seo_default_description' => 'Gestisci eventi, spese, budget e conti della tua famiglia in un unico spazio sicuro.',
+            'seo_default_keywords' => 'famiglia, budget, spese, calendario, conti',
+            'seo_robots' => 'index,follow',
+            'seo_og_image' => '',
+            'smtp_host' => '',
+            'smtp_port' => '587',
+            'smtp_user' => '',
+            'smtp_pass' => '',
+            'smtp_encryption' => 'tls',
+            'smtp_from_email' => 'noreply@familyplan.local',
+            'smtp_from_name' => 'FamilyPlan',
+            'maintenance' => '0',
+            'registration_open' => '1',
+            'force_2fa' => '0',
+            'analytics_enabled' => '1',
+        ];
+    }
+}

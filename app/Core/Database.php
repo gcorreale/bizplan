@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+use PDO;
+use PDOException;
+use RuntimeException;
+
+final class Database
+{
+    private static ?PDO $pdo = null;
+
+    public static function connect(): PDO
+    {
+        if (self::$pdo instanceof PDO) {
+            return self::$pdo;
+        }
+
+        $driver = Env::get('DB_CONNECTION', 'sqlite');
+        try {
+            if ($driver === 'mysql') {
+                $dsn = sprintf(
+                    'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+                    Env::get('DB_HOST', '127.0.0.1'),
+                    Env::get('DB_PORT', '3306'),
+                    Env::get('DB_NAME', 'familyplan')
+                );
+                self::$pdo = new PDO($dsn, Env::get('DB_USER', 'root'), Env::get('DB_PASS', ''), self::options());
+            } else {
+                $relative = Env::get('DB_DATABASE', 'database/familyplan.sqlite') ?: 'database/familyplan.sqlite';
+                $path = App::path($relative);
+                $dir = dirname($path);
+                if (!is_dir($dir)) {
+                    mkdir($dir, 0750, true);
+                }
+                self::$pdo = new PDO('sqlite:' . $path, null, null, self::options());
+                self::$pdo->exec('PRAGMA foreign_keys = ON');
+                self::$pdo->exec('PRAGMA journal_mode = WAL');
+            }
+        } catch (PDOException $e) {
+            throw new RuntimeException('Impossibile connettersi al database.');
+        }
+
+        return self::$pdo;
+    }
+
+    public static function pdo(): PDO
+    {
+        return self::$pdo ?? self::connect();
+    }
+
+    public static function migrate(): void
+    {
+        $sqlFile = App::path('database/schema.sql');
+        if (!is_file($sqlFile)) {
+            return;
+        }
+        $sql = (string) file_get_contents($sqlFile);
+        $driver = Env::get('DB_CONNECTION', 'sqlite');
+        if ($driver === 'mysql') {
+            $sql = str_replace('INTEGER PRIMARY KEY AUTOINCREMENT', 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY', $sql);
+            $sql = str_replace('DATETIME DEFAULT CURRENT_TIMESTAMP', 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP', $sql);
+        }
+        self::pdo()->exec($sql);
+        Seeder::run();
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function fetch(string $sql, array $params = []): ?array
+    {
+        $stmt = self::pdo()->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row === false ? null : $row;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function fetchAll(string $sql, array $params = []): array
+    {
+        $stmt = self::pdo()->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public static function execute(string $sql, array $params = []): int
+    {
+        $stmt = self::pdo()->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->rowCount();
+    }
+
+    public static function insert(string $sql, array $params = []): int
+    {
+        $stmt = self::pdo()->prepare($sql);
+        $stmt->execute($params);
+        return (int) self::pdo()->lastInsertId();
+    }
+
+    public static function driver(): string
+    {
+        return Env::get('DB_CONNECTION', 'sqlite') ?: 'sqlite';
+    }
+
+    /** @return array<int, mixed> */
+    private static function options(): array
+    {
+        return [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ];
+    }
+}

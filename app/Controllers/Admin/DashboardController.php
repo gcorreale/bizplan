@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Request;
+use App\Core\View;
+use App\Models\Page;
+use App\Models\User;
+use App\Models\Visit;
+
+final class DashboardController
+{
+    public function index(Request $request): void
+    {
+        $today = date('Y-m-d 00:00:00');
+        $week = date('Y-m-d 00:00:00', strtotime('-7 days') ?: time());
+        View::render('admin.dashboard', [
+            'title' => 'Pannello',
+            'users' => User::count(),
+            'pages' => Page::count(),
+            'visitsToday' => Visit::countSince($today),
+            'visitsWeek' => Visit::countSince($week),
+            'uniqueWeek' => Visit::uniqueIps($week),
+            'byDay' => Visit::byDay(14),
+            'topPages' => Visit::topPages(8),
+        ], 'admin');
+    }
+}

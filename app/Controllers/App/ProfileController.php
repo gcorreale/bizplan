@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\App;
+
+use App\Core\Auth;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\Totp;
+use App\Core\Validator;
+use App\Core\View;
+use App\Models\User;
+
+final class ProfileController
+{
+    public function show(Request $request): void
+    {
+        View::render('app.profile', ['title' => 'Profilo'], 'app');
+    }
+
+    public function update(Request $request): void
+    {
+        $user = Auth::user();
+        $errors = Validator::validate($request->all(), [
+            'name' => 'required|max:80',
+            'email' => 'required|email',
+        ]);
+        $email = strtolower($request->string('email'));
+        $existing = User::findByEmail($email);
+        if ($existing && (int) $existing['id'] !== (int) $user['id']) {
+            $errors['email'] = 'Email già in uso.';
+        }
+        $password = (string) $request->input('password', '');
+        if ($password !== '') {
+            if (strlen($password) < 10) {
+                $errors['password'] = 'Minimo 10 caratteri.';
+            }
+            if ($password !== (string) $request->input('password_confirmation', '')) {
+                $errors['password'] = 'La conferma non coincide.';
+            }
+        }
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        $payload = ['name' => $request->string('name'), 'email' => $email];
+        if ($password !== '') {
+            $payload['password'] = Auth::hash($password);
+        }
+        User::updateById((int) $user['id'], $payload);
+        Session::flash('success', 'Profilo aggiornato.');
+        Response::redirect('/app/profilo');
+    }
+
+    public function security(Request $request): void
+    {
+        View::render('app.security', [
+            'title' => 'Sicurezza',
+            'pendingSecret' => Session::get('twofa_setup_secret'),
+        ], 'app');
+    }
+
+    public function enableTwoFactor(Request $request): void
+    {
+        $user = Auth::user();
+        $secret = Totp::secret();
+        Session::set('twofa_setup_secret', $secret);
+        Session::flash('success', 'Scansiona il QR e conferma il codice.');
+        Response::redirect('/app/sicurezza');
+    }
+
+    public function confirmTwoFactor(Request $request): void
+    {
+        $user = Auth::user();
+        $secret = (string) Session::get('twofa_setup_secret', '');
+        if ($secret === '' || !Totp::verify($secret, $request->string('code'))) {
+            Session::flash('error', 'Codice non valido. Riprova.');
+            Response::redirect('/app/sicurezza');
+        }
+        $plain = Totp::backupCodes();
+        $hashed = array_map(static fn ($c) => Auth::hash($c), $plain);
+        User::updateById((int) $user['id'], [
+            'twofa_secret' => $secret,
+            'twofa_enabled' => 1,
+            'twofa_backup' => json_encode($hashed, JSON_THROW_ON_ERROR),
+        ]);
+        Session::forget('twofa_setup_secret');
+        Session::flash('backup_codes', $plain);
+        Session::flash('success', 'Autenticazione a due fattori attivata. Conserva i codici di recupero.');
+        Response::redirect('/app/sicurezza');
+    }
+
+    public function disableTwoFactor(Request $request): void
+    {
+        $user = Auth::user();
+        $password = (string) $request->input('password', '');
+        if (!Auth::verify($password, (string) $user['password'])) {
+            Session::flash('error', 'Password non corretta.');
+            Response::redirect('/app/sicurezza');
+        }
+        User::updateById((int) $user['id'], [
+            'twofa_secret' => '',
+            'twofa_enabled' => 0,
+            'twofa_backup' => '[]',
+        ]);
+        Session::flash('success', '2FA disattivata.');
+        Response::redirect('/app/sicurezza');
+    }
+}

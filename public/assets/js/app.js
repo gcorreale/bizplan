@@ -286,3 +286,153 @@ if (templateEditor) {
   });
   draw();
 }
+
+const pageEditor = document.querySelector('[data-page-editor]');
+if (pageEditor) {
+  const contentField = pageEditor.querySelector('[data-page-content]');
+  const preview = pageEditor.querySelector('[data-page-preview]');
+  const blockList = pageEditor.querySelector('[data-page-blocks]');
+  const titleField = pageEditor.querySelector('[data-page-title]');
+  const slugField = pageEditor.querySelector('[data-page-slug]');
+  const excerptField = pageEditor.querySelector('[data-page-excerpt]');
+  const templateField = pageEditor.querySelector('[data-page-template]');
+  const templateNode = document.getElementById('fp-page-templates');
+  const templates = templateNode ? JSON.parse(templateNode.textContent || '[]') : [];
+  let slugTouched = slugField.value.trim() !== '';
+
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+  const hrefOf = (value) => {
+    const v = String(value || '').trim();
+    if (v === '' || v.startsWith('/') || v.startsWith('#') || /^https?:\/\//i.test(v)) return v || '#';
+    return '#';
+  };
+  const blank = (type) => {
+    if (type === 'heading') return { type, text: 'Titolo sezione', level: 'h2' };
+    if (type === 'list') return { type, items: 'Prima voce\nSeconda voce' };
+    if (type === 'quote') return { type, text: 'Una frase in evidenza.' };
+    if (type === 'buttons') return { type, label: 'Scopri', href: '/register' };
+    if (type === 'html') return { type, html: '' };
+    return { type: 'paragraph', text: 'Scrivi qui il paragrafo.' };
+  };
+
+  let blocks = [];
+  const initial = contentField.value.trim();
+  if (initial !== '') blocks = [{ type: 'html', html: initial }];
+  else blocks = [blank('paragraph')];
+
+  const renderHtml = () => blocks.map((block) => {
+    if (block.type === 'html') return block.html || '';
+    if (block.type === 'heading') {
+      const level = block.level === 'h3' ? 'h3' : 'h2';
+      return '<' + level + '>' + esc(block.text) + '</' + level + '>';
+    }
+    if (block.type === 'list') {
+      const items = String(block.items || '').split('\n').map((line) => line.trim()).filter(Boolean);
+      return '<ul>' + items.map((item) => '<li>' + esc(item) + '</li>').join('') + '</ul>';
+    }
+    if (block.type === 'quote') return '<blockquote><p>' + esc(block.text) + '</p></blockquote>';
+    if (block.type === 'buttons') {
+      return '<p><a class="btn btn-primary" href="' + esc(hrefOf(block.href)) + '">' + esc(block.label) + '</a></p>';
+    }
+    return '<p>' + esc(block.text) + '</p>';
+  }).join('\n');
+
+  const paintPreview = () => {
+    const selected = templates.find((tpl) => String(tpl.id) === String(templateField.value)) || templates[0] || { html: '<article class="page-simple"><div class="wrap"><h1>{{title}}</h1><p class="lede">{{excerpt}}</p>{{content}}</div></article>', css: '' };
+    const samples = {
+      '{{title}}': esc(titleField.value || 'Titolo pagina'),
+      '{{excerpt}}': esc(excerptField.value || ''),
+      '{{site_name}}': esc(pageEditor.dataset.siteName || 'FamilyPlan'),
+      '{{site_tagline}}': esc(pageEditor.dataset.siteTagline || ''),
+    };
+    let body = selected.html || '';
+    Object.entries(samples).forEach(([token, value]) => {
+      body = body.split(token).join(value);
+    });
+    body = body.split('{{content}}').join(renderHtml());
+    body = body.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '');
+    const css = String(selected.css || '').replace(/<\/style/gi, '');
+    preview.innerHTML = (css ? '<style>' + css + '</style>' : '') + body;
+  };
+
+  const field = (label, value, attr) => '<label class="field"><span>' + label + '</span><input data-k="' + attr + '" value="' + esc(value) + '"></label>';
+  const area = (label, value, attr) => '<label class="field"><span>' + label + '</span><textarea data-k="' + attr + '">' + esc(value) + '</textarea></label>';
+
+  const draw = () => {
+    blockList.innerHTML = '';
+    blocks.forEach((block, index) => {
+      const card = document.createElement('article');
+      card.className = 'tpl-block';
+      const titles = { heading: 'Titolo', paragraph: 'Paragrafo', list: 'Elenco', quote: 'Citazione', buttons: 'Pulsante', html: 'HTML esistente' };
+      let fields = '';
+      if (block.type === 'heading') {
+        fields = '<label class="field"><span>Livello</span><select data-k="level"><option value="h2"' + (block.level === 'h2' ? ' selected' : '') + '>Titolo</option><option value="h3"' + (block.level === 'h3' ? ' selected' : '') + '>Sottotitolo</option></select></label>' + field('Testo', block.text, 'text');
+      } else if (block.type === 'paragraph') {
+        fields = area('Testo', block.text, 'text');
+      } else if (block.type === 'list') {
+        fields = area('Voci, una per riga', block.items, 'items');
+      } else if (block.type === 'quote') {
+        fields = area('Frase', block.text, 'text');
+      } else if (block.type === 'buttons') {
+        fields = field('Etichetta', block.label, 'label') + field('Link', block.href, 'href');
+      } else {
+        fields = '<details class="tpl-advanced" open><summary>Apri HTML</summary><textarea class="tpl-code" data-k="html">' + esc(block.html) + '</textarea></details>';
+      }
+      card.innerHTML = '<div class="section-head"><h3>' + titles[block.type] + '</h3><div class="tpl-block-tools"><button class="btn btn-ghost btn-sm" type="button" data-move="-1">Su</button><button class="btn btn-ghost btn-sm" type="button" data-move="1">Giù</button><button class="btn btn-ghost btn-sm" type="button" data-remove>Elimina</button></div></div>' + fields;
+      card.querySelectorAll('[data-k]').forEach((input) => {
+        input.addEventListener('input', () => {
+          block[input.dataset.k] = input.value;
+          contentField.value = renderHtml();
+          paintPreview();
+        });
+        input.addEventListener('change', () => {
+          block[input.dataset.k] = input.value;
+          contentField.value = renderHtml();
+          paintPreview();
+        });
+      });
+      card.querySelector('[data-remove]').addEventListener('click', () => {
+        blocks.splice(index, 1);
+        if (blocks.length === 0) blocks.push(blank('paragraph'));
+        contentField.value = renderHtml();
+        draw();
+      });
+      card.querySelectorAll('[data-move]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const next = index + Number(button.dataset.move);
+          if (next < 0 || next >= blocks.length) return;
+          const swapped = blocks[index];
+          blocks[index] = blocks[next];
+          blocks[next] = swapped;
+          contentField.value = renderHtml();
+          draw();
+        });
+      });
+      blockList.appendChild(card);
+    });
+    contentField.value = renderHtml();
+    paintPreview();
+  };
+
+  pageEditor.querySelectorAll('[data-add-block]').forEach((button) => {
+    button.addEventListener('click', () => {
+      blocks.push(blank(button.dataset.addBlock));
+      draw();
+    });
+  });
+  titleField.addEventListener('input', () => {
+    if (!slugTouched) {
+      slugField.value = titleField.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }
+    paintPreview();
+  });
+  slugField.addEventListener('input', () => { slugTouched = true; });
+  excerptField.addEventListener('input', paintPreview);
+  templateField.addEventListener('change', paintPreview);
+  preview.addEventListener('click', (event) => {
+    if (event.target.closest('a')) event.preventDefault();
+  });
+  draw();
+}

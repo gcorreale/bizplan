@@ -6,6 +6,7 @@ $links = [
     'admin.appearance' => ['/admin/aspetto', 'Aspetto', 'palette'],
     'admin.smtp' => ['/admin/smtp', 'SMTP', 'mail'],
     'admin.pages' => ['/admin/pagine', 'Pagine', 'page'],
+    'admin.page-form' => ['/admin/pagine', 'Pagine', 'page'],
     'admin.page-edit' => ['/admin/pagine', 'Pagine', 'page'],
     'admin.templates' => ['/admin/template', 'Template', 'layout'],
     'admin.template-form' => ['/admin/template', 'Template', 'layout'],
@@ -27,7 +28,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=9">
+    <link rel="stylesheet" href="/assets/css/app.css?v=10">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -89,6 +90,6 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=7"></script>
+<script src="/assets/js/app.js?v=8"></script>
 </body>
 </html>

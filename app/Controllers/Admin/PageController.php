@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -19,6 +20,26 @@ final class PageController
         View::render('admin.pages', [
             'title' => 'Pagine',
             'pages' => Page::all(),
+        ], 'admin');
+    }
+
+    public function create(Request $request): void
+    {
+        View::render('admin.page-form', [
+            'title' => 'Nuova pagina',
+            'page' => [
+                'id' => 0,
+                'title' => '',
+                'slug' => '',
+                'template_id' => 0,
+                'excerpt' => '',
+                'content' => '',
+                'meta_title' => '',
+                'meta_description' => '',
+                'meta_keywords' => '',
+                'is_published' => 1,
+                'is_home' => 0,
+            ],
             'templates' => PageTemplate::all(),
         ], 'admin');
     }
@@ -33,15 +54,15 @@ final class PageController
             Validator::fail($request, $errors);
         }
         $slug = $this->slug($request->string('slug'));
-        if (Page::publishedBySlug($slug) || \App\Core\Database::fetch('SELECT id FROM pages WHERE slug = ?', [$slug])) {
+        if ($this->slugTaken($slug)) {
             Session::flash('error', 'Slug già usato.');
-            Response::redirect('/admin/pagine');
+            Response::redirect('/admin/pagine/nuovo');
         }
         $isHome = $request->bool('is_home');
         if ($isHome) {
-            \App\Core\Database::execute('UPDATE pages SET is_home = 0');
+            Database::execute('UPDATE pages SET is_home = 0');
         }
-        Page::create([
+        $id = Page::create([
             'title' => $request->string('title'),
             'slug' => $slug,
             'template_id' => $request->int('template_id') ?: null,
@@ -54,7 +75,7 @@ final class PageController
             'is_home' => $isHome ? 1 : 0,
         ]);
         Session::flash('success', 'Pagina creata.');
-        Response::redirect('/admin/pagine');
+        Response::redirect('/admin/pagine/' . $id);
     }
 
     public function edit(Request $request): void
@@ -63,7 +84,7 @@ final class PageController
         if ($page === null) {
             Response::abort(404);
         }
-        View::render('admin.page-edit', [
+        View::render('admin.page-form', [
             'title' => 'Modifica pagina',
             'page' => $page,
             'templates' => PageTemplate::all(),
@@ -77,13 +98,18 @@ final class PageController
         if ($page === null) {
             Response::abort(404);
         }
+        $slug = $this->slug($request->string('slug'));
+        if ($this->slugTaken($slug, $id)) {
+            Session::flash('error', 'Slug già usato.');
+            Response::redirect('/admin/pagine/' . $id);
+        }
         $isHome = $request->bool('is_home');
         if ($isHome) {
-            \App\Core\Database::execute('UPDATE pages SET is_home = 0');
+            Database::execute('UPDATE pages SET is_home = 0');
         }
         Page::updateById($id, [
             'title' => $request->string('title'),
-            'slug' => $this->slug($request->string('slug')),
+            'slug' => $slug,
             'template_id' => $request->int('template_id') ?: null,
             'excerpt' => $request->string('excerpt'),
             'content' => (string) $request->input('content', ''),
@@ -109,5 +135,11 @@ final class PageController
         $value = strtolower(trim($value));
         $value = preg_replace('/[^a-z0-9\-]+/', '-', $value) ?? '';
         return trim($value, '-') ?: 'pagina';
+    }
+
+    private function slugTaken(string $slug, int $exceptId = 0): bool
+    {
+        $row = Database::fetch('SELECT id FROM pages WHERE slug = ? AND id != ?', [$slug, $exceptId]);
+        return $row !== null;
     }
 }

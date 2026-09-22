@@ -94,6 +94,7 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->post('/smtp', [AdminSettings::class, 'saveSmtp']);
     $router->post('/smtp/test', [AdminSettings::class, 'testSmtp']);
     $router->get('/pagine', [AdminPages::class, 'index']);
+    $router->get('/pagine/nuovo', [AdminPages::class, 'create']);
     $router->post('/pagine', [AdminPages::class, 'store']);
     $router->get('/pagine/{id}', [AdminPages::class, 'edit']);
     $router->post('/pagine/{id}', [AdminPages::class, 'update']);

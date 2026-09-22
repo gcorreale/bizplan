@@ -2,6 +2,7 @@
 $current = $view ?? '';
 $links = [
     'admin.dashboard' => ['/admin', 'Pannello', 'grid'],
+    'admin.stats' => ['/admin/statistiche', 'Statistiche', 'budget'],
     'admin.settings' => ['/admin/impostazioni', 'Parametri', 'sliders'],
     'admin.appearance' => ['/admin/aspetto', 'Aspetto', 'palette'],
     'admin.smtp' => ['/admin/smtp', 'SMTP', 'mail'],
@@ -35,7 +36,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=26">
+    <link rel="stylesheet" href="/assets/css/app.css?v=27">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

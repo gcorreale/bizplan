@@ -18,9 +18,10 @@ final class DashboardController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        $ids = Household::memberIds($uid);
-        $from = date('Y-m-01');
-        $to = date('Y-m-t');
+        $shared = Household::members($uid);
+        $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
+        [$from, $to, $periodo] = $this->range($request);
+        [$scopeIds, $scope, $scopeLabel] = $this->scope($request->string('chi'), $uid, $shared, $ids);
         $accounts = Account::forUser($uid);
         $balances = [];
         $total = 0.0;
@@ -41,15 +42,17 @@ final class DashboardController
             if ($budget['period'] === 'monthly' && (int) $budget['month'] !== (int) date('n')) {
                 continue;
             }
-            $spent = Transaction::spentInCategory($uid, (int) $budget['category_id'], $from, $to);
+            $spent = Transaction::spentInCategory($uid, (int) $budget['category_id'], date('Y-m-01'), date('Y-m-t'));
             $budgetRows[] = [
                 'budget' => $budget,
                 'spent' => $spent,
                 'pct' => (float) $budget['amount'] > 0 ? min(100, round($spent / (float) $budget['amount'] * 100)) : 0,
             ];
         }
-        $income = Transaction::sumForUsers($ids, 'income', $from, $to);
-        $expense = Transaction::sumForUsers($ids, 'expense', $from, $to);
+        $days = (int) (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($to))->days;
+        $grain = $days <= 45 ? 'day' : ($days <= 800 ? 'month' : 'year');
+        $income = Transaction::sumForUsers($scopeIds, 'income', $from, $to);
+        $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $to);
         View::render('app.dashboard', [
             'title' => 'Panoramica',
             'balances' => $balances,
@@ -58,12 +61,97 @@ final class DashboardController
             'expense' => $expense,
             'balanceMonth' => $income - $expense,
             'events' => Event::upcoming($uid, 5),
-            'recent' => Transaction::recentForUsers($ids, 8),
-            'shared' => Household::members($uid),
+            'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $to], 8),
+            'shared' => $shared,
             'memberStats' => Transaction::byMember($ids, $from, $to),
-            'monthly' => Transaction::monthly($ids, 6),
-            'expenseCats' => Transaction::byCategory($ids, 'expense', $from, $to),
+            'series' => Transaction::seriesForUsers($scopeIds, $from, $to, $grain),
+            'grain' => $grain,
+            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $to),
+            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $to),
             'budgetRows' => $budgetRows,
+            'filters' => [
+                'periodo' => $periodo,
+                'from' => $from,
+                'to' => $to,
+                'chi' => $scope,
+            ],
+            'scopeLabel' => $scopeLabel,
+            'selectedId' => count($scopeIds) === 1 ? $scopeIds[0] : 0,
+            'currentUserId' => $uid,
         ], 'app');
+    }
+
+    /** @return array{0:string,1:string,2:string} */
+    private function range(Request $request): array
+    {
+        $periodo = $request->string('periodo');
+        $allowed = ['mese', 'scorso', 'trimestre', 'semestre', 'anno', 'custom'];
+        if (!in_array($periodo, $allowed, true)) {
+            $periodo = ($request->string('from') !== '' || $request->string('to') !== '') ? 'custom' : 'mese';
+        }
+        $today = new \DateTimeImmutable('today');
+        if ($periodo === 'scorso') {
+            $from = $today->modify('first day of last month')->format('Y-m-d');
+            $to = $today->modify('last day of last month')->format('Y-m-d');
+        } elseif ($periodo === 'trimestre') {
+            $from = $today->modify('first day of this month')->modify('-2 months')->format('Y-m-d');
+            $to = $today->modify('last day of this month')->format('Y-m-d');
+        } elseif ($periodo === 'semestre') {
+            $from = $today->modify('first day of this month')->modify('-5 months')->format('Y-m-d');
+            $to = $today->modify('last day of this month')->format('Y-m-d');
+        } elseif ($periodo === 'anno') {
+            $from = $today->format('Y-01-01');
+            $to = $today->format('Y-12-31');
+        } elseif ($periodo === 'custom') {
+            $from = $this->dateOr($request->string('from'), $today->modify('first day of this month')->format('Y-m-d'));
+            $to = $this->dateOr($request->string('to'), $today->format('Y-m-d'));
+        } else {
+            $periodo = 'mese';
+            $from = $today->format('Y-m-01');
+            $to = $today->format('Y-m-t');
+        }
+        if ($from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+
+        return [$from, $to, $periodo];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $shared
+     * @param list<int> $ids
+     * @return array{0:list<int>,1:string,2:string}
+     */
+    private function scope(string $chi, int $uid, array $shared, array $ids): array
+    {
+        if ($chi === 'io') {
+            return [[$uid], 'io', 'Solo i tuoi movimenti'];
+        }
+        $picked = (int) $chi;
+        if ($picked > 0 && in_array($picked, $ids, true)) {
+            if ($picked === $uid) {
+                return [[$uid], 'io', 'Solo i tuoi movimenti'];
+            }
+            $name = 'Questo familiare';
+            foreach ($shared as $member) {
+                if ((int) $member['id'] === $picked) {
+                    $name = (string) $member['name'];
+                    break;
+                }
+            }
+
+            return [[$picked], (string) $picked, 'Movimenti di ' . $name];
+        }
+
+        return [$ids, 'famiglia', 'Tutta la famiglia'];
+    }
+
+    private function dateOr(string $value, string $fallback): string
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 && strtotime($value) !== false) {
+            return $value;
+        }
+
+        return $fallback;
     }
 }

@@ -140,6 +140,134 @@ final class Transaction extends UserScopedModel
         return (float) ($row['total'] ?? 0);
     }
 
+    /** @return array{income:float,expense:float,income_count:int,expense_count:int} */
+    public static function globalTotals(string $from, string $to): array
+    {
+        $row = Database::fetch(
+            "SELECT
+                COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS income,
+                COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expense,
+                COALESCE(SUM(CASE WHEN type = 'income' THEN 1 ELSE 0 END), 0) AS income_count,
+                COALESCE(SUM(CASE WHEN type = 'expense' THEN 1 ELSE 0 END), 0) AS expense_count
+             FROM transactions
+             WHERE occurred_on >= ? AND occurred_on <= ?",
+            [$from, $to]
+        ) ?? [];
+
+        return [
+            'income' => (float) ($row['income'] ?? 0),
+            'expense' => (float) ($row['expense'] ?? 0),
+            'income_count' => (int) ($row['income_count'] ?? 0),
+            'expense_count' => (int) ($row['expense_count'] ?? 0),
+        ];
+    }
+
+    /** @return array{0:string,1:string}|null */
+    public static function globalDateBounds(): ?array
+    {
+        $row = Database::fetch('SELECT MIN(occurred_on) AS min_d, MAX(occurred_on) AS max_d FROM transactions');
+        if ($row === null || ($row['min_d'] ?? '') === '' || ($row['max_d'] ?? '') === '') {
+            return null;
+        }
+
+        return [(string) $row['min_d'], (string) $row['max_d']];
+    }
+
+    /**
+     * Serie globale senza alcun riferimento agli utenti.
+     *
+     * @return list<array{key:string,label:string,income:float,expense:float}>
+     */
+    public static function globalSeries(string $from, string $to, string $grain): array
+    {
+        $len = match ($grain) {
+            'day' => 10,
+            'year' => 4,
+            default => 7,
+        };
+        $rows = Database::fetchAll(
+            "SELECT substr(occurred_on, 1, {$len}) AS bucket, type, COALESCE(SUM(amount), 0) AS total
+             FROM transactions
+             WHERE occurred_on >= ? AND occurred_on <= ?
+             GROUP BY bucket, type",
+            [$from, $to]
+        );
+        $map = [];
+        foreach ($rows as $row) {
+            $map[(string) $row['bucket']][(string) $row['type']] = (float) $row['total'];
+        }
+
+        return self::fillSeries($map, $from, $to, $grain);
+    }
+
+    /**
+     * @param list<int> $ids
+     * @return list<array{key:string,label:string,income:float,expense:float}>
+     */
+    public static function seriesForUsers(array $ids, string $from, string $to, string $grain): array
+    {
+        $map = [];
+        if ($ids !== []) {
+            $len = match ($grain) {
+                'day' => 10,
+                'year' => 4,
+                default => 7,
+            };
+            $rows = Database::fetchAll(
+                'SELECT substr(occurred_on, 1, ' . $len . ') AS bucket, type, COALESCE(SUM(amount), 0) AS total
+                 FROM transactions
+                 WHERE user_id IN (' . self::inClause($ids) . ') AND occurred_on >= ? AND occurred_on <= ?
+                 GROUP BY bucket, type',
+                [...$ids, $from, $to]
+            );
+            foreach ($rows as $row) {
+                $map[(string) $row['bucket']][(string) $row['type']] = (float) $row['total'];
+            }
+        }
+
+        return self::fillSeries($map, $from, $to, $grain);
+    }
+
+    /**
+     * @param array<string, array<string, float>> $map
+     * @return list<array{key:string,label:string,income:float,expense:float}>
+     */
+    private static function fillSeries(array $map, string $from, string $to, string $grain): array
+    {
+        $months = [1 => 'Gen', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mag', 6 => 'Giu', 7 => 'Lug', 8 => 'Ago', 9 => 'Set', 10 => 'Ott', 11 => 'Nov', 12 => 'Dic'];
+        $start = match ($grain) {
+            'day' => $from,
+            'year' => substr($from, 0, 4) . '-01-01',
+            default => substr($from, 0, 7) . '-01',
+        };
+        $cursor = new \DateTimeImmutable($start);
+        $end = new \DateTimeImmutable($to);
+        $out = [];
+        for ($guard = 0; $cursor <= $end && $guard < 400; $guard++) {
+            if ($grain === 'day') {
+                $key = $cursor->format('Y-m-d');
+                $label = $cursor->format('d/m');
+                $cursor = $cursor->modify('+1 day');
+            } elseif ($grain === 'year') {
+                $key = $cursor->format('Y');
+                $label = $key;
+                $cursor = $cursor->modify('+1 year');
+            } else {
+                $key = $cursor->format('Y-m');
+                $label = ($months[(int) $cursor->format('n')] ?? $key) . ' ' . $cursor->format('y');
+                $cursor = $cursor->modify('first day of next month');
+            }
+            $out[] = [
+                'key' => $key,
+                'label' => $label,
+                'income' => $map[$key]['income'] ?? 0.0,
+                'expense' => $map[$key]['expense'] ?? 0.0,
+            ];
+        }
+
+        return $out;
+    }
+
     /** @return list<array<string, mixed>> */
     public static function globalByCategory(string $type, string $from, string $to): array
     {

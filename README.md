@@ -237,7 +237,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 
 ### Utente (`/app`)
 
-- Panoramica con totali di chi condivide il profilo, grafici e filtri
+- Panoramica: filtri per periodo e per persona (solo i propri movimenti, un familiare o tutta la famiglia), con grafici di incassi e spese
 - Calendario: clic sul giorno per gli appuntamenti, creazione da pulsante
 - Movimenti condivisi: filtri e frecce di ordinamento sulle colonne. **Nuovo movimento** apre una pagina dedicata
 - Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
@@ -260,6 +260,7 @@ Conti e record restano del singolo utente. Incassi, spese e calendario condivisi
 - Banner: posizioni, immagine e conteggio di visioni e click
 - Sondaggi brevi in registrazione o nell’area utente
 - Testi e consensi cookie
+- Statistiche globali di incassi e spese, con filtri e grafici, senza dettaglio per singola persona
 - Visite e pagine più viste
 - Utenti: creazione, modifica di nome, email e password, sospensione e riattivazione
 - 2FA dell’amministratore

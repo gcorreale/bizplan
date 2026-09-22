@@ -1,33 +1,95 @@
 <?php
-$months = $monthly ?? [];
-$maxBar = 1;
-foreach ($months as $month) {
-    $maxBar = max($maxBar, (float) $month['income'], (float) $month['expense']);
+$filters = $filters ?? ['periodo' => 'mese', 'from' => '', 'to' => '', 'chi' => 'famiglia'];
+$series = $series ?? [];
+$periods = [
+    'mese' => 'Questo mese',
+    'scorso' => 'Mese scorso',
+    'trimestre' => 'Ultimi 3 mesi',
+    'semestre' => 'Ultimi 6 mesi',
+    'anno' => 'Quest’anno',
+    'custom' => 'Intervallo',
+];
+$grainLabel = match ($grain ?? 'day') {
+    'month' => 'Andamento mensile',
+    'year' => 'Andamento annuale',
+    default => 'Andamento giornaliero',
+};
+$maxBar = 1.0;
+foreach ($series as $point) {
+    $maxBar = max($maxBar, (float) $point['income'], (float) $point['expense']);
 }
 $cats = $expenseCats ?? [];
 $catTotal = 0.0;
 foreach ($cats as $cat) {
     $catTotal += (float) $cat['total'];
 }
+$incomeCats = $incomeCats ?? [];
+$incomeTotal = 0.0;
+foreach ($incomeCats as $cat) {
+    $incomeTotal += (float) $cat['total'];
+}
 $circumference = 2 * M_PI * 42;
 $offset = 0.0;
+$incomeOffset = 0.0;
+$scopeLabel = $scopeLabel ?? 'Tutta la famiglia';
+$selectedId = (int) ($selectedId ?? 0);
+$currentUserId = (int) ($currentUserId ?? 0);
+$showOwner = ($filters['chi'] ?? '') === 'famiglia';
 ?>
-<div class="grid-3">
+<section class="card">
+  <h2>Filtra le statistiche</h2>
+  <p class="muted">Scegli un periodo e guarda solo i tuoi movimenti, quelli di un familiare oppure tutta la famiglia. Conti, budget e calendario restano i tuoi.</p>
+  <form class="filters" method="get" action="/app" style="margin-top:14px">
+    <div class="pills">
+      <?php foreach ($periods as $value => $label): ?>
+        <label class="pill <?= ($filters['periodo'] ?? '') === $value ? 'is-on' : '' ?>">
+          <input type="radio" name="periodo" value="<?= e($value) ?>" <?= ($filters['periodo'] ?? '') === $value ? 'checked' : '' ?>>
+          <?= e($label) ?>
+        </label>
+      <?php endforeach; ?>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label for="dash-chi">Chi</label>
+        <select id="dash-chi" name="chi">
+          <option value="famiglia" <?= ($filters['chi'] ?? '') === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+          <option value="io" <?= ($filters['chi'] ?? '') === 'io' ? 'selected' : '' ?>>Solo io</option>
+          <?php foreach ($shared as $person):
+            if ((int) $person['id'] === $currentUserId) {
+                continue;
+            }
+          ?>
+            <option value="<?= (int) $person['id'] ?>" <?= ($filters['chi'] ?? '') === (string) $person['id'] ? 'selected' : '' ?>><?= e($person['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="field"><label for="dash-from">Dal</label><input id="dash-from" type="date" name="from" value="<?= e($filters['from'] ?? '') ?>"></div>
+      <div class="field"><label for="dash-to">Al</label><input id="dash-to" type="date" name="to" value="<?= e($filters['to'] ?? '') ?>"></div>
+    </div>
+    <p class="muted">Le date si applicano quando scegli Intervallo.</p>
+    <div class="row-actions">
+      <button class="btn btn-primary btn-sm" type="submit">Applica filtri</button>
+      <a class="btn btn-ghost btn-sm" href="/app">Azzera</a>
+    </div>
+  </form>
+</section>
+
+<div class="grid-3" style="margin-top:18px">
   <article class="card stat stat-income">
     <span class="stat-icon"><?= icon('wallet') ?></span>
-    <span class="muted">Incassi del mese</span>
+    <span class="muted">Incassi</span>
     <b><?= e(money($income ?? 0)) ?></b>
-    <small class="muted">di tutta la famiglia condivisa</small>
+    <small class="muted"><?= e($scopeLabel) ?></small>
   </article>
   <article class="card stat stat-expense">
     <span class="stat-icon"><?= icon('tags') ?></span>
-    <span class="muted">Spese del mese</span>
+    <span class="muted">Spese</span>
     <b><?= e(money($expense ?? 0)) ?></b>
-    <small class="muted">somma di tutti i componenti</small>
+    <small class="muted"><?= e($scopeLabel) ?></small>
   </article>
   <article class="card stat">
     <span class="stat-icon"><?= icon('budget') ?></span>
-    <span class="muted">Saldo del mese</span>
+    <span class="muted">Saldo del periodo</span>
     <b><?= e(money($balanceMonth ?? 0)) ?></b>
     <small class="muted">Conti personali <?= e(money($total ?? 0)) ?></small>
   </article>
@@ -36,17 +98,28 @@ $offset = 0.0;
 <section class="card" style="margin-top:18px">
   <div class="section-head">
     <h2>Componenti</h2>
-    <a class="btn btn-ghost btn-sm" href="/app/profilo">Aggiungi utente</a>
+    <a class="btn btn-ghost btn-sm" href="/app/famiglia/nuovo">Aggiungi utente</a>
   </div>
   <div class="people">
     <?php foreach ($memberStats as $person):
       $parts = preg_split('/\s+/', (string) $person['name']) ?: [''];
       $initials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string) ($parts[1] ?? ''), 0, 1));
+      $personId = (int) $person['id'];
+      $query = [
+          'periodo' => $filters['periodo'] ?? 'mese',
+          'chi' => $personId === $currentUserId ? 'io' : $personId,
+      ];
+      if (($filters['periodo'] ?? '') === 'custom') {
+          $query['from'] = $filters['from'] ?? '';
+          $query['to'] = $filters['to'] ?? '';
+      }
+      $picked = $selectedId === $personId;
     ?>
-      <article class="person">
+      <article class="person <?= $picked ? 'is-selected' : '' ?>">
         <span class="avatar"><?= e($initials) ?></span>
         <div>
-          <strong><?= e($person['name']) ?></strong>
+          <a href="/app?<?= e(http_build_query($query)) ?>"><strong><?= e($person['name']) ?></strong></a>
+          <p class="muted">Incassi <?= e(money((float) $person['income'])) ?> · Spese <?= e(money((float) $person['expense'])) ?></p>
         </div>
       </article>
     <?php endforeach; ?>
@@ -55,24 +128,30 @@ $offset = 0.0;
 
 <div class="grid-2" style="margin-top:18px">
   <section class="card">
-    <h2>Andamento 6 mesi</h2>
-    <div class="bars" role="img" aria-label="Incassi e spese degli ultimi sei mesi">
-      <?php foreach ($months as $month): ?>
-        <div class="bar-col">
-          <div class="bar-pair">
-            <span class="bar bar-in" style="height: <?= max(4, round(((float) $month['income'] / $maxBar) * 120)) ?>px" title="Incassi <?= e(money((float) $month['income'])) ?>"></span>
-            <span class="bar bar-out" style="height: <?= max(4, round(((float) $month['expense'] / $maxBar) * 120)) ?>px" title="Spese <?= e(money((float) $month['expense'])) ?>"></span>
-          </div>
-          <small><?= e($month['label']) ?></small>
+    <h2><?= e($grainLabel) ?></h2>
+    <?php if ($series === []): ?>
+      <p class="muted">Nessun movimento in questo periodo.</p>
+    <?php else: ?>
+      <div class="bars-scroll">
+        <div class="bars" style="min-width: <?= max(280, count($series) * 36) ?>px" role="img" aria-label="<?= e($grainLabel) ?>: <?= e($scopeLabel) ?>">
+          <?php foreach ($series as $point): ?>
+            <div class="bar-col">
+              <div class="bar-pair">
+                <span class="bar bar-in" style="height: <?= max(4, round(((float) $point['income'] / $maxBar) * 120)) ?>px" title="Incassi <?= e(money((float) $point['income'])) ?>"></span>
+                <span class="bar bar-out" style="height: <?= max(4, round(((float) $point['expense'] / $maxBar) * 120)) ?>px" title="Spese <?= e(money((float) $point['expense'])) ?>"></span>
+              </div>
+              <small><?= e($point['label']) ?></small>
+            </div>
+          <?php endforeach; ?>
         </div>
-      <?php endforeach; ?>
-    </div>
-    <p class="legend"><span class="dot dot-in"></span> Incassi <span class="dot dot-out"></span> Spese</p>
+      </div>
+      <p class="legend"><span class="dot dot-in"></span> Incassi <span class="dot dot-out"></span> Spese</p>
+    <?php endif; ?>
   </section>
   <section class="card">
     <h2>Spese per categoria</h2>
     <?php if ($catTotal <= 0): ?>
-      <p class="muted">Nessuna spesa questo mese.</p>
+      <p class="muted">Nessuna spesa in questo periodo.</p>
     <?php else: ?>
       <div class="donut-wrap">
         <svg class="donut" viewBox="0 0 120 120" aria-hidden="true">
@@ -92,21 +171,46 @@ $offset = 0.0;
         </ul>
       </div>
     <?php endif; ?>
+    <h2 style="margin-top:18px">Incassi per categoria</h2>
+    <?php if ($incomeTotal <= 0): ?>
+      <p class="muted">Nessun incasso in questo periodo.</p>
+    <?php else: ?>
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="42" class="donut-track"></circle>
+          <?php foreach ($incomeCats as $cat):
+            $len = ((float) $cat['total'] / $incomeTotal) * $circumference;
+          ?>
+            <circle cx="60" cy="60" r="42" fill="none" stroke="<?= e($cat['color']) ?>" stroke-width="14"
+              stroke-dasharray="<?= e(number_format($len, 2, '.', '')) ?> <?= e(number_format($circumference, 2, '.', '')) ?>"
+              stroke-dashoffset="<?= e(number_format(-$incomeOffset, 2, '.', '')) ?>"></circle>
+          <?php $incomeOffset += $len; endforeach; ?>
+        </svg>
+        <ul class="legend-list">
+          <?php foreach ($incomeCats as $cat): ?>
+            <li><i style="background: <?= e($cat['color']) ?>"></i><?= e($cat['name']) ?> <span><?= (int) round(((float) $cat['total'] / $incomeTotal) * 100) ?>%</span></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+    <?php endif; ?>
   </section>
 </div>
 
 <div class="grid-2" style="margin-top:18px">
   <section class="card">
-    <h2>Ultimi movimenti condivisi</h2>
+    <h2>Ultimi movimenti</h2>
     <?php if (empty($recent)): ?>
-      <p class="muted">Nessun movimento. <a href="/app/movimenti">Registra il primo</a>.</p>
+      <p class="muted">Nessun movimento in questo periodo. <a href="/app/movimenti">Registra il primo</a>.</p>
     <?php else: ?>
       <table class="table">
         <tbody>
         <?php foreach ($recent as $tx): ?>
           <tr>
             <td><?= e($tx['occurred_on']) ?></td>
-            <td><?= e($tx['description'] ?: $tx['category_name'] ?: $tx['type']) ?></td>
+            <td>
+              <?= e($tx['description'] ?: $tx['category_name'] ?: $tx['type']) ?>
+              <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
+            </td>
             <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
           </tr>
         <?php endforeach; ?>
@@ -121,7 +225,7 @@ $offset = 0.0;
     <?php else: foreach ($events as $event): ?>
       <p><strong><?= e($event['title']) ?></strong><br><span class="muted"><?= e($event['start_at']) ?></span></p>
     <?php endforeach; endif; ?>
-    <h2 style="margin-top:18px">Budget del mese</h2>
+    <h2 style="margin-top:18px">I tuoi budget del mese</h2>
     <?php if (empty($budgetRows)): ?>
       <p class="muted">Nessun budget impostato.</p>
     <?php else: foreach ($budgetRows as $row): ?>

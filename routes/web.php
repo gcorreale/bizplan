@@ -8,6 +8,7 @@ use App\Controllers\Admin\DashboardController as AdminDashboard;
 use App\Controllers\Admin\PageController as AdminPages;
 use App\Controllers\Admin\ProfileController as AdminProfile;
 use App\Controllers\Admin\SettingsController as AdminSettings;
+use App\Controllers\Admin\StatsController as AdminStats;
 use App\Controllers\Admin\SurveyController as AdminSurveys;
 use App\Controllers\Admin\TemplateController as AdminTemplates;
 use App\Controllers\Admin\UserController as AdminUsers;
@@ -104,6 +105,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
 
 $router->group('/admin', [AdminMiddleware::class], function (Router $router): void {
     $router->get('/', [AdminDashboard::class, 'index']);
+    $router->get('/statistiche', [AdminStats::class, 'index']);
     $router->get('/impostazioni', [AdminSettings::class, 'general']);
     $router->post('/impostazioni', [AdminSettings::class, 'saveGeneral']);
     $router->get('/aspetto', [AdminSettings::class, 'appearance']);

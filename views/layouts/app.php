@@ -27,7 +27,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=26">
+    <link rel="stylesheet" href="/assets/css/app.css?v=27">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -45,8 +45,16 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
       <button class="icon-btn sidebar-close" type="button" data-menu-close aria-label="Chiudi menu"><?= icon('close') ?></button>
     </div>
     <nav class="side-nav">
-      <?php foreach ($links as $key => [$href, $label, $iconName]): ?>
-        <a class="<?= $current === $key ? 'is-active' : '' ?>" href="<?= e($href) ?>">
+      <?php
+      $seen = [];
+      foreach ($links as $key => [$href, $label, $iconName]):
+        if (isset($seen[$href])) {
+            continue;
+        }
+        $seen[$href] = true;
+        $active = ($current === $key) || (isset($links[$current]) && $links[$current][0] === $href);
+      ?>
+        <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
           <span class="nav-icon-wrap"><?= icon($iconName) ?></span>
           <span><?= e($label) ?></span>
         </a>
@@ -95,7 +103,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
 
   <nav class="bottom-nav" aria-label="Navigazione principale">
     <?php foreach ($bottom as $key): [$href, $label, $iconName] = $links[$key]; ?>
-      <a class="<?= $current === $key ? 'is-active' : '' ?>" href="<?= e($href) ?>">
+      <a class="<?= ($current === $key || (isset($links[$current]) && $links[$current][0] === $href)) ? 'is-active' : '' ?>" href="<?= e($href) ?>">
         <?= icon($iconName) ?>
         <span><?= e($label) ?></span>
       </a>

@@ -1,13 +1,32 @@
+<?php $filters = $filters ?? ['type' => '', 'q' => '']; ?>
 <section class="card">
   <div class="section-head">
     <h2>Categorie</h2>
     <a class="btn btn-primary" href="/app/categorie/nuovo">Nuova categoria</a>
   </div>
-  <table class="table">
+  <form class="filters" method="get" action="/app/categorie">
+    <div class="pills">
+      <?php foreach (['' => 'Tutte', 'expense' => 'Spese', 'income' => 'Entrate'] as $value => $label): ?>
+        <label class="pill <?= ($filters['type'] ?? '') === $value ? 'is-on' : '' ?>">
+          <input type="radio" name="type" value="<?= e($value) ?>" <?= ($filters['type'] ?? '') === $value ? 'checked' : '' ?>>
+          <?= e($label) ?>
+        </label>
+      <?php endforeach; ?>
+    </div>
+    <div class="field">
+      <label for="category-q">Cerca</label>
+      <input id="category-q" name="q" value="<?= e($filters['q'] ?? '') ?>" placeholder="Nome della categoria">
+    </div>
+    <div class="row-actions">
+      <button class="btn btn-primary btn-sm" type="submit">Applica filtri</button>
+      <a class="btn btn-ghost btn-sm" href="/app/categorie">Azzera</a>
+    </div>
+  </form>
+  <table class="table" style="margin-top:18px">
     <thead><tr><th>Colore</th><th>Nome</th><th>Tipo</th><th></th></tr></thead>
     <tbody>
     <?php if ($categories === []): ?>
-      <tr><td colspan="4" class="muted">Nessuna categoria.</td></tr>
+      <tr><td colspan="4" class="muted">Nessuna categoria con questi filtri.</td></tr>
     <?php endif; ?>
     <?php foreach ($categories as $cat): ?>
       <tr>

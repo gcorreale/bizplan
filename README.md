@@ -240,7 +240,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Panoramica con totali di chi condivide il profilo, grafici e filtri
 - Calendario: clic sul giorno per gli appuntamenti, creazione da pulsante
 - Movimenti condivisi: filtri e frecce di ordinamento sulle colonne. **Nuovo movimento** apre una pagina dedicata
-- Categorie: elenco con il colore scelto. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
+- Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
 - Tema chiaro o scuro, come sul sito pubblico
 - Budget mensili/annuali
 - Conti (corrente, risparmio, contanti, carta)

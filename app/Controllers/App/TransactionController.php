@@ -99,9 +99,28 @@ final class TransactionController
     public function categories(Request $request): void
     {
         $uid = Auth::userId();
+        $filters = [
+            'type' => $request->string('type'),
+            'q' => $request->string('q'),
+        ];
+        $categories = Category::forUser($uid, 'name ASC');
+        if (in_array($filters['type'], ['income', 'expense'], true)) {
+            $categories = array_values(array_filter(
+                $categories,
+                static fn (array $category): bool => $category['type'] === $filters['type']
+            ));
+        }
+        $query = mb_strtolower(trim($filters['q']));
+        if ($query !== '') {
+            $categories = array_values(array_filter(
+                $categories,
+                static fn (array $category): bool => str_contains(mb_strtolower((string) $category['name']), $query)
+            ));
+        }
         View::render('app.categories', [
             'title' => 'Categorie',
-            'categories' => Category::forUser($uid),
+            'categories' => $categories,
+            'filters' => $filters,
         ], 'app');
     }
 

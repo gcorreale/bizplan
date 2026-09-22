@@ -9,7 +9,9 @@ $links = [
     'app.budgets' => ['/app/budget', 'Budget', 'budget'],
     'app.accounts' => ['/app/conti', 'Conti', 'bank'],
     'app.categories' => ['/app/categorie', 'Categorie', 'tags'],
+    'app.category-form' => ['/app/categorie', 'Categorie', 'tags'],
     'app.members' => ['/app/famiglia', 'Famiglia', 'family'],
+    'app.member-form' => ['/app/famiglia', 'Famiglia', 'family'],
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
@@ -104,7 +106,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=19"></script>
+<script src="/assets/js/app.js?v=20"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

@@ -21,18 +21,25 @@ final class MemberController
         ], 'app');
     }
 
+    public function create(Request $request): void
+    {
+        View::render('app.member-form', [
+            'title' => 'Aggiungi utente',
+        ], 'app');
+    }
+
     public function store(Request $request): void
     {
         $email = strtolower($request->string('email'));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Session::flash('error', 'Inserisci l\'email di un utente già registrato.');
-            Response::redirect('/app/famiglia');
+            Session::flash('error', 'Inserisci l\'email di un utente già registrato sulla piattaforma.');
+            Response::redirect('/app/famiglia/nuovo');
         }
         try {
             Household::addByEmail(Auth::userId(), $email);
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
-            Response::redirect('/app/famiglia');
+            Response::redirect('/app/famiglia/nuovo');
         }
         Session::flash('success', 'Utente aggiunto. Spese e incassi ora sono in comune.');
         Response::redirect('/app/famiglia');

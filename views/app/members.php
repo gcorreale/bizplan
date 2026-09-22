@@ -1,16 +1,8 @@
 <section class="card">
-  <h2>Aggiungi utente</h2>
-  <p class="muted">Puoi aggiungere solo un account già registrato. Da quel momento incassi e spese si sommano per tutti i componenti.</p>
-  <form class="form" method="post" action="/app/famiglia">
-    <?= csrf_field() ?>
-    <div class="field">
-      <label for="member-email">Email dell'utente</label>
-      <input id="member-email" type="email" name="email" required placeholder="nome@email.it" value="<?= e($old['email'] ?? '') ?>">
-    </div>
-    <button class="btn btn-primary" type="submit">Aggiungi</button>
-  </form>
-</section>
-<section class="card" style="margin-top:18px">
+  <div class="section-head">
+    <h2>Famiglia</h2>
+    <a class="btn btn-primary" href="/app/famiglia/nuovo">Aggiungi utente</a>
+  </div>
   <table class="table">
     <thead><tr><th>Nome</th><th>Email</th><th>Ruolo</th><th></th></tr></thead>
     <tbody>

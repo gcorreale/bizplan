@@ -75,7 +75,9 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/movimenti', [TransactionController::class, 'store']);
     $router->post('/movimenti/{id}/elimina', [TransactionController::class, 'destroy']);
     $router->get('/categorie', [TransactionController::class, 'categories']);
+    $router->get('/categorie/nuovo', [TransactionController::class, 'createCategory']);
     $router->post('/categorie', [TransactionController::class, 'storeCategory']);
+    $router->get('/categorie/{id}', [TransactionController::class, 'editCategory']);
     $router->post('/categorie/{id}', [TransactionController::class, 'updateCategory']);
     $router->post('/categorie/{id}/elimina', [TransactionController::class, 'destroyCategory']);
     $router->get('/budget', [BudgetController::class, 'index']);
@@ -85,6 +87,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/avvenimenti', [EventController::class, 'store']);
     $router->post('/avvenimenti/{id}/elimina', [EventController::class, 'destroy']);
     $router->get('/famiglia', [MemberController::class, 'index']);
+    $router->get('/famiglia/nuovo', [MemberController::class, 'create']);
     $router->post('/famiglia', [MemberController::class, 'store']);
     $router->post('/famiglia/{id}/elimina', [MemberController::class, 'destroy']);
     $router->get('/profilo', [ProfileController::class, 'show']);

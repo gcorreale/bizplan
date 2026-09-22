@@ -105,6 +105,23 @@ final class TransactionController
         ], 'app');
     }
 
+    public function createCategory(Request $request): void
+    {
+        View::render('app.category-form', [
+            'title' => 'Nuova categoria',
+            'category' => null,
+        ], 'app');
+    }
+
+    public function editCategory(Request $request): void
+    {
+        $category = Category::findOwned((int) $request->param('id'), Auth::userId());
+        View::render('app.category-form', [
+            'title' => 'Modifica categoria',
+            'category' => $category,
+        ], 'app');
+    }
+
     public function storeCategory(Request $request): void
     {
         $uid = Auth::userId();

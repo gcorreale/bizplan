@@ -240,11 +240,11 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Panoramica con totali di chi condivide il profilo, grafici e filtri
 - Calendario: clic sul giorno per gli appuntamenti, creazione da pulsante
 - Movimenti condivisi: filtri e frecce di ordinamento sulle colonne. **Nuovo movimento** apre una pagina dedicata
-- Categorie: elenco con il colore scelto. **Nuova categoria** apre il form; modifica ed elimina sono icone
+- Categorie: elenco con il colore scelto. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
 - Tema chiaro o scuro, come sul sito pubblico
 - Budget mensili/annuali
 - Conti (corrente, risparmio, contanti, carta)
-- Famiglia: elenco degli account già registrati e condivisi. Si aggiunge solo un utente del sistema, tramite email
+- Famiglia: elenco degli account condivisi. **Aggiungi utente** apre una pagina dedicata: si può aggiungere solo chi è già registrato sulla piattaforma
 - Profilo e 2FA con codici di recupero
 
 Conti e record restano del singolo utente. Incassi, spese e calendario condivisi usano i membri della stessa famiglia.

@@ -64,6 +64,12 @@ final class Database
             $sql = str_replace('DATETIME DEFAULT CURRENT_TIMESTAMP', 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP', $sql);
         }
         self::pdo()->exec($sql);
+        self::ensureColumn(
+            'users',
+            'newsletter_opt_in',
+            $driver === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'
+        );
+        self::ensureColumn('users', 'newsletter_opt_in_at', 'TEXT');
         Seeder::run();
     }
 
@@ -111,5 +117,29 @@ final class Database
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ];
+    }
+
+    private static function ensureColumn(string $table, string $column, string $definition): void
+    {
+        if (!preg_match('/^[a-z_]+$/', $table) || !preg_match('/^[a-z_]+$/', $column)) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            $row = self::fetch(
+                'SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+                [$table, $column]
+            );
+            if ((int) ($row['n'] ?? 0) > 0) {
+                return;
+            }
+            self::pdo()->exec('ALTER TABLE `' . $table . '` ADD COLUMN `' . $column . '` ' . $definition);
+            return;
+        }
+        foreach (self::fetchAll('PRAGMA table_info(' . $table . ')') as $col) {
+            if (($col['name'] ?? '') === $column) {
+                return;
+            }
+        }
+        self::pdo()->exec('ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' ' . $definition);
     }
 }

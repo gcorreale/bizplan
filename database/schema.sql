@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS users (
     twofa_enabled INTEGER NOT NULL DEFAULT 0,
     twofa_backup TEXT DEFAULT '',
     status INTEGER NOT NULL DEFAULT 1,
+    newsletter_opt_in INTEGER NOT NULL DEFAULT 0,
+    newsletter_opt_in_at TEXT,
     last_login_at TEXT,
     last_login_ip TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -257,3 +259,12 @@ CREATE TABLE IF NOT EXISTS password_resets (
 );
 
 CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets (email);
+
+CREATE TABLE IF NOT EXISTS newsletters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject TEXT NOT NULL,
+    body_html TEXT NOT NULL,
+    recipients INTEGER NOT NULL DEFAULT 0,
+    sent_count INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);

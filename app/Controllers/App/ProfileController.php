@@ -77,7 +77,17 @@ final class ProfileController
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
-        $payload = ['name' => $request->string('name'), 'email' => $email];
+        $payload = [
+            'name' => $request->string('name'),
+            'email' => $email,
+            'newsletter_opt_in' => $request->bool('newsletter') ? 1 : 0,
+        ];
+        if ($request->bool('newsletter') && (int) ($user['newsletter_opt_in'] ?? 0) !== 1) {
+            $payload['newsletter_opt_in_at'] = date('Y-m-d H:i:s');
+        }
+        if (!$request->bool('newsletter')) {
+            $payload['newsletter_opt_in_at'] = null;
+        }
         if ($password !== '') {
             $payload['password'] = Auth::hash($password);
         }

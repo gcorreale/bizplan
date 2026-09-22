@@ -326,7 +326,7 @@ if (pageEditor) {
   const templateField = pageEditor.querySelector('[data-page-template]');
   const templateNode = document.getElementById('fp-page-templates');
   const templates = templateNode ? JSON.parse(templateNode.textContent || '[]') : [];
-  let slugTouched = slugField.value.trim() !== '';
+  let slugTouched = !slugField || slugField.value.trim() !== '';
   let selected = 0;
   let openInsert = null;
   let dragFrom = null;
@@ -572,10 +572,12 @@ if (pageEditor) {
     paintPreview();
   };
   const paintPreview = () => {
-    const selectedTpl = templates.find((tpl) => String(tpl.id) === String(templateField.value)) || templates[0] || { html: '<article class="page-simple"><div class="wrap"><h1>{{title}}</h1><p class="lede">{{excerpt}}</p>{{content}}</div></article>', css: '' };
+    if (!preview) return;
+    const templateValue = templateField ? templateField.value : '';
+    const selectedTpl = templates.find((tpl) => String(tpl.id) === String(templateValue)) || templates[0] || { html: '<article class="page-simple"><div class="wrap"><h1>{{title}}</h1><p class="lede">{{excerpt}}</p>{{content}}</div></article>', css: '' };
     const samples = {
-      '{{title}}': esc(titleField.value || 'Titolo pagina'),
-      '{{excerpt}}': esc(excerptField.value || ''),
+      '{{title}}': esc(titleField ? titleField.value : 'Newsletter'),
+      '{{excerpt}}': esc(excerptField ? excerptField.value : ''),
       '{{site_name}}': esc(pageEditor.dataset.siteName || 'FamilyPlan'),
       '{{site_tagline}}': esc(pageEditor.dataset.siteTagline || ''),
     };
@@ -963,16 +965,18 @@ if (pageEditor) {
     publish();
   };
 
-  titleField.addEventListener('input', () => {
-    if (!slugTouched) {
-      slugField.value = titleField.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    }
-    paintPreview();
-  });
-  slugField.addEventListener('input', () => { slugTouched = true; });
-  excerptField.addEventListener('input', paintPreview);
-  templateField.addEventListener('change', paintPreview);
-  preview.addEventListener('click', (event) => {
+  if (titleField) {
+    titleField.addEventListener('input', () => {
+      if (slugField && !slugTouched) {
+        slugField.value = titleField.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      }
+      paintPreview();
+    });
+  }
+  if (slugField) slugField.addEventListener('input', () => { slugTouched = true; });
+  if (excerptField) excerptField.addEventListener('input', paintPreview);
+  if (templateField) templateField.addEventListener('change', paintPreview);
+  if (preview) preview.addEventListener('click', (event) => {
     if (event.target.closest('a')) event.preventDefault();
   });
   document.addEventListener('click', (event) => {
@@ -1002,6 +1006,50 @@ function bindSliders(root) {
   });
 }
 bindSliders(document);
+
+document.querySelectorAll('[data-cat-picker]').forEach((picker) => {
+  const select = picker.querySelector('[data-cat-add]');
+  const pills = picker.querySelector('[data-cat-pills]');
+  if (!select || !pills) return;
+  const hideOption = (name, hidden) => {
+    [...select.options].forEach((option) => {
+      if (option.value === name) {
+        option.hidden = hidden;
+        option.disabled = hidden;
+      }
+    });
+  };
+  select.addEventListener('change', () => {
+    const name = select.value;
+    if (!name) return;
+    const already = [...pills.querySelectorAll('input[name="categorie[]"]')].some((input) => input.value === name);
+    select.value = '';
+    if (already) return;
+    const pill = document.createElement('span');
+    pill.className = 'pill is-on cat-pill';
+    pill.append(document.createTextNode(name));
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.catRemove = '';
+    button.setAttribute('aria-label', 'Rimuovi ' + name);
+    button.textContent = '×';
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'categorie[]';
+    input.value = name;
+    pill.append(button, input);
+    pills.append(pill);
+    hideOption(name, true);
+  });
+  pills.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-cat-remove]');
+    if (!button || !pills.contains(button)) return;
+    const pill = button.closest('.cat-pill');
+    const name = pill?.querySelector('input')?.value || '';
+    pill?.remove();
+    if (name) hideOption(name, false);
+  });
+});
 
 document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
   button.addEventListener('click', () => {

@@ -2,7 +2,7 @@
 
 Applicazione web per gestire **calendario, spese, budget, conti e membri** di una famiglia. Un utente può condividere il profilo con un altro account già registrato: incassi e spese si sommano tra chi condivide. Ogni visitatore può scegliere il tema chiaro o scuro. Esiste un’area amministrazione separata per logo, icona, colori, SMTP, pagine, template, banner, sondaggi, cookie, visite e SEO.
 
-La registrazione è gratuita. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può creare un utente da **Utenti** e modificarne nome, email e password.
+La registrazione è gratuita. In registrazione si può scegliere, senza obbligo, di ricevere la newsletter; la scelta si cambia dal profilo. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può creare un utente da **Utenti** e modificarne nome, email e password.
 
 ## Stack
 
@@ -245,7 +245,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Budget mensili/annuali
 - Conti (corrente, risparmio, contanti, carta)
 - Famiglia: elenco degli account condivisi. **Aggiungi utente** apre una pagina dedicata: si può aggiungere solo chi è già registrato sulla piattaforma
-- Profilo e 2FA con codici di recupero
+- Profilo, scelta della newsletter e 2FA con codici di recupero
 
 Conti e record restano del singolo utente. Incassi, spese e calendario condivisi usano i membri della stessa famiglia.
 
@@ -254,6 +254,7 @@ Conti e record restano del singolo utente. Incassi, spese e calendario condivisi
 - Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria
 - Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori (incluso il testo dei pulsanti) e font per tutti gli utenti
 - SMTP + invio di prova
+- Newsletter in HTML, con lo stesso editor a blocchi delle pagine (testo formattato, immagini, slide e video). Parte solo verso gli utenti attivi che hanno accettato la newsletter
 - Pagine: elenco con icone e pagina separata. Editor a blocchi con barra a icone (grassetto, corsivo, sottolineato, barrato, link, allineamento, elenco puntato o numerato). Si possono inserire immagini, slide e video (YouTube, Vimeo o file MP4/WebM), con anteprima nel template scelto
 - Template: elenco e creazione su pagina separata, sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
 - SEO globale

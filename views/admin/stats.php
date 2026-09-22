@@ -1,5 +1,7 @@
 <?php
-$filters = $filters ?? ['periodo' => 'mese', 'from' => '', 'to' => '', 'tipo' => '', 'q' => ''];
+$filters = $filters ?? ['periodo' => 'mese', 'from' => '', 'to' => '', 'tipo' => '', 'categorie' => []];
+$catalog = $catalog ?? [];
+$chosen = $filters['categorie'] ?? [];
 $totals = $totals ?? ['income' => 0, 'expense' => 0, 'income_count' => 0, 'expense_count' => 0];
 $series = $series ?? [];
 $income = (float) $totals['income'];
@@ -73,9 +75,26 @@ $donut = static function (array $rows): void {
     <div class="grid-2">
       <div class="field"><label for="stats-from">Dal</label><input id="stats-from" type="date" name="from" value="<?= e($filters['from']) ?>"></div>
       <div class="field"><label for="stats-to">Al</label><input id="stats-to" type="date" name="to" value="<?= e($filters['to']) ?>"></div>
-      <div class="field"><label for="stats-q">Categoria</label><input id="stats-q" name="q" value="<?= e($filters['q']) ?>" placeholder="Nome della categoria"></div>
+      <div class="field" data-cat-picker>
+        <label for="stats-cat">Categorie</label>
+        <select id="stats-cat" name="categorie[]" data-cat-add>
+          <option value="">Aggiungi una categoria</option>
+          <?php foreach ($catalog as $name): ?>
+            <option value="<?= e($name) ?>" <?= in_array($name, $chosen, true) ? 'hidden disabled' : '' ?>><?= e($name) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <div class="pills cat-pills" data-cat-pills>
+          <?php foreach ($chosen as $name): ?>
+            <span class="pill is-on cat-pill">
+              <?= e($name) ?>
+              <button type="button" data-cat-remove aria-label="Rimuovi <?= e($name) ?>">×</button>
+              <input type="hidden" name="categorie[]" value="<?= e($name) ?>">
+            </span>
+          <?php endforeach; ?>
+        </div>
+      </div>
     </div>
-    <p class="muted">Le date si applicano quando scegli Intervallo. La ricerca filtra solo le categorie.</p>
+    <p class="muted">Le date si applicano quando scegli Intervallo. Puoi aggiungere più categorie: restano in pillole sotto il menu.</p>
     <div class="row-actions">
       <button class="btn btn-primary btn-sm" type="submit">Applica filtri</button>
       <a class="btn btn-ghost btn-sm" href="/admin/statistiche">Azzera</a>
@@ -106,18 +125,33 @@ $donut = static function (array $rows): void {
   <?php if ($series === [] || ($income <= 0 && $expense <= 0)): ?>
     <p class="muted">Nessun movimento in questo periodo.</p>
   <?php else: ?>
-    <div class="bars-scroll">
-      <div class="bars" style="min-width: <?= max(280, count($series) * 36) ?>px" role="img" aria-label="<?= e($grainLabel) ?> globale">
-        <?php foreach ($series as $point): ?>
-          <div class="bar-col">
-            <div class="bar-pair">
-              <?php if ($showIncome): ?><span class="bar bar-in" style="height: <?= max(4, round(((float) $point['income'] / $maxBar) * 120)) ?>px" title="Incassi <?= e(money((float) $point['income'])) ?>"></span><?php endif; ?>
-              <?php if ($showExpense): ?><span class="bar bar-out" style="height: <?= max(4, round(((float) $point['expense'] / $maxBar) * 120)) ?>px" title="Spese <?= e(money((float) $point['expense'])) ?>"></span><?php endif; ?>
-            </div>
-            <small><?= e($point['label']) ?></small>
+    <div class="bars" role="img" aria-label="<?= e($grainLabel) ?> globale">
+      <?php foreach ($series as $point):
+        $inH = (float) $point['income'] <= 0 ? 0 : max(8, round(((float) $point['income'] / $maxBar) * 120));
+        $outH = (float) $point['expense'] <= 0 ? 0 : max(8, round(((float) $point['expense'] / $maxBar) * 120));
+      ?>
+        <div class="bar-col">
+          <div class="bar-pair">
+            <?php if ($showIncome): ?><span class="bar bar-in" style="height: <?= (int) $inH ?>px" title="Incassi <?= e(money((float) $point['income'])) ?>"></span><?php endif; ?>
+            <?php if ($showExpense): ?><span class="bar bar-out" style="height: <?= (int) $outH ?>px" title="Spese <?= e(money((float) $point['expense'])) ?>"></span><?php endif; ?>
           </div>
-        <?php endforeach; ?>
-      </div>
+        </div>
+      <?php endforeach; ?>
+    </div>
+    <?php
+    $axisLast = count($series) - 1;
+    $axisStep = max(1, (int) ceil(count($series) / 6));
+    ?>
+    <div class="bar-axis">
+      <?php foreach ($series as $index => $point):
+        if ($index % $axisStep !== 0 && $index !== $axisLast) {
+            continue;
+        }
+        $pos = $axisLast === 0 ? 0 : ($index / $axisLast) * 100;
+        $edge = $index === 0 ? 'is-start' : ($index === $axisLast ? 'is-end' : '');
+      ?>
+        <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
+      <?php endforeach; ?>
     </div>
     <p class="legend"><span class="dot dot-in"></span> Incassi <span class="dot dot-out"></span> Spese</p>
   <?php endif; ?>

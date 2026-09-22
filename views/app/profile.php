@@ -7,6 +7,10 @@
       <div class="field"><label>Email</label><input type="email" name="email" required value="<?= e($authUser['email'] ?? '') ?>"></div>
       <div class="field"><label>Nuova password (opzionale)</label><input type="password" name="password" minlength="10" autocomplete="new-password"></div>
       <div class="field"><label>Conferma password</label><input type="password" name="password_confirmation" autocomplete="new-password"></div>
+      <label class="check">
+        <input type="checkbox" name="newsletter" value="1" <?= (int) ($authUser['newsletter_opt_in'] ?? 0) === 1 ? 'checked' : '' ?>>
+        Voglio ricevere la newsletter periodica
+      </label>
       <button class="btn btn-primary" type="submit">Salva profilo</button>
     </form>
     <p class="muted" style="margin-top:14px"><a href="/cookie">Gestisci i cookie</a></p>

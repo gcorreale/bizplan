@@ -1,11 +1,12 @@
 <?php
 $current = $view ?? '';
 $links = [
-    'admin.dashboard' => ['/admin', 'Pannello', 'grid'],
+    'admin.dashboard' => ['/admin', 'Dashboard', 'grid'],
     'admin.stats' => ['/admin/statistiche', 'Statistiche', 'budget'],
     'admin.settings' => ['/admin/impostazioni', 'Parametri', 'sliders'],
     'admin.appearance' => ['/admin/aspetto', 'Aspetto', 'palette'],
     'admin.smtp' => ['/admin/smtp', 'SMTP', 'mail'],
+    'admin.newsletter' => ['/admin/newsletter', 'Newsletter', 'mail'],
     'admin.pages' => ['/admin/pagine', 'Pagine', 'page'],
     'admin.page-form' => ['/admin/pagine', 'Pagine', 'page'],
     'admin.page-edit' => ['/admin/pagine', 'Pagine', 'page'],
@@ -36,7 +37,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=27">
+    <link rel="stylesheet" href="/assets/css/app.css?v=28">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -101,7 +102,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=20"></script>
+<script src="/assets/js/app.js?v=22"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

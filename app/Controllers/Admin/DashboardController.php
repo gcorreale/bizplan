@@ -22,7 +22,7 @@ final class DashboardController
         $income = Transaction::globalSum('income', $from, $to);
         $expense = Transaction::globalSum('expense', $from, $to);
         View::render('admin.dashboard', [
-            'title' => 'Pannello',
+            'title' => 'Dashboard',
             'users' => User::count(),
             'pages' => Page::count(),
             'visitsToday' => Visit::countSince($today),

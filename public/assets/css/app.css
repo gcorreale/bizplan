@@ -284,11 +284,15 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
   background: var(--pine); color: #fff; font-weight: 700; flex-shrink: 0;
 }
-.bars-scroll { overflow-x: auto; }
-.bars { display: flex; align-items: flex-end; gap: 10px; min-height: 150px; padding-top: 8px; }
-.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.bar-pair { display: flex; align-items: flex-end; gap: 4px; height: 128px; }
-.bar { width: 12px; border-radius: 8px 8px 3px 3px; display: block; }
+.bars { display: flex; align-items: flex-end; gap: 2px; min-height: 150px; padding-top: 8px; width: 100%; min-width: 0; }
+.bar-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.bar-pair { display: flex; align-items: flex-end; justify-content: center; gap: 1px; height: 128px; width: 100%; }
+.bar { width: 46%; max-width: 14px; min-width: 2px; border-radius: 6px 6px 2px 2px; display: block; }
+.bar-axis { position: relative; height: 1.15rem; margin-top: 6px; }
+.bar-axis span { position: absolute; top: 0; color: var(--muted); font-size: 0.72rem; white-space: nowrap; transform: translateX(-50%); }
+.bar-axis span.is-start { transform: none; }
+.bar-axis span.is-end { transform: translateX(-100%); }
+.grid-2 > *, .grid-3 > * { min-width: 0; }
 .bar-in { background: var(--pine); }
 .bar-out { background: var(--clay); }
 .legend { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 0.85rem; }
@@ -312,6 +316,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 }
 .pill input { position: absolute; opacity: 0; pointer-events: none; }
 .pill:has(input:checked), .pill.is-on { background: var(--pine); color: #fff; border-color: var(--pine); }
+.cat-pills { margin-top: 10px; }
+.cat-pill { display: inline-flex; align-items: center; gap: 8px; cursor: default; }
+.cat-pill button {
+  border: 0; background: transparent; color: inherit; cursor: pointer;
+  font: inherit; font-size: 1.05rem; line-height: 1; padding: 0;
+}
 .preview-type { font-family: var(--font-serif); font-size: 1.8rem; margin: 8px 0 0; }
 
 .nav-icon {

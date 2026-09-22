@@ -140,18 +140,48 @@ final class Transaction extends UserScopedModel
         return (float) ($row['total'] ?? 0);
     }
 
-    /** @return array{income:float,expense:float,income_count:int,expense_count:int} */
-    public static function globalTotals(string $from, string $to): array
+    /** @return list<string> */
+    public static function globalCategoryNames(): array
     {
+        $rows = Database::fetchAll("SELECT DISTINCT name FROM categories WHERE TRIM(name) <> ''");
+        $names = array_map(static fn (array $row): string => (string) $row['name'], $rows);
+        usort($names, static fn (string $a, string $b): int => strcasecmp($a, $b));
+        $missing = Database::fetch('SELECT 1 AS ok FROM transactions WHERE category_id IS NULL LIMIT 1');
+        if ($missing !== null) {
+            $names[] = 'Senza categoria';
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * @param list<string> $names
+     * @return array{0:string,1:list<string>}
+     */
+    private static function categoryNameSql(array $names): array
+    {
+        if ($names === []) {
+            return ['', []];
+        }
+        $placeholders = implode(',', array_fill(0, count($names), '?'));
+
+        return [" AND COALESCE(c.name, 'Senza categoria') IN ($placeholders)", array_values($names)];
+    }
+
+    /** @param list<string> $names @return array{income:float,expense:float,income_count:int,expense_count:int} */
+    public static function globalTotals(string $from, string $to, array $names = []): array
+    {
+        [$filter, $filterParams] = self::categoryNameSql($names);
         $row = Database::fetch(
             "SELECT
-                COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS income,
-                COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expense,
-                COALESCE(SUM(CASE WHEN type = 'income' THEN 1 ELSE 0 END), 0) AS income_count,
-                COALESCE(SUM(CASE WHEN type = 'expense' THEN 1 ELSE 0 END), 0) AS expense_count
-             FROM transactions
-             WHERE occurred_on >= ? AND occurred_on <= ?",
-            [$from, $to]
+                COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) AS income,
+                COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END), 0) AS expense,
+                COALESCE(SUM(CASE WHEN t.type = 'income' THEN 1 ELSE 0 END), 0) AS income_count,
+                COALESCE(SUM(CASE WHEN t.type = 'expense' THEN 1 ELSE 0 END), 0) AS expense_count
+             FROM transactions t
+             LEFT JOIN categories c ON c.id = t.category_id
+             WHERE t.occurred_on >= ? AND t.occurred_on <= ?{$filter}",
+            [$from, $to, ...$filterParams]
         ) ?? [];
 
         return [
@@ -176,21 +206,24 @@ final class Transaction extends UserScopedModel
     /**
      * Serie globale senza alcun riferimento agli utenti.
      *
+     * @param list<string> $names
      * @return list<array{key:string,label:string,income:float,expense:float}>
      */
-    public static function globalSeries(string $from, string $to, string $grain): array
+    public static function globalSeries(string $from, string $to, string $grain, array $names = []): array
     {
         $len = match ($grain) {
             'day' => 10,
             'year' => 4,
             default => 7,
         };
+        [$filter, $filterParams] = self::categoryNameSql($names);
         $rows = Database::fetchAll(
-            "SELECT substr(occurred_on, 1, {$len}) AS bucket, type, COALESCE(SUM(amount), 0) AS total
-             FROM transactions
-             WHERE occurred_on >= ? AND occurred_on <= ?
-             GROUP BY bucket, type",
-            [$from, $to]
+            "SELECT substr(t.occurred_on, 1, {$len}) AS bucket, t.type, COALESCE(SUM(t.amount), 0) AS total
+             FROM transactions t
+             LEFT JOIN categories c ON c.id = t.category_id
+             WHERE t.occurred_on >= ? AND t.occurred_on <= ?{$filter}
+             GROUP BY bucket, t.type",
+            [$from, $to, ...$filterParams]
         );
         $map = [];
         foreach ($rows as $row) {
@@ -269,18 +302,21 @@ final class Transaction extends UserScopedModel
     }
 
     /** @return list<array<string, mixed>> */
-    public static function globalByCategory(string $type, string $from, string $to): array
+    /** @param list<string> $names @return list<array<string, mixed>> */
+    public static function globalByCategory(string $type, string $from, string $to, array $names = []): array
     {
+        [$filter, $filterParams] = self::categoryNameSql($names);
+
         return Database::fetchAll(
             "SELECT COALESCE(c.name, 'Senza categoria') AS name,
                     COALESCE(MAX(c.color), '#8A8178') AS color,
                     COALESCE(SUM(t.amount), 0) AS total
              FROM transactions t
              LEFT JOIN categories c ON c.id = t.category_id
-             WHERE t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?
+             WHERE t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?{$filter}
              GROUP BY COALESCE(c.name, 'Senza categoria')
              ORDER BY total DESC",
-            [$type, $from, $to]
+            [$type, $from, $to, ...$filterParams]
         );
     }
 

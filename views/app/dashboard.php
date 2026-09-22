@@ -132,18 +132,33 @@ $showOwner = ($filters['chi'] ?? '') === 'famiglia';
     <?php if ($series === []): ?>
       <p class="muted">Nessun movimento in questo periodo.</p>
     <?php else: ?>
-      <div class="bars-scroll">
-        <div class="bars" style="min-width: <?= max(280, count($series) * 36) ?>px" role="img" aria-label="<?= e($grainLabel) ?>: <?= e($scopeLabel) ?>">
-          <?php foreach ($series as $point): ?>
-            <div class="bar-col">
-              <div class="bar-pair">
-                <span class="bar bar-in" style="height: <?= max(4, round(((float) $point['income'] / $maxBar) * 120)) ?>px" title="Incassi <?= e(money((float) $point['income'])) ?>"></span>
-                <span class="bar bar-out" style="height: <?= max(4, round(((float) $point['expense'] / $maxBar) * 120)) ?>px" title="Spese <?= e(money((float) $point['expense'])) ?>"></span>
-              </div>
-              <small><?= e($point['label']) ?></small>
+      <div class="bars" role="img" aria-label="<?= e($grainLabel) ?>: <?= e($scopeLabel) ?>">
+        <?php foreach ($series as $point):
+          $inH = (float) $point['income'] <= 0 ? 0 : max(8, round(((float) $point['income'] / $maxBar) * 120));
+          $outH = (float) $point['expense'] <= 0 ? 0 : max(8, round(((float) $point['expense'] / $maxBar) * 120));
+        ?>
+          <div class="bar-col">
+            <div class="bar-pair">
+              <span class="bar bar-in" style="height: <?= (int) $inH ?>px" title="Incassi <?= e(money((float) $point['income'])) ?>"></span>
+              <span class="bar bar-out" style="height: <?= (int) $outH ?>px" title="Spese <?= e(money((float) $point['expense'])) ?>"></span>
             </div>
-          <?php endforeach; ?>
-        </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <?php
+      $axisLast = count($series) - 1;
+      $axisStep = max(1, (int) ceil(count($series) / 6));
+      ?>
+      <div class="bar-axis">
+        <?php foreach ($series as $index => $point):
+          if ($index % $axisStep !== 0 && $index !== $axisLast) {
+              continue;
+          }
+          $pos = $axisLast === 0 ? 0 : ($index / $axisLast) * 100;
+          $edge = $index === 0 ? 'is-start' : ($index === $axisLast ? 'is-end' : '');
+        ?>
+          <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
+        <?php endforeach; ?>
       </div>
       <p class="legend"><span class="dot dot-in"></span> Incassi <span class="dot dot-out"></span> Spese</p>
     <?php endif; ?>

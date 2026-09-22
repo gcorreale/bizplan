@@ -6,6 +6,7 @@ use App\Controllers\Admin\BannerController as AdminBanners;
 use App\Controllers\Admin\CookieController as AdminCookies;
 use App\Controllers\Admin\DashboardController as AdminDashboard;
 use App\Controllers\Admin\PageController as AdminPages;
+use App\Controllers\Admin\NewsletterController as AdminNewsletters;
 use App\Controllers\Admin\ProfileController as AdminProfile;
 use App\Controllers\Admin\SettingsController as AdminSettings;
 use App\Controllers\Admin\StatsController as AdminStats;
@@ -115,6 +116,8 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->get('/smtp', [AdminSettings::class, 'smtp']);
     $router->post('/smtp', [AdminSettings::class, 'saveSmtp']);
     $router->post('/smtp/test', [AdminSettings::class, 'testSmtp']);
+    $router->get('/newsletter', [AdminNewsletters::class, 'index']);
+    $router->post('/newsletter', [AdminNewsletters::class, 'send']);
     $router->post('/media', [AdminPages::class, 'upload']);
     $router->get('/pagine', [AdminPages::class, 'index']);
     $router->get('/pagine/nuovo', [AdminPages::class, 'create']);

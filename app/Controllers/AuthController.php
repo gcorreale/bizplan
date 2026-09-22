@@ -122,6 +122,8 @@ final class AuthController
             'email' => $email,
             'password' => Auth::hash((string) $request->input('password')),
             'status' => 1,
+            'newsletter_opt_in' => $request->bool('newsletter') ? 1 : 0,
+            'newsletter_opt_in_at' => $request->bool('newsletter') ? date('Y-m-d H:i:s') : null,
         ]);
         Onboarding::seedUser($id);
         if ($survey !== null && $answers !== []) {

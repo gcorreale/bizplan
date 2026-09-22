@@ -18,11 +18,12 @@ final class StatsController
         if (!in_array($focus, ['', 'income', 'expense'], true)) {
             $focus = '';
         }
-        $query = mb_strtolower($request->string('q'));
+        $catalog = Transaction::globalCategoryNames();
+        $selected = $this->categories($request, $catalog);
         $days = (int) (new DateTimeImmutable($from))->diff(new DateTimeImmutable($to))->days;
         $grain = $days <= 45 ? 'day' : ($days <= 800 ? 'month' : 'year');
-        $expenseCats = $this->matchName(Transaction::globalByCategory('expense', $from, $to), $query);
-        $incomeCats = $this->matchName(Transaction::globalByCategory('income', $from, $to), $query);
+        $expenseCats = Transaction::globalByCategory('expense', $from, $to, $selected);
+        $incomeCats = Transaction::globalByCategory('income', $from, $to, $selected);
 
         View::render('admin.stats', [
             'title' => 'Statistiche',
@@ -31,11 +32,12 @@ final class StatsController
                 'from' => $from,
                 'to' => $to,
                 'tipo' => $focus,
-                'q' => $request->string('q'),
+                'categorie' => $selected,
             ],
+            'catalog' => $catalog,
             'grain' => $grain,
-            'totals' => Transaction::globalTotals($from, $to),
-            'series' => Transaction::globalSeries($from, $to, $grain),
+            'totals' => Transaction::globalTotals($from, $to, $selected),
+            'series' => Transaction::globalSeries($from, $to, $grain, $selected),
             'expenseCats' => $this->top($expenseCats),
             'incomeCats' => $this->top($incomeCats),
             'expenseRows' => $expenseCats,
@@ -80,6 +82,31 @@ final class StatsController
         return [$from, $to, $periodo];
     }
 
+    /**
+     * @param list<string> $catalog
+     * @return list<string>
+     */
+    private function categories(Request $request, array $catalog): array
+    {
+        $raw = $request->input('categorie', []);
+        if (!is_array($raw)) {
+            $raw = [$raw];
+        }
+        $allowed = array_fill_keys($catalog, true);
+        $selected = [];
+        foreach ($raw as $item) {
+            if (!is_string($item)) {
+                continue;
+            }
+            $name = trim($item);
+            if ($name !== '' && isset($allowed[$name]) && !in_array($name, $selected, true)) {
+                $selected[] = $name;
+            }
+        }
+
+        return $selected;
+    }
+
     private function dateOr(string $value, string $fallback): string
     {
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 && strtotime($value) !== false) {
@@ -87,22 +114,6 @@ final class StatsController
         }
 
         return $fallback;
-    }
-
-    /**
-     * @param list<array<string, mixed>> $rows
-     * @return list<array<string, mixed>>
-     */
-    private function matchName(array $rows, string $query): array
-    {
-        if ($query === '') {
-            return $rows;
-        }
-
-        return array_values(array_filter(
-            $rows,
-            static fn (array $row): bool => str_contains(mb_strtolower((string) $row['name']), $query)
-        ));
     }
 
     /**

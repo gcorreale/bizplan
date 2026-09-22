@@ -33,6 +33,11 @@
           <label for="password_confirmation">Conferma password</label>
           <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password">
         </div>
+        <label class="check">
+          <input type="checkbox" name="newsletter" value="1" <?= !empty($old['newsletter']) ? 'checked' : '' ?>>
+          Voglio ricevere la newsletter periodica
+        </label>
+        <p class="muted">Facoltativo. Puoi attivarla o disattivarla in seguito dal profilo.</p>
         <?php if (!empty($survey['questions'])): ?>
           <div class="survey-box">
             <h3><?= e($survey['title']) ?></h3>

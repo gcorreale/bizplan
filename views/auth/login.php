@@ -5,6 +5,7 @@
       <h1>Bentornato nella tua casa digitale.</h1>
     </div>
     <p>Ogni dato resta visibile solo a te. Attiva la 2FA per un livello in più.</p>
+    <?php banner_slot('auth_side'); ?>
   </div>
   <div class="auth-form">
     <div class="auth-card">
@@ -22,6 +23,7 @@
         </div>
         <button class="btn btn-primary" type="submit">Entra</button>
       </form>
+      <p class="muted"><a href="/password-dimenticata">Password dimenticata?</a></p>
       <p class="muted">Non hai un account? <a href="/register">Registrati gratis</a></p>
     </div>
   </div>

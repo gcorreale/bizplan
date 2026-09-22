@@ -30,3 +30,32 @@
     <p class="muted">IP unici (7 giorni): <?= (int) $uniqueWeek ?> · Pagine CMS: <?= (int) $pages ?></p>
   </section>
 </div>
+<?php
+$cats = $expenseCats ?? [];
+$catTotal = 0.0;
+foreach ($cats as $cat) {
+    $catTotal += (float) $cat['total'];
+}
+?>
+<section class="card" style="margin-top:18px">
+  <h2>Spese del mese, per categoria</h2>
+  <p class="muted">Totali di tutti gli utenti, senza nomi e senza movimenti singoli. Incassi <?= e(money($income ?? 0)) ?> · spese <?= e(money($expense ?? 0)) ?>.</p>
+  <?php if ($catTotal <= 0): ?>
+    <p class="muted">Nessuna spesa questo mese.</p>
+  <?php else: ?>
+    <table class="table">
+      <thead><tr><th>Categoria</th><th>Importo</th><th>Quota</th></tr></thead>
+      <tbody>
+      <?php foreach ($cats as $cat):
+        $pct = round(((float) $cat['total'] / $catTotal) * 100);
+      ?>
+        <tr>
+          <td><?= e($cat['name']) ?></td>
+          <td><?= e(money((float) $cat['total'])) ?></td>
+          <td><?= (int) $pct ?>%</td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  <?php endif; ?>
+</section>

@@ -5,6 +5,7 @@
       <h1>Crea lo spazio della tua famiglia.</h1>
     </div>
     <p>Registrazione gratuita. Potrai attivare l'autenticazione a due fattori dal primo accesso.</p>
+    <?php banner_slot('auth_side'); ?>
   </div>
   <div class="auth-form">
     <div class="auth-card">
@@ -32,6 +33,12 @@
           <label for="password_confirmation">Conferma password</label>
           <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password">
         </div>
+        <?php if (!empty($survey['questions'])): ?>
+          <div class="survey-box">
+            <h3><?= e($survey['title']) ?></h3>
+            <?php $questions = $survey['questions']; require dirname(__DIR__) . '/partials/survey-fields.php'; ?>
+          </div>
+        <?php endif; ?>
         <button class="btn btn-primary" type="submit">Crea account</button>
       </form>
       <p class="muted">Hai già un account? <a href="/login">Accedi</a></p>

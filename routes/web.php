@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Controllers\Admin\BannerController as AdminBanners;
+use App\Controllers\Admin\CookieController as AdminCookies;
 use App\Controllers\Admin\DashboardController as AdminDashboard;
 use App\Controllers\Admin\PageController as AdminPages;
 use App\Controllers\Admin\ProfileController as AdminProfile;
 use App\Controllers\Admin\SettingsController as AdminSettings;
+use App\Controllers\Admin\SurveyController as AdminSurveys;
 use App\Controllers\Admin\TemplateController as AdminTemplates;
 use App\Controllers\Admin\UserController as AdminUsers;
 use App\Controllers\Admin\VisitController as AdminVisits;
@@ -15,8 +18,11 @@ use App\Controllers\App\DashboardController;
 use App\Controllers\App\EventController;
 use App\Controllers\App\MemberController;
 use App\Controllers\App\ProfileController;
+use App\Controllers\App\SurveyController as AppSurveys;
 use App\Controllers\App\TransactionController;
+use App\Controllers\BannerController;
 use App\Controllers\AuthController;
+use App\Controllers\CookieController;
 use App\Controllers\HomeController;
 use App\Core\Router;
 use App\Middleware\AdminMiddleware;
@@ -27,6 +33,8 @@ use App\Middleware\GuestMiddleware;
 /** @var Router $router */
 
 $router->get('/', [HomeController::class, 'index']);
+$router->get('/cookie', [CookieController::class, 'show']);
+$router->get('/b/{id}', [BannerController::class, 'click']);
 $router->get('/robots.txt', [HomeController::class, 'robots']);
 $router->get('/sitemap.xml', [HomeController::class, 'sitemap']);
 
@@ -37,10 +45,15 @@ $router->group('', [GuestMiddleware::class], function (Router $router): void {
     $router->post('/login/2fa', [AuthController::class, 'verifyTwoFactor']);
     $router->get('/register', [AuthController::class, 'showRegister']);
     $router->post('/register', [AuthController::class, 'register']);
+    $router->get('/password-dimenticata', [AuthController::class, 'showForgot']);
+    $router->post('/password-dimenticata', [AuthController::class, 'sendForgot']);
+    $router->get('/password/reimposta', [AuthController::class, 'showReset']);
+    $router->post('/password/reimposta', [AuthController::class, 'resetPassword']);
 });
 
 $router->group('', [CsrfMiddleware::class], function (Router $router): void {
     $router->post('/logout', [AuthController::class, 'logout']);
+    $router->post('/cookie', [CookieController::class, 'save']);
 });
 
 $router->group('', [CsrfMiddleware::class], function (Router $router): void {
@@ -80,6 +93,8 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/sicurezza/2fa', [ProfileController::class, 'enableTwoFactor']);
     $router->post('/sicurezza/2fa/conferma', [ProfileController::class, 'confirmTwoFactor']);
     $router->post('/sicurezza/2fa/disattiva', [ProfileController::class, 'disableTwoFactor']);
+    $router->post('/sondaggio', [AppSurveys::class, 'store']);
+    $router->post('/sondaggio/dopo', [AppSurveys::class, 'later']);
 });
 
 $router->group('/admin', [AdminMiddleware::class], function (Router $router): void {
@@ -106,9 +121,24 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->post('/template/{id}', [AdminTemplates::class, 'update']);
     $router->post('/template/{id}/elimina', [AdminTemplates::class, 'destroy']);
     $router->get('/utenti', [AdminUsers::class, 'index']);
+    $router->get('/utenti/nuovo', [AdminUsers::class, 'create']);
     $router->post('/utenti', [AdminUsers::class, 'store']);
     $router->post('/utenti/{id}/stato', [AdminUsers::class, 'toggle']);
+    $router->get('/banner', [AdminBanners::class, 'index']);
+    $router->get('/banner/nuovo', [AdminBanners::class, 'create']);
+    $router->post('/banner', [AdminBanners::class, 'store']);
+    $router->get('/banner/{id}', [AdminBanners::class, 'edit']);
+    $router->post('/banner/{id}', [AdminBanners::class, 'update']);
+    $router->post('/banner/{id}/elimina', [AdminBanners::class, 'destroy']);
     $router->get('/visite', [AdminVisits::class, 'index']);
+    $router->get('/sondaggi', [AdminSurveys::class, 'index']);
+    $router->get('/sondaggi/nuovo', [AdminSurveys::class, 'create']);
+    $router->post('/sondaggi', [AdminSurveys::class, 'store']);
+    $router->get('/sondaggi/{id}', [AdminSurveys::class, 'edit']);
+    $router->post('/sondaggi/{id}', [AdminSurveys::class, 'update']);
+    $router->post('/sondaggi/{id}/elimina', [AdminSurveys::class, 'destroy']);
+    $router->get('/cookie', [AdminCookies::class, 'edit']);
+    $router->post('/cookie', [AdminCookies::class, 'save']);
     $router->get('/account', [AdminProfile::class, 'show']);
     $router->post('/account', [AdminProfile::class, 'update']);
     $router->post('/account/2fa', [AdminProfile::class, 'enableTwoFactor']);

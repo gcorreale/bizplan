@@ -47,7 +47,6 @@ $offset = 0.0;
         <span class="avatar"><?= e($initials) ?></span>
         <div>
           <strong><?= e($person['name']) ?></strong>
-          <p class="muted">+<?= e(money((float) $person['income'])) ?> · −<?= e(money((float) $person['expense'])) ?></p>
         </div>
       </article>
     <?php endforeach; ?>
@@ -88,7 +87,7 @@ $offset = 0.0;
         </svg>
         <ul class="legend-list">
           <?php foreach ($cats as $cat): ?>
-            <li><i style="background: <?= e($cat['color']) ?>"></i><?= e($cat['name']) ?> <span><?= e(money((float) $cat['total'])) ?></span></li>
+            <li><i style="background: <?= e($cat['color']) ?>"></i><?= e($cat['name']) ?> <span><?= (int) round(((float) $cat['total'] / $catTotal) * 100) ?>%</span></li>
           <?php endforeach; ?>
         </ul>
       </div>
@@ -107,7 +106,7 @@ $offset = 0.0;
         <?php foreach ($recent as $tx): ?>
           <tr>
             <td><?= e($tx['occurred_on']) ?></td>
-            <td><?= e($tx['description'] ?: $tx['category_name'] ?: $tx['type']) ?><br><span class="muted"><?= e($tx['owner_name'] ?? '') ?></span></td>
+            <td><?= e($tx['description'] ?: $tx['category_name'] ?: $tx['type']) ?></td>
             <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
           </tr>
         <?php endforeach; ?>

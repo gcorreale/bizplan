@@ -7,6 +7,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\View;
 use App\Models\Page;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Visit;
 
@@ -16,6 +17,10 @@ final class DashboardController
     {
         $today = date('Y-m-d 00:00:00');
         $week = date('Y-m-d 00:00:00', strtotime('-7 days') ?: time());
+        $from = date('Y-m-01');
+        $to = date('Y-m-t');
+        $income = Transaction::globalSum('income', $from, $to);
+        $expense = Transaction::globalSum('expense', $from, $to);
         View::render('admin.dashboard', [
             'title' => 'Pannello',
             'users' => User::count(),
@@ -25,6 +30,9 @@ final class DashboardController
             'uniqueWeek' => Visit::uniqueIps($week),
             'byDay' => Visit::byDay(14),
             'topPages' => Visit::topPages(8),
+            'income' => $income,
+            'expense' => $expense,
+            'expenseCats' => Transaction::globalByCategory('expense', $from, $to),
         ], 'admin');
     }
 }

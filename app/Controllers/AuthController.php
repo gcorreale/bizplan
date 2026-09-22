@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Database;
 use App\Core\Env;
+use App\Core\Mailer;
 use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
@@ -15,6 +17,7 @@ use App\Core\Totp;
 use App\Core\Validator;
 use App\Core\View;
 use App\Models\Admin;
+use App\Models\Survey;
 use App\Models\User;
 use App\Services\Onboarding;
 
@@ -79,7 +82,10 @@ final class AuthController
             Session::flash('error', 'Le registrazioni sono momentaneamente chiuse.');
             Response::redirect('/login');
         }
-        View::render('auth.register', ['title' => 'Registrati'], 'auth');
+        View::render('auth.register', [
+            'title' => 'Registrati',
+            'survey' => Survey::forPlacement('register'),
+        ], 'auth');
     }
 
     public function register(Request $request): void
@@ -98,6 +104,12 @@ final class AuthController
             'email' => 'required|email|max:190',
             'password' => 'required|min:10|confirmed',
         ]);
+        $survey = Survey::forPlacement('register');
+        $answers = [];
+        if ($survey !== null && $survey['questions'] !== []) {
+            $answers = Survey::readAnswers($request, $survey['questions']);
+            $errors = array_merge($errors, Survey::validateAnswers($survey, $answers));
+        }
         $email = strtolower($request->string('email'));
         if (User::findByEmail($email)) {
             $errors['email'] = 'Questa email è già registrata.';
@@ -112,6 +124,9 @@ final class AuthController
             'status' => 1,
         ]);
         Onboarding::seedUser($id);
+        if ($survey !== null && $answers !== []) {
+            Survey::storeResponse((int) $survey['id'], $id, $answers);
+        }
         $user = User::find($id);
         $this->completeUserLogin($user, $request);
     }
@@ -121,6 +136,74 @@ final class AuthController
         Auth::logoutUser();
         Session::flash('success', 'Sei uscito dall\'account.');
         Response::redirect('/');
+    }
+
+    public function showForgot(Request $request): void
+    {
+        View::render('auth.forgot', ['title' => 'Recupera password'], 'auth');
+    }
+
+    public function sendForgot(Request $request): void
+    {
+        if (RateLimiter::tooMany('reset:' . $request->ip(), 5, 3600)) {
+            Session::flash('error', 'Troppe richieste. Riprova più tardi.');
+            Response::redirect('/password-dimenticata');
+        }
+        $email = strtolower($request->string('email'));
+        $user = filter_var($email, FILTER_VALIDATE_EMAIL) ? User::findByEmail($email) : null;
+        if ($user !== null && (int) $user['status'] === 1) {
+            $token = bin2hex(random_bytes(32));
+            $hash = hash('sha256', $token);
+            $expires = date('Y-m-d H:i:s', time() + 3600);
+            Database::execute('DELETE FROM password_resets WHERE email = ?', [$email]);
+            Database::insert(
+                'INSERT INTO password_resets (email, token_hash, expires_at) VALUES (?, ?, ?)',
+                [$email, $hash, $expires]
+            );
+            $link = rtrim((string) Env::get('APP_URL', ''), '/') . '/password/reimposta?token=' . $token;
+            Mailer::send(
+                $email,
+                'Reimposta la password',
+                '<p>Hai chiesto di reimpostare la password di FamilyPlan.</p><p><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">Scegli una nuova password</a></p><p>Il link scade tra un\'ora. Se non hai fatto tu la richiesta, ignora questo messaggio.</p>'
+            );
+        }
+        Session::flash('success', 'Se l\'email è registrata, ti abbiamo inviato il link per reimpostare la password.');
+        Response::redirect('/login');
+    }
+
+    public function showReset(Request $request): void
+    {
+        $token = $request->string('token');
+        if ($this->resetRow($token) === null) {
+            Session::flash('error', 'Il link non è valido oppure è scaduto.');
+            Response::redirect('/password-dimenticata');
+        }
+        View::render('auth.reset', ['title' => 'Nuova password', 'token' => $token], 'auth');
+    }
+
+    public function resetPassword(Request $request): void
+    {
+        $token = $request->string('token');
+        $row = $this->resetRow($token);
+        if ($row === null) {
+            Session::flash('error', 'Il link non è valido oppure è scaduto.');
+            Response::redirect('/password-dimenticata');
+        }
+        $errors = Validator::validate($request->all(), [
+            'password' => 'required|min:10|confirmed',
+        ]);
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        $user = User::findByEmail((string) $row['email']);
+        if ($user !== null) {
+            User::updateById((int) $user['id'], [
+                'password' => Auth::hash((string) $request->input('password')),
+            ]);
+        }
+        Database::execute('DELETE FROM password_resets WHERE email = ?', [(string) $row['email']]);
+        Session::flash('success', 'Password aggiornata. Ora puoi accedere.');
+        Response::redirect('/login');
     }
 
     public function showAdminLogin(Request $request): void
@@ -243,5 +326,17 @@ final class AuthController
             }
         }
         return false;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function resetRow(string $token): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
+            return null;
+        }
+        return Database::fetch(
+            'SELECT * FROM password_resets WHERE token_hash = ? AND expires_at >= ? LIMIT 1',
+            [hash('sha256', $token), date('Y-m-d H:i:s')]
+        );
     }
 }

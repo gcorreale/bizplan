@@ -24,7 +24,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=14">
+    <link rel="stylesheet" href="/assets/css/app.css?v=15">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -61,6 +61,30 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
         <h1><?= e($title ?? '') ?></h1>
       </div>
     </div>
+    <?php banner_slot('app_top'); ?>
+    <?php
+    $appSurvey = null;
+    if (!empty($authUser['id']) && \App\Core\Consent::allows('profiling')) {
+        $appSurvey = \App\Models\Survey::pendingFor((int) $authUser['id']);
+    }
+    ?>
+    <?php if ($appSurvey !== null): ?>
+      <section class="card survey-box">
+        <h2><?= e($appSurvey['title']) ?></h2>
+        <form class="form" method="post" action="/app/sondaggio">
+          <?= csrf_field() ?>
+          <?php $survey = $appSurvey; $questions = $appSurvey['questions']; require __DIR__ . '/../partials/survey-fields.php'; ?>
+          <div class="cookie-actions">
+            <button class="btn btn-primary" type="submit">Invia risposte</button>
+          </div>
+        </form>
+        <?php if ((int) $appSurvey['is_required'] !== 1): ?>
+          <form method="post" action="/app/sondaggio/dopo"><?= csrf_field() ?>
+            <button class="btn btn-ghost btn-sm" type="submit">Non ora</button>
+          </form>
+        <?php endif; ?>
+      </section>
+    <?php endif; ?>
     <?php require __DIR__ . '/../partials/flashes.php'; ?>
     <?= $content ?>
   </div>
@@ -79,5 +103,6 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
   </nav>
 </div>
 <script src="/assets/js/app.js?v=5"></script>
+<?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

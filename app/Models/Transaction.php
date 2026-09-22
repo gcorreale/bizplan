@@ -122,6 +122,31 @@ final class Transaction extends UserScopedModel
         return Database::fetchAll($sql, $params);
     }
 
+    public static function globalSum(string $type, string $from, string $to): float
+    {
+        $row = Database::fetch(
+            'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE type = ? AND occurred_on >= ? AND occurred_on <= ?',
+            [$type, $from, $to]
+        );
+        return (float) ($row['total'] ?? 0);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function globalByCategory(string $type, string $from, string $to): array
+    {
+        return Database::fetchAll(
+            "SELECT COALESCE(c.name, 'Senza categoria') AS name,
+                    COALESCE(MAX(c.color), '#8A8178') AS color,
+                    COALESCE(SUM(t.amount), 0) AS total
+             FROM transactions t
+             LEFT JOIN categories c ON c.id = t.category_id
+             WHERE t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?
+             GROUP BY COALESCE(c.name, 'Senza categoria')
+             ORDER BY total DESC",
+            [$type, $from, $to]
+        );
+    }
+
     /** @param list<int> $ids @return list<array{ym:string,label:string,income:float,expense:float}> */
     public static function monthly(array $ids, int $months = 6): array
     {

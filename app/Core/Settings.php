@@ -86,6 +86,10 @@ final class Settings
             'registration_open' => '1',
             'force_2fa' => '0',
             'analytics_enabled' => '1',
+            'cookie_title' => 'Cookie di FamilyPlan',
+            'cookie_text' => 'Usiamo cookie tecnici per l\'accesso. Statistiche e profilazione partono solo se li accetti.',
+            'cookie_analytics_text' => 'Conteggio anonimo delle pagine pubbliche, senza nome e senza IP in chiaro.',
+            'cookie_profiling_text' => 'Permette i sondaggi brevi nell\'area personale, per capire come usi FamilyPlan.',
         ];
     }
 }

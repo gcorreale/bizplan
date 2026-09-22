@@ -23,6 +23,13 @@ final class UserController
         ], 'admin');
     }
 
+    public function create(Request $request): void
+    {
+        View::render('admin.user-form', [
+            'title' => 'Nuovo utente',
+        ], 'admin');
+    }
+
     public function toggle(Request $request): void
     {
         $user = User::find((int) $request->param('id'));
@@ -32,7 +39,7 @@ final class UserController
         User::updateById((int) $user['id'], [
             'status' => (int) $user['status'] === 1 ? 0 : 1,
         ]);
-        Session::flash('success', 'Stato utente aggiornato.');
+        Session::flash('success', (int) $user['status'] === 1 ? 'Utente disattivato.' : 'Utente riattivato.');
         Response::redirect('/admin/utenti');
     }
 

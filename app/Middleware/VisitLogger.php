@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Middleware;
 
 use App\Core\Auth;
+use App\Core\Consent;
 use App\Core\Request;
 use App\Core\Settings;
 use App\Models\Visit;
@@ -14,6 +15,9 @@ final class VisitLogger
     public static function handle(Request $request): void
     {
         if (Settings::get('analytics_enabled', '1') !== '1') {
+            return;
+        }
+        if (!Consent::allows('analytics')) {
             return;
         }
         if ($request->isAsset()) {

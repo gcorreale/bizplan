@@ -9,6 +9,7 @@
       <div class="field"><label>Conferma password</label><input type="password" name="password_confirmation" autocomplete="new-password"></div>
       <button class="btn btn-primary" type="submit">Salva profilo</button>
     </form>
+    <p class="muted" style="margin-top:14px"><a href="/cookie">Gestisci i cookie</a></p>
   </section>
   <section class="card">
     <h2>Condividi la famiglia</h2>

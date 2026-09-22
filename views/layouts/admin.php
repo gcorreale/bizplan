@@ -12,8 +12,14 @@ $links = [
     'admin.template-form' => ['/admin/template', 'Template', 'layout'],
     'admin.template-edit' => ['/admin/template', 'Template', 'layout'],
     'admin.seo' => ['/admin/seo', 'SEO', 'search'],
+    'admin.banners' => ['/admin/banner', 'Banner', 'banner'],
+    'admin.banner-form' => ['/admin/banner', 'Banner', 'banner'],
     'admin.visits' => ['/admin/visite', 'Visite', 'visits'],
+    'admin.surveys' => ['/admin/sondaggi', 'Sondaggi', 'clipboard'],
+    'admin.survey-form' => ['/admin/sondaggi', 'Sondaggi', 'clipboard'],
+    'admin.cookies' => ['/admin/cookie', 'Cookie', 'shield'],
     'admin.users' => ['/admin/utenti', 'Utenti', 'users'],
+    'admin.user-form' => ['/admin/utenti', 'Utenti', 'users'],
     'admin.profile' => ['/admin/account', 'Account', 'badge'],
 ];
 $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
@@ -28,7 +34,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=14">
+    <link rel="stylesheet" href="/assets/css/app.css?v=15">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -91,5 +97,6 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
   </nav>
 </div>
 <script src="/assets/js/app.js?v=8"></script>
+<?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

@@ -62,6 +62,7 @@ final class Settings
             'contact_email' => 'hello@familyplan.local',
             'logo_path' => '',
             'logo_height' => '32',
+            'show_brand_title' => '1',
             'favicon_path' => '',
             'color_primary' => '#1F5C45',
             'color_accent' => '#D4784A',

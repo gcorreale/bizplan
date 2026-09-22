@@ -108,6 +108,7 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->get('/smtp', [AdminSettings::class, 'smtp']);
     $router->post('/smtp', [AdminSettings::class, 'saveSmtp']);
     $router->post('/smtp/test', [AdminSettings::class, 'testSmtp']);
+    $router->post('/media', [AdminPages::class, 'upload']);
     $router->get('/pagine', [AdminPages::class, 'index']);
     $router->get('/pagine/nuovo', [AdminPages::class, 'create']);
     $router->post('/pagine', [AdminPages::class, 'store']);

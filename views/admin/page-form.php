@@ -47,7 +47,7 @@ $templatePayload = array_map(static function (array $tpl): array {
         <input name="excerpt" value="<?= e($excerpt) ?>" data-page-excerpt>
       </div>
     </div>
-    <p class="muted">Scrivi nei blocchi. Il + ne aggiunge uno nuovo. Grassetto, corsivo e link sono nella barra del blocco selezionato.</p>
+    <p class="muted">Scrivi nei blocchi. Il + aggiunge titolo, testo, elenco, immagine, slide o video. La barra formatta grassetto, corsivo, sottolineato, barrato, link e allineamento.</p>
     <div class="wp-canvas" data-page-blocks></div>
     <label class="check"><input type="checkbox" name="is_published" <?= $published ? 'checked' : '' ?>> Pubblicata</label>
     <label class="check"><input type="checkbox" name="is_home" <?= $isHome ? 'checked' : '' ?>> Homepage</label>

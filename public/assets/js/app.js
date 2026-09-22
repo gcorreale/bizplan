@@ -36,6 +36,23 @@ if (logoSize) {
   logoSize.addEventListener('input', paintLogo);
 }
 
+const brandTitle = document.querySelector('[name="show_brand_title"]');
+if (brandTitle) {
+  const paintTitle = () => {
+    const hide = !brandTitle.checked;
+    document.querySelectorAll('.brand').forEach((brand) => {
+      brand.classList.toggle('brand-logo-only', hide);
+      const name = brand.querySelector('.brand-name');
+      if (name) name.hidden = hide;
+      if (hide) brand.setAttribute('aria-label', name ? name.textContent : 'Home');
+      else brand.removeAttribute('aria-label');
+    });
+    const preview = document.querySelector('[data-brand-title]');
+    if (preview) preview.hidden = hide;
+  };
+  brandTitle.addEventListener('change', paintTitle);
+}
+
 document.querySelectorAll('input[type="file"][data-preview]').forEach((input) => {
   input.addEventListener('change', () => {
     const file = input.files && input.files[0];
@@ -342,6 +359,9 @@ if (pageEditor) {
     bold: svg('<path d="M8 5h5.2a3.2 3.2 0 0 1 0 6.4H8zM8 11.4h6.2a3.3 3.3 0 0 1 0 6.6H8z"/>'),
     italic: svg('<path d="M14 5h-5M15 19H9M13 5 10 19"/>'),
     link: svg('<path d="M10 13a4 4 0 0 0 6 0l2-2a4 4 0 0 0-6-6l-1 1"/><path d="M14 11a4 4 0 0 0-6 0l-2 2a4 4 0 0 0 6 6l1-1"/>'),
+    unlink: svg('<path d="M10 13a4 4 0 0 0 6 0l2-2a4 4 0 0 0-6-6"/><path d="m4 4 16 16"/>'),
+    underline: svg('<path d="M7 4v7a5 5 0 0 0 10 0V4M6 20h12"/>'),
+    strike: svg('<path d="M6 12h12M8 7.2A3.2 3.2 0 0 1 12 5c2 0 3.2 1 3.2 2.4M8.2 16.6C8.6 18 10 19 12.2 19c2.4 0 3.8-1.2 3.8-2.8"/>'),
     drag: svg('<path d="M8 7h.01M8 12h.01M8 17h.01M14 7h.01M14 12h.01M14 17h.01"/>'),
   };
   const kinds = [
@@ -349,19 +369,49 @@ if (pageEditor) {
     ['paragraph', 'Paragrafo'],
     ['list', 'Elenco'],
     ['quote', 'Citazione'],
+    ['image', 'Immagine'],
+    ['slider', 'Slide'],
+    ['video', 'Video'],
     ['buttons', 'Pulsanti'],
     ['divider', 'Separatore'],
     ['html', 'HTML'],
   ];
-  const names = { heading: 'Titolo', paragraph: 'Paragrafo', list: 'Elenco', quote: 'Citazione', buttons: 'Pulsanti', divider: 'Separatore', html: 'HTML' };
+  const names = { heading: 'Titolo', paragraph: 'Paragrafo', list: 'Elenco', quote: 'Citazione', image: 'Immagine', slider: 'Slide', video: 'Video', buttons: 'Pulsanti', divider: 'Separatore', html: 'HTML' };
   const blank = (type) => {
-    if (type === 'heading') return { type, text: '', level: 'h2' };
+    if (type === 'heading') return { type, text: '', level: 'h2', align: 'left' };
     if (type === 'list') return { type, ordered: false, className: '', items: [''] };
-    if (type === 'quote') return { type, text: '' };
+    if (type === 'quote') return { type, text: '', align: 'left' };
+    if (type === 'image') return { type, src: '', alt: '', caption: '', align: 'center' };
+    if (type === 'slider') return { type, slides: [] };
+    if (type === 'video') return { type, url: '', file: '', title: '' };
     if (type === 'buttons') return { type, items: [{ label: 'Scopri', href: '/register', style: 'primary' }] };
     if (type === 'divider') return { type };
     if (type === 'html') return { type, html: '' };
-    return { type: 'paragraph', text: '' };
+    return { type: 'paragraph', text: '', align: 'left' };
+  };
+  const alignOf = (el) => el.classList.contains('fp-align-center') ? 'center' : el.classList.contains('fp-align-right') ? 'right' : el.classList.contains('fp-align-wide') ? 'wide' : 'left';
+  const localSrc = (value) => {
+    const v = String(value || '').trim();
+    return /^\/uploads\/[A-Za-z0-9._/-]+$/.test(v) && !v.includes('..') ? v : '';
+  };
+  const videoEmbed = (url) => {
+    const v = String(url || '').trim();
+    let match = v.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/|youtube-nocookie\.com\/embed\/)([\w-]{6,})/);
+    if (match) return 'https://www.youtube-nocookie.com/embed/' + match[1];
+    match = v.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+    if (match) return 'https://player.vimeo.com/video/' + match[1];
+    return '';
+  };
+  const uploadFile = async (file, kind) => {
+    const token = pageEditor.querySelector('[name="_csrf"]');
+    const body = new FormData();
+    if (token) body.append('_csrf', token.value);
+    body.append('kind', kind);
+    body.append('file', file);
+    const response = await fetch('/admin/media', { method: 'POST', body, credentials: 'same-origin' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.url) throw new Error(data.error || 'Caricamento non riuscito.');
+    return data.url;
   };
   const inline = (html) => {
     const root = document.createElement('div');
@@ -375,6 +425,8 @@ if (pageEditor) {
         const inner = clean(child);
         if (tag === 'strong' || tag === 'b') out += '<strong>' + inner + '</strong>';
         else if (tag === 'em' || tag === 'i') out += '<em>' + inner + '</em>';
+        else if (tag === 'u') out += '<u>' + inner + '</u>';
+        else if (tag === 's' || tag === 'strike' || tag === 'del') out += '<s>' + inner + '</s>';
         else if (tag === 'br') out += '<br>';
         else if (tag === 'a') out += '<a href="' + esc(hrefOf(child.getAttribute('href'))) + '">' + inner + '</a>';
         else out += inner;
@@ -390,8 +442,41 @@ if (pageEditor) {
     const found = [];
     const consume = (el) => {
       const tag = el.tagName.toLowerCase();
+      if (el.classList.contains('fp-slider')) {
+        found.push({
+          type: 'slider',
+          slides: [...el.querySelectorAll('.fp-slide')].map((slide) => ({
+            src: localSrc(slide.querySelector('img')?.getAttribute('src')),
+            alt: slide.querySelector('img')?.getAttribute('alt') || '',
+            caption: slide.querySelector('figcaption')?.textContent || '',
+          })).filter((slide) => slide.src),
+        });
+        return;
+      }
+      if (tag === 'figure' && el.classList.contains('fp-video')) {
+        const frame = el.querySelector('iframe');
+        const file = el.querySelector('video');
+        found.push({
+          type: 'video',
+          url: frame ? frame.getAttribute('src') || '' : '',
+          file: localSrc(file?.getAttribute('src')),
+          title: el.querySelector('figcaption')?.textContent || frame?.getAttribute('title') || '',
+        });
+        return;
+      }
+      if (tag === 'figure' && el.querySelector('img')) {
+        const image = el.querySelector('img');
+        found.push({
+          type: 'image',
+          src: localSrc(image.getAttribute('src')),
+          alt: image.getAttribute('alt') || '',
+          caption: el.querySelector('figcaption')?.textContent || '',
+          align: alignOf(el),
+        });
+        return;
+      }
       if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
-        found.push({ type: 'heading', level: tag === 'h3' ? 'h3' : 'h2', text: inline(el.innerHTML) });
+        found.push({ type: 'heading', level: tag === 'h3' ? 'h3' : 'h2', text: inline(el.innerHTML), align: alignOf(el) });
         return;
       }
       if (tag === 'p') {
@@ -407,7 +492,7 @@ if (pageEditor) {
           });
           return;
         }
-        found.push({ type: 'paragraph', text: inline(el.innerHTML) });
+        found.push({ type: 'paragraph', text: inline(el.innerHTML), align: alignOf(el) });
         return;
       }
       if (tag === 'ul' || tag === 'ol') {
@@ -420,7 +505,7 @@ if (pageEditor) {
         return;
       }
       if (tag === 'blockquote') {
-        found.push({ type: 'quote', text: inline(el.innerHTML) });
+        found.push({ type: 'quote', text: inline(el.innerHTML), align: alignOf(el) });
         return;
       }
       if (tag === 'hr') { found.push({ type: 'divider' }); return; }
@@ -447,9 +532,29 @@ if (pageEditor) {
   const renderHtml = () => blocks.map((block) => {
     if (block.type === 'html') return block.html || '';
     if (block.type === 'divider') return '<hr>';
+    const alignAttr = (align) => (align === 'center' || align === 'right' || align === 'wide') ? ' class="fp-align-' + align + '"' : '';
+    if (block.type === 'image' && localSrc(block.src)) {
+      const figureAlign = block.align === 'left' || block.align === 'right' || block.align === 'wide' ? block.align : 'center';
+      return '<figure class="fp-figure fp-align-' + figureAlign + '"><img src="' + esc(localSrc(block.src)) + '" alt="' + esc(block.alt || '') + '">' + (block.caption ? '<figcaption>' + esc(block.caption) + '</figcaption>' : '') + '</figure>';
+    }
+    if (block.type === 'slider') {
+      const slides = (block.slides || []).filter((slide) => localSrc(slide.src));
+      if (!slides.length) return '';
+      return '<div class="fp-slider" data-slider><div class="fp-slider-track">' + slides.map((slide) => '<figure class="fp-slide"><img src="' + esc(localSrc(slide.src)) + '" alt="' + esc(slide.alt || '') + '">' + (slide.caption ? '<figcaption>' + esc(slide.caption) + '</figcaption>' : '') + '</figure>').join('') + '</div><button type="button" class="fp-slider-prev" data-prev aria-label="Slide precedente">‹</button><button type="button" class="fp-slider-next" data-next aria-label="Slide successiva">›</button></div>';
+    }
+    if (block.type === 'video') {
+      const embed = videoEmbed(block.url);
+      const file = localSrc(block.file);
+      const title = esc(block.title || 'Video');
+      const media = embed
+        ? '<iframe src="' + esc(embed) + '" title="' + title + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>'
+        : (file ? '<video controls src="' + esc(file) + '"></video>' : '');
+      if (!media) return '';
+      return '<figure class="fp-video">' + media + (block.title ? '<figcaption>' + title + '</figcaption>' : '') + '</figure>';
+    }
     if (block.type === 'heading') {
       const level = block.level === 'h3' ? 'h3' : 'h2';
-      return '<' + level + '>' + inline(block.text) + '</' + level + '>';
+      return '<' + level + alignAttr(block.align) + '>' + inline(block.text) + '</' + level + '>';
     }
     if (block.type === 'list') {
       const tag = block.ordered ? 'ol' : 'ul';
@@ -457,14 +562,14 @@ if (pageEditor) {
       const items = (block.items || []).filter((item) => String(item).replace(/<[^>]+>/g, '').trim() !== '');
       return '<' + tag + (cls ? ' class="' + esc(cls) + '"' : '') + '>' + items.map((item) => '<li>' + inline(item) + '</li>').join('') + '</' + tag + '>';
     }
-    if (block.type === 'quote') return '<blockquote><p>' + inline(block.text) + '</p></blockquote>';
+    if (block.type === 'quote') return '<blockquote' + alignAttr(block.align) + '><p>' + inline(block.text) + '</p></blockquote>';
     if (block.type === 'buttons') {
       return '<p>' + (block.items || []).map((button) => {
         const style = button.style === 'ghost' ? 'btn btn-ghost' : 'btn btn-primary';
         return '<a class="' + style + '" href="' + esc(hrefOf(button.href)) + '">' + esc(button.label) + '</a>';
       }).join(' ') + '</p>';
     }
-    return '<p>' + inline(block.text) + '</p>';
+    return '<p' + alignAttr(block.align) + '>' + inline(block.text) + '</p>';
   }).join('\n');
 
   const publish = () => {
@@ -487,6 +592,7 @@ if (pageEditor) {
     body = body.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '');
     const css = String(selectedTpl.css || '').replace(/<\/style/gi, '');
     preview.innerHTML = (css ? '<style>' + css + '</style>' : '') + body;
+    bindSliders(preview);
   };
 
   const ico = (name, attrs, label) => '<button class="wp-ico" type="button" ' + attrs + ' aria-label="' + label + '" title="' + label + '">' + icons[name] + '</button>';
@@ -519,7 +625,11 @@ if (pageEditor) {
       extra = '<button class="wp-fmt' + (!block.ordered ? ' is-on' : '') + '" type="button" data-ordered="0">Punti</button><button class="wp-fmt' + (block.ordered ? ' is-on' : '') + '" type="button" data-ordered="1">Numeri</button>';
     }
     const rich = block.type === 'heading' || block.type === 'paragraph' || block.type === 'quote' || block.type === 'list';
-    return '<div class="wp-bar"><span class="wp-kind">' + names[block.type] + '</span>' + extra + (rich ? '<button class="wp-fmt" type="button" data-cmd="bold" aria-label="Grassetto">' + icons.bold + '</button><button class="wp-fmt" type="button" data-cmd="italic" aria-label="Corsivo">' + icons.italic + '</button><button class="wp-fmt" type="button" data-cmd="link" aria-label="Link">' + icons.link + '</button>' : '') + '</div>';
+    const alignable = block.type === 'heading' || block.type === 'paragraph' || block.type === 'quote';
+    const align = block.align || 'left';
+    const alignBtns = alignable ? ['left', 'center', 'right'].map((side) => '<button class="wp-fmt' + (align === side ? ' is-on' : '') + '" type="button" data-align="' + side + '" aria-label="' + (side === 'left' ? 'Allinea a sinistra' : side === 'center' ? 'Centra' : 'Allinea a destra') + '">' + (side === 'left' ? 'Sx' : side === 'center' ? 'Cx' : 'Dx') + '</button>').join('') : '';
+    const richBtns = rich ? '<button class="wp-fmt" type="button" data-cmd="bold" aria-label="Grassetto">' + icons.bold + '</button><button class="wp-fmt" type="button" data-cmd="italic" aria-label="Corsivo">' + icons.italic + '</button><button class="wp-fmt" type="button" data-cmd="underline" aria-label="Sottolineato">' + icons.underline + '</button><button class="wp-fmt" type="button" data-cmd="strikeThrough" aria-label="Barrato">' + icons.strike + '</button><button class="wp-fmt" type="button" data-cmd="link" aria-label="Link">' + icons.link + '</button><button class="wp-fmt" type="button" data-cmd="unlink" aria-label="Togli link">' + icons.unlink + '</button>' + alignBtns : '';
+    return '<div class="wp-bar"><span class="wp-kind">' + names[block.type] + '</span>' + extra + richBtns + '</div>';
   };
   const inserter = (at) => {
     const wrap = document.createElement('div');
@@ -542,6 +652,123 @@ if (pageEditor) {
     return wrap;
   };
 
+  const mountMedia = (surface, block) => {
+    const box = document.createElement('div');
+    box.className = 'wp-media';
+    const showError = (message) => {
+      const line = document.createElement('p');
+      line.className = 'field-error';
+      line.textContent = message;
+      box.appendChild(line);
+    };
+    if (block.type === 'image') {
+      if (localSrc(block.src)) {
+        const img = document.createElement('img');
+        img.src = localSrc(block.src);
+        img.alt = '';
+        box.appendChild(img);
+      }
+      const file = document.createElement('input');
+      file.type = 'file';
+      file.accept = 'image/png,image/jpeg,image/webp';
+      file.addEventListener('change', async () => {
+        const chosen = file.files && file.files[0];
+        if (!chosen) return;
+        try { block.src = await uploadFile(chosen, 'image'); draw(); }
+        catch (error) { showError(error.message); }
+      });
+      const alt = document.createElement('input');
+      alt.placeholder = 'Testo alternativo';
+      alt.value = block.alt || '';
+      alt.addEventListener('input', () => { block.alt = alt.value; publish(); });
+      const caption = document.createElement('input');
+      caption.placeholder = 'Didascalia';
+      caption.value = block.caption || '';
+      caption.addEventListener('input', () => { block.caption = caption.value; publish(); });
+      const aligns = document.createElement('div');
+      aligns.className = 'wp-btn-row';
+      [['left', 'Sinistra'], ['center', 'Centro'], ['right', 'Destra'], ['wide', 'Larga']].forEach(([value, label]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-ghost btn-sm' + ((block.align || 'center') === value ? ' is-on' : '');
+        button.textContent = label;
+        button.addEventListener('click', () => { block.align = value; draw(); });
+        aligns.appendChild(button);
+      });
+      box.append(file, alt, caption, aligns);
+    } else if (block.type === 'slider') {
+      (block.slides || []).forEach((slide, slideIndex) => {
+        const row = document.createElement('div');
+        row.className = 'wp-slide-row';
+        if (localSrc(slide.src)) {
+          const img = document.createElement('img');
+          img.src = slide.src;
+          row.appendChild(img);
+        }
+        const cap = document.createElement('input');
+        cap.placeholder = 'Didascalia della slide';
+        cap.value = slide.caption || '';
+        cap.addEventListener('input', () => { slide.caption = cap.value; publish(); });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-ghost btn-sm';
+        remove.textContent = 'Togli';
+        remove.addEventListener('click', () => { block.slides.splice(slideIndex, 1); draw(); });
+        row.append(cap, remove);
+        box.appendChild(row);
+      });
+      const file = document.createElement('input');
+      file.type = 'file';
+      file.accept = 'image/png,image/jpeg,image/webp';
+      file.multiple = true;
+      file.addEventListener('change', async () => {
+        try {
+          for (const chosen of [...(file.files || [])]) {
+            block.slides.push({ src: await uploadFile(chosen, 'image'), alt: '', caption: '' });
+          }
+          draw();
+        } catch (error) { showError(error.message); }
+      });
+      box.appendChild(file);
+    } else {
+      if (localSrc(block.file)) {
+        const video = document.createElement('video');
+        video.controls = true;
+        video.src = block.file;
+        box.appendChild(video);
+      } else if (videoEmbed(block.url)) {
+        const frame = document.createElement('iframe');
+        frame.src = videoEmbed(block.url);
+        frame.title = block.title || 'Video';
+        frame.setAttribute('allowfullscreen', '');
+        box.appendChild(frame);
+      }
+      const url = document.createElement('input');
+      url.placeholder = 'Link YouTube o Vimeo';
+      url.value = block.url || '';
+      url.addEventListener('input', () => { block.url = url.value; block.file = ''; publish(); });
+      url.addEventListener('change', () => { block.url = url.value; block.file = ''; draw(); });
+      const title = document.createElement('input');
+      title.placeholder = 'Titolo del video';
+      title.value = block.title || '';
+      title.addEventListener('input', () => { block.title = title.value; publish(); });
+      const file = document.createElement('input');
+      file.type = 'file';
+      file.accept = 'video/mp4,video/webm';
+      file.addEventListener('change', async () => {
+        const chosen = file.files && file.files[0];
+        if (!chosen) return;
+        try { block.file = await uploadFile(chosen, 'video'); block.url = ''; draw(); }
+        catch (error) { showError(error.message); }
+      });
+      const hint = document.createElement('p');
+      hint.className = 'muted';
+      hint.textContent = 'Link YouTube o Vimeo, oppure un file MP4 o WebM fino a 12 MB.';
+      box.append(url, title, file, hint);
+    }
+    surface.appendChild(box);
+  };
+
   const draw = () => {
     blockList.innerHTML = '';
     blockList.appendChild(inserter(0));
@@ -555,12 +782,14 @@ if (pageEditor) {
         surface.innerHTML = '<' + (block.level === 'h3' ? 'h3' : 'h2') + ' contenteditable="true" class="wp-ph" data-placeholder="Titolo"></' + (block.level === 'h3' ? 'h3' : 'h2') + '>';
         const node = surface.firstElementChild;
         node.innerHTML = block.text || '';
+        if (block.align === 'center' || block.align === 'right') node.classList.add('fp-align-' + block.align);
         bindRich(node, (value) => { block.text = value; });
       } else if (block.type === 'paragraph' || block.type === 'quote') {
         const tag = block.type === 'quote' ? 'blockquote' : 'p';
         surface.innerHTML = '<' + tag + ' contenteditable="true" class="wp-ph" data-placeholder="' + (block.type === 'quote' ? 'Citazione' : 'Scrivi il paragrafo') + '"></' + tag + '>';
         const node = surface.firstElementChild;
         node.innerHTML = block.text || '';
+        if (block.align === 'center' || block.align === 'right') node.classList.add('fp-align-' + block.align);
         bindRich(node, (value) => { block.text = value; });
       } else if (block.type === 'list') {
         const list = document.createElement(block.ordered ? 'ol' : 'ul');
@@ -628,6 +857,8 @@ if (pageEditor) {
           add.addEventListener('click', () => { block.items.push({ label: 'Altro', href: '/', style: 'ghost' }); draw(); });
           surface.appendChild(add);
         }
+      } else if (block.type === 'image' || block.type === 'slider' || block.type === 'video') {
+        mountMedia(surface, block);
       } else if (block.type === 'divider') {
         surface.innerHTML = '<hr>';
       } else {
@@ -690,6 +921,19 @@ if (pageEditor) {
         button.addEventListener('mousedown', (event) => event.preventDefault());
         button.addEventListener('click', (event) => { event.stopPropagation(); format(button.dataset.cmd); });
       });
+      card.querySelectorAll('[data-align]').forEach((button) => {
+        button.addEventListener('click', (event) => {
+          event.stopPropagation();
+          block.align = button.dataset.align;
+          card.querySelectorAll('[data-align]').forEach((el) => el.classList.toggle('is-on', el.dataset.align === block.align));
+          const node = surface.querySelector('[contenteditable="true"]');
+          if (node) {
+            node.classList.remove('fp-align-center', 'fp-align-right');
+            if (block.align === 'center' || block.align === 'right') node.classList.add('fp-align-' + block.align);
+          }
+          publish();
+        });
+      });
       card.querySelectorAll('[data-level]').forEach((button) => {
         button.addEventListener('click', (event) => {
           event.stopPropagation();
@@ -731,6 +975,24 @@ if (pageEditor) {
   });
   draw();
 }
+
+function bindSliders(root) {
+  (root || document).querySelectorAll('[data-slider]').forEach((slider) => {
+    if (slider.dataset.ready === '1') return;
+    const track = slider.querySelector('.fp-slider-track');
+    const slides = track ? [...track.children] : [];
+    if (!track || slides.length < 2) return;
+    slider.dataset.ready = '1';
+    let index = 0;
+    const go = (next) => {
+      index = (next + slides.length) % slides.length;
+      track.style.transform = 'translateX(' + (-index * 100) + '%)';
+    };
+    slider.querySelector('[data-prev]')?.addEventListener('click', () => go(index - 1));
+    slider.querySelector('[data-next]')?.addEventListener('click', () => go(index + 1));
+  });
+}
+bindSliders(document);
 
 document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
   button.addEventListener('click', () => {

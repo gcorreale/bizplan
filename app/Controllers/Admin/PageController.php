@@ -8,6 +8,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Uploader;
 use App\Core\Validator;
 use App\Core\View;
 use App\Models\Page;
@@ -135,6 +136,24 @@ final class PageController
         $value = strtolower(trim($value));
         $value = preg_replace('/[^a-z0-9\-]+/', '-', $value) ?? '';
         return trim($value, '-') ?: 'pagina';
+    }
+
+    public function upload(Request $request): void
+    {
+        $file = $request->file('file');
+        $kind = $request->string('kind');
+        try {
+            if ($kind === 'image') {
+                $url = Uploader::image($file ?? [], 'pages', 4194304);
+            } elseif ($kind === 'video') {
+                $url = Uploader::video($file ?? [], 'pages');
+            } else {
+                Response::json(['error' => 'Tipo di file non valido.'], 422);
+            }
+        } catch (\RuntimeException $exception) {
+            Response::json(['error' => $exception->getMessage()], 422);
+        }
+        Response::json(['url' => $url]);
     }
 
     private function slugTaken(string $slug, int $exceptId = 0): bool

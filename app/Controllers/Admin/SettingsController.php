@@ -52,6 +52,7 @@ final class SettingsController
             'font_heading' => $heading,
             'font_body' => $body,
             'logo_height' => (string) self::logoHeight($request->string('logo_height')),
+            'show_brand_title' => $request->bool('show_brand_title') ? '1' : '0',
         ]);
         try {
             self::storeBrand($request);

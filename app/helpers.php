@@ -51,10 +51,14 @@ function brand_html(string $href, ?string $label = null): string
     if (preg_match('/\p{L}/u', $name, $match)) {
         $letter = $match[0];
     }
+    $showTitle = setting('show_brand_title', '1') !== '0';
     $mark = $logo !== ''
-        ? '<img class="brand-logo" src="' . e($logo) . '" alt="">'
+        ? '<img class="brand-logo" src="' . e($logo) . '" alt="' . e($showTitle ? '' : $name) . '">'
         : '<span class="brand-mark">' . e($letter) . '</span>';
-    return '<a class="brand" href="' . e($href) . '">' . $mark . '<span>' . e($name) . '</span></a>';
+    $label = $showTitle ? '<span class="brand-name">' . e($name) . '</span>' : '';
+    $class = 'brand' . ($showTitle ? '' : ' brand-logo-only');
+    $named = $showTitle ? '' : ' aria-label="' . e($name) . '"';
+    return '<a class="' . $class . '" href="' . e($href) . '"' . $named . '>' . $mark . $label . '</a>';
 }
 
 function otpauth_uri(string $secret, string $account): string

@@ -15,7 +15,7 @@ $icon = setting('favicon_path');
         <span class="brand-mark"><?= e(preg_match('/\p{L}/u', setting('site_name', 'FamilyPlan'), $mark) ? $mark[0] : 'F') ?></span>
       <?php endif; ?>
       <div>
-        <strong><?= e(setting('site_name', 'FamilyPlan')) ?></strong>
+        <strong data-brand-title <?= setting('show_brand_title', '1') === '0' ? 'hidden' : '' ?>><?= e(setting('site_name', 'FamilyPlan')) ?></strong>
         <p class="muted">Anteprima del tema globale</p>
       </div>
       <span class="btn btn-primary btn-sm">Primario</span>
@@ -40,6 +40,7 @@ $icon = setting('favicon_path');
           <?php $logoHeight = setting('logo_height', '32'); ?>
           <label for="logo_height">Grandezza logo <b data-logo-size><?= e($logoHeight) ?> px</b></label>
           <input id="logo_height" type="range" name="logo_height" min="24" max="80" step="2" value="<?= e($logoHeight) ?>">
+          <label class="check"><input type="checkbox" name="show_brand_title" <?= setting('show_brand_title', '1') !== '0' ? 'checked' : '' ?>> Mostra il titolo accanto al logo</label>
         </div>
         <div class="field">
           <label>Icona</label>

@@ -2,7 +2,7 @@
 
 Applicazione web per gestire **calendario, spese, budget, conti e membri** di una famiglia. Un utente può condividere il profilo con un altro account già registrato: incassi e spese si sommano tra chi condivide. Ogni visitatore può scegliere il tema chiaro o scuro. Esiste un’area amministrazione separata per logo, icona, colori, SMTP, pagine, template, banner, sondaggi, cookie, visite e SEO.
 
-La registrazione è gratuita. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può anche creare un utente da **Utenti**.
+La registrazione è gratuita. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può creare un utente da **Utenti** e modificarne nome, email e password.
 
 ## Stack
 
@@ -239,11 +239,12 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 
 - Panoramica con totali di chi condivide il profilo, grafici e filtri
 - Calendario: clic sul giorno per gli appuntamenti, creazione da pulsante
-- Movimenti condivisi con filtri. Spesa o incasso dal pulsante **Nuovo movimento**
+- Movimenti condivisi: filtri e frecce di ordinamento sulle colonne. **Nuovo movimento** apre una pagina dedicata
+- Categorie: elenco con il colore scelto. **Nuova categoria** apre il form; modifica ed elimina sono icone
 - Tema chiaro o scuro, come sul sito pubblico
 - Budget mensili/annuali
 - Conti (corrente, risparmio, contanti, carta)
-- Nucleo familiare e condivisione con un altro utente registrato
+- Famiglia: elenco degli account già registrati e condivisi. Si aggiunge solo un utente del sistema, tramite email
 - Profilo e 2FA con codici di recupero
 
 Conti e record restano del singolo utente. Incassi, spese e calendario condivisi usano i membri della stessa famiglia.
@@ -251,7 +252,7 @@ Conti e record restano del singolo utente. Incassi, spese e calendario condivisi
 ### Admin (`/admin`)
 
 - Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria
-- Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori e font per tutti gli utenti
+- Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori (incluso il testo dei pulsanti) e font per tutti gli utenti
 - SMTP + invio di prova
 - Pagine: elenco con icone e pagina separata. Editor a blocchi con barra a icone (grassetto, corsivo, sottolineato, barrato, link, allineamento, elenco puntato o numerato). Si possono inserire immagini, slide e video (YouTube, Vimeo o file MP4/WebM), con anteprima nel template scelto
 - Template: elenco e creazione su pagina separata, sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
@@ -260,7 +261,7 @@ Conti e record restano del singolo utente. Incassi, spese e calendario condivisi
 - Sondaggi brevi in registrazione o nell’area utente
 - Testi e consensi cookie
 - Visite e pagine più viste
-- Utenti: creazione, sospensione e riattivazione
+- Utenti: creazione, modifica di nome, email e password, sospensione e riattivazione
 - 2FA dell’amministratore
 
 ## Sicurezza

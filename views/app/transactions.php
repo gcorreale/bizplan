@@ -1,5 +1,5 @@
 <?php
-$filters = $filters ?? ['type' => '', 'from' => '', 'to' => '', 'user_id' => 0, 'q' => ''];
+$filters = $filters ?? ['type' => '', 'from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'sort' => 'occurred_on', 'dir' => 'desc'];
 $shownIncome = 0.0;
 $shownExpense = 0.0;
 foreach ($items as $tx) {
@@ -9,13 +9,37 @@ foreach ($items as $tx) {
         $shownExpense += (float) $tx['amount'];
     }
 }
+$sort = $filters['sort'] ?? 'occurred_on';
+$dir = ($filters['dir'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+$sortHref = static function (string $column) use ($filters, $sort, $dir): string {
+    $next = ($sort === $column && $dir === 'asc') ? 'desc' : 'asc';
+    $query = [
+        'type' => $filters['type'] ?? '',
+        'from' => $filters['from'] ?? '',
+        'to' => $filters['to'] ?? '',
+        'user_id' => (int) ($filters['user_id'] ?? 0) > 0 ? (int) $filters['user_id'] : '',
+        'q' => $filters['q'] ?? '',
+        'sort' => $column,
+        'dir' => $next,
+    ];
+    $query = array_filter($query, static fn ($value) => $value !== '' && $value !== 0);
+    return '/app/movimenti?' . http_build_query($query);
+};
+$sortHead = static function (string $column, string $label) use ($sort, $dir, $sortHref): string {
+    $class = 'sort-link' . ($sort === $column ? ' is-' . $dir : '');
+    return '<a class="' . $class . '" href="' . e($sortHref($column)) . '">'
+        . e($label)
+        . '<span class="sort-arrows" aria-hidden="true"><span class="sort-up">▲</span><span class="sort-down">▼</span></span></a>';
+};
 ?>
 <section class="card">
   <div class="section-head">
-    <h2>Filtra movimenti condivisi</h2>
+    <h2>Filtra movimenti</h2>
     <p class="muted">Incassi <?= e(money($shownIncome)) ?> · Spese <?= e(money($shownExpense)) ?></p>
   </div>
   <form class="filters" method="get" action="/app/movimenti">
+    <input type="hidden" name="sort" value="<?= e($sort) ?>">
+    <input type="hidden" name="dir" value="<?= e($dir) ?>">
     <div class="pills">
       <?php foreach (['' => 'Tutti', 'income' => 'Incassi', 'expense' => 'Spese'] as $value => $label): ?>
         <label class="pill <?= ($filters['type'] ?? '') === $value ? 'is-on' : '' ?>">
@@ -45,66 +69,25 @@ foreach ($items as $tx) {
   </form>
 </section>
 
-<section class="card" id="movement-form" style="margin-top:18px" <?= empty($errors) ? 'hidden' : '' ?>>
-  <div class="section-head">
-    <h2>Nuovo movimento</h2>
-    <button class="btn btn-ghost btn-sm" type="button" data-close-movement>Chiudi</button>
-  </div>
-  <form class="form" method="post" action="/app/movimenti">
-    <?= csrf_field() ?>
-    <div class="grid-2">
-      <div class="field">
-        <label>Tipo</label>
-        <select name="type">
-          <option value="expense">Spesa</option>
-          <option value="income">Incasso</option>
-        </select>
-      </div>
-      <div class="field"><label>Importo</label><input type="number" step="0.01" min="0" name="amount" required></div>
-      <div class="field">
-        <label>Conto</label>
-        <select name="account_id" required>
-          <option value="">Seleziona</option>
-          <?php foreach ($accounts as $account): ?>
-            <option value="<?= (int) $account['id'] ?>"><?= e($account['name']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="field">
-        <label>Categoria</label>
-        <select name="category_id">
-          <option value="">—</option>
-          <?php foreach ($categories as $cat): ?>
-            <option value="<?= (int) $cat['id'] ?>"><?= e($cat['name']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="field">
-        <label>Membro famiglia</label>
-        <select name="member_id">
-          <option value="">—</option>
-          <?php foreach ($members as $member): ?>
-            <option value="<?= (int) $member['id'] ?>"><?= e($member['name']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="field"><label>Data</label><input type="date" name="occurred_on" required value="<?= e(date('Y-m-d')) ?>"></div>
-      <div class="field"><label>Descrizione</label><input name="description"></div>
-    </div>
-    <button class="btn btn-primary" type="submit">Registra</button>
-  </form>
-</section>
-
 <section class="card" style="margin-top:18px">
   <div class="section-head">
     <h2>Movimenti</h2>
-    <button class="btn btn-primary" type="button" data-new-movement>Nuovo movimento</button>
+    <a class="btn btn-primary" href="/app/movimenti/nuovo">Nuovo movimento</a>
   </div>
   <?php if (empty($items)): ?>
     <p class="muted">Nessun movimento con questi filtri.</p>
   <?php else: ?>
   <table class="table">
-    <thead><tr><th>Data</th><th>Descrizione</th><th>Chi</th><th>Conto</th><th>Importo</th><th></th></tr></thead>
+    <thead>
+      <tr>
+        <th><?= $sortHead('occurred_on', 'Data') ?></th>
+        <th><?= $sortHead('description', 'Descrizione') ?></th>
+        <th><?= $sortHead('owner', 'Chi') ?></th>
+        <th><?= $sortHead('account', 'Conto') ?></th>
+        <th><?= $sortHead('amount', 'Importo') ?></th>
+        <th></th>
+      </tr>
+    </thead>
     <tbody>
     <?php foreach ($items as $tx): ?>
       <tr>

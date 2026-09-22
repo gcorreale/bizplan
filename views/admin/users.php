@@ -17,6 +17,7 @@
           <td><?= (int) $user['status'] ? 'attivo' : 'disattivato' ?></td>
         <td><?= e($user['last_login_at'] ?? '—') ?></td>
         <td class="row-actions">
+          <a class="btn btn-ghost btn-sm" href="/admin/utenti/<?= (int) $user['id'] ?>">Modifica</a>
           <form method="post" action="/admin/utenti/<?= (int) $user['id'] ?>/stato"><?= csrf_field() ?>
             <button class="btn btn-ghost btn-sm" type="submit"><?= (int) $user['status'] ? 'Disattiva' : 'Riattiva' ?></button>
           </form>

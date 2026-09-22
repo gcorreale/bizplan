@@ -58,6 +58,7 @@ $icon = setting('favicon_path');
           <?php if ($icon !== ''): ?><label class="check"><input type="checkbox" name="remove_favicon"> Ripristina icona predefinita</label><?php endif; ?>
         </div>
         <div class="field"><label>Colore primario</label><input type="color" name="color_primary" value="<?= e(setting('color_primary')) ?>"></div>
+        <div class="field"><label>Testo pulsanti</label><input type="color" name="color_button_text" value="<?= e(setting('color_button_text', '#FFFFFF')) ?>"></div>
         <div class="field"><label>Colore accento</label><input type="color" name="color_accent" value="<?= e(setting('color_accent')) ?>"></div>
         <div class="field"><label>Sfondo</label><input type="color" name="color_bg" value="<?= e(setting('color_bg')) ?>"></div>
         <div class="field"><label>Testo</label><input type="color" name="color_ink" value="<?= e(setting('color_ink')) ?>"></div>

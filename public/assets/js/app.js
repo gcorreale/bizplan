@@ -10,6 +10,7 @@ const colorPreview = document.querySelector('[data-color-preview]');
 if (colorPreview) {
   const colorMap = {
     color_primary: '--pine',
+    color_button_text: '--btn-ink',
     color_accent: '--clay',
     color_bg: '--paper',
     color_ink: '--ink',
@@ -178,15 +179,48 @@ document.querySelector('[data-new-event]')?.addEventListener('click', () => {
 
 document.querySelector('[data-close-day]')?.addEventListener('click', closeDaySheet);
 
-const movementForm = document.getElementById('movement-form');
-document.querySelector('[data-new-movement]')?.addEventListener('click', () => {
-  if (!movementForm) return;
-  movementForm.hidden = false;
-  movementForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  movementForm.querySelector('[name="amount"]')?.focus();
+const categoryForm = document.getElementById('category-form');
+const categoryPost = document.getElementById('category-post');
+const openCategoryForm = (mode) => {
+  if (!categoryForm || !categoryPost) return;
+  const title = categoryForm.querySelector('[data-category-title]');
+  const submit = categoryPost.querySelector('[data-category-submit]');
+  const idField = categoryPost.querySelector('[name="category_id"]');
+  if (mode === 'new') {
+    categoryPost.action = '/app/categorie';
+    if (idField) idField.value = '';
+    categoryPost.reset();
+    const color = categoryPost.querySelector('[name="color"]');
+    if (color) color.value = '#D4784A';
+    if (title) title.textContent = 'Nuova categoria';
+    if (submit) submit.textContent = 'Aggiungi';
+  }
+  categoryForm.hidden = false;
+  categoryForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  categoryPost.querySelector('[name="name"]')?.focus();
+};
+document.querySelector('[data-new-category]')?.addEventListener('click', () => openCategoryForm('new'));
+document.querySelectorAll('[data-edit-category]').forEach((button) => {
+  button.addEventListener('click', () => {
+    if (!categoryPost) return;
+    categoryPost.action = '/app/categorie/' + button.dataset.id;
+    const idField = categoryPost.querySelector('[name="category_id"]');
+    if (idField) idField.value = button.dataset.id || '';
+    const name = categoryPost.querySelector('[name="name"]');
+    const type = categoryPost.querySelector('[name="type"]');
+    const color = categoryPost.querySelector('[name="color"]');
+    if (name) name.value = button.dataset.name || '';
+    if (type) type.value = button.dataset.type || 'expense';
+    if (color) color.value = button.dataset.color || '#D4784A';
+    const title = categoryForm?.querySelector('[data-category-title]');
+    const submit = categoryPost.querySelector('[data-category-submit]');
+    if (title) title.textContent = 'Modifica categoria';
+    if (submit) submit.textContent = 'Salva';
+    openCategoryForm('edit');
+  });
 });
-document.querySelector('[data-close-movement]')?.addEventListener('click', () => {
-  if (movementForm) movementForm.hidden = true;
+document.querySelector('[data-close-category]')?.addEventListener('click', () => {
+  if (categoryForm) categoryForm.hidden = true;
 });
 
 const templateEditor = document.querySelector('[data-template-editor]');

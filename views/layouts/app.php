@@ -5,6 +5,7 @@ $links = [
     'app.dashboard' => ['/app', 'Panoramica', 'home'],
     'app.events' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.transactions' => ['/app/movimenti', 'Spese', 'wallet'],
+    'app.transaction-form' => ['/app/movimenti', 'Spese', 'wallet'],
     'app.budgets' => ['/app/budget', 'Budget', 'budget'],
     'app.accounts' => ['/app/conti', 'Conti', 'bank'],
     'app.categories' => ['/app/categorie', 'Categorie', 'tags'],
@@ -24,7 +25,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=23">
+    <link rel="stylesheet" href="/assets/css/app.css?v=26">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -103,7 +104,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=16"></script>
+<script src="/assets/js/app.js?v=19"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

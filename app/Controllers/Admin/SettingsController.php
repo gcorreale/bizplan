@@ -45,6 +45,7 @@ final class SettingsController
         $body = self::font($request->string('font_body'), 'Plus Jakarta Sans');
         Settings::putMany([
             'color_primary' => self::color($request->string('color_primary'), '#1F5C45'),
+            'color_button_text' => self::color($request->string('color_button_text'), '#FFFFFF'),
             'color_accent' => self::color($request->string('color_accent'), '#D4784A'),
             'color_bg' => self::color($request->string('color_bg'), '#F6F7F9'),
             'color_ink' => self::color($request->string('color_ink'), '#14221C'),

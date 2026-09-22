@@ -81,7 +81,7 @@ final class Transaction extends UserScopedModel
 
     /**
      * @param list<int> $ids
-     * @param array{type?:string,from?:string,to?:string,user_id?:int,q?:string} $filters
+     * @param array{type?:string,from?:string,to?:string,user_id?:int,q?:string,sort?:string,dir?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function filtered(array $ids, array $filters, int $limit = 300): array
@@ -118,7 +118,16 @@ final class Transaction extends UserScopedModel
             $sql .= ' AND t.description LIKE ?';
             $params[] = '%' . $q . '%';
         }
-        $sql .= ' ORDER BY t.occurred_on DESC, t.id DESC LIMIT ' . (int) $limit;
+        $columns = [
+            'occurred_on' => 't.occurred_on',
+            'description' => 't.description',
+            'owner' => 'u.name',
+            'account' => 'a.name',
+            'amount' => 't.amount',
+        ];
+        $sort = $columns[$filters['sort'] ?? ''] ?? 't.occurred_on';
+        $dir = ($filters['dir'] ?? '') === 'asc' ? 'ASC' : 'DESC';
+        $sql .= ' ORDER BY ' . $sort . ' ' . $dir . ', t.id DESC LIMIT ' . (int) $limit;
         return Database::fetchAll($sql, $params);
     }
 

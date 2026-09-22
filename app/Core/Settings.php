@@ -65,6 +65,7 @@ final class Settings
             'show_brand_title' => '1',
             'favicon_path' => '',
             'color_primary' => '#1F5C45',
+            'color_button_text' => '#FFFFFF',
             'color_accent' => '#D4784A',
             'color_bg' => '#FBF8F3',
             'color_ink' => '#14221C',

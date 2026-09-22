@@ -19,6 +19,7 @@ $fontQuery = $fh === $fb
 <style>
   :root {
     --pine: <?= e(Settings::get('color_primary', '#1F5C45')) ?>;
+    --btn-ink: <?= e(Settings::get('color_button_text', '#FFFFFF')) ?>;
     --clay: <?= e(Settings::get('color_accent', '#D4784A')) ?>;
     --paper: <?= e(Settings::get('color_bg', '#FBF8F3')) ?>;
     --ink: <?= e(Settings::get('color_ink', '#14221C')) ?>;

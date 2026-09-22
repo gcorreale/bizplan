@@ -71,10 +71,12 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/conti/{id}', [AccountController::class, 'update']);
     $router->post('/conti/{id}/elimina', [AccountController::class, 'destroy']);
     $router->get('/movimenti', [TransactionController::class, 'index']);
+    $router->get('/movimenti/nuovo', [TransactionController::class, 'create']);
     $router->post('/movimenti', [TransactionController::class, 'store']);
     $router->post('/movimenti/{id}/elimina', [TransactionController::class, 'destroy']);
     $router->get('/categorie', [TransactionController::class, 'categories']);
     $router->post('/categorie', [TransactionController::class, 'storeCategory']);
+    $router->post('/categorie/{id}', [TransactionController::class, 'updateCategory']);
     $router->post('/categorie/{id}/elimina', [TransactionController::class, 'destroyCategory']);
     $router->get('/budget', [BudgetController::class, 'index']);
     $router->post('/budget', [BudgetController::class, 'store']);
@@ -124,6 +126,8 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->get('/utenti', [AdminUsers::class, 'index']);
     $router->get('/utenti/nuovo', [AdminUsers::class, 'create']);
     $router->post('/utenti', [AdminUsers::class, 'store']);
+    $router->get('/utenti/{id}', [AdminUsers::class, 'edit']);
+    $router->post('/utenti/{id}', [AdminUsers::class, 'update']);
     $router->post('/utenti/{id}/stato', [AdminUsers::class, 'toggle']);
     $router->get('/banner', [AdminBanners::class, 'index']);
     $router->get('/banner/nuovo', [AdminBanners::class, 'create']);

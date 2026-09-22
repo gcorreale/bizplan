@@ -30,6 +30,53 @@ final class UserController
         ], 'admin');
     }
 
+    public function edit(Request $request): void
+    {
+        $user = User::find((int) $request->param('id'));
+        if ($user === null) {
+            Response::abort(404);
+        }
+        View::render('admin.user-form', [
+            'title' => 'Modifica utente',
+            'user' => $user,
+        ], 'admin');
+    }
+
+    public function update(Request $request): void
+    {
+        $user = User::find((int) $request->param('id'));
+        if ($user === null) {
+            Response::abort(404);
+        }
+        $password = (string) $request->input('password', '');
+        $rules = [
+            'name' => 'required|min:2|max:80',
+            'email' => 'required|email|max:190',
+        ];
+        if (trim($password) !== '') {
+            $rules['password'] = 'min:10|confirmed';
+        }
+        $errors = Validator::validate($request->all(), $rules);
+        $email = strtolower($request->string('email'));
+        $existing = User::findByEmail($email);
+        if ($existing !== null && (int) $existing['id'] !== (int) $user['id']) {
+            $errors['email'] = 'Questa email è già registrata.';
+        }
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        $fields = [
+            'name' => $request->string('name'),
+            'email' => $email,
+        ];
+        if (trim($password) !== '') {
+            $fields['password'] = Auth::hash($password);
+        }
+        User::updateById((int) $user['id'], $fields);
+        Session::flash('success', trim($password) !== '' ? 'Utente aggiornato e password reimpostata.' : 'Utente aggiornato.');
+        Response::redirect('/admin/utenti');
+    }
+
     public function toggle(Request $request): void
     {
         $user = User::find((int) $request->param('id'));

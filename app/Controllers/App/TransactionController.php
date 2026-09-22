@@ -29,17 +29,27 @@ final class TransactionController
             'to' => $request->string('to'),
             'user_id' => $request->int('user_id'),
             'q' => $request->string('q'),
+            'sort' => $request->string('sort', 'occurred_on'),
+            'dir' => $request->string('dir', 'desc'),
         ];
         View::render('app.transactions', [
             'title' => 'Spese e movimenti',
             'items' => Transaction::filtered($ids, $filters),
-            'accounts' => Account::forUser($uid),
-            'categories' => Category::forUser($uid),
-            'members' => FamilyMember::forUser($uid),
             'shared' => Household::members($uid),
             'filters' => $filters,
             'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31'),
             'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31'),
+        ], 'app');
+    }
+
+    public function create(Request $request): void
+    {
+        $uid = Auth::userId();
+        View::render('app.transaction-form', [
+            'title' => 'Nuovo movimento',
+            'accounts' => Account::forUser($uid),
+            'categories' => Category::forUser($uid),
+            'members' => FamilyMember::forUser($uid),
         ], 'app');
     }
 
@@ -109,9 +119,29 @@ final class TransactionController
             'user_id' => $uid,
             'name' => $request->string('name'),
             'type' => $request->string('type'),
-            'color' => $request->string('color', '#D4784A'),
+            'color' => self::categoryColor($request->string('color')),
         ]);
         Session::flash('success', 'Categoria creata.');
+        Response::redirect('/app/categorie');
+    }
+
+    public function updateCategory(Request $request): void
+    {
+        $uid = Auth::userId();
+        $category = Category::findOwned((int) $request->param('id'), $uid);
+        $errors = Validator::validate($request->all(), [
+            'name' => 'required|max:60',
+            'type' => 'required|in:income,expense',
+        ]);
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        Category::updateById((int) $category['id'], [
+            'name' => $request->string('name'),
+            'type' => $request->string('type'),
+            'color' => self::categoryColor($request->string('color')),
+        ]);
+        Session::flash('success', 'Categoria aggiornata.');
         Response::redirect('/app/categorie');
     }
 
@@ -123,5 +153,10 @@ final class TransactionController
         Database::execute('UPDATE transactions SET category_id = NULL WHERE user_id = ? AND category_id = ?', [$uid, $id]);
         Session::flash('success', 'Categoria eliminata.');
         Response::redirect('/app/categorie');
+    }
+
+    private static function categoryColor(string $value): string
+    {
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', $value) ? $value : '#D4784A';
     }
 }

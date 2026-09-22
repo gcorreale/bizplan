@@ -90,7 +90,7 @@ final class SettingsController
     private static function logoHeight(string $value): int
     {
         $height = (int) $value;
-        return $height >= 24 && $height <= 80 ? $height : 32;
+        return $height >= 24 && $height <= 150 ? $height : 32;
     }
 
     private static function font(string $value, string $fallback): string

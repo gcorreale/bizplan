@@ -24,7 +24,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=22">
+    <link rel="stylesheet" href="/assets/css/app.css?v=23">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -103,7 +103,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=14"></script>
+<script src="/assets/js/app.js?v=16"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

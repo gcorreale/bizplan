@@ -39,7 +39,7 @@ $icon = setting('favicon_path');
           <?php if ($logo !== ''): ?><label class="check"><input type="checkbox" name="remove_logo"> Rimuovi logo</label><?php endif; ?>
           <?php $logoHeight = setting('logo_height', '32'); ?>
           <label for="logo_height">Grandezza logo <b data-logo-size><?= e($logoHeight) ?> px</b></label>
-          <input id="logo_height" type="range" name="logo_height" min="24" max="80" step="2" value="<?= e($logoHeight) ?>">
+          <input id="logo_height" type="range" name="logo_height" min="24" max="150" step="2" value="<?= e($logoHeight) ?>">
           <label class="check"><input type="checkbox" name="show_brand_title" <?= setting('show_brand_title', '1') !== '0' ? 'checked' : '' ?>> Mostra il titolo accanto al logo</label>
         </div>
         <div class="field">

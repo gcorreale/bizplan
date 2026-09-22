@@ -6,7 +6,7 @@ $family = static function (string $name, string $weights): string {
     return 'family=' . str_replace('%20', '+', rawurlencode($name)) . ':wght@' . $weights;
 };
 $logoHeight = (int) Settings::get('logo_height', '32');
-if ($logoHeight < 24 || $logoHeight > 80) {
+if ($logoHeight < 24 || $logoHeight > 150) {
     $logoHeight = 32;
 }
 $fontQuery = $fh === $fb

@@ -9,13 +9,13 @@ use App\Core\Settings;
     <meta name="robots" content="noindex,nofollow">
     <title><?= e($title ?? 'Accesso') ?> — <?= e(Settings::get('site_name', 'FamilyPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=22">
+    <link rel="stylesheet" href="/assets/css/app.css?v=23">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body>
 <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
 <?= $content ?>
-<script src="/assets/js/app.js?v=14"></script>
+<script src="/assets/js/app.js?v=16"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

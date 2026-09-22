@@ -362,6 +362,11 @@ if (pageEditor) {
     unlink: svg('<path d="M10 13a4 4 0 0 0 6 0l2-2a4 4 0 0 0-6-6"/><path d="m4 4 16 16"/>'),
     underline: svg('<path d="M7 4v7a5 5 0 0 0 10 0V4M6 20h12"/>'),
     strike: svg('<path d="M6 12h12M8 7.2A3.2 3.2 0 0 1 12 5c2 0 3.2 1 3.2 2.4M8.2 16.6C8.6 18 10 19 12.2 19c2.4 0 3.8-1.2 3.8-2.8"/>'),
+    list: svg('<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.15" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="5" cy="18" r="1.15" fill="currentColor" stroke="none"/>'),
+    numbers: svg('<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>'),
+    alignLeft: svg('<path d="M4 6h16M4 12h10M4 18h14"/>'),
+    alignCenter: svg('<path d="M4 6h16M7 12h10M5 18h14"/>'),
+    alignRight: svg('<path d="M4 6h16M10 12h10M6 18h14"/>'),
     drag: svg('<path d="M8 7h.01M8 12h.01M8 17h.01M14 7h.01M14 12h.01M14 17h.01"/>'),
   };
   const kinds = [
@@ -616,20 +621,34 @@ if (pageEditor) {
     }
     node.dispatchEvent(new Event('input', { bubbles: true }));
   };
+  const fmtBtn = (attrs, label, inner, on) => '<button class="wp-fmt' + (on ? ' is-on' : '') + '" type="button" ' + attrs + ' aria-label="' + label + '" title="' + label + '">' + inner + '</button>';
   const bar = (block) => {
     let extra = '';
     if (block.type === 'heading') {
-      extra = '<button class="wp-fmt' + (block.level !== 'h3' ? ' is-on' : '') + '" type="button" data-level="h2">H2</button><button class="wp-fmt' + (block.level === 'h3' ? ' is-on' : '') + '" type="button" data-level="h3">H3</button>';
+      extra = fmtBtn('data-level="h2"', 'Titolo grande', 'H2', block.level !== 'h3') + fmtBtn('data-level="h3"', 'Titolo piccolo', 'H3', block.level === 'h3');
     }
     if (block.type === 'list') {
-      extra = '<button class="wp-fmt' + (!block.ordered ? ' is-on' : '') + '" type="button" data-ordered="0">Punti</button><button class="wp-fmt' + (block.ordered ? ' is-on' : '') + '" type="button" data-ordered="1">Numeri</button>';
+      extra = fmtBtn('data-ordered="0"', 'Elenco puntato', icons.list, !block.ordered) + fmtBtn('data-ordered="1"', 'Elenco numerato', icons.numbers, block.ordered);
     }
     const rich = block.type === 'heading' || block.type === 'paragraph' || block.type === 'quote' || block.type === 'list';
     const alignable = block.type === 'heading' || block.type === 'paragraph' || block.type === 'quote';
     const align = block.align || 'left';
-    const alignBtns = alignable ? ['left', 'center', 'right'].map((side) => '<button class="wp-fmt' + (align === side ? ' is-on' : '') + '" type="button" data-align="' + side + '" aria-label="' + (side === 'left' ? 'Allinea a sinistra' : side === 'center' ? 'Centra' : 'Allinea a destra') + '">' + (side === 'left' ? 'Sx' : side === 'center' ? 'Cx' : 'Dx') + '</button>').join('') : '';
-    const richBtns = rich ? '<button class="wp-fmt" type="button" data-cmd="bold" aria-label="Grassetto">' + icons.bold + '</button><button class="wp-fmt" type="button" data-cmd="italic" aria-label="Corsivo">' + icons.italic + '</button><button class="wp-fmt" type="button" data-cmd="underline" aria-label="Sottolineato">' + icons.underline + '</button><button class="wp-fmt" type="button" data-cmd="strikeThrough" aria-label="Barrato">' + icons.strike + '</button><button class="wp-fmt" type="button" data-cmd="link" aria-label="Link">' + icons.link + '</button><button class="wp-fmt" type="button" data-cmd="unlink" aria-label="Togli link">' + icons.unlink + '</button>' + alignBtns : '';
-    return '<div class="wp-bar"><span class="wp-kind">' + names[block.type] + '</span>' + extra + richBtns + '</div>';
+    const alignBtns = alignable
+      ? fmtBtn('data-align="left"', 'Allinea a sinistra', icons.alignLeft, align === 'left')
+        + fmtBtn('data-align="center"', 'Centra', icons.alignCenter, align === 'center')
+        + fmtBtn('data-align="right"', 'Allinea a destra', icons.alignRight, align === 'right')
+      : '';
+    const styleBtns = rich
+      ? fmtBtn('data-cmd="bold"', 'Grassetto', icons.bold, false)
+        + fmtBtn('data-cmd="italic"', 'Corsivo', icons.italic, false)
+        + fmtBtn('data-cmd="underline"', 'Sottolineato', icons.underline, false)
+        + fmtBtn('data-cmd="strikeThrough"', 'Barrato', icons.strike, false)
+      : '';
+    const linkBtns = rich
+      ? fmtBtn('data-cmd="link"', 'Link', icons.link, false) + fmtBtn('data-cmd="unlink"', 'Togli link', icons.unlink, false)
+      : '';
+    const group = (html) => (html ? '<span class="wp-group">' + html + '</span>' : '');
+    return '<div class="wp-bar"><span class="wp-kind">' + names[block.type] + '</span>' + group(extra) + group(styleBtns) + group(linkBtns) + group(alignBtns) + '</div>';
   };
   const inserter = (at) => {
     const wrap = document.createElement('div');

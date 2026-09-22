@@ -251,9 +251,9 @@ Conti e record restano del singolo utente. Incassi, spese e calendario condivisi
 ### Admin (`/admin`)
 
 - Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria
-- Aspetto: logo, icona, colori e font per tutti gli utenti
+- Aspetto: logo (anche la grandezza), icona, colori e font per tutti gli utenti
 - SMTP + invio di prova
-- Pagine: elenco con icone (occhio, matita, cestino) e creazione su pagina separata, con editor a blocchi e anteprima nel template scelto
+- Pagine: elenco con icone e pagina separata. Editor a blocchi con grassetto, corsivo, link, riordino e anteprima nel template scelto
 - Template: elenco e creazione su pagina separata, sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
 - SEO globale
 - Banner: posizioni, immagine e conteggio di visioni e click

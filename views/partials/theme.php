@@ -5,6 +5,10 @@ $fb = Settings::get('font_body', 'Plus Jakarta Sans');
 $family = static function (string $name, string $weights): string {
     return 'family=' . str_replace('%20', '+', rawurlencode($name)) . ':wght@' . $weights;
 };
+$logoHeight = (int) Settings::get('logo_height', '32');
+if ($logoHeight < 24 || $logoHeight > 80) {
+    $logoHeight = 32;
+}
 $fontQuery = $fh === $fb
     ? $family($fh, '400;500;600;700') . '&display=swap'
     : $family($fh, '500;600;700') . '&' . $family($fb, '400;500;600;700') . '&display=swap';
@@ -21,6 +25,7 @@ $fontQuery = $fh === $fb
     --muted: <?= e(Settings::get('color_muted', '#5C6B63')) ?>;
     --sand: color-mix(in srgb, var(--paper) 78%, var(--pine));
     --line: color-mix(in srgb, var(--ink) 12%, transparent);
+    --logo-height: <?= $logoHeight ?>px;
     --font-serif: "<?= e($fh) ?>", "Segoe UI", sans-serif;
     --font-sans: "<?= e($fb) ?>", "Segoe UI", sans-serif;
   }

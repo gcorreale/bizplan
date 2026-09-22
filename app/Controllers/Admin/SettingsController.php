@@ -51,6 +51,7 @@ final class SettingsController
             'color_muted' => self::color($request->string('color_muted'), '#5C6B63'),
             'font_heading' => $heading,
             'font_body' => $body,
+            'logo_height' => (string) self::logoHeight($request->string('logo_height')),
         ]);
         try {
             self::storeBrand($request);
@@ -83,6 +84,12 @@ final class SettingsController
     private static function color(string $value, string $fallback): string
     {
         return preg_match('/^#[0-9A-Fa-f]{6}$/', $value) ? $value : $fallback;
+    }
+
+    private static function logoHeight(string $value): int
+    {
+        $height = (int) $value;
+        return $height >= 24 && $height <= 80 ? $height : 32;
     }
 
     private static function font(string $value, string $fallback): string

@@ -47,17 +47,8 @@ $templatePayload = array_map(static function (array $tpl): array {
         <input name="excerpt" value="<?= e($excerpt) ?>" data-page-excerpt>
       </div>
     </div>
-    <div>
-      <p class="muted">Componi il contenuto. L'anteprima lo inserisce nel template scelto.</p>
-      <div class="tpl-add">
-        <button class="btn btn-ghost btn-sm" type="button" data-add-block="heading">Titolo</button>
-        <button class="btn btn-ghost btn-sm" type="button" data-add-block="paragraph">Paragrafo</button>
-        <button class="btn btn-ghost btn-sm" type="button" data-add-block="list">Elenco</button>
-        <button class="btn btn-ghost btn-sm" type="button" data-add-block="quote">Citazione</button>
-        <button class="btn btn-ghost btn-sm" type="button" data-add-block="buttons">Pulsante</button>
-      </div>
-    </div>
-    <div class="tpl-blocks" data-page-blocks></div>
+    <p class="muted">Scrivi nei blocchi. Il + ne aggiunge uno nuovo. Grassetto, corsivo e link sono nella barra del blocco selezionato.</p>
+    <div class="wp-canvas" data-page-blocks></div>
     <label class="check"><input type="checkbox" name="is_published" <?= $published ? 'checked' : '' ?>> Pubblicata</label>
     <label class="check"><input type="checkbox" name="is_home" <?= $isHome ? 'checked' : '' ?>> Homepage</label>
     <details class="tpl-advanced">

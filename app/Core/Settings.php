@@ -61,6 +61,7 @@ final class Settings
             'site_tagline' => 'La vita familiare, in un solo posto',
             'contact_email' => 'hello@familyplan.local',
             'logo_path' => '',
+            'logo_height' => '32',
             'favicon_path' => '',
             'color_primary' => '#1F5C45',
             'color_accent' => '#D4784A',

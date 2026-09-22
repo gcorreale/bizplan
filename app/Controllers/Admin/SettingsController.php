@@ -30,16 +30,6 @@ final class SettingsController
             'maintenance' => $request->bool('maintenance') ? '1' : '0',
             'analytics_enabled' => $request->bool('analytics_enabled') ? '1' : '0',
         ]);
-        $logo = $request->file('logo');
-        if ($logo && ($logo['error'] ?? 1) === UPLOAD_ERR_OK) {
-            $path = Uploader::image($logo, 'logo');
-            Settings::put('logo_path', $path);
-        }
-        $favicon = $request->file('favicon');
-        if ($favicon && ($favicon['error'] ?? 1) === UPLOAD_ERR_OK) {
-            $path = Uploader::image($favicon, 'logo');
-            Settings::put('favicon_path', $path);
-        }
         Session::flash('success', 'Impostazioni salvate.');
         Response::redirect('/admin/impostazioni');
     }
@@ -51,17 +41,54 @@ final class SettingsController
 
     public function saveAppearance(Request $request): void
     {
+        $heading = self::font($request->string('font_heading'), 'Literata');
+        $body = self::font($request->string('font_body'), 'Outfit');
         Settings::putMany([
-            'color_primary' => $request->string('color_primary', '#1F5C45'),
-            'color_accent' => $request->string('color_accent', '#D4784A'),
-            'color_bg' => $request->string('color_bg', '#FBF8F3'),
-            'color_ink' => $request->string('color_ink', '#14221C'),
-            'color_muted' => $request->string('color_muted', '#5C6B63'),
-            'font_heading' => $request->string('font_heading', 'Fraunces'),
-            'font_body' => $request->string('font_body', 'Sora'),
+            'color_primary' => self::color($request->string('color_primary'), '#1F5C45'),
+            'color_accent' => self::color($request->string('color_accent'), '#D4784A'),
+            'color_bg' => self::color($request->string('color_bg'), '#F6F7F9'),
+            'color_ink' => self::color($request->string('color_ink'), '#14221C'),
+            'color_muted' => self::color($request->string('color_muted'), '#5C6B63'),
+            'font_heading' => $heading,
+            'font_body' => $body,
         ]);
-        Session::flash('success', 'Aspetto aggiornato.');
+        try {
+            self::storeBrand($request);
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/admin/aspetto');
+        }
+        Session::flash('success', 'Aspetto aggiornato per tutti gli utenti.');
         Response::redirect('/admin/aspetto');
+    }
+
+    private static function storeBrand(Request $request): void
+    {
+        if ($request->bool('remove_logo')) {
+            Settings::put('logo_path', '');
+        }
+        if ($request->bool('remove_favicon')) {
+            Settings::put('favicon_path', '');
+        }
+        $logo = $request->file('logo');
+        if ($logo && ($logo['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            Settings::put('logo_path', Uploader::image($logo, 'logo'));
+        }
+        $favicon = $request->file('favicon');
+        if ($favicon && ($favicon['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            Settings::put('favicon_path', Uploader::image($favicon, 'logo'));
+        }
+    }
+
+    private static function color(string $value, string $fallback): string
+    {
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', $value) ? $value : $fallback;
+    }
+
+    private static function font(string $value, string $fallback): string
+    {
+        $value = trim($value);
+        return preg_match('/^[A-Za-z0-9 ]{2,40}$/', $value) ? $value : $fallback;
     }
 
     public function seo(Request $request): void

@@ -74,6 +74,8 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/famiglia/{id}/elimina', [MemberController::class, 'destroy']);
     $router->get('/profilo', [ProfileController::class, 'show']);
     $router->post('/profilo', [ProfileController::class, 'update']);
+    $router->post('/profilo/condividi', [ProfileController::class, 'addMember']);
+    $router->post('/profilo/condividi/{id}/rimuovi', [ProfileController::class, 'removeMember']);
     $router->get('/sicurezza', [ProfileController::class, 'security']);
     $router->post('/sicurezza/2fa', [ProfileController::class, 'enableTwoFactor']);
     $router->post('/sicurezza/2fa/conferma', [ProfileController::class, 'confirmTwoFactor']);
@@ -97,11 +99,13 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->post('/pagine/{id}', [AdminPages::class, 'update']);
     $router->post('/pagine/{id}/elimina', [AdminPages::class, 'destroy']);
     $router->get('/template', [AdminTemplates::class, 'index']);
+    $router->get('/template/nuovo', [AdminTemplates::class, 'create']);
     $router->post('/template', [AdminTemplates::class, 'store']);
     $router->get('/template/{id}', [AdminTemplates::class, 'edit']);
     $router->post('/template/{id}', [AdminTemplates::class, 'update']);
     $router->post('/template/{id}/elimina', [AdminTemplates::class, 'destroy']);
     $router->get('/utenti', [AdminUsers::class, 'index']);
+    $router->post('/utenti', [AdminUsers::class, 'store']);
     $router->post('/utenti/{id}/stato', [AdminUsers::class, 'toggle']);
     $router->get('/visite', [AdminVisits::class, 'index']);
     $router->get('/account', [AdminProfile::class, 'show']);

@@ -1,8 +1,8 @@
 # FamilyPlan
 
-Applicazione web per gestire **avvenimenti, spese, budget, conti e membri** di una famiglia. Ogni utente registrato vede **solo i propri dati**. Esiste un’area amministrazione separata per logo, SMTP, pagine, colori, template, visite e SEO.
+Applicazione web per gestire **calendario, spese, budget, conti e membri** di una famiglia. Un utente può condividere il profilo con un altro account già registrato: incassi e spese si sommano tra chi condivide. Esiste un’area amministrazione separata per logo, icona, colori, SMTP, pagine, template, visite e SEO.
 
-La registrazione è gratuita. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**.
+La registrazione è gratuita. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può anche creare un utente da **Utenti**.
 
 ## Stack
 
@@ -36,6 +36,196 @@ Al primo avvio vengono creati database, impostazioni, pagine CMS e l’account a
 
 Registrazione libera su `/register`. Poi da *Sicurezza* si configura Google Authenticator / Authy / 1Password.
 
+## Installazione su Apache (produzione)
+
+Guida per Ubuntu/Debian con Apache 2.4 e PHP 8.2+ (8.3 o 8.4 consigliati). Il **DocumentRoot deve essere `public/`**, mai la radice del progetto.
+
+### 1. Pacchetti
+
+```bash
+sudo apt update
+sudo apt install -y apache2 php php-fpm php-cli php-sqlite3 php-mysql \
+    php-mbstring php-xml php-curl php-gd php-intl unzip git certbot python3-certbot-apache
+```
+
+Abilita i moduli Apache:
+
+```bash
+sudo a2enmod rewrite headers ssl proxy proxy_fcgi setenvif reqtimeout
+sudo a2enconf php8.3-fpm
+sudo systemctl restart apache2
+```
+
+Se usi PHP 8.4, sostituisci `php8.3-fpm` con `php8.4-fpm` e adatta il socket in `deploy/apache.conf`.
+
+Se preferisci `libapache2-mod-php` invece di PHP-FPM, commenta il blocco `<FilesMatch \.php$>` nel virtual host.
+
+### 2. Codice
+
+```bash
+sudo mkdir -p /var/www/html
+sudo git clone https://github.com/gcorreale/FamilyPlan.git /var/www/html/FamilyPlan
+cd /var/www/html/FamilyPlan
+sudo cp .env.example .env
+```
+
+### 3. File `.env` di produzione
+
+Modifica `/var/www/html/FamilyPlan/.env`:
+
+```env
+APP_NAME=FamilyPlan
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://tuodominio.it
+APP_KEY=
+
+DB_CONNECTION=sqlite
+DB_DATABASE=database/familyplan.sqlite
+
+SESSION_LIFETIME=120
+SESSION_SECURE=true
+SESSION_NAME=familyplan_sess
+
+RATE_LIMIT_REQUESTS=120
+RATE_LIMIT_WINDOW=60
+LOGIN_MAX_ATTEMPTS=5
+LOGIN_LOCKOUT_MINUTES=15
+TRUSTED_PROXIES=
+```
+
+- `APP_KEY` viene generata al primo avvio se lasciata vuota.
+- `SESSION_SECURE=true` solo con HTTPS.
+- Se Apache è dietro Cloudflare o un load balancer, metti in `TRUSTED_PROXIES` gli IP del proxy (altrimenti non usare `X-Forwarded-For`).
+
+Per MySQL, crea prima il database vuoto e poi:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=familyplan
+DB_USER=familyplan
+DB_PASS=una-password-lunga
+```
+
+```bash
+sudo mysql -e "CREATE DATABASE familyplan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'familyplan'@'localhost' IDENTIFIED BY 'una-password-lunga';
+GRANT ALL ON familyplan.* TO 'familyplan'@'localhost';
+FLUSH PRIVILEGES;"
+```
+
+### 4. Permessi
+
+L’utente di Apache (`www-data`) deve poter scrivere su storage, upload e SQLite:
+
+```bash
+cd /var/www/html/FamilyPlan
+sudo chown -R root:www-data .
+sudo find . -type d -exec chmod 755 {} \;
+sudo find . -type f -exec chmod 644 {} \;
+sudo chown -R www-data:www-data storage public/uploads database
+sudo chmod 750 storage public/uploads database
+sudo chmod 640 .env
+```
+
+Al primo hit HTTP l’app crea `database/familyplan.sqlite` e le tabelle.
+
+### 5. Virtual host
+
+Copia e adatta `deploy/apache.conf`:
+
+```bash
+sudo cp /var/www/html/FamilyPlan/deploy/apache.conf /etc/apache2/sites-available/familyplan.conf
+sudo nano /etc/apache2/sites-available/familyplan.conf
+```
+
+Sostituisci `familyplan.example` con il dominio reale e, se serve, il socket PHP-FPM (`/run/php/php8.3-fpm.sock`).
+
+```bash
+sudo a2dissite 000-default.conf
+sudo a2ensite familyplan.conf
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
+
+### 6. HTTPS (Let’s Encrypt)
+
+Punta il DNS A/AAAA del dominio al server, poi:
+
+```bash
+sudo certbot --apache -d tuodominio.it
+```
+
+Certbot aggiorna il virtual host e rinnova i certificati in automatico.
+
+### 7. Firewall
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 'Apache Full'
+sudo ufw enable
+```
+
+### 8. Primo accesso
+
+1. Apri `https://tuodominio.it`
+2. Vai su `https://tuodominio.it/admin/login`
+3. Entra con `admin@familyplan.local` / `ChangeMe!FamilyPlan2026`
+4. Cambia subito password in **Account** e attiva la **2FA**
+5. Imposta logo, colori, SMTP e SEO da admin
+
+### 9. Controlli rapidi
+
+| Controllo | Cosa deve succedere |
+| --- | --- |
+| `https://tuodominio.it` | Home CMS |
+| `https://tuodominio.it/register` | Registrazione utente |
+| `https://tuodominio.it/admin/login` | Login admin |
+| `https://tuodominio.it/.env` | 403 / accesso negato |
+| `https://tuodominio.it/app/` senza login | redirect a `/login` |
+
+Log Apache: `/var/log/apache2/familyplan-error.log`  
+Log PHP app: `storage/logs/php.log`
+
+### 10. Aggiornamenti
+
+```bash
+cd /var/www/html/FamilyPlan
+sudo git pull
+sudo systemctl reload apache2
+```
+
+Non sovrascrivere `.env`, `database/*.sqlite` né i file in `public/uploads` e `storage`.
+
+Su **aaPanel** il codice sta spesso in `/www/wwwroot/tuodominio.it/src` e l’utente PHP è `www`, non `www-data`. Dopo il pull:
+
+```bash
+cd /www/wwwroot/tuodominio.it/src
+git pull
+chown -R www:www app public views routes
+find app public views routes -type d -exec chmod 755 {} \;
+find app public views routes -type f -exec chmod 644 {} \;
+```
+
+Il **DocumentRoot** deve restare `.../src/public`. In `open_basedir` (file `public/.user.ini`) includi tutta la cartella del progetto, non solo `public/`:
+
+```ini
+open_basedir=/www/wwwroot/tuodominio.it/src/:/tmp/
+```
+
+Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannello lo protegge.
+
+### Errori frequenti
+
+- **404 su ogni pagina tranne `/`**: `mod_rewrite` non attivo o `AllowOverride All` mancante.
+- **500 al primo avvio**: permessi su `storage/` o `database/`; guarda `storage/logs/php.log`.
+- **Pagina bianca**: `APP_DEBUG=true` solo temporaneamente, poi rimettilo a `false`.
+- **Cookie di sessione assenti**: `SESSION_SECURE=true` senza HTTPS, oppure `APP_URL` con host diverso da quello nel browser.
+- **DocumentRoot sbagliato**: se punti alla cartella del progetto e non a `public/`, Apache risponde Forbidden. La radice del progetto ha un `.htaccess` che nega l’accesso.
+- **open_basedir**: se PHP dice che `app/bootstrap.php` non è nel percorso consentito, allarga `open_basedir` alla cartella del progetto (quella che contiene `app/`, `database/` e `public/`).
+
 ## Aree
 
 ### Pubblica
@@ -47,26 +237,26 @@ Registrazione libera su `/register`. Poi da *Sicurezza* si configura Google Auth
 
 ### Utente (`/app`)
 
-- Panoramica saldi, entrate/uscite, budget, eventi
-- Avvenimenti (calendario mensile)
-- Movimenti (spese/entrate) con categorie e membri
+- Panoramica con totali di chi condivide il profilo, grafici e filtri
+- Calendario: clic sul giorno per gli appuntamenti, creazione da pulsante
+- Movimenti (spese/entrate) con categorie, membri e filtri
 - Budget mensili/annuali
 - Conti (corrente, risparmio, contanti, carta)
-- Nucleo familiare
+- Nucleo familiare e condivisione con un altro utente registrato
 - Profilo e 2FA con codici di recupero
 
-Un utente non può leggere o modificare i record di un altro: ogni query è vincolata a `user_id`.
+Conti e record restano del singolo utente. Incassi, spese e calendario condivisi usano i membri della stessa famiglia.
 
 ### Admin (`/admin`)
 
-- Parametri: nome sito, tagline, logo, favicon, timezone, registrazioni, 2FA obbligatoria
-- Colori e font
+- Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria
+- Aspetto: logo, icona, colori e font per tutti gli utenti
 - SMTP + invio di prova
 - Pagine e meta SEO per pagina
-- Template HTML/CSS con placeholder `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
+- Template con sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
 - SEO globale
 - Visite e pagine più viste
-- Gestione utenti (sospendi / riattiva)
+- Utenti: creazione, sospensione e riattivazione
 - 2FA dell’amministratore
 
 ## Sicurezza

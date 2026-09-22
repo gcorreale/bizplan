@@ -22,14 +22,20 @@ final class EventController
         $month = $request->int('month', (int) date('n'));
         $start = sprintf('%04d-%02d-01 00:00:00', $year, $month);
         $end = date('Y-m-t 23:59:59', strtotime($start) ?: time());
+        $days = (int) date('t', strtotime($start) ?: time());
+        $selectedDay = $request->int('day', 0);
+        if ($selectedDay < 1 || $selectedDay > $days) {
+            $selectedDay = 0;
+        }
         View::render('app.events', [
-            'title' => 'Avvenimenti',
+            'title' => 'Calendario',
             'events' => Event::inRange($uid, $start, $end),
             'members' => FamilyMember::forUser($uid),
             'year' => $year,
             'month' => $month,
-            'daysInMonth' => (int) date('t', strtotime($start) ?: time()),
+            'daysInMonth' => $days,
             'startWeekday' => (int) date('N', strtotime($start) ?: time()),
+            'selectedDay' => $selectedDay,
         ], 'app');
     }
 
@@ -59,13 +65,27 @@ final class EventController
             'color' => $request->string('color', '#1F5C45'),
         ]);
         Session::flash('success', 'Avvenimento creato.');
-        Response::redirect('/app/avvenimenti');
+        $when = strtotime(str_replace('T', ' ', $request->string('start_at'))) ?: time();
+        Response::redirect(sprintf(
+            '/app/avvenimenti?year=%d&month=%d&day=%d',
+            (int) date('Y', $when),
+            (int) date('n', $when),
+            (int) date('j', $when)
+        ));
     }
 
     public function destroy(Request $request): void
     {
-        Event::deleteOwned((int) $request->param('id'), Auth::userId());
+        $uid = Auth::userId();
+        $event = Event::findOwned((int) $request->param('id'), $uid);
+        Event::deleteOwned((int) $event['id'], $uid);
         Session::flash('success', 'Avvenimento eliminato.');
-        Response::redirect('/app/avvenimenti');
+        $when = strtotime((string) $event['start_at']) ?: time();
+        Response::redirect(sprintf(
+            '/app/avvenimenti?year=%d&month=%d&day=%d',
+            (int) date('Y', $when),
+            (int) date('n', $when),
+            (int) date('j', $when)
+        ));
     }
 }

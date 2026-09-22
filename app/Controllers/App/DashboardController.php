@@ -10,7 +10,7 @@ use App\Core\View;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Event;
-use App\Models\FamilyMember;
+use App\Models\Household;
 use App\Models\Transaction;
 
 final class DashboardController
@@ -18,6 +18,7 @@ final class DashboardController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
+        $ids = Household::memberIds($uid);
         $from = date('Y-m-01');
         $to = date('Y-m-t');
         $accounts = Account::forUser($uid);
@@ -47,15 +48,21 @@ final class DashboardController
                 'pct' => (float) $budget['amount'] > 0 ? min(100, round($spent / (float) $budget['amount'] * 100)) : 0,
             ];
         }
+        $income = Transaction::sumForUsers($ids, 'income', $from, $to);
+        $expense = Transaction::sumForUsers($ids, 'expense', $from, $to);
         View::render('app.dashboard', [
             'title' => 'Panoramica',
             'balances' => $balances,
             'total' => $total,
-            'income' => Transaction::sumForPeriod($uid, 'income', $from, $to),
-            'expense' => Transaction::sumForPeriod($uid, 'expense', $from, $to),
-            'events' => Event::upcoming($uid, 6),
-            'recent' => Transaction::recent($uid, 8),
-            'members' => FamilyMember::forUser($uid),
+            'income' => $income,
+            'expense' => $expense,
+            'balanceMonth' => $income - $expense,
+            'events' => Event::upcoming($uid, 5),
+            'recent' => Transaction::recentForUsers($ids, 8),
+            'shared' => Household::members($uid),
+            'memberStats' => Transaction::byMember($ids, $from, $to),
+            'monthly' => Transaction::monthly($ids, 6),
+            'expenseCats' => Transaction::byCategory($ids, 'expense', $from, $to),
             'budgetRows' => $budgetRows,
         ], 'app');
     }

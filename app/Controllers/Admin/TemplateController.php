@@ -21,6 +21,21 @@ final class TemplateController
         ], 'admin');
     }
 
+    public function create(Request $request): void
+    {
+        View::render('admin.template-form', [
+            'title' => 'Nuovo template',
+            'template' => [
+                'id' => 0,
+                'name' => '',
+                'slug' => '',
+                'html' => '',
+                'css' => '',
+                'is_default' => 0,
+            ],
+        ], 'admin');
+    }
+
     public function store(Request $request): void
     {
         $errors = Validator::validate($request->all(), [
@@ -35,7 +50,7 @@ final class TemplateController
         if ($isDefault) {
             \App\Core\Database::execute('UPDATE page_templates SET is_default = 0');
         }
-        PageTemplate::create([
+        $id = PageTemplate::create([
             'name' => $request->string('name'),
             'slug' => strtolower($request->string('slug')),
             'html' => (string) $request->input('html', ''),
@@ -43,7 +58,7 @@ final class TemplateController
             'is_default' => $isDefault ? 1 : 0,
         ]);
         Session::flash('success', 'Template creato.');
-        Response::redirect('/admin/template');
+        Response::redirect('/admin/template/' . $id);
     }
 
     public function edit(Request $request): void
@@ -52,7 +67,7 @@ final class TemplateController
         if ($template === null) {
             Response::abort(404);
         }
-        View::render('admin.template-edit', [
+        View::render('admin.template-form', [
             'title' => 'Modifica template',
             'template' => $template,
         ], 'admin');

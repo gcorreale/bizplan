@@ -1,55 +1,94 @@
 <?php
 $current = $view ?? '';
 $links = [
-    'admin.dashboard' => ['/admin', 'Pannello'],
-    'admin.settings' => ['/admin/impostazioni', 'Parametri'],
-    'admin.appearance' => ['/admin/aspetto', 'Colori'],
-    'admin.smtp' => ['/admin/smtp', 'SMTP'],
-    'admin.pages' => ['/admin/pagine', 'Pagine'],
-    'admin.page-edit' => ['/admin/pagine', 'Pagine'],
-    'admin.templates' => ['/admin/template', 'Template'],
-    'admin.template-edit' => ['/admin/template', 'Template'],
-    'admin.seo' => ['/admin/seo', 'SEO'],
-    'admin.visits' => ['/admin/visite', 'Visite'],
-    'admin.users' => ['/admin/utenti', 'Utenti'],
-    'admin.profile' => ['/admin/account', 'Account'],
+    'admin.dashboard' => ['/admin', 'Pannello', 'grid'],
+    'admin.settings' => ['/admin/impostazioni', 'Parametri', 'sliders'],
+    'admin.appearance' => ['/admin/aspetto', 'Aspetto', 'palette'],
+    'admin.smtp' => ['/admin/smtp', 'SMTP', 'mail'],
+    'admin.pages' => ['/admin/pagine', 'Pagine', 'page'],
+    'admin.page-edit' => ['/admin/pagine', 'Pagine', 'page'],
+    'admin.templates' => ['/admin/template', 'Template', 'layout'],
+    'admin.template-form' => ['/admin/template', 'Template', 'layout'],
+    'admin.template-edit' => ['/admin/template', 'Template', 'layout'],
+    'admin.seo' => ['/admin/seo', 'SEO', 'search'],
+    'admin.visits' => ['/admin/visite', 'Visite', 'visits'],
+    'admin.users' => ['/admin/utenti', 'Utenti', 'users'],
+    'admin.profile' => ['/admin/account', 'Account', 'badge'],
 ];
+$bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
 ?>
 <!doctype html>
 <html lang="it">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
+    <meta name="theme-color" content="<?= e(setting('color_primary', '#1F5C45')) ?>">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
-    <link rel="stylesheet" href="/assets/css/app.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Sora:wght@400;600&display=swap" rel="stylesheet">
+    <?php head_icons(); ?>
+    <link rel="stylesheet" href="/assets/css/app.css?v=9">
+    <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
-<body>
+<body class="has-app-nav">
 <div class="admin-shell">
-  <aside class="sidebar">
-    <a class="brand" href="/admin"><span class="brand-mark">A</span><span>Admin</span></a>
+  <header class="mobile-bar">
+    <button class="icon-btn" type="button" data-menu-open aria-label="Apri menu"><?= icon('menu') ?></button>
+    <?= brand_html('/admin') ?>
+    <a class="icon-btn" href="/admin/account" aria-label="Account"><?= icon('badge') ?></a>
+  </header>
+
+  <div class="sidebar-backdrop" data-menu-close hidden></div>
+  <aside class="sidebar" id="app-menu">
+    <div class="sidebar-head">
+      <?= brand_html('/admin') ?>
+      <button class="icon-btn sidebar-close" type="button" data-menu-close aria-label="Chiudi menu"><?= icon('close') ?></button>
+    </div>
     <nav class="side-nav">
       <?php
       $seen = [];
-      foreach ($links as $key => [$href, $label]):
+      foreach ($links as $key => [$href, $label, $iconName]):
         if (isset($seen[$href])) continue;
         $seen[$href] = true;
         $active = ($current === $key) || (isset($links[$current]) && $links[$current][0] === $href);
       ?>
-        <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>"><?= e($label) ?></a>
+        <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
+          <span class="nav-icon-wrap"><?= icon($iconName) ?></span>
+          <span><?= e($label) ?></span>
+        </a>
       <?php endforeach; ?>
     </nav>
-    <form method="post" action="/admin/logout"><?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Esci</button></form>
+    <form class="sidebar-logout" method="post" action="/admin/logout"><?= csrf_field() ?>
+      <button class="btn btn-ghost btn-sm nav-logout" type="submit"><?= icon('logout') ?><span>Esci</span></button>
+    </form>
   </aside>
+
   <div class="main">
     <div class="topbar"><h1><?= e($title ?? '') ?></h1></div>
     <?php require __DIR__ . '/../partials/flashes.php'; ?>
     <?= $content ?>
   </div>
+
+  <nav class="bottom-nav" aria-label="Navigazione admin">
+    <?php
+    $seenBottom = [];
+    foreach ($bottomKeys as $key):
+      [$href, $label, $iconName] = $links[$key];
+      if (isset($seenBottom[$href])) continue;
+      $seenBottom[$href] = true;
+      $active = ($current === $key) || (isset($links[$current]) && $links[$current][0] === $href);
+    ?>
+      <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
+        <?= icon($iconName) ?>
+        <span><?= e($label) ?></span>
+      </a>
+    <?php endforeach; ?>
+    <button class="bottom-more" type="button" data-menu-open aria-label="Altre voci">
+      <?= icon('more') ?>
+      <span>Altro</span>
+    </button>
+  </nav>
 </div>
-<script src="/assets/js/app.js"></script>
+<script src="/assets/js/app.js?v=7"></script>
 </body>
 </html>

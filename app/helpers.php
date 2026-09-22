@@ -33,7 +33,64 @@ function setting(string $key, string $default = ''): string
     return \App\Core\Settings::get($key, $default);
 }
 
+function head_icons(): void
+{
+    $icon = setting('favicon_path', '/assets/img/logo.svg');
+    if ($icon === '') {
+        $icon = '/assets/img/logo.svg';
+    }
+    echo '<link rel="icon" href="' . e($icon) . '">';
+    echo '<link rel="apple-touch-icon" href="' . e($icon) . '">';
+}
+
+function brand_html(string $href, ?string $label = null): string
+{
+    $name = $label ?? setting('site_name', 'FamilyPlan');
+    $logo = setting('logo_path');
+    $letter = 'F';
+    if (preg_match('/\p{L}/u', $name, $match)) {
+        $letter = $match[0];
+    }
+    $mark = $logo !== ''
+        ? '<img class="brand-logo" src="' . e($logo) . '" alt="">'
+        : '<span class="brand-mark">' . e($letter) . '</span>';
+    return '<a class="brand" href="' . e($href) . '">' . $mark . '<span>' . e($name) . '</span></a>';
+}
+
 function otpauth_uri(string $secret, string $account): string
 {
     return Totp::uri($secret, $account, setting('site_name', 'FamilyPlan'));
+}
+
+function icon(string $name, string $class = 'nav-icon'): string
+{
+    $paths = [
+        'home' => '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10.5V20h12v-9.5"/><rect x="10" y="14" width="4" height="6" rx="1" fill="currentColor" opacity=".28"/>',
+        'calendar' => '<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 4v4M16 4v4M4 11h16"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/><circle cx="12.5" cy="15" r="1.2" fill="currentColor" opacity=".55"/>',
+        'wallet' => '<rect x="3.5" y="7" width="17" height="12" rx="3"/><path d="M3.5 10h17"/><circle cx="16.2" cy="15.2" r="1.4" fill="currentColor"/><path d="M8 7V5.8A1.8 1.8 0 0 1 9.8 4h6.4"/>',
+        'budget' => '<path d="M12 20a8 8 0 1 0-8-8"/><path d="M12 12 12 6"/><path d="M12 12l5 3"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+        'bank' => '<path d="M4 10 12 4l8 6"/><path d="M6 10v7M10 10v7M14 10v7M18 10v7"/><path d="M4 17h16M5 20h14"/>',
+        'tags' => '<path d="M4 12.5V6a2 2 0 0 1 2-2h6.5L20 11.5 12.5 19 4 12.5z"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/>',
+        'family' => '<circle cx="9" cy="8" r="2.4"/><circle cx="16" cy="8.5" r="2"/><path d="M4.2 18c.4-3 2.4-4.6 4.8-4.6s4.4 1.6 4.8 4.6"/><path d="M13.5 13.8c1.6-.4 3.5.4 4.3 2.7"/>',
+        'user' => '<circle cx="12" cy="8" r="3"/><path d="M5 19c.7-3.4 3.1-5.2 7-5.2s6.3 1.8 7 5.2"/>',
+        'shield' => '<path d="M12 3.5 5 6.2v6.1c0 4.1 2.9 6.6 7 8.2 4.1-1.6 7-4.1 7-8.2V6.2L12 3.5z"/><path d="m9 12 2.1 2.1L15.5 10" fill="none"/>',
+        'logout' => '<path d="M10 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M13 12h8"/><path d="m18 8 4 4-4 4"/>',
+        'grid' => '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2" fill="currentColor" opacity=".28"/>',
+        'sliders' => '<path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="1.8" fill="currentColor"/><circle cx="15" cy="12" r="1.8" fill="currentColor"/><circle cx="11" cy="17" r="1.8" fill="currentColor"/>',
+        'palette' => '<circle cx="12" cy="12" r="8"/><circle cx="9" cy="9.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="9" r="1.2" fill="currentColor" opacity=".7"/><circle cx="15.2" cy="13.5" r="1.2" fill="currentColor" opacity=".5"/><circle cx="10.2" cy="14.8" r="1.2" fill="currentColor" opacity=".85"/>',
+        'mail' => '<rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="m4 8 8 6 8-6"/>',
+        'page' => '<path d="M7 4.5h7l5 5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V6A1.5 1.5 0 0 1 7 4.5z"/><path d="M14 4.5V10h5.5M8.5 14h7M8.5 17h5"/>',
+        'layout' => '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 10h16M10 10v9"/>',
+        'search' => '<circle cx="11" cy="11" r="5.5"/><path d="m15.5 15.5 4 4"/>',
+        'visits' => '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>',
+        'users' => '<circle cx="9" cy="8" r="2.5"/><circle cx="16.5" cy="9" r="2"/><path d="M4 18.5c.5-3 2.4-4.7 5-4.7s4.5 1.7 5 4.7"/><path d="M14 14.2c1.7-.5 3.6.3 4.4 2.8"/>',
+        'badge' => '<circle cx="12" cy="8" r="3"/><path d="M7 20.5 8.2 13h7.6L17 20.5 12 18z"/>',
+        'menu' => '<path d="M5 7h14M5 12h14M5 17h10"/>',
+        'close' => '<path d="m7 7 10 10M17 7 7 17"/>',
+        'more' => '<circle cx="6" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5" fill="currentColor"/>',
+        'login' => '<circle cx="12" cy="8" r="3"/><path d="M5 19c.7-3.4 3.1-5.2 7-5.2"/><path d="M15 14h6M18 11v6"/>',
+        'spark' => '<path d="M12 3v4M12 17v4M4.2 6.2l2.8 2.8M17 15l2.8 2.8M3 12h4M17 12h4M4.2 17.8 7 15M17 9l2.8-2.8"/>',
+    ];
+    $body = $paths[$name] ?? $paths['spark'];
+    return '<svg class="' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';
 }

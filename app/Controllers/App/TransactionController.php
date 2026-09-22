@@ -14,6 +14,7 @@ use App\Core\View;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\FamilyMember;
+use App\Models\Household;
 use App\Models\Transaction;
 
 final class TransactionController
@@ -21,13 +22,24 @@ final class TransactionController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        $items = Transaction::recent($uid, 200);
+        $ids = Household::memberIds($uid);
+        $filters = [
+            'type' => $request->string('type'),
+            'from' => $request->string('from'),
+            'to' => $request->string('to'),
+            'user_id' => $request->int('user_id'),
+            'q' => $request->string('q'),
+        ];
         View::render('app.transactions', [
             'title' => 'Spese e movimenti',
-            'items' => $items,
+            'items' => Transaction::filtered($ids, $filters),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
             'members' => FamilyMember::forUser($uid),
+            'shared' => Household::members($uid),
+            'filters' => $filters,
+            'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31'),
+            'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31'),
         ], 'app');
     }
 

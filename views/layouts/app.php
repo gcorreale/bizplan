@@ -2,46 +2,58 @@
 use App\Core\Settings;
 $current = $view ?? '';
 $links = [
-    'app.dashboard' => ['/app', 'Panoramica'],
-    'app.events' => ['/app/avvenimenti', 'Avvenimenti'],
-    'app.transactions' => ['/app/movimenti', 'Spese'],
-    'app.budgets' => ['/app/budget', 'Budget'],
-    'app.accounts' => ['/app/conti', 'Conti'],
-    'app.categories' => ['/app/categorie', 'Categorie'],
-    'app.members' => ['/app/famiglia', 'Famiglia'],
-    'app.profile' => ['/app/profilo', 'Profilo'],
-    'app.security' => ['/app/sicurezza', 'Sicurezza'],
+    'app.dashboard' => ['/app', 'Panoramica', 'home'],
+    'app.events' => ['/app/avvenimenti', 'Calendario', 'calendar'],
+    'app.transactions' => ['/app/movimenti', 'Spese', 'wallet'],
+    'app.budgets' => ['/app/budget', 'Budget', 'budget'],
+    'app.accounts' => ['/app/conti', 'Conti', 'bank'],
+    'app.categories' => ['/app/categorie', 'Categorie', 'tags'],
+    'app.members' => ['/app/famiglia', 'Famiglia', 'family'],
+    'app.profile' => ['/app/profilo', 'Profilo', 'user'],
+    'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
+$bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
 ?>
 <!doctype html>
 <html lang="it">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
+    <meta name="theme-color" content="<?= e(Settings::get('color_primary', '#1F5C45')) ?>">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
-    <link rel="stylesheet" href="/assets/css/app.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Sora:wght@400;600&display=swap" rel="stylesheet">
-    <style>
-      :root {
-        --pine: <?= e(Settings::get('color_primary', '#1F5C45')) ?>;
-        --clay: <?= e(Settings::get('color_accent', '#D4784A')) ?>;
-      }
-    </style>
+    <?php head_icons(); ?>
+    <link rel="stylesheet" href="/assets/css/app.css?v=8">
+    <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
-<body>
+<body class="has-app-nav">
 <div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="/app"><span class="brand-mark">F</span><span><?= e(Settings::get('site_name', 'FamilyPlan')) ?></span></a>
+  <header class="mobile-bar">
+    <button class="icon-btn" type="button" data-menu-open aria-label="Apri menu"><?= icon('menu') ?></button>
+    <?= brand_html('/app') ?>
+    <a class="icon-btn" href="/app/profilo" aria-label="Profilo"><?= icon('user') ?></a>
+  </header>
+
+  <div class="sidebar-backdrop" data-menu-close hidden></div>
+  <aside class="sidebar" id="app-menu">
+    <div class="sidebar-head">
+      <?= brand_html('/app') ?>
+      <button class="icon-btn sidebar-close" type="button" data-menu-close aria-label="Chiudi menu"><?= icon('close') ?></button>
+    </div>
     <nav class="side-nav">
-      <?php foreach ($links as $key => [$href, $label]): ?>
-        <a class="<?= $current === $key ? 'is-active' : '' ?>" href="<?= e($href) ?>"><?= e($label) ?></a>
+      <?php foreach ($links as $key => [$href, $label, $iconName]): ?>
+        <a class="<?= $current === $key ? 'is-active' : '' ?>" href="<?= e($href) ?>">
+          <span class="nav-icon-wrap"><?= icon($iconName) ?></span>
+          <span><?= e($label) ?></span>
+        </a>
       <?php endforeach; ?>
     </nav>
-    <form method="post" action="/logout"><?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Esci</button></form>
+    <form class="sidebar-logout" method="post" action="/logout"><?= csrf_field() ?>
+      <button class="btn btn-ghost btn-sm nav-logout" type="submit"><?= icon('logout') ?><span>Esci</span></button>
+    </form>
   </aside>
+
   <div class="main">
     <div class="topbar">
       <div>
@@ -52,7 +64,20 @@ $links = [
     <?php require __DIR__ . '/../partials/flashes.php'; ?>
     <?= $content ?>
   </div>
+
+  <nav class="bottom-nav" aria-label="Navigazione principale">
+    <?php foreach ($bottom as $key): [$href, $label, $iconName] = $links[$key]; ?>
+      <a class="<?= $current === $key ? 'is-active' : '' ?>" href="<?= e($href) ?>">
+        <?= icon($iconName) ?>
+        <span><?= e($label) ?></span>
+      </a>
+    <?php endforeach; ?>
+    <button class="bottom-more" type="button" data-menu-open aria-label="Altre voci">
+      <?= icon('more') ?>
+      <span>Altro</span>
+    </button>
+  </nav>
 </div>
-<script src="/assets/js/app.js"></script>
+<script src="/assets/js/app.js?v=5"></script>
 </body>
 </html>

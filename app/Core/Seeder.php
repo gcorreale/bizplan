@@ -6,6 +6,7 @@ namespace App\Core;
 
 use App\Models\Admin;
 use App\Models\Category;
+use App\Models\Household;
 use App\Models\Page;
 use App\Models\PageTemplate;
 
@@ -29,6 +30,12 @@ final class Seeder
             }
         }
         Settings::hydrate();
+        if (Settings::get('theme_version', '') !== '2') {
+            Settings::put('font_heading', 'Literata');
+            Settings::put('font_body', 'Outfit');
+            Settings::put('theme_version', '2');
+        }
+        Household::backfill();
 
         if (PageTemplate::count() === 0) {
             PageTemplate::create([

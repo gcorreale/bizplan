@@ -14,9 +14,9 @@
         <td><?= e($tpl['name']) ?><?php if ((int) $tpl['is_default'] === 1): ?> <span class="muted">· predefinito</span><?php endif; ?></td>
         <td><?= e($tpl['slug']) ?></td>
         <td class="row-actions">
-          <a class="btn btn-ghost btn-sm" href="/admin/template/<?= (int) $tpl['id'] ?>">Modifica</a>
+          <a class="icon-action" href="/admin/template/<?= (int) $tpl['id'] ?>" aria-label="Modifica" title="Modifica"><?= icon('pencil', 'nav-icon') ?></a>
           <form method="post" action="/admin/template/<?= (int) $tpl['id'] ?>/elimina" data-confirm="Eliminare il template?"><?= csrf_field() ?>
-            <button class="btn btn-danger btn-sm" type="submit">Elimina</button>
+            <button class="icon-action icon-action-danger" type="submit" aria-label="Elimina" title="Elimina"><?= icon('trash', 'nav-icon') ?></button>
           </form>
         </td>
       </tr>

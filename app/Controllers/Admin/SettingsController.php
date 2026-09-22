@@ -41,8 +41,8 @@ final class SettingsController
 
     public function saveAppearance(Request $request): void
     {
-        $heading = self::font($request->string('font_heading'), 'Literata');
-        $body = self::font($request->string('font_body'), 'Outfit');
+        $heading = self::font($request->string('font_heading'), 'Plus Jakarta Sans');
+        $body = self::font($request->string('font_body'), 'Plus Jakarta Sans');
         Settings::putMany([
             'color_primary' => self::color($request->string('color_primary'), '#1F5C45'),
             'color_accent' => self::color($request->string('color_accent'), '#D4784A'),

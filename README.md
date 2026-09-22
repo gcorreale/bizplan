@@ -9,7 +9,7 @@ La registrazione è gratuita. Gli utenti possono attivare l’**autenticazione a
 - PHP 8.2+ (sviluppato su 8.4)
 - SQLite di default (MySQL opzionale)
 - Nessuna dipendenza Composer obbligatoria
-- UI in italiano, colori e font configurabili dall’admin
+- UI in italiano. Il font predefinito è Plus Jakarta Sans; colori e font si cambiano dall’admin
 
 ## Avvio in locale
 
@@ -199,15 +199,13 @@ sudo systemctl reload apache2
 
 Non sovrascrivere `.env`, `database/*.sqlite` né i file in `public/uploads` e `storage`.
 
-Su **aaPanel** il codice sta spesso in `/www/wwwroot/tuodominio.it/src` e l’utente PHP è `www`, non `www-data`. Dopo il pull:
+Su **aaPanel**, per FamilyPlan il codice è in `/www/wwwroot/familyplan.it/src` e l’utente PHP è `www`, non `www-data`. Il pull non tocca `.env`:
 
 ```bash
-cd /www/wwwroot/tuodominio.it/src
-git pull
-chown -R www:www app public views routes
-find app public views routes -type d -exec chmod 755 {} \;
-find app public views routes -type f -exec chmod 644 {} \;
+cd /www/wwwroot/familyplan.it/src && git -c safe.directory=/www/wwwroot/familyplan.it/src pull
 ```
+
+`safe.directory` serve perché il repository appartiene a un altro utente di sistema. Non eseguire `chown` su `public/.user.ini`: aaPanel lo protegge.
 
 Il **DocumentRoot** deve restare `.../src/public`. In `open_basedir` (file `public/.user.ini`) includi tutta la cartella del progetto, non solo `public/`:
 
@@ -252,8 +250,8 @@ Conti e record restano del singolo utente. Incassi, spese e calendario condivisi
 - Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria
 - Aspetto: logo, icona, colori e font per tutti gli utenti
 - SMTP + invio di prova
-- Pagine e meta SEO per pagina
-- Template con sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
+- Pagine: elenco con icone (occhio, matita, cestino) e creazione su pagina separata, con editor a blocchi e anteprima nel template scelto
+- Template: elenco e creazione su pagina separata, sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
 - SEO globale
 - Visite e pagine più viste
 - Utenti: creazione, sospensione e riattivazione

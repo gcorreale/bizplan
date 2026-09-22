@@ -28,7 +28,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=10">
+    <link rel="stylesheet" href="/assets/css/app.css?v=14">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

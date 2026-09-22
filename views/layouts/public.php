@@ -27,7 +27,7 @@ $robots = Settings::get('seo_robots', 'index,follow');
         <meta property="og:image" content="<?= e(Settings::get('seo_og_image')) ?>">
     <?php endif; ?>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=8">
+    <link rel="stylesheet" href="/assets/css/app.css?v=14">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body>

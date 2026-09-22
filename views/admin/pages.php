@@ -16,11 +16,11 @@
         <td><?= (int) $page['is_published'] ? 'pubblicata' : 'bozza' ?><?= (int) $page['is_home'] ? ' · home' : '' ?></td>
         <td class="row-actions">
           <?php if ((int) $page['is_published']): ?>
-            <a class="btn btn-ghost btn-sm" href="<?= (int) $page['is_home'] ? '/' : '/' . e($page['slug']) ?>" target="_blank" rel="noopener">Apri</a>
+            <a class="icon-action" href="<?= (int) $page['is_home'] ? '/' : '/' . e($page['slug']) ?>" target="_blank" rel="noopener" aria-label="Apri" title="Apri"><?= icon('eye', 'nav-icon') ?></a>
           <?php endif; ?>
-          <a class="btn btn-ghost btn-sm" href="/admin/pagine/<?= (int) $page['id'] ?>">Modifica</a>
+          <a class="icon-action" href="/admin/pagine/<?= (int) $page['id'] ?>" aria-label="Modifica" title="Modifica"><?= icon('pencil', 'nav-icon') ?></a>
           <form method="post" action="/admin/pagine/<?= (int) $page['id'] ?>/elimina" data-confirm="Eliminare la pagina?"><?= csrf_field() ?>
-            <button class="btn btn-danger btn-sm" type="submit">Elimina</button>
+            <button class="icon-action icon-action-danger" type="submit" aria-label="Elimina" title="Elimina"><?= icon('trash', 'nav-icon') ?></button>
           </form>
         </td>
       </tr>

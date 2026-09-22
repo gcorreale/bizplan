@@ -30,10 +30,14 @@ final class Seeder
             }
         }
         Settings::hydrate();
-        if (Settings::get('theme_version', '') !== '2') {
-            Settings::put('font_heading', 'Literata');
-            Settings::put('font_body', 'Outfit');
-            Settings::put('theme_version', '2');
+        if (Settings::get('theme_version', '') !== '3') {
+            if (in_array(Settings::get('font_heading', ''), ['', 'Literata'], true)) {
+                Settings::put('font_heading', 'Plus Jakarta Sans');
+            }
+            if (in_array(Settings::get('font_body', ''), ['', 'Outfit'], true)) {
+                Settings::put('font_body', 'Plus Jakarta Sans');
+            }
+            Settings::put('theme_version', '3');
         }
         Household::backfill();
 

@@ -151,6 +151,17 @@ document.querySelector('[data-new-event]')?.addEventListener('click', () => {
 
 document.querySelector('[data-close-day]')?.addEventListener('click', closeDaySheet);
 
+const movementForm = document.getElementById('movement-form');
+document.querySelector('[data-new-movement]')?.addEventListener('click', () => {
+  if (!movementForm) return;
+  movementForm.hidden = false;
+  movementForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  movementForm.querySelector('[name="amount"]')?.focus();
+});
+document.querySelector('[data-close-movement]')?.addEventListener('click', () => {
+  if (movementForm) movementForm.hidden = true;
+});
+
 const templateEditor = document.querySelector('[data-template-editor]');
 if (templateEditor) {
   const htmlField = templateEditor.querySelector('[data-tpl-html]');
@@ -436,3 +447,16 @@ if (pageEditor) {
   });
   draw();
 }
+
+document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const root = document.documentElement;
+    const current = root.dataset.theme
+      || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const next = current === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    const secure = location.protocol === 'https:' ? ';Secure' : '';
+    document.cookie = 'fp_theme=' + next + ';path=/;max-age=31536000;SameSite=Lax' + secure;
+    button.setAttribute('aria-label', next === 'dark' ? 'Passa al tema chiaro' : 'Passa al tema scuro');
+  });
+});

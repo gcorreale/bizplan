@@ -15,7 +15,7 @@ $links = [
 $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
 ?>
 <!doctype html>
-<html lang="it">
+<html lang="it"<?= theme_choice() !== '' ? ' data-theme="' . e(theme_choice()) . '"' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -24,7 +24,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=15">
+    <link rel="stylesheet" href="/assets/css/app.css?v=17">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -60,6 +60,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
         <p class="eyebrow"><?= e($authUser['name'] ?? '') ?></p>
         <h1><?= e($title ?? '') ?></h1>
       </div>
+      <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
     </div>
     <?php banner_slot('app_top'); ?>
     <?php
@@ -102,7 +103,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=5"></script>
+<script src="/assets/js/app.js?v=10"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

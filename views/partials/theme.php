@@ -24,4 +24,26 @@ $fontQuery = $fh === $fb
     --font-serif: "<?= e($fh) ?>", "Segoe UI", sans-serif;
     --font-sans: "<?= e($fb) ?>", "Segoe UI", sans-serif;
   }
+  html[data-theme="dark"] {
+    --paper: #101614;
+    --ink: #e8f0eb;
+    --muted: #a9b9b0;
+    --card: #1a2620;
+    --sand: color-mix(in srgb, #101614 68%, var(--pine));
+    --line: color-mix(in srgb, #ffffff 14%, transparent);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.4);
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) {
+      --paper: #101614;
+      --ink: #e8f0eb;
+      --muted: #a9b9b0;
+      --card: #1a2620;
+      --sand: color-mix(in srgb, #101614 68%, var(--pine));
+      --line: color-mix(in srgb, #ffffff 14%, transparent);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.4);
+      color-scheme: dark;
+    }
+  }
 </style>

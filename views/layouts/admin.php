@@ -25,7 +25,7 @@ $links = [
 $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
 ?>
 <!doctype html>
-<html lang="it">
+<html lang="it"<?= theme_choice() !== '' ? ' data-theme="' . e(theme_choice()) . '"' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -34,7 +34,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=15">
+    <link rel="stylesheet" href="/assets/css/app.css?v=17">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -71,7 +71,10 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
   </aside>
 
   <div class="main">
-    <div class="topbar"><h1><?= e($title ?? '') ?></h1></div>
+    <div class="topbar">
+      <h1><?= e($title ?? '') ?></h1>
+      <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
+    </div>
     <?php require __DIR__ . '/../partials/flashes.php'; ?>
     <?= $content ?>
   </div>
@@ -96,7 +99,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=8"></script>
+<script src="/assets/js/app.js?v=10"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

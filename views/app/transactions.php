@@ -45,8 +45,11 @@ foreach ($items as $tx) {
   </form>
 </section>
 
-<section class="card" style="margin-top:18px">
-  <h2>Nuovo movimento</h2>
+<section class="card" id="movement-form" style="margin-top:18px" <?= empty($errors) ? 'hidden' : '' ?>>
+  <div class="section-head">
+    <h2>Nuovo movimento</h2>
+    <button class="btn btn-ghost btn-sm" type="button" data-close-movement>Chiudi</button>
+  </div>
   <form class="form" method="post" action="/app/movimenti">
     <?= csrf_field() ?>
     <div class="grid-2">
@@ -93,7 +96,10 @@ foreach ($items as $tx) {
 </section>
 
 <section class="card" style="margin-top:18px">
-  <h2>Movimenti</h2>
+  <div class="section-head">
+    <h2>Movimenti</h2>
+    <button class="btn btn-primary" type="button" data-new-movement>Nuovo movimento</button>
+  </div>
   <?php if (empty($items)): ?>
     <p class="muted">Nessun movimento con questi filtri.</p>
   <?php else: ?>

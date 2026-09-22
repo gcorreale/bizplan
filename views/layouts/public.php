@@ -9,7 +9,7 @@ $keys = $metaKeywords ?? Settings::get('seo_default_keywords');
 $robots = Settings::get('seo_robots', 'index,follow');
 ?>
 <!doctype html>
-<html lang="it">
+<html lang="it"<?= theme_choice() !== '' ? ' data-theme="' . e(theme_choice()) . '"' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,14 +27,16 @@ $robots = Settings::get('seo_robots', 'index,follow');
         <meta property="og:image" content="<?= e(Settings::get('seo_og_image')) ?>">
     <?php endif; ?>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=15">
+    <link rel="stylesheet" href="/assets/css/app.css?v=17">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body>
 <header>
   <div class="wrap site-header">
     <?= brand_html('/') ?>
-    <button class="icon-btn nav-toggle" type="button" data-menu-open aria-label="Apri menu"><?= icon('menu') ?></button>
+    <div class="header-end">
+      <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
+      <button class="icon-btn nav-toggle" type="button" data-menu-open aria-label="Apri menu"><?= icon('menu') ?></button>
     <div class="sidebar-backdrop" data-menu-close hidden></div>
     <nav class="nav" id="public-nav">
       <button class="icon-btn nav-close" type="button" data-menu-close aria-label="Chiudi menu"><?= icon('close') ?></button>
@@ -48,6 +50,7 @@ $robots = Settings::get('seo_robots', 'index,follow');
         <a class="btn btn-primary btn-sm" href="/register">Registrati</a>
       <?php endif; ?>
     </nav>
+    </div>
   </div>
 </header>
 <?php banner_slot('public_top'); ?>
@@ -63,6 +66,6 @@ $robots = Settings::get('seo_robots', 'index,follow');
   </div>
 </footer>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
-<script src="/assets/js/app.js?v=5"></script>
+<script src="/assets/js/app.js?v=10"></script>
 </body>
 </html>

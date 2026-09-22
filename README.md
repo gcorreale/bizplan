@@ -1,6 +1,6 @@
 # FamilyPlan
 
-Applicazione web per gestire **calendario, spese, budget, conti e membri** di una famiglia. Un utente può condividere il profilo con un altro account già registrato: incassi e spese si sommano tra chi condivide. Esiste un’area amministrazione separata per logo, icona, colori, SMTP, pagine, template, visite e SEO.
+Applicazione web per gestire **calendario, spese, budget, conti e membri** di una famiglia. Un utente può condividere il profilo con un altro account già registrato: incassi e spese si sommano tra chi condivide. Ogni visitatore può scegliere il tema chiaro o scuro. Esiste un’area amministrazione separata per logo, icona, colori, SMTP, pagine, template, banner, sondaggi, cookie, visite e SEO.
 
 La registrazione è gratuita. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può anche creare un utente da **Utenti**.
 
@@ -9,7 +9,7 @@ La registrazione è gratuita. Gli utenti possono attivare l’**autenticazione a
 - PHP 8.2+ (sviluppato su 8.4)
 - SQLite di default (MySQL opzionale)
 - Nessuna dipendenza Composer obbligatoria
-- UI in italiano. Il font predefinito è Plus Jakarta Sans; colori e font si cambiano dall’admin
+- UI in italiano. Il font predefinito è Plus Jakarta Sans; colori e font si cambiano dall’admin. Il tema chiaro o scuro lo sceglie chi naviga
 
 ## Avvio in locale
 
@@ -231,13 +231,16 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Pagine CMS (home, privacy, termini, altre)
 - SEO: title, description, keywords, robots, Open Graph
 - `robots.txt` e `sitemap.xml` dinamici
-- Tracciamento visite (IP in hash, non in chiaro)
+- Tema chiaro o scuro, ricordato nel browser. Senza una scelta, segue il tema del sistema
+- Banner nelle posizioni previste e pagina cookie
+- Tracciamento visite solo se l’utente accetta le statistiche (IP in hash, non in chiaro)
 
 ### Utente (`/app`)
 
 - Panoramica con totali di chi condivide il profilo, grafici e filtri
 - Calendario: clic sul giorno per gli appuntamenti, creazione da pulsante
-- Movimenti (spese/entrate) con categorie, membri e filtri
+- Movimenti condivisi con filtri. Spesa o incasso dal pulsante **Nuovo movimento**
+- Tema chiaro o scuro, come sul sito pubblico
 - Budget mensili/annuali
 - Conti (corrente, risparmio, contanti, carta)
 - Nucleo familiare e condivisione con un altro utente registrato
@@ -253,6 +256,9 @@ Conti e record restano del singolo utente. Incassi, spese e calendario condivisi
 - Pagine: elenco con icone (occhio, matita, cestino) e creazione su pagina separata, con editor a blocchi e anteprima nel template scelto
 - Template: elenco e creazione su pagina separata, sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
 - SEO globale
+- Banner: posizioni, immagine e conteggio di visioni e click
+- Sondaggi brevi in registrazione o nell’area utente
+- Testi e consensi cookie
 - Visite e pagine più viste
 - Utenti: creazione, sospensione e riattivazione
 - 2FA dell’amministratore
@@ -264,7 +270,7 @@ Mitigazioni applicate in applicazione e, in produzione, da web server:
 | Controllo | Dettaglio |
 | --- | --- |
 | CSRF | Token per ogni POST |
-| Password | Argon2id (o bcrypt) |
+| Password | Argon2id (o bcrypt). Recupero da «Password dimenticata?» con link a scadenza |
 | Sessioni | `HttpOnly`, `SameSite=Strict`, regeneration, `use_strict_mode` |
 | 2FA | TOTP RFC 6238 + backup codes hashati |
 | Rate limit | Per IP e lockout login (5 tentativi / 15 min) |

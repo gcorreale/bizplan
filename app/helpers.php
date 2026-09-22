@@ -94,10 +94,18 @@ function icon(string $name, string $class = 'nav-icon'): string
         'pencil' => '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m13.2 6.8 3 3"/>',
         'trash' => '<path d="M5 8h14"/><path d="M9 8V6.2A1.2 1.2 0 0 1 10.2 5h3.6A1.2 1.2 0 0 1 15 6.2V8"/><path d="M7.2 8 8 19h8l.8-11"/><path d="M10 11.5v5M14 11.5v5"/>',
         'banner' => '<path d="M4 10v4l2 1 4 5V4L6 9H4z"/><path d="M14 8.5a4 4 0 0 1 0 7"/><path d="M16.5 6a7 7 0 0 1 0 12"/>',
+        'sun' => '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/>',
+        'moon' => '<path d="M16.5 14.2A6.2 6.2 0 0 1 9.8 7.5 6.4 6.4 0 1 0 16.5 14.2z"/>',
         'clipboard' => '<rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5.5h6V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1zM8.5 11h7M8.5 15h4"/>',
     ];
     $body = $paths[$name] ?? $paths['spark'];
     return '<svg class="' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';
+}
+
+function theme_choice(): string
+{
+    $value = $_COOKIE['fp_theme'] ?? '';
+    return $value === 'dark' || $value === 'light' ? $value : '';
 }
 
 function banner_slot(string $position): void

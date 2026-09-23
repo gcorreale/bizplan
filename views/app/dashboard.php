@@ -238,9 +238,9 @@ $showOwner = ($filters['chi'] ?? '') === 'famiglia';
     <?php if (empty($events)): ?>
       <p class="muted">Nessun evento in programma.</p>
     <?php else: foreach ($events as $event): ?>
-      <p><strong><?= e($event['title']) ?></strong><br><span class="muted"><?= e($event['start_at']) ?></span></p>
+      <p><strong><?= e($event['title']) ?></strong><br><span class="muted"><?= e($event['start_at']) ?><?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?></span></p>
     <?php endforeach; endif; ?>
-    <h2 style="margin-top:18px">I tuoi budget del mese</h2>
+    <h2 style="margin-top:18px">Budget in corso</h2>
     <?php if (empty($budgetRows)): ?>
       <p class="muted">Nessun budget impostato.</p>
     <?php else: foreach ($budgetRows as $row): ?>

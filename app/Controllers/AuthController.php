@@ -63,6 +63,7 @@ final class AuthController
         if ($user === null) {
             Response::redirect('/login');
         }
+        $this->guardTwoFactor($request, 'user', $pending);
         $code = $request->string('code');
         $ok = Totp::verify((string) $user['twofa_secret'], $code);
         if (!$ok) {
@@ -72,6 +73,7 @@ final class AuthController
             Session::flash('error', 'Codice non valido.');
             Response::redirect('/login/2fa');
         }
+        $this->clearTwoFactor('user', $pending, $request);
         Session::forget('user_2fa_pending');
         $this->completeUserLogin($user, $request);
     }
@@ -163,11 +165,16 @@ final class AuthController
                 [$email, $hash, $expires]
             );
             $link = rtrim((string) Env::get('APP_URL', ''), '/') . '/password/reimposta?token=' . $token;
-            Mailer::send(
+            $sent = Mailer::send(
                 $email,
                 'Reimposta la password',
                 '<p>Hai chiesto di reimpostare la password di FamilyPlan.</p><p><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">Scegli una nuova password</a></p><p>Il link scade tra un\'ora. Se non hai fatto tu la richiesta, ignora questo messaggio.</p>'
             );
+            if (!$sent) {
+                Database::execute('DELETE FROM password_resets WHERE email = ?', [$email]);
+                Session::flash('error', 'Non è stato possibile inviare l\'email. Riprova tra qualche minuto.');
+                Response::redirect('/password-dimenticata');
+            }
         }
         Session::flash('success', 'Se l\'email è registrata, ti abbiamo inviato il link per reimpostare la password.');
         Response::redirect('/login');
@@ -197,13 +204,18 @@ final class AuthController
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
+        $deleted = Database::execute('DELETE FROM password_resets WHERE id = ?', [(int) $row['id']]);
+        if ($deleted < 1) {
+            Session::flash('error', 'Il link non è valido oppure è scaduto.');
+            Response::redirect('/password-dimenticata');
+        }
         $user = User::findByEmail((string) $row['email']);
         if ($user !== null) {
             User::updateById((int) $user['id'], [
                 'password' => Auth::hash((string) $request->input('password')),
+                'must_change_password' => 0,
             ]);
         }
-        Database::execute('DELETE FROM password_resets WHERE email = ?', [(string) $row['email']]);
         Session::flash('success', 'Password aggiornata. Ora puoi accedere.');
         Response::redirect('/login');
     }
@@ -248,12 +260,14 @@ final class AuthController
         if ($admin === null) {
             Response::redirect('/admin/login');
         }
+        $this->guardTwoFactor($request, 'admin', $pending);
         $code = $request->string('code');
         $ok = Totp::verify((string) $admin['twofa_secret'], $code) || $this->consumeBackup($admin, $code, true);
         if (!$ok) {
             Session::flash('error', 'Codice non valido.');
             Response::redirect('/admin/login/2fa');
         }
+        $this->clearTwoFactor('admin', $pending, $request);
         Session::forget('admin_2fa_pending');
         $this->completeAdminLogin($admin, $request);
     }
@@ -271,7 +285,11 @@ final class AuthController
             'last_login_at' => date('Y-m-d H:i:s'),
             'last_login_ip' => $request->ip(),
         ]);
+        $token = (string) Session::get('invite_token', '');
         Auth::loginUser($user);
+        if ($token !== '' && (int) ($user['must_change_password'] ?? 0) !== 1) {
+            Response::redirect('/app/famiglia/invito?token=' . rawurlencode($token));
+        }
         Response::redirect('/app');
     }
 
@@ -284,6 +302,23 @@ final class AuthController
         ]);
         Auth::loginAdmin($admin);
         Response::redirect('/admin');
+    }
+
+    private function guardTwoFactor(Request $request, string $realm, int $pendingId): void
+    {
+        $userKey = '2fa:' . $realm . ':' . $pendingId;
+        $ipKey = '2fa:' . $realm . ':ip:' . $request->ip();
+        if (RateLimiter::tooMany($userKey, 5, 900) || RateLimiter::tooMany($ipKey, 20, 900)) {
+            Session::forget($realm === 'admin' ? 'admin_2fa_pending' : 'user_2fa_pending');
+            Session::flash('error', 'Troppi tentativi. Riprova tra qualche minuto.');
+            Response::redirect($realm === 'admin' ? '/admin/login' : '/login');
+        }
+    }
+
+    private function clearTwoFactor(string $realm, int $pendingId, Request $request): void
+    {
+        RateLimiter::clear('2fa:' . $realm . ':' . $pendingId);
+        RateLimiter::clear('2fa:' . $realm . ':ip:' . $request->ip());
     }
 
     private function guardLogin(Request $request, string $realm): void

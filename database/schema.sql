@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
     status INTEGER NOT NULL DEFAULT 1,
     newsletter_opt_in INTEGER NOT NULL DEFAULT 0,
     newsletter_opt_in_at TEXT,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
     last_login_at TEXT,
     last_login_ip TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -259,6 +260,37 @@ CREATE TABLE IF NOT EXISTS password_resets (
 );
 
 CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets (email);
+
+CREATE TABLE IF NOT EXISTS household_invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    inviter_id INTEGER NOT NULL,
+    email TEXT NOT NULL,
+    token_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    expires_at TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_household_invites_email ON household_invites (email, status);
+CREATE INDEX IF NOT EXISTS idx_household_invites_house ON household_invites (household_id, status);
+
+CREATE TABLE IF NOT EXISTS newsletter_recipients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    newsletter_id INTEGER NOT NULL,
+    email TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    sent_at TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_newsletter_recipients_status ON newsletter_recipients (newsletter_id, status);
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY,
+    applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
 
 CREATE TABLE IF NOT EXISTS newsletters (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

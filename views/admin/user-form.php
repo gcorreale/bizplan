@@ -3,8 +3,8 @@
   <p><a href="/admin/utenti">← Tutti gli utenti</a></p>
   <h2><?= $editing ? 'Modifica utente' : 'Nuovo utente' ?></h2>
   <p class="lede"><?= $editing
-    ? 'Puoi cambiare nome ed email. La password resta quella attuale se lasci i campi vuoti.'
-    : 'L\'account è subito attivo e ha le categorie iniziali. La persona entra da Accedi con questi dati.' ?></p>
+    ? 'Puoi cambiare nome ed email. Se imposti una nuova password, al prossimo accesso la persona dovrà sceglierne un\'altra.'
+    : 'L\'account è subito attivo e ha le categorie iniziali. Al primo accesso dovrà scegliere una nuova password.' ?></p>
   <form class="form" method="post" action="<?= $editing ? '/admin/utenti/' . (int) $user['id'] : '/admin/utenti' ?>">
     <?= csrf_field() ?>
     <div class="grid-2">

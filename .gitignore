@@ -8,11 +8,14 @@
 /public/uploads/pages/*
 /database/*.sqlite
 /database/*.sqlite-journal
+/database/*.sqlite-wal
+/database/*.sqlite-shm
 /vendor/
 .DS_Store
 Thumbs.db
 *.log
 .phpunit.result.cache
+.phpunit.cache/
 /node_modules/
 
 !/storage/logs/.gitkeep

@@ -70,7 +70,12 @@ final class AccountController
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
-        Account::deleteOwned($id, $uid);
+        try {
+            Account::deleteOwned($id, $uid);
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/conti');
+        }
         Session::flash('success', 'Conto eliminato.');
         Response::redirect('/app/conti');
     }

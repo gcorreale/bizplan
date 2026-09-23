@@ -69,13 +69,19 @@ if ($nextMonth > 12) {
                     <?php if (!empty($event['end_at'])): ?> – <?= e(date('H:i', strtotime((string) $event['end_at']) ?: time())) ?><?php endif; ?>
                   <?php endif; ?>
                   <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
+                  <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
                 </p>
                 <?php if (!empty($event['description'])): ?><p><?= e($event['description']) ?></p><?php endif; ?>
               </div>
-              <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
-                <?= csrf_field() ?>
-                <button class="btn btn-ghost btn-sm" type="submit">Elimina</button>
-              </form>
+              <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+              <div class="row-actions">
+                <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>">Modifica</a>
+                <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
+                  <?= csrf_field() ?>
+                  <button class="btn btn-ghost btn-sm" type="submit">Elimina</button>
+                </form>
+              </div>
+              <?php endif; ?>
             </li>
           <?php endforeach; ?>
         </ul>
@@ -93,9 +99,9 @@ if ($nextMonth > 12) {
       <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required></div>
       <div class="field"><label>Fine</label><input type="datetime-local" name="end_at"></div>
       <div class="field">
-        <label>Membro</label>
+        <label>Persona collegata</label>
         <select name="member_id">
-          <option value="">Tutta la famiglia</option>
+          <option value="">Nessuna</option>
           <?php foreach ($members as $member): ?>
             <option value="<?= (int) $member['id'] ?>"><?= e($member['name']) ?></option>
           <?php endforeach; ?>

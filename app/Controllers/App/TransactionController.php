@@ -56,35 +56,30 @@ final class TransactionController
     public function store(Request $request): void
     {
         $uid = Auth::userId();
-        $errors = Validator::validate($request->all(), [
-            'account_id' => 'required|numeric',
-            'type' => 'required|in:income,expense',
-            'amount' => 'required|numeric',
-            'occurred_on' => 'required',
-        ]);
-        if ($errors !== []) {
-            Validator::fail($request, $errors);
-        }
-        Account::findOwned($request->int('account_id'), $uid);
-        $categoryId = $request->int('category_id');
-        if ($categoryId > 0) {
-            Category::findOwned($categoryId, $uid);
-        }
-        $memberId = $request->int('member_id');
-        if ($memberId > 0) {
-            FamilyMember::findOwned($memberId, $uid);
-        }
-        Transaction::create([
-            'user_id' => $uid,
-            'account_id' => $request->int('account_id'),
-            'category_id' => $categoryId > 0 ? $categoryId : null,
-            'member_id' => $memberId > 0 ? $memberId : null,
-            'type' => $request->string('type'),
-            'amount' => abs((float) $request->input('amount')),
-            'description' => $request->string('description'),
-            'occurred_on' => $request->string('occurred_on'),
-        ]);
+        Transaction::create(['user_id' => $uid, ...$this->payload($request, $uid)]);
         Session::flash('success', 'Movimento registrato.');
+        Response::redirect('/app/movimenti');
+    }
+
+    public function edit(Request $request): void
+    {
+        $uid = Auth::userId();
+        $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
+        View::render('app.transaction-form', [
+            'title' => 'Modifica movimento',
+            'transaction' => $transaction,
+            'accounts' => Account::forUser($uid),
+            'categories' => Category::forUser($uid),
+            'members' => FamilyMember::forUser($uid),
+        ], 'app');
+    }
+
+    public function update(Request $request): void
+    {
+        $uid = Auth::userId();
+        $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
+        Transaction::updateById((int) $transaction['id'], $this->payload($request, $uid));
+        Session::flash('success', 'Movimento aggiornato.');
         Response::redirect('/app/movimenti');
     }
 
@@ -185,10 +180,43 @@ final class TransactionController
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
-        Category::deleteOwned($id, $uid);
         Database::execute('UPDATE transactions SET category_id = NULL WHERE user_id = ? AND category_id = ?', [$uid, $id]);
+        Category::deleteOwned($id, $uid);
         Session::flash('success', 'Categoria eliminata.');
         Response::redirect('/app/categorie');
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(Request $request, int $uid): array
+    {
+        $errors = Validator::validate($request->all(), [
+            'account_id' => 'required|numeric',
+            'type' => 'required|in:income,expense',
+            'amount' => 'required|numeric',
+            'occurred_on' => 'required',
+        ]);
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        Account::findOwned($request->int('account_id'), $uid);
+        $categoryId = $request->int('category_id');
+        if ($categoryId > 0) {
+            Category::findOwned($categoryId, $uid);
+        }
+        $memberId = $request->int('member_id');
+        if ($memberId > 0) {
+            FamilyMember::findOwned($memberId, $uid);
+        }
+
+        return [
+            'account_id' => $request->int('account_id'),
+            'category_id' => $categoryId > 0 ? $categoryId : null,
+            'member_id' => $memberId > 0 ? $memberId : null,
+            'type' => $request->string('type'),
+            'amount' => abs((float) $request->input('amount')),
+            'description' => $request->string('description'),
+            'occurred_on' => $request->string('occurred_on'),
+        ];
     }
 
     private static function categoryColor(string $value): string

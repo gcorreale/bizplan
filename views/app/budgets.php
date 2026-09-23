@@ -1,4 +1,5 @@
 <section class="card">
+  <p class="muted">Il progresso conta le spese di tutta la famiglia che hanno la stessa categoria, anche se ognuno ha il proprio elenco. Un budget annuale usa l'intero anno, non solo il mese selezionato.</p>
   <form class="inline" method="get" action="/app/budget">
     <div class="field"><label>Anno</label><input type="number" name="year" value="<?= (int) $year ?>"></div>
     <div class="field"><label>Mese</label><input type="number" name="month" min="1" max="12" value="<?= (int) $month ?>"></div>

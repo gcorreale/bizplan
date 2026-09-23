@@ -37,12 +37,32 @@ final class Transaction extends UserScopedModel
         return (float) ($row['total'] ?? 0);
     }
 
-    public static function spentInCategory(int $userId, int $categoryId, string $from, string $to): float
+    /**
+     * Spese della famiglia nella stessa categoria, anche se ogni account ha il proprio elenco.
+     *
+     * @param list<int> $ids
+     */
+    public static function spentLikeCategory(array $ids, int $categoryId, string $from, string $to): float
     {
+        if ($ids === []) {
+            return 0.0;
+        }
+        $cat = Database::fetch('SELECT name FROM categories WHERE id = ?', [$categoryId]);
+        $name = trim((string) ($cat['name'] ?? ''));
+        if ($name === '') {
+            return 0.0;
+        }
         $row = Database::fetch(
-            'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE user_id = ? AND category_id = ? AND type = ? AND occurred_on >= ? AND occurred_on <= ?',
-            [$userId, $categoryId, 'expense', $from, $to]
+            'SELECT COALESCE(SUM(t.amount), 0) AS total
+             FROM transactions t
+             INNER JOIN categories c ON c.id = t.category_id
+             WHERE t.user_id IN (' . self::inClause($ids) . ')
+               AND t.type = ?
+               AND t.occurred_on >= ? AND t.occurred_on <= ?
+               AND LOWER(c.name) = LOWER(?)',
+            [...$ids, 'expense', $from, $to, $name]
         );
+
         return (float) ($row['total'] ?? 0);
     }
 

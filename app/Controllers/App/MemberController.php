@@ -15,16 +15,24 @@ final class MemberController
 {
     public function index(Request $request): void
     {
+        $uid = Auth::userId();
         View::render('app.members', [
             'title' => 'Famiglia',
-            'members' => Household::members(Auth::userId()),
+            'members' => Household::members($uid),
+            'isOwner' => Household::isOwner($uid),
+            'outgoing' => Household::outgoing($uid),
+            'incoming' => Household::incoming($uid),
         ], 'app');
     }
 
     public function create(Request $request): void
     {
+        if (!Household::isOwner(Auth::userId())) {
+            Session::flash('error', 'Solo il referente può invitare un componente.');
+            Response::redirect('/app/famiglia');
+        }
         View::render('app.member-form', [
-            'title' => 'Aggiungi utente',
+            'title' => 'Invita utente',
         ], 'app');
     }
 
@@ -36,12 +44,78 @@ final class MemberController
             Response::redirect('/app/famiglia/nuovo');
         }
         try {
-            Household::addByEmail(Auth::userId(), $email);
+            $message = Household::inviteAndNotify(Auth::userId(), $email);
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
             Response::redirect('/app/famiglia/nuovo');
         }
-        Session::flash('success', 'Utente aggiunto. Spese e incassi ora sono in comune.');
+        Session::flash('success', $message);
+        Response::redirect('/app/famiglia');
+    }
+
+    public function showInvite(Request $request): void
+    {
+        $uid = Auth::userId();
+        $token = $request->string('token');
+        $invite = $token !== '' ? Household::findPendingByToken($token) : null;
+        if ($token !== '' && $invite === null) {
+            Session::forget('invite_token');
+            Session::flash('error', 'Invito non valido oppure scaduto.');
+            Response::redirect('/app/famiglia');
+        }
+        View::render('app.invite', [
+            'title' => 'Invito',
+            'invite' => $invite,
+            'token' => $token,
+            'incoming' => Household::incoming($uid),
+        ], 'app');
+    }
+
+    public function accept(Request $request): void
+    {
+        $uid = Auth::userId();
+        try {
+            if ($request->string('token') !== '') {
+                Household::acceptToken($uid, $request->string('token'));
+            } else {
+                Household::acceptId($uid, $request->int('invite_id'));
+            }
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/famiglia');
+        }
+        Session::forget('invite_token');
+        Session::flash('success', 'Invito accettato. Calendario, spese e budget ora sono in comune.');
+        Response::redirect('/app/famiglia');
+    }
+
+    public function decline(Request $request): void
+    {
+        $uid = Auth::userId();
+        try {
+            if ($request->string('token') !== '') {
+                Household::declineToken($uid, $request->string('token'));
+            } else {
+                Household::declineId($uid, $request->int('invite_id'));
+            }
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/famiglia');
+        }
+        Session::forget('invite_token');
+        Session::flash('success', 'Invito rifiutato. Non è stato condiviso nulla.');
+        Response::redirect('/app/famiglia');
+    }
+
+    public function cancel(Request $request): void
+    {
+        try {
+            Household::cancel(Auth::userId(), (int) $request->param('id'));
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/famiglia');
+        }
+        Session::flash('success', 'Invito annullato.');
         Response::redirect('/app/famiglia');
     }
 

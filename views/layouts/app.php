@@ -4,6 +4,7 @@ $current = $view ?? '';
 $links = [
     'app.dashboard' => ['/app', 'Panoramica', 'home'],
     'app.events' => ['/app/avvenimenti', 'Calendario', 'calendar'],
+    'app.event-form' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.transactions' => ['/app/movimenti', 'Spese', 'wallet'],
     'app.transaction-form' => ['/app/movimenti', 'Spese', 'wallet'],
     'app.budgets' => ['/app/budget', 'Budget', 'budget'],
@@ -12,6 +13,7 @@ $links = [
     'app.category-form' => ['/app/categorie', 'Categorie', 'tags'],
     'app.members' => ['/app/famiglia', 'Famiglia', 'family'],
     'app.member-form' => ['/app/famiglia', 'Famiglia', 'family'],
+    'app.invite' => ['/app/famiglia', 'Famiglia', 'family'],
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
@@ -96,6 +98,9 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
           </form>
         <?php endif; ?>
       </section>
+    <?php endif; ?>
+    <?php if (!empty($authUser['must_change_password'])): ?>
+      <div class="warn-banner">Per continuare scegli una nuova password. Quella attuale è stata impostata da un amministratore.</div>
     <?php endif; ?>
     <?php require __DIR__ . '/../partials/flashes.php'; ?>
     <?= $content ?>

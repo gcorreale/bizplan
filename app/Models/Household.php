@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\App;
 use App\Core\Database;
+use App\Core\Mailer;
+use App\Core\RateLimiter;
 use RuntimeException;
 
 final class Household
@@ -31,6 +34,14 @@ final class Household
         }
     }
 
+    public static function isOwner(int $userId): bool
+    {
+        self::ensure($userId);
+        $row = Database::fetch('SELECT role FROM household_users WHERE user_id = ?', [$userId]);
+
+        return ($row['role'] ?? '') === 'owner';
+    }
+
     /** @return list<array<string, mixed>> */
     public static function members(int $userId): array
     {
@@ -51,26 +62,189 @@ final class Household
         return array_map(static fn (array $member): int => (int) $member['id'], self::members($userId));
     }
 
-    public static function addByEmail(int $actorId, string $email): void
+    /**
+     * Crea un invito. La famiglia non cambia finché l'altra persona non accetta.
+     *
+     * @return array{token:string,email:string}
+     */
+    public static function invite(int $actorId, string $email): array
     {
-        $target = User::findByEmail(strtolower(trim($email)));
+        if (!self::isOwner($actorId)) {
+            throw new RuntimeException('Solo il referente può invitare un componente.');
+        }
+        $email = strtolower(trim($email));
+        $target = User::findByEmail($email);
         if ($target === null || (int) $target['status'] !== 1) {
             throw new RuntimeException('Nessun utente attivo con questa email. Deve essere già registrato.');
         }
         $targetId = (int) $target['id'];
         if ($targetId === $actorId) {
-            throw new RuntimeException('Non puoi aggiungere te stesso.');
+            throw new RuntimeException('Non puoi invitare te stesso.');
         }
         $actorHouse = self::ensure($actorId);
         $targetHouse = self::ensure($targetId);
         if ($actorHouse === $targetHouse) {
             throw new RuntimeException('Questo utente fa già parte della famiglia condivisa.');
         }
-        Database::execute(
-            'UPDATE household_users SET household_id = ?, role = ? WHERE household_id = ?',
-            [$actorHouse, 'member', $targetHouse]
+        $now = date('Y-m-d H:i:s');
+        $pending = Database::fetch(
+            'SELECT id FROM household_invites WHERE household_id = ? AND email = ? AND status = ? AND expires_at >= ? LIMIT 1',
+            [$actorHouse, $email, 'pending', $now]
         );
-        Database::execute('DELETE FROM households WHERE id = ?', [$targetHouse]);
+        if ($pending !== null) {
+            throw new RuntimeException('C\'è già un invito in attesa per questa email.');
+        }
+        $token = bin2hex(random_bytes(32));
+        Database::insert(
+            'INSERT INTO household_invites (household_id, inviter_id, email, token_hash, status, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$actorHouse, $actorId, $email, hash('sha256', $token), 'pending', date('Y-m-d H:i:s', time() + 7 * 86400)]
+        );
+
+        return ['token' => $token, 'email' => $email];
+    }
+
+    public static function inviteAndNotify(int $actorId, string $email): string
+    {
+        if (RateLimiter::tooMany('invite:' . $actorId, 10, 3600)) {
+            throw new RuntimeException('Troppi inviti. Riprova più tardi.');
+        }
+        $invite = self::invite($actorId, $email);
+        if (!self::notify($invite['email'], $invite['token'])) {
+            return 'L\'invito è pronto, ma l\'email non è partita. La persona lo vede entrando in Famiglia.';
+        }
+
+        return 'Invito inviato. La condivisione parte solo quando l\'altra persona accetta.';
+    }
+
+    public static function notify(string $email, string $token): bool
+    {
+        $link = App::url('/invito?token=' . $token);
+        $safe = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
+
+        return Mailer::send(
+            $email,
+            'Invito a una famiglia su FamilyPlan',
+            '<p>Qualcuno ti ha invitato a condividere calendario, spese e budget su FamilyPlan.</p>'
+            . '<p><a href="' . $safe . '">Apri l\'invito</a></p>'
+            . '<p>Non viene condiviso nulla finché non accetti. L\'invito scade tra 7 giorni. Se non ti aspettavi questo messaggio, puoi ignorarlo.</p>'
+        );
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function outgoing(int $userId): array
+    {
+        $house = self::ensure($userId);
+
+        return Database::fetchAll(
+            'SELECT * FROM household_invites WHERE household_id = ? AND status = ? AND expires_at >= ? ORDER BY id DESC',
+            [$house, 'pending', date('Y-m-d H:i:s')]
+        );
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function incoming(int $userId): array
+    {
+        $user = User::find($userId);
+        if ($user === null) {
+            return [];
+        }
+
+        return Database::fetchAll(
+            'SELECT i.*, u.name AS inviter_name
+             FROM household_invites i
+             JOIN users u ON u.id = i.inviter_id
+             WHERE i.email = ? AND i.status = ? AND i.expires_at >= ?
+             ORDER BY i.id DESC',
+            [strtolower((string) $user['email']), 'pending', date('Y-m-d H:i:s')]
+        );
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function findPendingByToken(string $token): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
+            return null;
+        }
+        $row = Database::fetch(
+            'SELECT * FROM household_invites WHERE token_hash = ? AND status = ? LIMIT 1',
+            [hash('sha256', $token), 'pending']
+        );
+        if ($row === null) {
+            return null;
+        }
+        if ((string) $row['expires_at'] < date('Y-m-d H:i:s')) {
+            Database::execute('UPDATE household_invites SET status = ? WHERE id = ?', ['expired', $row['id']]);
+
+            return null;
+        }
+
+        return $row;
+    }
+
+    public static function acceptToken(int $userId, string $token): void
+    {
+        $invite = self::findPendingByToken($token);
+        if ($invite === null) {
+            throw new RuntimeException('Invito non valido oppure scaduto.');
+        }
+        self::acceptInvite($userId, $invite);
+    }
+
+    public static function acceptId(int $userId, int $inviteId): void
+    {
+        $user = User::find($userId);
+        if ($user === null) {
+            throw new RuntimeException('Invito non valido.');
+        }
+        $invite = Database::fetch(
+            'SELECT * FROM household_invites WHERE id = ? AND email = ? AND status = ? LIMIT 1',
+            [$inviteId, strtolower((string) $user['email']), 'pending']
+        );
+        if ($invite === null || (string) $invite['expires_at'] < date('Y-m-d H:i:s')) {
+            throw new RuntimeException('Invito non valido oppure scaduto.');
+        }
+        self::acceptInvite($userId, $invite);
+    }
+
+    public static function declineToken(int $userId, string $token): void
+    {
+        $invite = self::findPendingByToken($token);
+        if ($invite === null) {
+            throw new RuntimeException('Invito non valido oppure scaduto.');
+        }
+        self::declineInvite($userId, $invite);
+    }
+
+    public static function declineId(int $userId, int $inviteId): void
+    {
+        $user = User::find($userId);
+        if ($user === null) {
+            throw new RuntimeException('Invito non valido.');
+        }
+        $invite = Database::fetch(
+            'SELECT * FROM household_invites WHERE id = ? AND email = ? AND status = ? LIMIT 1',
+            [$inviteId, strtolower((string) $user['email']), 'pending']
+        );
+        if ($invite === null) {
+            throw new RuntimeException('Invito non valido oppure scaduto.');
+        }
+        self::declineInvite($userId, $invite);
+    }
+
+    public static function cancel(int $actorId, int $inviteId): void
+    {
+        if (!self::isOwner($actorId)) {
+            throw new RuntimeException('Solo il referente può annullare un invito.');
+        }
+        $house = self::ensure($actorId);
+        $invite = Database::fetch(
+            'SELECT id FROM household_invites WHERE id = ? AND household_id = ? AND status = ? LIMIT 1',
+            [$inviteId, $house, 'pending']
+        );
+        if ($invite === null) {
+            throw new RuntimeException('Invito non trovato.');
+        }
+        Database::execute('UPDATE household_invites SET status = ? WHERE id = ?', ['cancelled', $inviteId]);
     }
 
     public static function detach(int $actorId, int $targetId): void
@@ -80,34 +254,104 @@ final class Household
         if (!in_array($targetId, $ids, true) || count($ids) < 2) {
             throw new RuntimeException('Impossibile separare questo componente.');
         }
+        if ($targetId !== $actorId && !self::isOwner($actorId)) {
+            throw new RuntimeException('Solo il referente può rimuovere un componente.');
+        }
+        self::leaveHousehold($targetId, $houseId);
+    }
+
+    /** @param array<string, mixed> $invite */
+    private static function acceptInvite(int $userId, array $invite): void
+    {
+        $user = User::find($userId);
+        if ($user === null || strtolower((string) $user['email']) !== strtolower((string) $invite['email'])) {
+            throw new RuntimeException('Questo invito è per un altro account. Esci e accedi con l\'email invitata.');
+        }
+        self::joinHousehold($userId, (int) $invite['household_id']);
+        $now = date('Y-m-d H:i:s');
+        Database::execute(
+            'UPDATE household_invites SET status = ?, updated_at = ? WHERE id = ?',
+            ['accepted', $now, $invite['id']]
+        );
+        Database::execute(
+            'UPDATE household_invites SET status = ?, updated_at = ? WHERE email = ? AND status = ? AND id <> ?',
+            ['cancelled', $now, strtolower((string) $invite['email']), 'pending', $invite['id']]
+        );
+    }
+
+    /** @param array<string, mixed> $invite */
+    private static function declineInvite(int $userId, array $invite): void
+    {
+        $user = User::find($userId);
+        if ($user === null || strtolower((string) $user['email']) !== strtolower((string) $invite['email'])) {
+            throw new RuntimeException('Questo invito è per un altro account.');
+        }
+        Database::execute(
+            'UPDATE household_invites SET status = ?, updated_at = ? WHERE id = ?',
+            ['declined', date('Y-m-d H:i:s'), $invite['id']]
+        );
+    }
+
+    private static function joinHousehold(int $userId, int $targetHouse): void
+    {
+        $current = self::ensure($userId);
+        if ($current === $targetHouse) {
+            return;
+        }
+        $mates = self::memberIds($userId);
         Database::execute(
             'DELETE FROM household_users WHERE user_id = ? AND household_id = ?',
-            [$targetId, $houseId]
+            [$userId, $current]
         );
-        $user = User::find($targetId);
+        if (count($mates) <= 1) {
+            Database::execute('DELETE FROM households WHERE id = ?', [$current]);
+        } else {
+            self::ensureOwner($current);
+        }
+        Database::insert(
+            'INSERT INTO household_users (household_id, user_id, role) VALUES (?, ?, ?)',
+            [$targetHouse, $userId, 'member']
+        );
+    }
+
+    private static function leaveHousehold(int $userId, int $houseId): void
+    {
+        Database::execute(
+            'DELETE FROM household_users WHERE user_id = ? AND household_id = ?',
+            [$userId, $houseId]
+        );
+        $user = User::find($userId);
         $newId = Database::insert(
             'INSERT INTO households (name) VALUES (?)',
             ['Famiglia di ' . ($user['name'] ?? 'utente')]
         );
         Database::insert(
             'INSERT INTO household_users (household_id, user_id, role) VALUES (?, ?, ?)',
-            [$newId, $targetId, 'owner']
+            [$newId, $userId, 'owner']
         );
+        self::ensureOwner($houseId);
+    }
+
+    private static function ensureOwner(int $houseId): void
+    {
         $owner = Database::fetch(
             'SELECT id FROM household_users WHERE household_id = ? AND role = ? LIMIT 1',
             [$houseId, 'owner']
         );
-        if ($owner === null) {
-            $next = Database::fetch(
-                'SELECT user_id FROM household_users WHERE household_id = ? ORDER BY id ASC LIMIT 1',
-                [$houseId]
-            );
-            if ($next) {
-                Database::execute(
-                    'UPDATE household_users SET role = ? WHERE user_id = ?',
-                    ['owner', $next['user_id']]
-                );
-            }
+        if ($owner !== null) {
+            return;
         }
+        $next = Database::fetch(
+            'SELECT user_id FROM household_users WHERE household_id = ? ORDER BY id ASC LIMIT 1',
+            [$houseId]
+        );
+        if ($next) {
+            Database::execute(
+                'UPDATE household_users SET role = ? WHERE user_id = ?',
+                ['owner', $next['user_id']]
+            );
+            return;
+        }
+        Database::execute('DELETE FROM households WHERE id = ?', [$houseId]);
     }
 }

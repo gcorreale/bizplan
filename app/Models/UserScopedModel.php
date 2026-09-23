@@ -18,13 +18,19 @@ abstract class UserScopedModel extends Model
         );
     }
 
-    /** @return array<string, mixed> */
-    public static function findOwned(int $id, int $userId): array
+    /** @return array<string, mixed>|null */
+    public static function owned(int $id, int $userId): ?array
     {
-        $row = Database::fetch(
+        return Database::fetch(
             'SELECT * FROM ' . static::$table . ' WHERE id = ? AND user_id = ? LIMIT 1',
             [$id, $userId]
         );
+    }
+
+    /** @return array<string, mixed> */
+    public static function findOwned(int $id, int $userId): array
+    {
+        $row = static::owned($id, $userId);
         if ($row === null) {
             Response::abort(404, 'Risorsa non trovata.');
         }

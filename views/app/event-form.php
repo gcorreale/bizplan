@@ -1,0 +1,39 @@
+<?php
+$event = $event ?? null;
+$start = '';
+if (!empty($event['start_at'])) {
+    $stamp = strtotime((string) $event['start_at']);
+    $start = $stamp ? date('Y-m-d\TH:i', $stamp) : '';
+}
+$end = '';
+if (!empty($event['end_at'])) {
+    $stamp = strtotime((string) $event['end_at']);
+    $end = $stamp ? date('Y-m-d\TH:i', $stamp) : '';
+}
+?>
+<section class="card">
+  <p><a href="/app/avvenimenti">← Calendario</a></p>
+  <h2>Modifica avvenimento</h2>
+  <form class="form" method="post" action="/app/avvenimenti/<?= (int) ($event['id'] ?? 0) ?>">
+    <?= csrf_field() ?>
+    <div class="grid-2">
+      <div class="field"><label>Titolo</label><input name="title" required value="<?= e($old['title'] ?? ($event['title'] ?? '')) ?>"></div>
+      <div class="field"><label>Luogo</label><input name="location" value="<?= e($old['location'] ?? ($event['location'] ?? '')) ?>"></div>
+      <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required value="<?= e($old['start_at'] ?? $start) ?>"></div>
+      <div class="field"><label>Fine</label><input type="datetime-local" name="end_at" value="<?= e($old['end_at'] ?? $end) ?>"></div>
+      <div class="field">
+        <label>Persona collegata</label>
+        <select name="member_id">
+          <option value="">Nessuna</option>
+          <?php foreach ($members as $member): ?>
+            <option value="<?= (int) $member['id'] ?>" <?= (string) ($old['member_id'] ?? ($event['member_id'] ?? '')) === (string) $member['id'] ? 'selected' : '' ?>><?= e($member['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="field"><label>Colore</label><input type="color" name="color" value="<?= e($old['color'] ?? ($event['color'] ?? '#1F5C45')) ?>"></div>
+      <div class="field"><label><input type="checkbox" name="all_day" <?= !empty($old['all_day']) || (int) ($event['all_day'] ?? 0) === 1 ? 'checked' : '' ?>> Tutto il giorno</label></div>
+      <div class="field"><label>Note</label><textarea name="description"><?= e($old['description'] ?? ($event['description'] ?? '')) ?></textarea></div>
+    </div>
+    <button class="btn btn-primary" type="submit">Salva</button>
+  </form>
+</section>

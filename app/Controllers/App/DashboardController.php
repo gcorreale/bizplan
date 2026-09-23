@@ -42,7 +42,8 @@ final class DashboardController
             if ($budget['period'] === 'monthly' && (int) $budget['month'] !== (int) date('n')) {
                 continue;
             }
-            $spent = Transaction::spentInCategory($uid, (int) $budget['category_id'], date('Y-m-01'), date('Y-m-t'));
+            [$budgetFrom, $budgetTo] = Budget::periodRange($budget, (int) date('Y'), (int) date('n'));
+            $spent = Transaction::spentLikeCategory($ids, (int) $budget['category_id'], $budgetFrom, $budgetTo);
             $budgetRows[] = [
                 'budget' => $budget,
                 'spent' => $spent,
@@ -60,7 +61,7 @@ final class DashboardController
             'income' => $income,
             'expense' => $expense,
             'balanceMonth' => $income - $expense,
-            'events' => Event::upcoming($uid, 5),
+            'events' => Event::upcoming($ids, 5),
             'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $to], 8),
             'shared' => $shared,
             'memberStats' => Transaction::byMember($ids, $from, $to),

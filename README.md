@@ -1,6 +1,6 @@
 # FamilyPlan
 
-Applicazione web per gestire **calendario, spese, budget, conti e membri** di una famiglia. Un utente può condividere il profilo con un altro account già registrato: incassi e spese si sommano tra chi condivide. Ogni visitatore può scegliere il tema chiaro o scuro. Esiste un’area amministrazione separata per logo, icona, colori, SMTP, pagine, template, banner, sondaggi, cookie, visite e SEO.
+Applicazione web per gestire **calendario, spese, budget, conti e membri** di una famiglia. Il referente invita un account già registrato: calendario, spese e budget si sommano solo dopo che l'altra persona accetta. I conti restano di chi li ha creati. Ogni visitatore può scegliere il tema chiaro o scuro. Esiste un’area amministrazione separata per logo, icona, colori, SMTP, pagine, template, banner, sondaggi, cookie, visite e SEO.
 
 La registrazione è gratuita. In registrazione si può scegliere, senza obbligo, di ricevere la newsletter; la scelta si cambia dal profilo. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può creare un utente da **Utenti** e modificarne nome, email e password.
 
@@ -191,19 +191,35 @@ Log PHP app: `storage/logs/php.log`
 
 ### 10. Aggiornamenti
 
+Prima di ogni pull fai una copia del database. Con SQLite in modalità WAL non basta copiare il solo file `.sqlite`.
+
 ```bash
 cd /var/www/html/FamilyPlan
+php -r '$db = new PDO("sqlite:database/familyplan.sqlite"); $db->exec("VACUUM INTO '\''/root/familyplan-backup.sqlite'\''");'
 sudo git pull
 sudo systemctl reload apache2
 ```
 
+Poi apri il sito una volta: le migrazioni partono da sole e aggiungono tabelle e colonne mancanti. Non lanciare SQL a mano.
+
 Non sovrascrivere `.env`, `database/*.sqlite` né i file in `public/uploads` e `storage`.
 
-Su **aaPanel**, per FamilyPlan il codice è in `/www/wwwroot/familyplan.it/src` e l’utente PHP è `www`, non `www-data`. Il pull non tocca `.env`:
+Su un server già in produzione, dopo questo aggiornamento:
+
+- le famiglie già collegate restano com'erano
+- i nuovi ingressi passano da un invito, che l'altra persona deve accettare
+- gli utenti già esistenti non devono cambiare password; chi viene creato o reimpostato dall'admin sì, al primo accesso
+- la newsletter si invia a gruppi da 5. Tieni aperta la pagina admin finché la coda è vuota, oppure lancia `php bin/newsletter-send.php`
+
+Su **aaPanel**, per FamilyPlan il codice è in `/www/wwwroot/familyplan.it/src` e l’utente PHP è `www`, non `www-data`. Prima del pull fai il backup, poi aggiorna. Il pull non tocca `.env`:
 
 ```bash
-cd /www/wwwroot/familyplan.it/src && git -c safe.directory=/www/wwwroot/familyplan.it/src pull
+cd /www/wwwroot/familyplan.it/src
+php -r '$db = new PDO("sqlite:database/familyplan.sqlite"); $db->exec("VACUUM INTO '\''/www/backup/familyplan-backup.sqlite'\''");'
+git -c safe.directory=/www/wwwroot/familyplan.it/src pull
 ```
+
+Crea `/www/backup` se non c’è, e dai a `www` il permesso di scriverci. Dopo il pull apri il sito una volta, così partono le migrazioni. Se la pagina resta vecchia, ricarica PHP dal pannello.
 
 `safe.directory` serve perché il repository appartiene a un altro utente di sistema. Non eseguire `chown` su `public/.user.ini`: aaPanel lo protegge.
 
@@ -237,24 +253,24 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 
 ### Utente (`/app`)
 
-- Panoramica: filtri per periodo e per persona (solo i propri movimenti, un familiare o tutta la famiglia), con grafici di incassi e spese
-- Calendario: clic sul giorno per gli appuntamenti, creazione da pulsante
-- Movimenti condivisi: filtri e frecce di ordinamento sulle colonne. **Nuovo movimento** apre una pagina dedicata
+- Panoramica: filtri per periodo e per persona (solo i propri movimenti, un familiare o tutta la famiglia), con grafici di incassi e spese. Il calendario in evidenza è quello di tutta la famiglia
+- Calendario condiviso: clic sul giorno per gli appuntamenti, creazione da pulsante. Si modifica o elimina solo un proprio appuntamento
+- Movimenti condivisi: filtri e frecce di ordinamento sulle colonne. **Nuovo movimento** e la modifica aprono una pagina dedicata. Si modifica o elimina solo un proprio movimento
 - Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
 - Tema chiaro o scuro, come sul sito pubblico
-- Budget mensili/annuali
-- Conti (corrente, risparmio, contanti, carta)
-- Famiglia: elenco degli account condivisi. **Aggiungi utente** apre una pagina dedicata: si può aggiungere solo chi è già registrato sulla piattaforma
+- Budget mensili/annuali. La spesa conteggiata è quella di tutta la famiglia, per categorie con lo stesso nome. Un budget annuale usa l'anno intero
+- Conti (corrente, risparmio, contanti, carta). Un conto con movimenti non si può eliminare
+- Famiglia: il referente invita un account già registrato. L'invito arriva via email e nella pagina Famiglia, e scade dopo 7 giorni. Solo chi accetta entra nella famiglia. Solo il referente può rimuovere un componente; ognuno può uscire da solo
 - Profilo, scelta della newsletter e 2FA con codici di recupero
 
-Conti e record restano del singolo utente. Incassi, spese e calendario condivisi usano i membri della stessa famiglia.
+Conti e record restano del singolo utente. Dopo l'accettazione di un invito, incassi, spese, calendario e avanzamento dei budget usano i membri della stessa famiglia.
 
 ### Admin (`/admin`)
 
 - Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria
 - Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori (incluso il testo dei pulsanti) e font per tutti gli utenti
 - SMTP + invio di prova
-- Newsletter in HTML, con lo stesso editor a blocchi delle pagine (testo formattato, immagini, slide e video). Parte solo verso gli utenti attivi che hanno accettato la newsletter
+- Newsletter in HTML, con lo stesso editor a blocchi delle pagine (testo formattato, immagini, slide e video). Parte solo verso gli utenti attivi che hanno accettato la newsletter, a gruppi di 5 per non andare in timeout. Se l'invio SMTP fallisce, dalla stessa pagina si può riprovare
 - Pagine: elenco con icone e pagina separata. Editor a blocchi con barra a icone (grassetto, corsivo, sottolineato, barrato, link, allineamento, elenco puntato o numerato). Si possono inserire immagini, slide e video (YouTube, Vimeo o file MP4/WebM), con anteprima nel template scelto
 - Template: elenco e creazione su pagina separata, sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
 - SEO globale
@@ -263,7 +279,7 @@ Conti e record restano del singolo utente. Incassi, spese e calendario condivisi
 - Testi e consensi cookie
 - Statistiche globali di incassi e spese, con filtri e grafici, senza dettaglio per singola persona
 - Visite e pagine più viste
-- Utenti: creazione, modifica di nome, email e password, sospensione e riattivazione
+- Utenti: creazione, modifica di nome, email e password, sospensione e riattivazione. Una password impostata dall'admin va cambiata al primo accesso
 - 2FA dell’amministratore
 
 ## Sicurezza
@@ -275,7 +291,8 @@ Mitigazioni applicate in applicazione e, in produzione, da web server:
 | CSRF | Token per ogni POST |
 | Password | Argon2id (o bcrypt). Recupero da «Password dimenticata?» con link a scadenza |
 | Sessioni | `HttpOnly`, `SameSite=Strict`, regeneration, `use_strict_mode` |
-| 2FA | TOTP RFC 6238 + backup codes hashati |
+| 2FA | TOTP RFC 6238 + backup codes hashati. Dopo la password, al massimo 5 codici ogni 15 minuti |
+| Famiglia | Invito con accettazione. Solo il referente aggiunge o rimuove |
 | Rate limit | Per IP e lockout login (5 tentativi / 15 min) |
 | Freno globale | 429 se il traffico esplode (mitigazione flood) |
 | Header | CSP, HSTS (HTTPS), `X-Frame-Options`, `nosniff`, `Permissions-Policy` |
@@ -316,8 +333,10 @@ Crea il database vuoto: lo schema viene applicato all’avvio.
 
 ```
 app/            Core, controller, model, middleware
+bin/            invio newsletter da riga di comando
 database/       schema.sql (SQLite/MySQL)
 public/         front controller, asset, upload
+tests/          PHPUnit
 views/          layout pubblica, utente, admin
 routes/web.php  rotte
 deploy/         nginx / apache / fail2ban
@@ -327,3 +346,14 @@ storage/        sessioni, log, rate-limit (non web-accessibile)
 ## Requisiti PHP
 
 Estensioni: `pdo_sqlite` (o `pdo_mysql`), `openssl`, `mbstring`, `fileinfo`.
+
+## Sviluppo
+
+I test non servono in produzione. In locale:
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+Coprono inviti di famiglia, isolamento dei movimenti, blocco della cancellazione di un conto con movimenti e il limite dei tentativi 2FA.

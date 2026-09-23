@@ -51,25 +51,38 @@ final class Database
         return self::$pdo ?? self::connect();
     }
 
+    public static function disconnect(): void
+    {
+        self::$pdo = null;
+    }
+
     public static function migrate(): void
     {
-        $sqlFile = App::path('database/schema.sql');
-        if (!is_file($sqlFile)) {
-            return;
+        self::ensureMigrationsTable();
+        $current = self::schemaVersion();
+        if ($current === 0 && self::tableExists('users')) {
+            self::insert('INSERT INTO schema_migrations (version) VALUES (1)', []);
+            $current = 1;
         }
-        $sql = (string) file_get_contents($sqlFile);
-        $driver = Env::get('DB_CONNECTION', 'sqlite');
-        if ($driver === 'mysql') {
-            $sql = str_replace('INTEGER PRIMARY KEY AUTOINCREMENT', 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY', $sql);
-            $sql = str_replace('DATETIME DEFAULT CURRENT_TIMESTAMP', 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP', $sql);
+        $steps = [
+            1 => static function (): void {
+                self::execSchemaFile();
+            },
+            2 => static function (): void {
+                $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+                self::ensureColumn('users', 'newsletter_opt_in', $flag);
+                self::ensureColumn('users', 'newsletter_opt_in_at', 'TEXT');
+                self::ensureColumn('users', 'must_change_password', $flag);
+                self::execSchemaFile();
+            },
+        ];
+        foreach ($steps as $version => $callback) {
+            if ($version <= $current) {
+                continue;
+            }
+            $callback();
+            self::insert('INSERT INTO schema_migrations (version) VALUES (?)', [$version]);
         }
-        self::pdo()->exec($sql);
-        self::ensureColumn(
-            'users',
-            'newsletter_opt_in',
-            $driver === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'
-        );
-        self::ensureColumn('users', 'newsletter_opt_in_at', 'TEXT');
         Seeder::run();
     }
 
@@ -117,6 +130,64 @@ final class Database
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ];
+    }
+
+    private static function schemaVersion(): int
+    {
+        $row = self::fetch('SELECT MAX(version) AS v FROM schema_migrations');
+
+        return (int) ($row['v'] ?? 0);
+    }
+
+    private static function ensureMigrationsTable(): void
+    {
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INT UNSIGNED NOT NULL PRIMARY KEY,
+                    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+    }
+
+    private static function execSchemaFile(): void
+    {
+        $sqlFile = App::path('database/schema.sql');
+        if (!is_file($sqlFile)) {
+            return;
+        }
+        $sql = (string) file_get_contents($sqlFile);
+        if (self::driver() === 'mysql') {
+            $sql = str_replace('INTEGER PRIMARY KEY AUTOINCREMENT', 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY', $sql);
+            $sql = str_replace('DATETIME DEFAULT CURRENT_TIMESTAMP', 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP', $sql);
+        }
+        self::pdo()->exec($sql);
+    }
+
+    private static function tableExists(string $table): bool
+    {
+        if (!preg_match('/^[a-z_]+$/', $table)) {
+            return false;
+        }
+        if (self::driver() === 'mysql') {
+            $row = self::fetch(
+                'SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+                [$table]
+            );
+
+            return (int) ($row['n'] ?? 0) > 0;
+        }
+        $row = self::fetch("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [$table]);
+
+        return $row !== null;
     }
 
     private static function ensureColumn(string $table, string $column, string $definition): void

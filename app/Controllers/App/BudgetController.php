@@ -12,6 +12,7 @@ use App\Core\Validator;
 use App\Core\View;
 use App\Models\Budget;
 use App\Models\Category;
+use App\Models\Household;
 use App\Models\Transaction;
 
 final class BudgetController
@@ -21,13 +22,12 @@ final class BudgetController
         $uid = Auth::userId();
         $year = $request->int('year', (int) date('Y'));
         $month = $request->int('month', (int) date('n'));
-        $from = sprintf('%04d-%02d-01', $year, $month);
-        $to = date('Y-m-t', strtotime($from) ?: time());
         $categories = Category::forUser($uid);
         $cats = [];
         foreach ($categories as $cat) {
             $cats[(int) $cat['id']] = $cat;
         }
+        $ids = Household::memberIds($uid);
         $rows = [];
         foreach (Budget::forUser($uid) as $budget) {
             if ((int) $budget['year'] !== $year) {
@@ -36,7 +36,8 @@ final class BudgetController
             if ($budget['period'] === 'monthly' && (int) $budget['month'] !== $month) {
                 continue;
             }
-            $spent = Transaction::spentInCategory($uid, (int) $budget['category_id'], $from, $to);
+            [$rangeFrom, $rangeTo] = Budget::periodRange($budget, $year, $month);
+            $spent = Transaction::spentLikeCategory($ids, (int) $budget['category_id'], $rangeFrom, $rangeTo);
             $rows[] = [
                 'budget' => $budget,
                 'category' => $cats[(int) $budget['category_id']] ?? null,

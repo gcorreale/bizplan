@@ -98,9 +98,12 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
         <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
         <td>
           <?php if ((int) $tx['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
-          <form method="post" action="/app/movimenti/<?= (int) $tx['id'] ?>/elimina" data-confirm="Eliminare il movimento?">
-            <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Elimina</button>
-          </form>
+          <div class="row-actions">
+            <a class="btn btn-ghost btn-sm" href="/app/movimenti/<?= (int) $tx['id'] ?>">Modifica</a>
+            <form method="post" action="/app/movimenti/<?= (int) $tx['id'] ?>/elimina" data-confirm="Eliminare il movimento?">
+              <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Elimina</button>
+            </form>
+          </div>
           <?php endif; ?>
         </td>
       </tr>

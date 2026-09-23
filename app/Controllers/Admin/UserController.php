@@ -71,9 +71,12 @@ final class UserController
         ];
         if (trim($password) !== '') {
             $fields['password'] = Auth::hash($password);
+            $fields['must_change_password'] = 1;
         }
         User::updateById((int) $user['id'], $fields);
-        Session::flash('success', trim($password) !== '' ? 'Utente aggiornato e password reimpostata.' : 'Utente aggiornato.');
+        Session::flash('success', trim($password) !== ''
+            ? 'Utente aggiornato. Al prossimo accesso dovrà scegliere una nuova password.'
+            : 'Utente aggiornato.');
         Response::redirect('/admin/utenti');
     }
 
@@ -109,9 +112,10 @@ final class UserController
             'email' => $email,
             'password' => Auth::hash((string) $request->input('password')),
             'status' => 1,
+            'must_change_password' => 1,
         ]);
         Onboarding::seedUser($id);
-        Session::flash('success', 'Utente creato. Può accedere con l\'email e la password che hai impostato.');
+        Session::flash('success', 'Utente creato. Al primo accesso dovrà scegliere una nuova password.');
         Response::redirect('/admin/utenti');
     }
 }

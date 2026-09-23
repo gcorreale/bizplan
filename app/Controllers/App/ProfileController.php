@@ -32,13 +32,13 @@ final class ProfileController
             Response::redirect('/app/profilo');
         }
         try {
-            Household::addByEmail(Auth::userId(), $email);
+            $message = Household::inviteAndNotify(Auth::userId(), $email);
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/app/profilo');
         }
-        Session::flash('success', 'Utente aggiunto. Spese e incassi ora sono in comune.');
-        Response::redirect('/app/profilo');
+        Session::flash('success', $message);
+        Response::redirect('/app/famiglia');
     }
 
     public function removeMember(Request $request): void
@@ -66,6 +66,10 @@ final class ProfileController
             $errors['email'] = 'Email già in uso.';
         }
         $password = (string) $request->input('password', '');
+        $mustChange = (int) ($user['must_change_password'] ?? 0) === 1;
+        if ($mustChange && $password === '') {
+            $errors['password'] = 'Scegli una nuova password prima di continuare.';
+        }
         if ($password !== '') {
             if (strlen($password) < 10) {
                 $errors['password'] = 'Minimo 10 caratteri.';
@@ -90,9 +94,14 @@ final class ProfileController
         }
         if ($password !== '') {
             $payload['password'] = Auth::hash($password);
+            $payload['must_change_password'] = 0;
         }
         User::updateById((int) $user['id'], $payload);
-        Session::flash('success', 'Profilo aggiornato.');
+        Session::flash('success', $mustChange ? 'Password aggiornata. Ora puoi usare FamilyPlan.' : 'Profilo aggiornato.');
+        $token = (string) Session::get('invite_token', '');
+        if ($mustChange && $token !== '') {
+            Response::redirect('/app/famiglia/invito?token=' . rawurlencode($token));
+        }
         Response::redirect('/app/profilo');
     }
 

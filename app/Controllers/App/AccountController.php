@@ -25,6 +25,23 @@ final class AccountController
         View::render('app.accounts', ['title' => 'Conti', 'rows' => $rows], 'app');
     }
 
+    public function create(Request $request): void
+    {
+        View::render('app.account-form', [
+            'title' => 'Nuovo conto',
+            'account' => null,
+        ], 'app');
+    }
+
+    public function edit(Request $request): void
+    {
+        $account = Account::findOwned((int) $request->param('id'), Auth::userId());
+        View::render('app.account-form', [
+            'title' => 'Modifica conto',
+            'account' => $account,
+        ], 'app');
+    }
+
     public function store(Request $request): void
     {
         $uid = Auth::userId();
@@ -42,7 +59,7 @@ final class AccountController
             'type' => $request->string('type'),
             'currency' => strtoupper($request->string('currency', 'EUR')) ?: 'EUR',
             'opening_balance' => (float) $request->input('opening_balance', 0),
-            'color' => $request->string('color', '#1F5C45'),
+            'color' => self::color($request->string('color')),
             'is_archived' => 0,
         ]);
         Session::flash('success', 'Conto creato.');
@@ -54,12 +71,20 @@ final class AccountController
         $uid = Auth::userId();
         $id = (int) $request->param('id');
         Account::findOwned($id, $uid);
+        $errors = Validator::validate($request->all(), [
+            'name' => 'required|max:80',
+            'type' => 'required|in:checking,savings,cash,credit,other',
+            'opening_balance' => 'numeric',
+        ]);
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
         Account::updateById($id, [
             'name' => $request->string('name'),
             'type' => $request->string('type'),
-            'currency' => strtoupper($request->string('currency', 'EUR')),
+            'currency' => strtoupper($request->string('currency', 'EUR')) ?: 'EUR',
             'opening_balance' => (float) $request->input('opening_balance', 0),
-            'color' => $request->string('color', '#1F5C45'),
+            'color' => self::color($request->string('color')),
             'is_archived' => $request->bool('is_archived') ? 1 : 0,
         ]);
         Session::flash('success', 'Conto aggiornato.');
@@ -78,5 +103,10 @@ final class AccountController
         }
         Session::flash('success', 'Conto eliminato.');
         Response::redirect('/app/conti');
+    }
+
+    private static function color(string $value): string
+    {
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', $value) ? $value : '#1F5C45';
     }
 }

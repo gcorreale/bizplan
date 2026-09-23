@@ -259,7 +259,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
 - Tema chiaro o scuro, come sul sito pubblico
 - Budget mensili/annuali. La spesa conteggiata è quella di tutta la famiglia, per categorie con lo stesso nome. Un budget annuale usa l'anno intero
-- Conti (corrente, risparmio, contanti, carta). Un conto con movimenti non si può eliminare
+- Conti (corrente, risparmio, contanti, carta): elenco con icone per modificare ed eliminare. **Aggiungi conto** apre una pagina dedicata. Un conto con movimenti non si può eliminare
 - Famiglia: il referente invita un account già registrato. L'invito arriva via email e nella pagina Famiglia, e scade dopo 7 giorni. Solo chi accetta entra nella famiglia. Solo il referente può rimuovere un componente; ognuno può uscire da solo
 - Profilo, scelta della newsletter e 2FA con codici di recupero
 

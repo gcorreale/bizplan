@@ -71,7 +71,9 @@ $router->group('', [CsrfMiddleware::class], function (Router $router): void {
 $router->group('/app', [AuthMiddleware::class], function (Router $router): void {
     $router->get('/', [DashboardController::class, 'index']);
     $router->get('/conti', [AccountController::class, 'index']);
+    $router->get('/conti/nuovo', [AccountController::class, 'create']);
     $router->post('/conti', [AccountController::class, 'store']);
+    $router->get('/conti/{id}', [AccountController::class, 'edit']);
     $router->post('/conti/{id}', [AccountController::class, 'update']);
     $router->post('/conti/{id}/elimina', [AccountController::class, 'destroy']);
     $router->get('/movimenti', [TransactionController::class, 'index']);

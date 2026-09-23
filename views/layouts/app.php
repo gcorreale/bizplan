@@ -9,6 +9,7 @@ $links = [
     'app.transaction-form' => ['/app/movimenti', 'Spese', 'wallet'],
     'app.budgets' => ['/app/budget', 'Budget', 'budget'],
     'app.accounts' => ['/app/conti', 'Conti', 'bank'],
+    'app.account-form' => ['/app/conti', 'Conti', 'bank'],
     'app.categories' => ['/app/categorie', 'Categorie', 'tags'],
     'app.category-form' => ['/app/categorie', 'Categorie', 'tags'],
     'app.members' => ['/app/famiglia', 'Famiglia', 'family'],
@@ -29,7 +30,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=29">
+    <link rel="stylesheet" href="/assets/css/app.css?v=30">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

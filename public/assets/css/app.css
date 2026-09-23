@@ -316,7 +316,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   background: var(--card); font-weight: 600; font-size: 0.9rem;
 }
 .pill input { position: absolute; opacity: 0; pointer-events: none; }
-.pill:has(input:checked), .pill.is-on { background: var(--pine); color: #fff; border-color: var(--pine); }
+.pill:has(input:checked), .cat-pill.is-on { background: var(--pine); color: #fff; border-color: var(--pine); }
 .cat-pills { margin-top: 10px; }
 .cat-pill { display: inline-flex; align-items: center; gap: 8px; cursor: default; }
 .cat-pill button {

@@ -22,6 +22,8 @@ final class DashboardController
         $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
         [$from, $to, $periodo] = $this->range($request);
         [$scopeIds, $scope, $scopeLabel] = $this->scope($request->string('chi'), $uid, $shared, $ids);
+        $today = (new \DateTimeImmutable('today'))->format('Y-m-d');
+        $actualTo = $to > $today ? $today : $to;
         $accounts = Account::forUser($uid);
         $balances = [];
         $total = 0.0;
@@ -29,7 +31,7 @@ final class DashboardController
             if ((int) $account['is_archived'] === 1) {
                 continue;
             }
-            $bal = Account::balance((int) $account['id'], $uid);
+            $bal = Account::balance((int) $account['id'], $uid, $today);
             $balances[] = ['account' => $account, 'balance' => $bal];
             $total += $bal;
         }
@@ -52,8 +54,8 @@ final class DashboardController
         }
         $days = (int) (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($to))->days;
         $grain = $days <= 45 ? 'day' : ($days <= 800 ? 'month' : 'year');
-        $income = Transaction::sumForUsers($scopeIds, 'income', $from, $to);
-        $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $to);
+        $income = Transaction::sumForUsers($scopeIds, 'income', $from, $actualTo);
+        $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo);
         View::render('app.dashboard', [
             'title' => 'Panoramica',
             'balances' => $balances,
@@ -62,13 +64,15 @@ final class DashboardController
             'expense' => $expense,
             'balanceMonth' => $income - $expense,
             'events' => Event::upcoming($ids, 5),
-            'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $to], 8),
+            'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $actualTo], 8),
             'shared' => $shared,
-            'memberStats' => Transaction::byMember($ids, $from, $to),
-            'series' => Transaction::seriesForUsers($scopeIds, $from, $to, $grain),
+            'memberStats' => Transaction::byMember($ids, $from, $actualTo),
+            'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain),
             'grain' => $grain,
-            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $to),
-            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $to),
+            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo),
+            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $actualTo),
+            'forecast' => Transaction::forecast($scopeIds, $today),
+            'periodOpen' => $to > $today,
             'budgetRows' => $budgetRows,
             'filters' => [
                 'periodo' => $periodo,

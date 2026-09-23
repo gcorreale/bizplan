@@ -23,6 +23,10 @@ final class TransactionController
     {
         $uid = Auth::userId();
         $ids = Household::memberIds($uid);
+        $when = $request->string('when');
+        if (!in_array($when, ['avvenuti', 'previsti'], true)) {
+            $when = '';
+        }
         $filters = [
             'type' => $request->string('type'),
             'from' => $request->string('from'),
@@ -31,6 +35,8 @@ final class TransactionController
             'q' => $request->string('q'),
             'sort' => $request->string('sort', 'occurred_on'),
             'dir' => $request->string('dir', 'desc'),
+            'when' => $when,
+            'today' => date('Y-m-d'),
         ];
         View::render('app.transactions', [
             'title' => 'Spese e movimenti',
@@ -45,8 +51,11 @@ final class TransactionController
     public function create(Request $request): void
     {
         $uid = Auth::userId();
+        $planned = $request->string('prevista') === '1';
         View::render('app.transaction-form', [
-            'title' => 'Nuovo movimento',
+            'title' => $planned ? 'Spesa futura' : 'Nuovo movimento',
+            'planned' => $planned,
+            'plannedDate' => (new \DateTimeImmutable('first day of next month'))->format('Y-m-d'),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
             'members' => FamilyMember::forUser($uid),

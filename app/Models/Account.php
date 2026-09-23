@@ -11,15 +11,16 @@ final class Account extends UserScopedModel
     protected static string $table = 'accounts';
     protected static array $fillable = ['user_id', 'name', 'type', 'currency', 'opening_balance', 'color', 'is_archived'];
 
-    public static function balance(int $id, int $userId): float
+    public static function balance(int $id, int $userId, ?string $asOf = null): float
     {
         $account = self::findOwned($id, $userId);
+        $asOf ??= date('Y-m-d');
         $row = Database::fetch(
             "SELECT
                 COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0)
                 - COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS delta
-             FROM transactions WHERE user_id = ? AND account_id = ?",
-            [$userId, $id]
+             FROM transactions WHERE user_id = ? AND account_id = ? AND occurred_on <= ?",
+            [$userId, $id, $asOf]
         );
         return (float) $account['opening_balance'] + (float) ($row['delta'] ?? 0);
     }

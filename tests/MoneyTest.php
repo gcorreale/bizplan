@@ -92,6 +92,53 @@ final class MoneyTest extends DatabaseTestCase
         $this->assertEquals(14.0, $spent);
     }
 
+    public function testFutureMovementsStayOutOfTodaysBalanceAndFeedTheForecast(): void
+    {
+        $ada = $this->user('Ada', 'ada@example.test');
+        $today = '2026-09-15';
+        $account = Account::create([
+            'user_id' => $ada,
+            'name' => 'Corrente',
+            'type' => 'checking',
+            'opening_balance' => 500,
+        ]);
+        $move = static function (string $type, float $amount, string $date) use ($ada, $account): void {
+            Transaction::create([
+                'user_id' => $ada,
+                'account_id' => $account,
+                'type' => $type,
+                'amount' => $amount,
+                'occurred_on' => $date,
+            ]);
+        };
+        $move('expense', 100, '2026-06-10');
+        $move('expense', 100, '2026-07-10');
+        $move('expense', 100, '2026-08-10');
+        $move('expense', 50, '2026-09-01');
+        $move('expense', 10, $today);
+        $move('expense', 20, '2026-09-20');
+        $move('expense', 100, '2026-10-05');
+        $move('income', 40, '2026-10-06');
+
+        $this->assertEquals(140.0, Account::balance($account, $ada, $today));
+
+        $forecast = Transaction::forecast([$ada], $today);
+        $this->assertEquals(100.0, $forecast['average']);
+        $this->assertEquals(120.0, $forecast['planned_expense']);
+        $this->assertEquals(40.0, $forecast['planned_income']);
+        $this->assertEqualsWithDelta(30.0, $forecast['months'][0]['estimate'], 0.001);
+        $this->assertEquals(0.0, $forecast['months'][1]['estimate']);
+        $this->assertEquals(100.0, $forecast['months'][2]['estimate']);
+        $this->assertEqualsWithDelta(430.0, $forecast['extra'], 0.001);
+        $this->assertCount(3, $forecast['upcoming']);
+        $this->assertSame('2026-09-20', $forecast['upcoming'][0]['occurred_on']);
+
+        $plannedOnly = Transaction::filtered([$ada], ['when' => 'previsti', 'today' => $today]);
+        $this->assertCount(3, $plannedOnly);
+        $done = Transaction::filtered([$ada], ['when' => 'avvenuti', 'today' => $today]);
+        $this->assertCount(5, $done);
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

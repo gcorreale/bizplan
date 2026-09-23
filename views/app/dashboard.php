@@ -94,6 +94,81 @@ $showOwner = ($filters['chi'] ?? '') === 'famiglia';
     <small class="muted">Conti personali <?= e(money($total ?? 0)) ?></small>
   </article>
 </div>
+<?php if (!empty($periodOpen)): ?>
+  <p class="muted">Incassi e spese di questo periodo arrivano fino a oggi. I movimenti con data successiva sono nella previsione.</p>
+<?php endif; ?>
+<?php
+$forecast = $forecast ?? [
+    'average' => 0,
+    'planned_expense' => 0,
+    'planned_income' => 0,
+    'extra' => 0,
+    'months' => [],
+    'upcoming' => [],
+    'until' => '',
+];
+$forecastMonths = $forecast['months'] ?? [];
+$plannedExpense = (float) ($forecast['planned_expense'] ?? 0);
+$plannedIncome = (float) ($forecast['planned_income'] ?? 0);
+$forecastExtra = (float) ($forecast['extra'] ?? 0);
+$projected = (float) ($total ?? 0) - $plannedExpense + $plannedIncome;
+$projectedHabit = $projected - $forecastExtra;
+$maxForecast = 1.0;
+foreach ($forecastMonths as $point) {
+    $maxForecast = max($maxForecast, (float) $point['planned_expense'], (float) $point['estimate']);
+}
+?>
+<section class="card" id="previsione" style="margin-top:18px">
+  <div class="section-head">
+    <h2>Previsione</h2>
+    <a class="btn btn-primary btn-sm" href="/app/movimenti/nuovo?prevista=1">Spesa futura</a>
+  </div>
+  <p class="muted">I prossimi 6 mesi, fino al <?= e($forecast['until'] ?? '') ?>. Una data successiva a oggi non cambia il saldo dei conti: la conti qui. La media delle spese degli ultimi 3 mesi completi è <?= e(money((float) ($forecast['average'] ?? 0))) ?>. Se in un mese hai già inserito delle spese, aggiungiamo solo la differenza. Nel mese in corso quella media vale solo per i giorni che restano. Il saldo previsto parte dai tuoi conti e applica i movimenti futuri di questa vista (<?= e($scopeLabel) ?>).</p>
+  <div class="forecast-figures">
+    <p><span class="muted">Spese già inserite</span><strong class="amt-out"><?= e(money($plannedExpense)) ?></strong></p>
+    <p><span class="muted">Incassi già inseriti</span><strong class="amt-in"><?= e(money($plannedIncome)) ?></strong></p>
+    <p><span class="muted">Stima ancora da inserire</span><strong><?= e(money($forecastExtra)) ?></strong></p>
+    <p><span class="muted">Saldo fra 6 mesi</span><strong><?= e(money($projected)) ?></strong><span class="muted">solo movimenti inseriti</span></p>
+    <p><span class="muted">Saldo con spese abituali</span><strong><?= e(money($projectedHabit)) ?></strong><span class="muted">inseriti più stima</span></p>
+  </div>
+  <?php if ($forecastMonths !== []): ?>
+    <div class="bars" role="img" aria-label="Previsione spese dei prossimi 6 mesi">
+      <?php foreach ($forecastMonths as $point):
+        $outH = (float) $point['planned_expense'] <= 0 ? 0 : max(8, round(((float) $point['planned_expense'] / $maxForecast) * 120));
+        $estH = (float) $point['estimate'] <= 0 ? 0 : max(8, round(((float) $point['estimate'] / $maxForecast) * 120));
+      ?>
+        <div class="bar-col">
+          <div class="bar-pair">
+            <span class="bar bar-out" style="height: <?= (int) $outH ?>px" title="Inserite <?= e(money((float) $point['planned_expense'])) ?>"></span>
+            <span class="bar bar-est" style="height: <?= (int) $estH ?>px" title="Stima <?= e(money((float) $point['estimate'])) ?>"></span>
+          </div>
+          <span class="bar-label"><?= e($point['label']) ?></span>
+        </div>
+      <?php endforeach; ?>
+    </div>
+    <p class="legend"><span class="dot dot-out"></span> Spese inserite <span class="dot dot-est"></span> Stima in più<?php if ($plannedIncome > 0): ?> · incassi inseriti <?= e(money($plannedIncome)) ?><?php endif; ?></p>
+  <?php endif; ?>
+  <h3 style="margin-top:18px">Prossimi movimenti</h3>
+  <?php if (empty($forecast['upcoming'])): ?>
+    <p class="muted">Nessuna spesa o incasso futuro. <a href="/app/movimenti/nuovo?prevista=1">Inserisci una spesa futura</a> per vedere l’effetto sul saldo.</p>
+  <?php else: ?>
+    <table class="table">
+      <tbody>
+      <?php foreach ($forecast['upcoming'] as $tx): ?>
+        <tr>
+          <td><?= e($tx['occurred_on']) ?> <span class="tx-badge">Prevista</span></td>
+          <td>
+            <?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'income' ? 'Incasso' : 'Spesa')) ?>
+            <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
+          </td>
+          <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+    <p style="margin-top:12px"><a href="/app/movimenti?when=previsti">Vedi tutti i movimenti previsti</a></p>
+  <?php endif; ?>
+</section>
 
 <section class="card" style="margin-top:18px">
   <div class="section-head">

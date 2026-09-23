@@ -1,12 +1,18 @@
 <?php
-$filters = $filters ?? ['type' => '', 'from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'sort' => 'occurred_on', 'dir' => 'desc'];
+$filters = $filters ?? ['type' => '', 'from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'sort' => 'occurred_on', 'dir' => 'desc', 'when' => ''];
+$today = date('Y-m-d');
 $shownIncome = 0.0;
 $shownExpense = 0.0;
+$plannedExpense = 0.0;
 foreach ($items as $tx) {
+    $planned = ($tx['occurred_on'] ?? '') > $today;
     if ($tx['type'] === 'income') {
         $shownIncome += (float) $tx['amount'];
     } elseif ($tx['type'] === 'expense') {
         $shownExpense += (float) $tx['amount'];
+        if ($planned) {
+            $plannedExpense += (float) $tx['amount'];
+        }
     }
 }
 $sort = $filters['sort'] ?? 'occurred_on';
@@ -19,6 +25,7 @@ $sortHref = static function (string $column) use ($filters, $sort, $dir): string
         'to' => $filters['to'] ?? '',
         'user_id' => (int) ($filters['user_id'] ?? 0) > 0 ? (int) $filters['user_id'] : '',
         'q' => $filters['q'] ?? '',
+        'when' => $filters['when'] ?? '',
         'sort' => $column,
         'dir' => $next,
     ];
@@ -33,12 +40,13 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
 };
 ?>
 <div class="page-action">
+  <a class="btn btn-ghost" href="/app/movimenti/nuovo?prevista=1">Spesa futura</a>
   <a class="btn btn-primary" href="/app/movimenti/nuovo">Nuovo movimento</a>
 </div>
 <section class="card">
   <div class="section-head">
     <h2>Filtra movimenti</h2>
-    <p class="muted">Incassi <?= e(money($shownIncome)) ?> · Spese <?= e(money($shownExpense)) ?></p>
+    <p class="muted">Incassi <?= e(money($shownIncome)) ?> · Spese <?= e(money($shownExpense)) ?><?php if ($plannedExpense > 0): ?> · di cui previste <?= e(money($plannedExpense)) ?><?php endif; ?></p>
   </div>
   <form class="filters" method="get" action="/app/movimenti">
     <input type="hidden" name="sort" value="<?= e($sort) ?>">
@@ -47,6 +55,14 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
       <?php foreach (['' => 'Tutti', 'income' => 'Incassi', 'expense' => 'Spese'] as $value => $label): ?>
         <label class="pill <?= ($filters['type'] ?? '') === $value ? 'is-on' : '' ?>">
           <input type="radio" name="type" value="<?= e($value) ?>" <?= ($filters['type'] ?? '') === $value ? 'checked' : '' ?>>
+          <?= e($label) ?>
+        </label>
+      <?php endforeach; ?>
+    </div>
+    <div class="pills">
+      <?php foreach (['' => 'Tutte le date', 'avvenuti' => 'Già avvenuti', 'previsti' => 'Previsti'] as $value => $label): ?>
+        <label class="pill <?= ($filters['when'] ?? '') === $value ? 'is-on' : '' ?>">
+          <input type="radio" name="when" value="<?= e($value) ?>" <?= ($filters['when'] ?? '') === $value ? 'checked' : '' ?>>
           <?= e($label) ?>
         </label>
       <?php endforeach; ?>
@@ -93,7 +109,7 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
     <tbody>
     <?php foreach ($items as $tx): ?>
       <tr>
-        <td><?= e($tx['occurred_on']) ?></td>
+        <td><?= e($tx['occurred_on']) ?><?php if (($tx['occurred_on'] ?? '') > $today): ?> <span class="tx-badge">Prevista</span><?php endif; ?></td>
         <td><?= e($tx['description'] ?: $tx['category_name'] ?: '') ?></td>
         <td><?= e($tx['owner_name'] ?? '') ?></td>
         <td><?= e($tx['account_name'] ?? '') ?></td>

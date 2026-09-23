@@ -101,7 +101,7 @@ final class Transaction extends UserScopedModel
 
     /**
      * @param list<int> $ids
-     * @param array{type?:string,from?:string,to?:string,user_id?:int,q?:string,sort?:string,dir?:string} $filters
+     * @param array{type?:string,from?:string,to?:string,user_id?:int,q?:string,sort?:string,dir?:string,when?:string,today?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function filtered(array $ids, array $filters, int $limit = 300): array
@@ -127,6 +127,15 @@ final class Transaction extends UserScopedModel
         if (($filters['to'] ?? '') !== '') {
             $sql .= ' AND t.occurred_on <= ?';
             $params[] = $filters['to'];
+        }
+        $when = $filters['when'] ?? '';
+        $today = $filters['today'] ?? date('Y-m-d');
+        if ($when === 'previsti') {
+            $sql .= ' AND t.occurred_on > ?';
+            $params[] = $today;
+        } elseif ($when === 'avvenuti') {
+            $sql .= ' AND t.occurred_on <= ?';
+            $params[] = $today;
         }
         $member = (int) ($filters['user_id'] ?? 0);
         if ($member > 0 && in_array($member, $ids, true)) {
@@ -409,6 +418,105 @@ final class Transaction extends UserScopedModel
              ORDER BY u.name ASC',
             [$from, $to, ...$ids]
         );
+    }
+
+    /**
+     * Spese e incassi già inseriti dopo oggi, più una stima per i mesi ancora scoperti.
+     * La stima è la media degli ultimi mesi completi, senza contare due volte le spese già segnate.
+     * Nel mese in corso la media vale solo per i giorni che restano.
+     *
+     * @param list<int> $ids
+     * @return array{
+     *   today:string,
+     *   until:string,
+     *   average:float,
+     *   planned_expense:float,
+     *   planned_income:float,
+     *   extra:float,
+     *   months:list<array{label:string,planned_expense:float,planned_income:float,estimate:float}>,
+     *   upcoming:list<array<string,mixed>>
+     * }
+     */
+    public static function forecast(array $ids, string $today, int $months = 6, int $historyMonths = 3): array
+    {
+        $todayDate = new \DateTimeImmutable($today);
+        $monthStart = $todayDate->modify('first day of this month');
+        $horizonEnd = $monthStart->modify('+' . max(0, $months - 1) . ' months')->modify('last day of this month');
+        $historyEnd = $monthStart->modify('-1 day');
+        $historyStart = $historyEnd->modify('first day of this month')->modify('-' . max(0, $historyMonths - 1) . ' months');
+        $average = 0.0;
+        if ($historyMonths > 0) {
+            $spent = self::sumForUsers($ids, 'expense', $historyStart->format('Y-m-d'), $historyEnd->format('Y-m-d'));
+            $average = $spent / $historyMonths;
+        }
+
+        $map = [];
+        $upcoming = [];
+        if ($ids !== []) {
+            $rows = Database::fetchAll(
+                'SELECT substr(occurred_on, 1, 7) AS ym, type, COALESCE(SUM(amount), 0) AS total
+                 FROM transactions
+                 WHERE user_id IN (' . self::inClause($ids) . ')
+                   AND occurred_on > ? AND occurred_on <= ?
+                 GROUP BY ym, type',
+                [...$ids, $today, $horizonEnd->format('Y-m-d')]
+            );
+            foreach ($rows as $row) {
+                $map[(string) $row['ym']][(string) $row['type']] = (float) $row['total'];
+            }
+            $upcoming = Database::fetchAll(
+                'SELECT t.*, a.name AS account_name, c.name AS category_name, u.name AS owner_name
+                 FROM transactions t
+                 LEFT JOIN accounts a ON a.id = t.account_id
+                 LEFT JOIN categories c ON c.id = t.category_id
+                 LEFT JOIN users u ON u.id = t.user_id
+                 WHERE t.user_id IN (' . self::inClause($ids) . ')
+                   AND t.occurred_on > ? AND t.occurred_on <= ?
+                 ORDER BY t.occurred_on ASC, t.id ASC
+                 LIMIT 8',
+                [...$ids, $today, $horizonEnd->format('Y-m-d')]
+            );
+        }
+
+        $labels = [1 => 'Gen', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mag', 6 => 'Giu', 7 => 'Lug', 8 => 'Ago', 9 => 'Set', 10 => 'Ott', 11 => 'Nov', 12 => 'Dic'];
+        $monthsOut = [];
+        $plannedExpense = 0.0;
+        $plannedIncome = 0.0;
+        $extra = 0.0;
+        $cursor = $monthStart;
+        for ($i = 0; $i < $months; $i++) {
+            $ym = $cursor->format('Y-m');
+            $expense = (float) ($map[$ym]['expense'] ?? 0.0);
+            $income = (float) ($map[$ym]['income'] ?? 0.0);
+            $baseline = $average;
+            if ($i === 0) {
+                $days = (int) $cursor->format('t');
+                $gone = (int) $todayDate->format('j');
+                $baseline = $days > 0 ? $average * max(0, $days - $gone) / $days : 0.0;
+            }
+            $estimate = max(0.0, $baseline - $expense);
+            $plannedExpense += $expense;
+            $plannedIncome += $income;
+            $extra += $estimate;
+            $monthsOut[] = [
+                'label' => ($labels[(int) $cursor->format('n')] ?? $ym) . ' ' . $cursor->format('y'),
+                'planned_expense' => $expense,
+                'planned_income' => $income,
+                'estimate' => $estimate,
+            ];
+            $cursor = $cursor->modify('first day of next month');
+        }
+
+        return [
+            'today' => $todayDate->format('Y-m-d'),
+            'until' => $horizonEnd->format('Y-m-d'),
+            'average' => $average,
+            'planned_expense' => $plannedExpense,
+            'planned_income' => $plannedIncome,
+            'extra' => $extra,
+            'months' => $monthsOut,
+            'upcoming' => $upcoming,
+        ];
     }
 
     /** @param list<int> $ids */

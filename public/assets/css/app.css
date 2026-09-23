@@ -272,7 +272,17 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .stat-income b { color: var(--pine); }
 .stat-expense b { color: var(--clay); }
 .section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.page-action { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.page-action { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.tx-badge {
+  display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px;
+  background: color-mix(in srgb, var(--clay) 16%, var(--card)); color: var(--clay);
+  font-size: 0.75rem; font-weight: 700; vertical-align: middle;
+}
+.forecast-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 18px; margin: 16px 0; }
+.forecast-figures p { margin: 0; }
+.forecast-figures strong { display: block; font-size: 1.2rem; letter-spacing: -0.03em; }
+.bar-est { background: color-mix(in srgb, var(--clay) 48%, var(--sand)); }
+.dot-est { background: color-mix(in srgb, var(--clay) 48%, var(--sand)); }
 .people { display: grid; gap: 10px; }
 .person {
   display: flex; align-items: center; gap: 12px;
@@ -287,6 +297,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 }
 .bars { display: flex; align-items: flex-end; gap: 2px; min-height: 150px; padding-top: 8px; width: 100%; min-width: 0; }
 .bar-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.bar-label { color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
 .bar-pair { display: flex; align-items: flex-end; justify-content: center; gap: 1px; height: 128px; width: 100%; }
 .bar { width: 46%; max-width: 14px; min-width: 2px; border-radius: 6px 6px 2px 2px; display: block; }
 .bar-axis { position: relative; height: 1.15rem; margin-top: 6px; }

@@ -253,13 +253,13 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 
 ### Utente (`/app`)
 
-- Panoramica: filtri per periodo e per persona (solo i propri movimenti, un familiare o tutta la famiglia), con grafici di incassi e spese. Il calendario in evidenza è quello di tutta la famiglia
+- Panoramica: filtri per periodo e per persona (solo i propri movimenti, un familiare o tutta la famiglia), con grafici di incassi e spese. I totali e il saldo dei conti arrivano fino a oggi. La previsione mostra i prossimi 6 mesi: spese e incassi già inseriti con data futura, più una stima ricavata dalla media degli ultimi 3 mesi completi (senza contare due volte quello che è già segnato). Il calendario in evidenza è quello di tutta la famiglia
 - Calendario condiviso: clic sul giorno per gli appuntamenti, creazione da pulsante. Si modifica o elimina solo un proprio appuntamento
-- Movimenti condivisi: filtri e frecce di ordinamento sulle colonne. **Nuovo movimento** e la modifica aprono una pagina dedicata. Si modifica o elimina solo un proprio movimento
+- Movimenti condivisi: filtri e frecce di ordinamento sulle colonne, compreso il filtro tra movimenti già avvenuti e previsti. **Nuovo movimento** e **Spesa futura** aprono una pagina dedicata; una spesa futura è un movimento con data successiva a oggi, segnato come Prevista. Si modifica o elimina solo un proprio movimento
 - Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
 - Tema chiaro o scuro, come sul sito pubblico
 - Budget mensili/annuali. La spesa conteggiata è quella di tutta la famiglia, per categorie con lo stesso nome. Un budget annuale usa l'anno intero
-- Conti (corrente, risparmio, contanti, carta): elenco con icone per modificare ed eliminare. **Aggiungi conto** apre una pagina dedicata. Un conto con movimenti non si può eliminare
+- Conti (corrente, risparmio, contanti, carta): elenco con icone per modificare ed eliminare. **Aggiungi conto** apre una pagina dedicata. Il saldo non include i movimenti futuri. Un conto con movimenti non si può eliminare
 - Famiglia: il referente invita un account già registrato. L'invito arriva via email e nella pagina Famiglia, e scade dopo 7 giorni. Solo chi accetta entra nella famiglia. Solo il referente può rimuovere un componente; ognuno può uscire da solo
 - Profilo, scelta della newsletter e 2FA con codici di recupero
 

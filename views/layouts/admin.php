@@ -5,7 +5,6 @@ $links = [
     'admin.stats' => ['/admin/statistiche', 'Statistiche', 'budget'],
     'admin.settings' => ['/admin/impostazioni', 'Parametri', 'sliders'],
     'admin.appearance' => ['/admin/aspetto', 'Aspetto', 'palette'],
-    'admin.smtp' => ['/admin/smtp', 'SMTP', 'mail'],
     'admin.newsletter' => ['/admin/newsletter', 'Newsletter', 'mail'],
     'admin.pages' => ['/admin/pagine', 'Pagine', 'page'],
     'admin.page-form' => ['/admin/pagine', 'Pagine', 'page'],

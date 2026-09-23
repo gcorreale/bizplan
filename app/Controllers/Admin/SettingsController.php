@@ -20,7 +20,11 @@ final class SettingsController
 
     public function saveGeneral(Request $request): void
     {
-        Settings::putMany([
+        $encryption = $request->string('smtp_encryption', 'tls');
+        if (!in_array($encryption, ['tls', 'ssl', 'none'], true)) {
+            $encryption = 'tls';
+        }
+        $pairs = [
             'site_name' => $request->string('site_name', 'FamilyPlan'),
             'site_tagline' => $request->string('site_tagline'),
             'contact_email' => $request->string('contact_email'),
@@ -29,7 +33,18 @@ final class SettingsController
             'force_2fa' => $request->bool('force_2fa') ? '1' : '0',
             'maintenance' => $request->bool('maintenance') ? '1' : '0',
             'analytics_enabled' => $request->bool('analytics_enabled') ? '1' : '0',
-        ]);
+            'smtp_host' => $request->string('smtp_host'),
+            'smtp_port' => $request->string('smtp_port', '587'),
+            'smtp_user' => $request->string('smtp_user'),
+            'smtp_encryption' => $encryption,
+            'smtp_from_email' => $request->string('smtp_from_email'),
+            'smtp_from_name' => $request->string('smtp_from_name'),
+        ];
+        $pass = $request->string('smtp_pass');
+        if ($pass !== '') {
+            $pairs['smtp_pass'] = $pass;
+        }
+        Settings::putMany($pairs);
         Session::flash('success', 'Impostazioni salvate.');
         Response::redirect('/admin/impostazioni');
     }
@@ -120,26 +135,30 @@ final class SettingsController
 
     public function smtp(Request $request): void
     {
-        View::render('admin.smtp', ['title' => 'SMTP'], 'admin');
+        Response::redirect('/admin/impostazioni');
     }
 
     public function saveSmtp(Request $request): void
     {
-        $pass = $request->string('smtp_pass');
+        $encryption = $request->string('smtp_encryption', 'tls');
+        if (!in_array($encryption, ['tls', 'ssl', 'none'], true)) {
+            $encryption = 'tls';
+        }
         $pairs = [
             'smtp_host' => $request->string('smtp_host'),
             'smtp_port' => $request->string('smtp_port', '587'),
             'smtp_user' => $request->string('smtp_user'),
-            'smtp_encryption' => $request->string('smtp_encryption', 'tls'),
+            'smtp_encryption' => $encryption,
             'smtp_from_email' => $request->string('smtp_from_email'),
             'smtp_from_name' => $request->string('smtp_from_name'),
         ];
+        $pass = $request->string('smtp_pass');
         if ($pass !== '') {
             $pairs['smtp_pass'] = $pass;
         }
         Settings::putMany($pairs);
-        Session::flash('success', 'SMTP salvato.');
-        Response::redirect('/admin/smtp');
+        Session::flash('success', 'Impostazioni salvate.');
+        Response::redirect('/admin/impostazioni');
     }
 
     public function testSmtp(Request $request): void
@@ -151,6 +170,6 @@ final class SettingsController
             '<p>Questo è un messaggio di prova da FamilyPlan.</p>'
         );
         Session::flash($ok ? 'success' : 'error', $ok ? 'Email di test inviata a ' . $to : 'Invio non riuscito. Controlla i parametri SMTP.');
-        Response::redirect('/admin/smtp');
+        Response::redirect('/admin/impostazioni');
     }
 }

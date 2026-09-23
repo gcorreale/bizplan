@@ -267,9 +267,8 @@ Conti e record restano del singolo utente. Dopo l'accettazione di un invito, inc
 
 ### Admin (`/admin`)
 
-- Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria
+- Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria, SMTP e invio di prova
 - Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori (incluso il testo dei pulsanti) e font per tutti gli utenti
-- SMTP + invio di prova
 - Newsletter in HTML, con lo stesso editor a blocchi delle pagine (testo formattato, immagini, slide e video). Parte solo verso gli utenti attivi che hanno accettato la newsletter, a gruppi di 5 per non andare in timeout. Se l'invio SMTP fallisce, dalla stessa pagina si può riprovare
 - Pagine: elenco con icone e pagina separata. Editor a blocchi con barra a icone (grassetto, corsivo, sottolineato, barrato, link, allineamento, elenco puntato o numerato). Si possono inserire immagini, slide e video (YouTube, Vimeo o file MP4/WebM), con anteprima nel template scelto
 - Template: elenco e creazione su pagina separata, sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`

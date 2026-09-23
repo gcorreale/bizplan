@@ -32,6 +32,9 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
         . '<span class="sort-arrows" aria-hidden="true"><span class="sort-up">▲</span><span class="sort-down">▼</span></span></a>';
 };
 ?>
+<div class="page-action">
+  <a class="btn btn-primary" href="/app/movimenti/nuovo">Nuovo movimento</a>
+</div>
 <section class="card">
   <div class="section-head">
     <h2>Filtra movimenti</h2>
@@ -72,7 +75,6 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
 <section class="card" style="margin-top:18px">
   <div class="section-head">
     <h2>Movimenti</h2>
-    <a class="btn btn-primary" href="/app/movimenti/nuovo">Nuovo movimento</a>
   </div>
   <?php if (empty($items)): ?>
     <p class="muted">Nessun movimento con questi filtri.</p>

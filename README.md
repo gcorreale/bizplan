@@ -253,7 +253,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 
 ### Utente (`/app`)
 
-- Panoramica: filtri per periodo e per persona (solo i propri movimenti, un familiare o tutta la famiglia), con grafici di incassi e spese. I totali e il saldo dei conti arrivano fino a oggi. La previsione mostra i prossimi 6 mesi: spese e incassi già inseriti con data futura, più una stima ricavata dalla media degli ultimi 3 mesi completi (senza contare due volte quello che è già segnato). Il calendario in evidenza è quello di tutta la famiglia
+- Panoramica: filtri per periodo e per persona. All'apertura si vedono solo i propri movimenti; si può passare a tutta la famiglia, a un componente o a tutti tranne sé. Grafici di incassi e spese. I totali e il saldo dei conti arrivano fino a oggi. La previsione mostra i prossimi 6 mesi: spese e incassi già inseriti con data futura, più una stima ricavata dalla media degli ultimi 3 mesi completi (senza contare due volte quello che è già segnato). Il calendario in evidenza è quello di tutta la famiglia
 - Calendario condiviso: clic sul giorno per gli appuntamenti, creazione da pulsante. Si modifica o elimina solo un proprio appuntamento
 - Movimenti condivisi: filtri e frecce di ordinamento sulle colonne, compreso il filtro tra movimenti già avvenuti e previsti. **Nuovo movimento** e **Spesa futura** aprono una pagina dedicata; una spesa futura è un movimento con data successiva a oggi, segnato come Prevista. Si modifica o elimina solo un proprio movimento
 - Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona

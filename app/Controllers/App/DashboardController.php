@@ -81,7 +81,7 @@ final class DashboardController
                 'chi' => $scope,
             ],
             'scopeLabel' => $scopeLabel,
-            'selectedId' => count($scopeIds) === 1 ? $scopeIds[0] : 0,
+            'selectedId' => in_array($scope, ['famiglia', 'altri'], true) ? 0 : (int) ($scopeIds[0] ?? 0),
             'currentUserId' => $uid,
         ], 'app');
     }
@@ -129,14 +129,19 @@ final class DashboardController
      */
     private function scope(string $chi, int $uid, array $shared, array $ids): array
     {
-        if ($chi === 'io') {
+        if ($chi === '' || $chi === 'io') {
             return [[$uid], 'io', 'Solo i tuoi movimenti'];
         }
+        if ($chi === 'famiglia') {
+            return [$ids, 'famiglia', 'Tutta la famiglia'];
+        }
+        if ($chi === 'altri') {
+            $others = array_values(array_filter($ids, static fn (int $id): bool => $id !== $uid));
+
+            return [$others, 'altri', 'Tutti tranne te'];
+        }
         $picked = (int) $chi;
-        if ($picked > 0 && in_array($picked, $ids, true)) {
-            if ($picked === $uid) {
-                return [[$uid], 'io', 'Solo i tuoi movimenti'];
-            }
+        if ($picked > 0 && in_array($picked, $ids, true) && $picked !== $uid) {
             $name = 'Questo familiare';
             foreach ($shared as $member) {
                 if ((int) $member['id'] === $picked) {
@@ -148,7 +153,7 @@ final class DashboardController
             return [[$picked], (string) $picked, 'Movimenti di ' . $name];
         }
 
-        return [$ids, 'famiglia', 'Tutta la famiglia'];
+        return [[$uid], 'io', 'Solo i tuoi movimenti'];
     }
 
     private function dateOr(string $value, string $fallback): string

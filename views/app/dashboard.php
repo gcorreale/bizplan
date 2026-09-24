@@ -1,5 +1,5 @@
 <?php
-$filters = $filters ?? ['periodo' => 'mese', 'from' => '', 'to' => '', 'chi' => 'famiglia'];
+$filters = $filters ?? ['periodo' => 'mese', 'from' => '', 'to' => '', 'chi' => 'io'];
 $series = $series ?? [];
 $periods = [
     'mese' => 'Questo mese',
@@ -31,17 +31,17 @@ foreach ($incomeCats as $cat) {
 $circumference = 2 * M_PI * 42;
 $offset = 0.0;
 $incomeOffset = 0.0;
-$scopeLabel = $scopeLabel ?? 'Tutta la famiglia';
+$scopeLabel = $scopeLabel ?? 'Solo i tuoi movimenti';
 $selectedId = (int) ($selectedId ?? 0);
 $currentUserId = (int) ($currentUserId ?? 0);
-$showOwner = ($filters['chi'] ?? '') === 'famiglia';
+$showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
 ?>
 <div class="page-action">
   <a class="btn btn-primary" href="/app/movimenti/nuovo">Nuovo movimento</a>
 </div>
 <section class="card">
   <h2>Filtra le statistiche</h2>
-  <p class="muted">Scegli un periodo e guarda solo i tuoi movimenti, quelli di un familiare oppure tutta la famiglia. Conti, budget e calendario restano i tuoi.</p>
+  <p class="muted">Il punto di partenza sono i tuoi movimenti. Puoi passare a tutta la famiglia, a un componente o a tutti tranne te. Conti, budget e calendario restano i tuoi.</p>
   <form class="filters" method="get" action="/app" style="margin-top:14px">
     <div class="pills">
       <?php foreach ($periods as $value => $label): ?>
@@ -55,8 +55,9 @@ $showOwner = ($filters['chi'] ?? '') === 'famiglia';
       <div class="field">
         <label for="dash-chi">Chi</label>
         <select id="dash-chi" name="chi">
-          <option value="famiglia" <?= ($filters['chi'] ?? '') === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
           <option value="io" <?= ($filters['chi'] ?? '') === 'io' ? 'selected' : '' ?>>Solo io</option>
+          <option value="famiglia" <?= ($filters['chi'] ?? '') === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+          <option value="altri" <?= ($filters['chi'] ?? '') === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
           <?php foreach ($shared as $person):
             if ((int) $person['id'] === $currentUserId) {
                 continue;

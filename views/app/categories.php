@@ -2,7 +2,7 @@
 <section class="card">
   <div class="section-head">
     <h2>Categorie</h2>
-    <a class="btn btn-primary" href="/app/categorie/nuovo">Nuova categoria</a>
+    <a class="btn btn-primary" href="/app/categorie/nuovo"><?= icon('plus', 'btn-icon') ?> Nuova categoria</a>
   </div>
   <form class="filters" method="get" action="/app/categorie">
     <div class="pills">
@@ -18,8 +18,8 @@
       <input id="category-q" name="q" value="<?= e($filters['q'] ?? '') ?>" placeholder="Nome della categoria">
     </div>
     <div class="row-actions">
-      <button class="btn btn-primary btn-sm" type="submit">Applica filtri</button>
-      <a class="btn btn-ghost btn-sm" href="/app/categorie">Azzera</a>
+      <button class="btn btn-primary btn-sm" type="submit"><?= icon('sliders', 'btn-icon') ?> Applica filtri</button>
+      <a class="btn btn-ghost btn-sm" href="/app/categorie"><?= icon('undo', 'btn-icon') ?> Azzera</a>
     </div>
   </form>
   <table class="table" style="margin-top:18px">

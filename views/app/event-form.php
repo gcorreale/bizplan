@@ -34,6 +34,6 @@ if (!empty($event['end_at'])) {
       <div class="field"><label><input type="checkbox" name="all_day" <?= !empty($old['all_day']) || (int) ($event['all_day'] ?? 0) === 1 ? 'checked' : '' ?>> Tutto il giorno</label></div>
       <div class="field"><label>Note</label><textarea name="description"><?= e($old['description'] ?? ($event['description'] ?? '')) ?></textarea></div>
     </div>
-    <button class="btn btn-primary" type="submit">Salva</button>
+    <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva</button>
   </form>
 </section>

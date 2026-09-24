@@ -63,6 +63,6 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
       <div class="field"><label>Data</label><input type="date" name="occurred_on" required value="<?= e($current('occurred_on', $planned ? ($plannedDate ?? date('Y-m-d')) : date('Y-m-d'))) ?>"></div>
       <div class="field"><label>Descrizione</label><input name="description" value="<?= e($current('description')) ?>"></div>
     </div>
-    <button class="btn btn-primary" type="submit"><?= $editing ? 'Salva' : 'Registra' ?></button>
+    <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Registra' ?></button>
   </form>
 </section>

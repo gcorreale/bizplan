@@ -16,7 +16,7 @@ $mine = $invite !== null && strtolower((string) ($invite['email'] ?? '')) === st
       <form method="post" action="/app/famiglia/invito/accetta">
         <?= csrf_field() ?>
         <input type="hidden" name="token" value="<?= e($token) ?>">
-        <button class="btn btn-primary" type="submit">Accetta</button>
+        <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Accetta</button>
       </form>
       <form method="post" action="/app/famiglia/invito/rifiuta">
         <?= csrf_field() ?>

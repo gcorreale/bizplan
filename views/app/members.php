@@ -10,7 +10,7 @@
         <form method="post" action="/app/famiglia/invito/accetta">
           <?= csrf_field() ?>
           <input type="hidden" name="invite_id" value="<?= (int) $invite['id'] ?>">
-          <button class="btn btn-primary btn-sm" type="submit">Accetta</button>
+          <button class="btn btn-primary btn-sm" type="submit"><?= icon('check', 'btn-icon') ?> Accetta</button>
         </form>
         <form method="post" action="/app/famiglia/invito/rifiuta">
           <?= csrf_field() ?>
@@ -24,7 +24,7 @@
   <div class="section-head">
     <h2>Famiglia</h2>
     <?php if (!empty($isOwner)): ?>
-      <a class="btn btn-primary" href="/app/famiglia/nuovo">Invita utente</a>
+      <a class="btn btn-primary" href="/app/famiglia/nuovo"><?= icon('mail', 'btn-icon') ?> Invita utente</a>
     <?php endif; ?>
   </div>
   <p class="muted">Calendario, spese e budget si sommano solo dopo che l'altra persona accetta l'invito. I conti restano di chi li ha creati.</p>

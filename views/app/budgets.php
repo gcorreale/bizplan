@@ -3,7 +3,7 @@
   <form class="inline" method="get" action="/app/budget">
     <div class="field"><label>Anno</label><input type="number" name="year" value="<?= (int) $year ?>"></div>
     <div class="field"><label>Mese</label><input type="number" name="month" min="1" max="12" value="<?= (int) $month ?>"></div>
-    <button class="btn btn-ghost" type="submit">Filtra</button>
+    <button class="btn btn-ghost" type="submit"><?= icon('sliders', 'btn-icon') ?> Filtra</button>
   </form>
 </section>
 <section class="card" style="margin-top:18px">
@@ -27,7 +27,7 @@
       <input type="hidden" name="year" value="<?= (int) $year ?>">
       <input type="hidden" name="month" value="<?= (int) $month ?>">
     </div>
-    <button class="btn btn-primary" type="submit">Salva budget</button>
+    <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva budget</button>
   </form>
 </section>
 <section class="card" style="margin-top:18px">
@@ -39,7 +39,7 @@
       <span class="muted"> <?= e(money($row['spent'])) ?> / <?= e(money((float) $row['budget']['amount'])) ?></span>
       <div class="progress <?= $row['pct'] > 90 ? 'warn' : '' ?>"><span style="width:<?= (int) $row['pct'] ?>%"></span></div>
       <form method="post" action="/app/budget/<?= (int) $row['budget']['id'] ?>/elimina" data-confirm="Eliminare?"><?= csrf_field() ?>
-        <button class="btn btn-ghost btn-sm" type="submit">Elimina</button>
+        <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
       </form>
     </div>
   <?php endforeach; endif; ?>

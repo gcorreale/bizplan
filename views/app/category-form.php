@@ -27,6 +27,6 @@ $color = $old['color'] ?? ($category['color'] ?? '#D4784A');
         <input type="color" name="color" value="<?= e($color) ?>">
       </div>
     </div>
-    <button class="btn btn-primary" type="submit"><?= $editing ? 'Salva' : 'Aggiungi' ?></button>
+    <button class="btn btn-primary" type="submit"><?= icon($editing ? 'check' : 'plus', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Aggiungi' ?></button>
   </form>
 </section>

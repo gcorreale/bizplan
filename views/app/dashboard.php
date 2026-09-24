@@ -37,7 +37,7 @@ $currentUserId = (int) ($currentUserId ?? 0);
 $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
 ?>
 <div class="page-action">
-  <a class="btn btn-primary" href="/app/movimenti/nuovo">Nuovo movimento</a>
+  <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
 </div>
 <section class="card">
   <h2>Filtra le statistiche</h2>
@@ -72,8 +72,8 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
     </div>
     <p class="muted">Le date si applicano quando scegli Intervallo.</p>
     <div class="row-actions">
-      <button class="btn btn-primary btn-sm" type="submit">Applica filtri</button>
-      <a class="btn btn-ghost btn-sm" href="/app">Azzera</a>
+      <button class="btn btn-primary btn-sm" type="submit"><?= icon('sliders', 'btn-icon') ?> Applica filtri</button>
+      <a class="btn btn-ghost btn-sm" href="/app"><?= icon('undo', 'btn-icon') ?> Azzera</a>
     </div>
   </form>
 </section>
@@ -125,7 +125,7 @@ foreach ($forecastMonths as $point) {
 <section class="card" id="previsione" style="margin-top:18px">
   <div class="section-head">
     <h2>Previsione</h2>
-    <a class="btn btn-primary btn-sm" href="/app/movimenti/nuovo?prevista=1">Spesa futura</a>
+    <a class="btn btn-primary btn-sm" href="/app/movimenti/nuovo?prevista=1"><?= icon('clock', 'btn-icon') ?> Spesa futura</a>
   </div>
   <p class="muted">I prossimi 6 mesi, fino al <?= e($forecast['until'] ?? '') ?>. Una data successiva a oggi non cambia il saldo dei conti: la conti qui. La media delle spese degli ultimi 3 mesi completi è <?= e(money((float) ($forecast['average'] ?? 0))) ?>. Se in un mese hai già inserito delle spese, aggiungiamo solo la differenza. Nel mese in corso quella media vale solo per i giorni che restano. Il saldo previsto parte dai tuoi conti e applica i movimenti futuri di questa vista (<?= e($scopeLabel) ?>).</p>
   <div class="forecast-figures">
@@ -177,7 +177,7 @@ foreach ($forecastMonths as $point) {
 <section class="card" style="margin-top:18px">
   <div class="section-head">
     <h2>Componenti</h2>
-    <a class="btn btn-ghost btn-sm" href="/app/famiglia/nuovo">Aggiungi utente</a>
+    <a class="btn btn-ghost btn-sm" href="/app/famiglia/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi utente</a>
   </div>
   <div class="people">
     <?php foreach ($memberStats as $person):

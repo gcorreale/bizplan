@@ -51,6 +51,6 @@ $archived = array_key_exists('is_archived', $old) ? $old['is_archived'] !== '' :
       <div class="field"><label><input type="checkbox" name="is_archived" value="1" <?= $archived ? 'checked' : '' ?>> Archiviato</label></div>
       <?php endif; ?>
     </div>
-    <button class="btn btn-primary" type="submit"><?= $editing ? 'Salva' : 'Aggiungi conto' ?></button>
+    <button class="btn btn-primary" type="submit"><?= icon($editing ? 'check' : 'plus', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Aggiungi conto' ?></button>
   </form>
 </section>

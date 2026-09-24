@@ -20,7 +20,7 @@ foreach ($shared as $person) {
         <input type="checkbox" name="newsletter" value="1" <?= (int) ($authUser['newsletter_opt_in'] ?? 0) === 1 ? 'checked' : '' ?>>
         Voglio ricevere la newsletter periodica
       </label>
-      <button class="btn btn-primary" type="submit">Salva profilo</button>
+      <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva profilo</button>
     </form>
     <p class="muted" style="margin-top:14px"><a href="/cookie">Gestisci i cookie</a></p>
   </section>

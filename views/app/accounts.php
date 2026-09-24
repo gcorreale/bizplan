@@ -10,7 +10,7 @@ $types = [
 <section class="card">
   <div class="section-head">
     <h2>I tuoi conti</h2>
-    <a class="btn btn-primary" href="/app/conti/nuovo">Aggiungi conto</a>
+    <a class="btn btn-primary" href="/app/conti/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi conto</a>
   </div>
   <p class="muted">Il saldo è quello di oggi. Un movimento con data futura resta fuori finché quel giorno non arriva.</p>
   <?php if (empty($rows)): ?>

@@ -26,11 +26,11 @@ if ($nextMonth > 12) {
 <section class="card calendar-toolbar">
   <div class="section-head">
     <h2><?= e(ucfirst($monthLabel)) ?></h2>
-    <button class="btn btn-primary" type="button" data-new-event>Nuovo avvenimento</button>
+    <button class="btn btn-primary" type="button" data-new-event><?= icon('plus', 'btn-icon') ?> Nuovo avvenimento</button>
   </div>
   <div class="row-actions">
-    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti?year=<?= $prevYear ?>&month=<?= $prevMonth ?>">Mese precedente</a>
-    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti?year=<?= (int) date('Y') ?>&month=<?= (int) date('n') ?>&day=<?= (int) date('j') ?>">Oggi</a>
+    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti?year=<?= $prevYear ?>&month=<?= $prevMonth ?>"><?= icon('undo', 'btn-icon') ?> Mese precedente</a>
+    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti?year=<?= (int) date('Y') ?>&month=<?= (int) date('n') ?>&day=<?= (int) date('j') ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
     <a class="btn btn-ghost btn-sm" href="/app/avvenimenti?year=<?= $nextYear ?>&month=<?= $nextMonth ?>">Mese successivo</a>
   </div>
 </section>
@@ -44,7 +44,7 @@ if ($nextMonth > 12) {
         Giorno
       <?php endif; ?>
     </h2>
-    <button class="btn btn-ghost btn-sm" type="button" data-close-day>Chiudi</button>
+    <button class="btn btn-ghost btn-sm" type="button" data-close-day><?= icon('close', 'btn-icon') ?> Chiudi</button>
   </div>
 
   <?php for ($d = 1; $d <= $daysInMonth; $d++):
@@ -75,10 +75,10 @@ if ($nextMonth > 12) {
               </div>
               <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
               <div class="row-actions">
-                <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>">Modifica</a>
+                <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
                 <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
                   <?= csrf_field() ?>
-                  <button class="btn btn-ghost btn-sm" type="submit">Elimina</button>
+                  <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
                 </form>
               </div>
               <?php endif; ?>
@@ -86,7 +86,7 @@ if ($nextMonth > 12) {
           <?php endforeach; ?>
         </ul>
       <?php endif; ?>
-      <button class="btn btn-accent" type="button" data-show-form data-date="<?= e($iso) ?>">Nuovo appuntamento</button>
+      <button class="btn btn-accent" type="button" data-show-form data-date="<?= e($iso) ?>"><?= icon('plus', 'btn-icon') ?> Nuovo appuntamento</button>
     </div>
   <?php endfor; ?>
 
@@ -111,7 +111,7 @@ if ($nextMonth > 12) {
       <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
       <div class="field"><label>Note</label><textarea name="description"></textarea></div>
     </div>
-    <button class="btn btn-primary" type="submit">Crea</button>
+    <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Crea</button>
   </form>
 </section>
 

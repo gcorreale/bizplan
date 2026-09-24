@@ -18,8 +18,8 @@ $icon = setting('favicon_path');
         <strong data-brand-title <?= setting('show_brand_title', '1') === '0' ? 'hidden' : '' ?>><?= e(setting('site_name', 'FamilyPlan')) ?></strong>
         <p class="muted">Anteprima del tema globale</p>
       </div>
-      <span class="btn btn-primary btn-sm">Primario</span>
-      <span class="btn btn-accent btn-sm">Accento</span>
+      <span class="btn btn-primary btn-sm"><?= icon('check', 'btn-icon') ?> Primario</span>
+      <span class="btn btn-accent btn-sm"><?= icon('plus', 'btn-icon') ?> Secondario</span>
     </div>
     <form class="form" method="post" action="/admin/aspetto" enctype="multipart/form-data">
       <?= csrf_field() ?>
@@ -59,7 +59,7 @@ $icon = setting('favicon_path');
         </div>
         <div class="field"><label>Colore primario</label><input type="color" name="color_primary" value="<?= e(setting('color_primary')) ?>"></div>
         <div class="field"><label>Testo pulsanti</label><input type="color" name="color_button_text" value="<?= e(setting('color_button_text', '#FFFFFF')) ?>"></div>
-        <div class="field"><label>Colore accento</label><input type="color" name="color_accent" value="<?= e(setting('color_accent')) ?>"></div>
+        <div class="field"><label>Colore secondario</label><input type="color" name="color_accent" value="<?= e(setting('color_accent')) ?>"></div>
         <div class="field"><label>Sfondo</label><input type="color" name="color_bg" value="<?= e(setting('color_bg')) ?>"></div>
         <div class="field"><label>Testo</label><input type="color" name="color_ink" value="<?= e(setting('color_ink')) ?>"></div>
         <div class="field"><label>Testo secondario</label><input type="color" name="color_muted" value="<?= e(setting('color_muted')) ?>"></div>

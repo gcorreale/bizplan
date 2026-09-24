@@ -8,6 +8,6 @@
       <label for="member-email">Email dell'utente</label>
       <input id="member-email" type="email" name="email" required placeholder="nome@email.it" value="<?= e($old['email'] ?? '') ?>">
     </div>
-    <button class="btn btn-primary" type="submit">Invia invito</button>
+    <button class="btn btn-primary" type="submit"><?= icon('mail', 'btn-icon') ?> Invia invito</button>
   </form>
 </section>

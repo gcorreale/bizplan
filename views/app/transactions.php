@@ -40,8 +40,8 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
 };
 ?>
 <div class="page-action">
-  <a class="btn btn-ghost" href="/app/movimenti/nuovo?prevista=1">Spesa futura</a>
-  <a class="btn btn-primary" href="/app/movimenti/nuovo">Nuovo movimento</a>
+  <a class="btn btn-ghost" href="/app/movimenti/nuovo?prevista=1"><?= icon('clock', 'btn-icon') ?> Spesa futura</a>
+  <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
 </div>
 <section class="card">
   <div class="section-head">
@@ -82,8 +82,8 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
       <div class="field"><label>Cerca</label><input name="q" value="<?= e($filters['q'] ?? '') ?>" placeholder="Descrizione"></div>
     </div>
     <div class="row-actions">
-      <button class="btn btn-primary btn-sm" type="submit">Applica filtri</button>
-      <a class="btn btn-ghost btn-sm" href="/app/movimenti">Azzera</a>
+      <button class="btn btn-primary btn-sm" type="submit"><?= icon('sliders', 'btn-icon') ?> Applica filtri</button>
+      <a class="btn btn-ghost btn-sm" href="/app/movimenti"><?= icon('undo', 'btn-icon') ?> Azzera</a>
     </div>
   </form>
 </section>
@@ -117,9 +117,9 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
         <td>
           <?php if ((int) $tx['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
           <div class="row-actions">
-            <a class="btn btn-ghost btn-sm" href="/app/movimenti/<?= (int) $tx['id'] ?>">Modifica</a>
+            <a class="btn btn-ghost btn-sm" href="/app/movimenti/<?= (int) $tx['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
             <form method="post" action="/app/movimenti/<?= (int) $tx['id'] ?>/elimina" data-confirm="Eliminare il movimento?">
-              <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Elimina</button>
+              <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
             </form>
           </div>
           <?php endif; ?>

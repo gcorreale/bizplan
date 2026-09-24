@@ -316,8 +316,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .donut-track { fill: none; stroke: var(--sand); stroke-width: 14; }
 .legend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; flex: 1; }
 .legend-list li { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
-.legend-list i { width: 10px; height: 10px; border-radius: 99px; display: inline-block; }
+.legend-list i { width: 10px; height: 10px; border-radius: 99px; display: inline-block; flex-shrink: 0; }
 .legend-list span { margin-left: auto; color: var(--muted); }
+.legend-name { margin-left: 0; color: inherit; flex: 1; min-width: 0; }
+.legend-figures { margin-left: auto; color: inherit; display: flex; align-items: baseline; gap: 10px; white-space: nowrap; flex-shrink: 0; }
+.legend-amt { margin-left: 0; color: var(--ink); font-weight: 700; }
+.legend-pct { margin-left: 0; color: var(--pine); font-weight: 700; min-width: 2.6rem; text-align: right; }
 .amt-in { color: var(--pine); font-weight: 700; }
 .amt-out { color: var(--clay); font-weight: 700; }
 .filters { display: grid; gap: 14px; }

@@ -36,6 +36,9 @@ $selectedId = (int) ($selectedId ?? 0);
 $currentUserId = (int) ($currentUserId ?? 0);
 $showOwner = ($filters['chi'] ?? '') === 'famiglia';
 ?>
+<div class="page-action">
+  <a class="btn btn-primary" href="/app/movimenti/nuovo">Nuovo movimento</a>
+</div>
 <section class="card">
   <h2>Filtra le statistiche</h2>
   <p class="muted">Scegli un periodo e guarda solo i tuoi movimenti, quelli di un familiare oppure tutta la famiglia. Conti, budget e calendario restano i tuoi.</p>
@@ -256,7 +259,14 @@ foreach ($forecastMonths as $point) {
         </svg>
         <ul class="legend-list">
           <?php foreach ($cats as $cat): ?>
-            <li><i style="background: <?= e($cat['color']) ?>"></i><?= e($cat['name']) ?> <span><?= (int) round(((float) $cat['total'] / $catTotal) * 100) ?>%</span></li>
+            <li>
+              <i style="background: <?= e($cat['color']) ?>"></i>
+              <span class="legend-name"><?= e($cat['name']) ?></span>
+              <span class="legend-figures">
+                <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
+                <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $catTotal) * 100) ?>%</span>
+              </span>
+            </li>
           <?php endforeach; ?>
         </ul>
       </div>
@@ -278,7 +288,14 @@ foreach ($forecastMonths as $point) {
         </svg>
         <ul class="legend-list">
           <?php foreach ($incomeCats as $cat): ?>
-            <li><i style="background: <?= e($cat['color']) ?>"></i><?= e($cat['name']) ?> <span><?= (int) round(((float) $cat['total'] / $incomeTotal) * 100) ?>%</span></li>
+            <li>
+              <i style="background: <?= e($cat['color']) ?>"></i>
+              <span class="legend-name"><?= e($cat['name']) ?></span>
+              <span class="legend-figures">
+                <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
+                <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $incomeTotal) * 100) ?>%</span>
+              </span>
+            </li>
           <?php endforeach; ?>
         </ul>
       </div>

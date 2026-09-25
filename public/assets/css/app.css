@@ -482,8 +482,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   display: inline-flex; align-items: center; gap: 8px; color: inherit;
 }
 .sidebar-foot {
-  margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.12);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.12);
   color: rgba(243, 247, 244, 0.78); font-size: 0.82rem; font-weight: 650;
 }
 .sidebar-foot a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

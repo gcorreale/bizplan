@@ -23,13 +23,13 @@ $sortHref = static function (string $column) use ($filters, $sort, $dir): string
         'type' => $filters['type'] ?? '',
         'from' => $filters['from'] ?? '',
         'to' => $filters['to'] ?? '',
-        'user_id' => (int) ($filters['user_id'] ?? 0) > 0 ? (int) $filters['user_id'] : '',
+        'user_id' => (string) (int) ($filters['user_id'] ?? 0),
         'q' => $filters['q'] ?? '',
         'when' => $filters['when'] ?? '',
         'sort' => $column,
         'dir' => $next,
     ];
-    $query = array_filter($query, static fn ($value) => $value !== '' && $value !== 0);
+    $query = array_filter($query, static fn ($value) => $value !== '');
     return '/app/movimenti?' . http_build_query($query);
 };
 $sortHead = static function (string $column, string $label) use ($sort, $dir, $sortHref): string {
@@ -73,7 +73,7 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
       <div class="field">
         <label>Componente</label>
         <select name="user_id">
-          <option value="0">Tutti</option>
+          <option value="0" <?= (int) ($filters['user_id'] ?? 0) === 0 ? 'selected' : '' ?>>Tutti</option>
           <?php foreach ($shared as $person): ?>
             <option value="<?= (int) $person['id'] ?>" <?= (int) ($filters['user_id'] ?? 0) === (int) $person['id'] ? 'selected' : '' ?>><?= e($person['name']) ?></option>
           <?php endforeach; ?>

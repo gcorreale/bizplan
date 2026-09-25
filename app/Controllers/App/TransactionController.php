@@ -27,11 +27,22 @@ final class TransactionController
         if (!in_array($when, ['avvenuti', 'previsti'], true)) {
             $when = '';
         }
+        $memberRaw = $request->string('user_id');
+        if ($memberRaw === '' ) {
+            $member = $uid;
+        } elseif ($memberRaw === '0') {
+            $member = 0;
+        } else {
+            $member = (int) $memberRaw;
+            if (!in_array($member, $ids, true)) {
+                $member = $uid;
+            }
+        }
         $filters = [
             'type' => $request->string('type'),
             'from' => $request->string('from'),
             'to' => $request->string('to'),
-            'user_id' => $request->int('user_id'),
+            'user_id' => $member,
             'q' => $request->string('q'),
             'sort' => $request->string('sort', 'occurred_on'),
             'dir' => $request->string('dir', 'desc'),

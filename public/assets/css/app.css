@@ -199,6 +199,17 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
 .muted { color: var(--muted); }
+.visit-rows, .page-rank { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.visit-rows li, .page-rank li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; }
+.page-rank li { grid-template-columns: minmax(0, 1.1fr) minmax(70px, 1fr) auto; }
+.visit-day { color: var(--muted); font-size: 0.82rem; font-weight: 650; }
+.visit-track { display: block; height: 10px; border-radius: 99px; background: var(--sand); overflow: hidden; }
+.visit-track > span { display: block; height: 100%; border-radius: 99px; background: color-mix(in srgb, var(--pine) 55%, var(--sand)); }
+.visit-track > span.is-peak { background: var(--pine); }
+.visit-rows b, .page-rank b { min-width: 2.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+.page-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.visit-note { margin: 16px 0 0; color: var(--muted); font-size: 0.88rem; }
+.visit-note b { color: var(--ink); }
 .progress { height: 8px; background: var(--sand); border-radius: 99px; overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--pine); }
 .progress.warn > span { background: var(--clay); }

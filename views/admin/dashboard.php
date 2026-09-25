@@ -9,25 +9,55 @@
 <div class="grid-2" style="margin-top:18px">
   <section class="card">
     <h2>Andamento visite</h2>
-    <?php
-    $max = 1;
-    foreach ($byDay as $row) { $max = max($max, (int) $row['total']); }
-    foreach ($byDay as $row):
-      $pct = round(((int) $row['total'] / $max) * 100);
+    <?php if (empty($byDay)): ?>
+      <p class="muted">Ancora nessuna visita registrata.</p>
+    <?php else:
+      $max = 1;
+      foreach ($byDay as $row) {
+          $max = max($max, (int) $row['total']);
+      }
+      $months = [1 => 'gen', 2 => 'feb', 3 => 'mar', 4 => 'apr', 5 => 'mag', 6 => 'giu', 7 => 'lug', 8 => 'ago', 9 => 'set', 10 => 'ott', 11 => 'nov', 12 => 'dic'];
     ?>
-      <p class="muted"><?= e($row['day']) ?> · <?= (int) $row['total'] ?></p>
-      <div class="progress"><span style="width: <?= $pct ?>%"></span></div>
-    <?php endforeach; ?>
-    <?php if (empty($byDay)): ?><p class="muted">Ancora nessuna visita registrata.</p><?php endif; ?>
+      <ul class="visit-rows">
+        <?php foreach ($byDay as $row):
+          $total = (int) $row['total'];
+          $pct = max(4, (int) round(($total / $max) * 100));
+          $stamp = strtotime((string) $row['day']) ?: time();
+          $label = date('j', $stamp) . ' ' . ($months[(int) date('n', $stamp)] ?? '');
+        ?>
+          <li>
+            <span class="visit-day"><?= e($label) ?></span>
+            <span class="visit-track" role="img" aria-label="<?= e($label) ?>: <?= $total ?> visite"><span class="<?= $total === $max ? 'is-peak' : '' ?>" style="width: <?= $pct ?>%"></span></span>
+            <b><?= $total ?></b>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
   </section>
   <section class="card">
     <h2>Pagine più viste</h2>
-    <table class="table">
-      <?php foreach ($topPages as $row): ?>
-        <tr><td><?= e($row['path']) ?></td><td><?= (int) $row['total'] ?></td></tr>
-      <?php endforeach; ?>
-    </table>
-    <p class="muted">IP unici (7 giorni): <?= (int) $uniqueWeek ?> · Pagine CMS: <?= (int) $pages ?></p>
+    <?php if (empty($topPages)): ?>
+      <p class="muted">Nessuna pagina registrata.</p>
+    <?php else:
+      $pageMax = 1;
+      foreach ($topPages as $row) {
+          $pageMax = max($pageMax, (int) $row['total']);
+      }
+    ?>
+      <ol class="page-rank">
+        <?php foreach ($topPages as $row):
+          $total = (int) $row['total'];
+          $pct = max(4, (int) round(($total / $pageMax) * 100));
+        ?>
+          <li>
+            <span class="page-path" title="<?= e($row['path']) ?>"><?= e($row['path']) ?></span>
+            <span class="visit-track"><span style="width: <?= $pct ?>%"></span></span>
+            <b><?= $total ?></b>
+          </li>
+        <?php endforeach; ?>
+      </ol>
+    <?php endif; ?>
+    <p class="visit-note">IP unici, 7 giorni <b><?= (int) $uniqueWeek ?></b> · Pagine CMS <b><?= (int) $pages ?></b></p>
   </section>
 </div>
 <?php

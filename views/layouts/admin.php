@@ -36,7 +36,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=35">
+    <link rel="stylesheet" href="/assets/css/app.css?v=36">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -55,16 +55,24 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     </div>
     <nav class="side-nav">
       <?php
-      $seen = [];
-      foreach ($links as $key => [$href, $label, $iconName]):
-        if (isset($seen[$href])) continue;
-        $seen[$href] = true;
-        $active = ($current === $key) || (isset($links[$current]) && $links[$current][0] === $href);
+      $groups = [
+          1 => ['admin.dashboard', 'admin.visits', 'admin.seo', 'admin.users', 'admin.stats', 'admin.surveys', 'admin.newsletter'],
+          2 => ['admin.banners', 'admin.pages', 'admin.templates', 'admin.cookies'],
+          3 => ['admin.appearance', 'admin.settings', 'admin.profile'],
+      ];
+      foreach ($groups as $group => $keys):
       ?>
-        <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
-          <span class="nav-icon-wrap"><?= icon($iconName) ?></span>
-          <span><?= e($label) ?></span>
-        </a>
+        <div class="nav-group nav-group-<?= (int) $group ?>">
+          <?php foreach ($keys as $key):
+            [$href, $label, $iconName] = $links[$key];
+            $active = ($current === $key) || (isset($links[$current]) && $links[$current][0] === $href);
+          ?>
+            <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
+              <span class="nav-icon-wrap"><?= icon($iconName) ?></span>
+              <span><?= e($label) ?></span>
+            </a>
+          <?php endforeach; ?>
+        </div>
       <?php endforeach; ?>
     </nav>
     <form class="sidebar-logout" method="post" action="/admin/logout"><?= csrf_field() ?>
@@ -101,7 +109,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=22"></script>
+<script src="/assets/js/app.js?v=24"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

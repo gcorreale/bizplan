@@ -177,6 +177,15 @@ function showEventForm(isoDate) {
   form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+document.querySelectorAll('.cal-chip').forEach((chip) => {
+  chip.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const open = chip.classList.contains('is-open');
+    document.querySelectorAll('.cal-chip.is-open').forEach((el) => el.classList.remove('is-open'));
+    if (!open) chip.classList.add('is-open');
+  });
+});
+
 document.querySelectorAll('.cal-cell[data-day]').forEach((cell) => {
   cell.addEventListener('click', () => openDay(cell.dataset.day));
 });

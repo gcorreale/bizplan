@@ -10,6 +10,21 @@ $monthLabel = ($monthNames[(int) $month] ?? '') . ' ' . (int) $year;
 $isCurrentMonth = (int) $year === (int) date('Y') && (int) $month === (int) date('n');
 $todayDay = $isCurrentMonth ? (int) date('j') : 0;
 $selectedDay = (int) ($selectedDay ?? 0);
+$chi = $chi ?? 'io';
+$scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
+$currentUserId = (int) ($currentUserId ?? 0);
+$shared = $shared ?? [];
+$monthQuery = static function (int $y, int $m, int $day = 0) use ($chi): string {
+    $query = ['year' => $y, 'month' => $m];
+    if ($day > 0) {
+        $query['day'] = $day;
+    }
+    if ($chi !== 'io') {
+        $query['chi'] = $chi;
+    }
+
+    return '/app/avvenimenti?' . http_build_query($query);
+};
 $prevMonth = (int) $month - 1;
 $prevYear = (int) $year;
 if ($prevMonth < 1) {
@@ -28,10 +43,32 @@ if ($nextMonth > 12) {
     <h2><?= e(ucfirst($monthLabel)) ?></h2>
     <button class="btn btn-primary" type="button" data-new-event><?= icon('plus', 'btn-icon') ?> Nuovo avvenimento</button>
   </div>
+  <form class="filters cal-filters" method="get" action="/app/avvenimenti">
+    <input type="hidden" name="year" value="<?= (int) $year ?>">
+    <input type="hidden" name="month" value="<?= (int) $month ?>">
+    <div class="field">
+      <label for="cal-chi">Chi</label>
+      <select id="cal-chi" name="chi" onchange="this.form.submit()">
+        <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
+        <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+        <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
+        <?php foreach ($shared as $person):
+          if ((int) $person['id'] === $currentUserId) {
+              continue;
+          }
+        ?>
+          <option value="<?= (int) $person['id'] ?>" <?= $chi === (string) $person['id'] ? 'selected' : '' ?>><?= e($person['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+  </form>
+  <?php if ($chi !== 'io'): ?>
+    <p class="cal-scope">Questi non sono solo i tuoi appuntamenti. Vista attuale: <?= e($scopeLabel) ?>. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
+  <?php endif; ?>
   <div class="row-actions">
-    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti?year=<?= $prevYear ?>&month=<?= $prevMonth ?>"><?= icon('undo', 'btn-icon') ?> Mese precedente</a>
-    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti?year=<?= (int) date('Y') ?>&month=<?= (int) date('n') ?>&day=<?= (int) date('j') ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
-    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti?year=<?= $nextYear ?>&month=<?= $nextMonth ?>">Mese successivo</a>
+    <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Mese precedente</a>
+    <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
+    <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Mese successivo</a>
   </div>
 </section>
 
@@ -58,7 +95,7 @@ if ($nextMonth > 12) {
         <ul class="day-events">
           <?php foreach ($dayEvents as $event): ?>
             <li>
-              <span class="chip" style="background: <?= e($event['color']) ?>"><?= e($event['title']) ?></span>
+              <span class="chip" style="background: <?= e($event['color']) ?>"><?= e($event['title']) ?><?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?></span>
               <div>
                 <strong><?= e($event['title']) ?></strong>
                 <p class="muted">
@@ -132,8 +169,14 @@ if ($nextMonth > 12) {
       >
         <strong><?= $d ?></strong>
         <?php if ($count): ?><span class="cal-count"><?= $count ?></span><?php endif; ?>
-        <?php foreach (array_slice($byDay[$d] ?? [], 0, 2) as $event): ?>
-          <span class="chip" style="background: <?= e($event['color']) ?>"><?= e($event['title']) ?></span>
+        <?php foreach (array_slice($byDay[$d] ?? [], 0, 3) as $event):
+          $mine = (int) $event['user_id'] === $currentUserId;
+          $owner = (string) ($event['owner_name'] ?? '');
+        ?>
+          <span class="chip cal-chip<?= $mine ? '' : ' is-other' ?>" tabindex="0" style="background: <?= e($event['color']) ?>">
+            <?= e($event['title']) ?>
+            <?php if ($owner !== ''): ?><span class="cal-who"><?= $mine ? 'Tuo' : e($owner) ?></span><?php endif; ?>
+          </span>
         <?php endforeach; ?>
       </button>
     <?php endfor; ?>

@@ -19,7 +19,9 @@ final class EventController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        $ids = Household::memberIds($uid);
+        $shared = Household::members($uid);
+        $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
+        [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi'), $uid, $shared, $ids);
         $year = $request->int('year', (int) date('Y'));
         $month = $request->int('month', (int) date('n'));
         $start = sprintf('%04d-%02d-01 00:00:00', $year, $month);
@@ -31,8 +33,12 @@ final class EventController
         }
         View::render('app.events', [
             'title' => 'Calendario',
-            'events' => Event::inRange($ids, $start, $end),
+            'events' => Event::inRange($scopeIds, $start, $end),
             'members' => FamilyMember::forUser($uid),
+            'shared' => $shared,
+            'chi' => $chi,
+            'scopeLabel' => $scopeLabel,
+            'currentUserId' => $uid,
             'year' => $year,
             'month' => $month,
             'daysInMonth' => $days,
@@ -48,6 +54,37 @@ final class EventController
         Event::create(['user_id' => $uid, ...$payload]);
         Session::flash('success', 'Avvenimento creato.');
         $this->redirectToEvent($payload['start_at']);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $shared
+     * @param list<int> $ids
+     * @return array{0:list<int>,1:string,2:string}
+     */
+    private function scope(string $chi, int $uid, array $shared, array $ids): array
+    {
+        if ($chi === 'famiglia') {
+            return [$ids, 'famiglia', 'Tutta la famiglia'];
+        }
+        if ($chi === 'altri') {
+            $others = array_values(array_filter($ids, static fn (int $id): bool => $id !== $uid));
+
+            return [$others, 'altri', 'Tutti tranne te'];
+        }
+        $picked = (int) $chi;
+        if ($picked > 0 && in_array($picked, $ids, true) && $picked !== $uid) {
+            $name = 'Questo familiare';
+            foreach ($shared as $member) {
+                if ((int) $member['id'] === $picked) {
+                    $name = (string) $member['name'];
+                    break;
+                }
+            }
+
+            return [[$picked], (string) $picked, 'Appuntamenti di ' . $name];
+        }
+
+        return [[$uid], 'io', 'Solo i tuoi appuntamenti'];
     }
 
     /** @return array<string, mixed> */

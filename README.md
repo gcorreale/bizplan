@@ -254,7 +254,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 ### Utente (`/app`)
 
 - Panoramica: filtri per periodo e per persona. All'apertura si vedono solo i propri movimenti; si può passare a tutta la famiglia, a un componente o a tutti tranne sé. Grafici di incassi e spese. I totali e il saldo dei conti arrivano fino a oggi. La previsione mostra i prossimi 6 mesi: spese e incassi già inseriti con data futura, più una stima ricavata dalla media degli ultimi 3 mesi completi (senza contare due volte quello che è già segnato). Il calendario in evidenza è quello di tutta la famiglia
-- Calendario condiviso: clic sul giorno per gli appuntamenti, creazione da pulsante. Si modifica o elimina solo un proprio appuntamento
+- Calendario: all'apertura si vedono solo i propri appuntamenti. Dal filtro Chi si passa a tutta la famiglia, a un componente o a tutti tranne sé; in quel caso un avviso lo segnala. Mouse o tocco su un appuntamento mostra di chi è. Si modifica o elimina solo un proprio appuntamento
 - Movimenti condivisi: filtri e frecce di ordinamento sulle colonne, compreso il filtro tra movimenti già avvenuti e previsti. **Nuovo movimento** e **Spesa futura** aprono una pagina dedicata; una spesa futura è un movimento con data successiva a oggi, segnato come Prevista. Si modifica o elimina solo un proprio movimento
 - Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
 - Tema chiaro o scuro, come sul sito pubblico
@@ -266,6 +266,8 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 Conti e record restano del singolo utente. Dopo l'accettazione di un invito, incassi, spese, calendario e avanzamento dei budget usano i membri della stessa famiglia.
 
 ### Admin (`/admin`)
+
+Il menu è in tre riquadri, senza titoli: Dashboard, Visite, SEO, Utenti, Statistiche, Sondaggi e Newsletter; poi Banner, Pagine, Template e Cookie; poi Aspetto, Parametri e Account. Esci sta sotto.
 
 - Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria, SMTP e invio di prova
 - Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori (incluso il testo dei pulsanti) e font per tutti gli utenti

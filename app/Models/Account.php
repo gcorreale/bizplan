@@ -29,6 +29,20 @@ final class Account extends UserScopedModel
         return (float) $account['opening_balance'] + (float) ($row['delta'] ?? 0);
     }
 
+    public static function availableTotal(int $userId, ?string $asOf = null): float
+    {
+        $asOf ??= date('Y-m-d');
+        $total = 0.0;
+        foreach (self::forUser($userId) as $account) {
+            if ((int) $account['is_archived'] === 1) {
+                continue;
+            }
+            $total += self::balance((int) $account['id'], $userId, $asOf);
+        }
+
+        return $total;
+    }
+
     public static function transactionCount(int $id, int $userId): int
     {
         $row = Database::fetch(

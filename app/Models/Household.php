@@ -47,7 +47,7 @@ final class Household
     {
         $hid = self::ensure($userId);
         return Database::fetchAll(
-            'SELECT u.id, u.name, u.email, hu.role
+            'SELECT u.id, u.name, u.email, u.share_balance, hu.role
              FROM household_users hu
              JOIN users u ON u.id = hu.user_id
              WHERE hu.household_id = ?

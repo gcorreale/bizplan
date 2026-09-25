@@ -24,17 +24,7 @@ final class DashboardController
         [$scopeIds, $scope, $scopeLabel] = $this->scope($request->string('chi'), $uid, $shared, $ids);
         $today = (new \DateTimeImmutable('today'))->format('Y-m-d');
         $actualTo = $to > $today ? $today : $to;
-        $accounts = Account::forUser($uid);
-        $balances = [];
-        $total = 0.0;
-        foreach ($accounts as $account) {
-            if ((int) $account['is_archived'] === 1) {
-                continue;
-            }
-            $bal = Account::balance((int) $account['id'], $uid, $today);
-            $balances[] = ['account' => $account, 'balance' => $bal];
-            $total += $bal;
-        }
+        [$total, $balanceVisible, $balanceLabel, $balanceNote, $balanceIds] = $this->availableBalance($scopeIds, $uid, $shared, $scope, $today);
         $budgets = Budget::forUser($uid);
         $budgetRows = [];
         foreach ($budgets as $budget) {
@@ -58,14 +48,16 @@ final class DashboardController
         $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo);
         View::render('app.dashboard', [
             'title' => 'Panoramica',
-            'balances' => $balances,
             'total' => $total,
+            'balanceVisible' => $balanceVisible,
+            'balanceLabel' => $balanceLabel,
+            'balanceNote' => $balanceNote,
             'income' => $income,
             'expense' => $expense,
             'events' => Event::upcoming($ids, 5),
             'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $actualTo], 8),
             'shared' => $shared,
-            'memberStats' => Transaction::byMember($ids, $from, $actualTo),
+            'memberStats' => Transaction::byMember($scopeIds, $from, $actualTo),
             'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain),
             'grain' => $grain,
             'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo),
@@ -164,5 +156,55 @@ final class DashboardController
         }
 
         return $fallback;
+    }
+
+    /**
+     * @param list<int> $scopeIds
+     * @param list<array<string, mixed>> $shared
+     * @return array{0:float,1:bool,2:string,3:string,4:list<int>}
+     */
+    private function availableBalance(array $scopeIds, int $uid, array $shared, string $scope, string $today): array
+    {
+        if ($scopeIds === []) {
+            return [0.0, false, 'Non ci sono altri componenti', '', []];
+        }
+        $byId = [];
+        foreach ($shared as $member) {
+            $byId[(int) $member['id']] = $member;
+        }
+        $total = 0.0;
+        $included = [];
+        $hidden = [];
+        $balanceIds = [];
+        foreach ($scopeIds as $id) {
+            $name = (string) ($byId[$id]['name'] ?? 'Componente');
+            $shares = $id === $uid || (int) ($byId[$id]['share_balance'] ?? 0) === 1;
+            if (!$shares) {
+                $hidden[] = $name;
+                continue;
+            }
+            $included[] = $name;
+            $balanceIds[] = $id;
+            $total += Account::availableTotal($id, $today);
+        }
+        $visible = $included !== [];
+        if ($scope === 'io') {
+            $label = 'I tuoi conti, aggiornato a oggi';
+        } elseif (!$visible) {
+            $label = count($hidden) === 1
+                ? $hidden[0] . ' non condivide il saldo'
+                : 'Nessun componente condivide il saldo';
+        } elseif ($hidden === [] && $scope === 'famiglia') {
+            $label = 'Conti della famiglia, aggiornato a oggi';
+        } elseif ($hidden === [] && $scope === 'altri') {
+            $label = 'Conti degli altri componenti, aggiornato a oggi';
+        } elseif ($hidden === [] && count($included) === 1) {
+            $label = 'Conti di ' . $included[0] . ', aggiornato a oggi';
+        } else {
+            $label = 'Conti di chi condivide il saldo, aggiornato a oggi';
+        }
+        $note = $hidden === [] ? '' : 'Non incluso: ' . implode(', ', $hidden) . '.';
+
+        return [$total, $visible, $label, $note, $balanceIds];
     }
 }

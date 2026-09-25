@@ -33,6 +33,11 @@ $circumference = 2 * M_PI * 42;
 $offset = 0.0;
 $incomeOffset = 0.0;
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi movimenti';
+$periodLabel = $periods[$filters['periodo'] ?? 'settimana'] ?? 'Periodo';
+$filterSummary = $periodLabel . ' · ' . $scopeLabel;
+$balanceVisible = $balanceVisible ?? true;
+$balanceLabel = $balanceLabel ?? 'I tuoi conti, aggiornato a oggi';
+$balanceNote = $balanceNote ?? '';
 $selectedId = (int) ($selectedId ?? 0);
 $currentUserId = (int) ($currentUserId ?? 0);
 $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
@@ -42,7 +47,7 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
 </div>
 <section class="card">
   <h2>Filtra le statistiche</h2>
-  <p class="muted">Il punto di partenza sono i tuoi movimenti. Puoi passare a tutta la famiglia, a un componente o a tutti tranne te. Conti, budget e calendario restano i tuoi.</p>
+    <p class="muted">Incassi, spese, grafici, componenti e previsione seguono periodo e Chi. Il saldo disponibile segue Chi ed è aggiornato a oggi: il tuo è sempre visibile, quello degli altri solo se nel profilo hanno attivato la condivisione.</p>
   <form class="filters" method="get" action="/app" style="margin-top:14px">
     <div class="pills">
       <?php foreach ($periods as $value => $label): ?>
@@ -84,21 +89,24 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
     <span class="stat-icon"><?= icon('wallet') ?></span>
     <span class="muted">Incassi</span>
     <b><?= e(money($income ?? 0)) ?></b>
-    <small class="muted"><?= e($scopeLabel) ?></small>
+    <small class="muted"><?= e($filterSummary) ?></small>
   </article>
   <article class="card stat stat-expense">
     <span class="stat-icon"><?= icon('tags') ?></span>
     <span class="muted">Spese</span>
     <b><?= e(money($expense ?? 0)) ?></b>
-    <small class="muted"><?= e($scopeLabel) ?></small>
+    <small class="muted"><?= e($filterSummary) ?></small>
   </article>
   <article class="card stat">
     <span class="stat-icon"><?= icon('budget') ?></span>
     <span class="muted">Saldo disponibile</span>
-    <b><?= e(money($total ?? 0)) ?></b>
-    <small class="muted">Conti personali, aggiornato a oggi</small>
+    <b><?= !empty($balanceVisible) ? e(money($total ?? 0)) : '—' ?></b>
+    <small class="muted"><?= e($balanceLabel) ?></small>
   </article>
 </div>
+<?php if ($balanceNote !== ''): ?>
+  <p class="muted"><?= e($balanceNote) ?></p>
+<?php endif; ?>
 <?php if (!empty($periodOpen)): ?>
   <p class="muted">Incassi e spese di questo periodo arrivano fino a oggi. I movimenti con data successiva sono nella previsione.</p>
 <?php endif; ?>
@@ -126,6 +134,7 @@ foreach ($forecastMonths as $point) {
 <div class="grid-2" style="margin-top:18px">
   <section class="card">
     <h2><?= e($grainLabel) ?></h2>
+    <p class="muted"><?= e($filterSummary) ?></p>
     <?php if ($series === []): ?>
       <p class="muted">Nessun movimento in questo periodo.</p>
     <?php else: ?>
@@ -165,6 +174,7 @@ foreach ($forecastMonths as $point) {
   </section>
   <section class="card">
     <h2>Spese per categoria</h2>
+    <p class="muted"><?= e($filterSummary) ?></p>
     <?php if ($catTotal <= 0): ?>
       <p class="muted">Nessuna spesa in questo periodo.</p>
     <?php else: ?>
@@ -232,6 +242,7 @@ foreach ($forecastMonths as $point) {
 <section class="card" style="margin-top:18px">
   <div class="section-head">
     <h2>Componenti</h2>
+    <p class="muted"><?= e($filterSummary) ?></p>
     <a class="btn btn-ghost btn-sm" href="/app/famiglia/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi utente</a>
   </div>
   <div class="people">
@@ -304,13 +315,13 @@ foreach ($forecastMonths as $point) {
     <h2>Previsione</h2>
     <a class="btn btn-primary btn-sm" href="/app/movimenti/nuovo?prevista=1"><?= icon('clock', 'btn-icon') ?> Spesa futura</a>
   </div>
-  <p class="muted">I prossimi 6 mesi, fino al <?= e($forecast['until'] ?? '') ?>. Una data successiva a oggi non cambia il saldo dei conti: la conti qui. La media delle spese degli ultimi 3 mesi completi è <?= e(money((float) ($forecast['average'] ?? 0))) ?>. Se in un mese hai già inserito delle spese, aggiungiamo solo la differenza. Nel mese in corso quella media vale solo per i giorni che restano. Il saldo previsto parte dai tuoi conti e applica i movimenti futuri di questa vista (<?= e($scopeLabel) ?>).</p>
+  <p class="muted"><?= e($scopeLabel) ?>. I prossimi 6 mesi, fino al <?= e($forecast['until'] ?? '') ?>. Una data successiva a oggi non cambia il saldo dei conti: la conti qui. La media delle spese degli ultimi 3 mesi completi è <?= e(money((float) ($forecast['average'] ?? 0))) ?>. Se in un mese hai già inserito delle spese, aggiungiamo solo la differenza. Nel mese in corso quella media vale solo per i giorni che restano. Il saldo previsto parte dal saldo disponibile di questa vista.</p>
   <div class="forecast-figures">
     <p><span class="muted">Spese già inserite</span><strong class="amt-out"><?= e(money($plannedExpense)) ?></strong></p>
     <p><span class="muted">Incassi già inseriti</span><strong class="amt-in"><?= e(money($plannedIncome)) ?></strong></p>
     <p><span class="muted">Stima ancora da inserire</span><strong><?= e(money($forecastExtra)) ?></strong></p>
-    <p><span class="muted">Saldo fra 6 mesi</span><strong><?= e(money($projected)) ?></strong><span class="muted">solo movimenti inseriti</span></p>
-    <p><span class="muted">Saldo con spese abituali</span><strong><?= e(money($projectedHabit)) ?></strong><span class="muted">inseriti più stima</span></p>
+    <p><span class="muted">Saldo fra 6 mesi</span><strong><?= !empty($balanceVisible) ? e(money($projected)) : '—' ?></strong><span class="muted">solo movimenti inseriti · <?= e($scopeLabel) ?></span></p>
+    <p><span class="muted">Saldo con spese abituali</span><strong><?= !empty($balanceVisible) ? e(money($projectedHabit)) : '—' ?></strong><span class="muted">inseriti più stima · <?= e($scopeLabel) ?></span></p>
   </div>
   <?php if ($forecastMonths !== []): ?>
     <div class="bars" role="img" aria-label="Previsione spese dei prossimi 6 mesi">

@@ -94,6 +94,7 @@ final class ProfileController
             'name' => $request->string('name'),
             'email' => $email,
             'newsletter_opt_in' => $request->bool('newsletter') ? 1 : 0,
+            'share_balance' => $request->bool('share_balance') ? 1 : 0,
         ];
         if ($request->bool('newsletter') && (int) ($user['newsletter_opt_in'] ?? 0) !== 1) {
             $payload['newsletter_opt_in_at'] = date('Y-m-d H:i:s');

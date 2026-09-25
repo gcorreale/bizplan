@@ -253,7 +253,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 
 ### Utente (`/app`)
 
-- Panoramica: filtri per periodo e per persona. All'apertura si vedono solo i propri movimenti; si può passare a tutta la famiglia, a un componente o a tutti tranne sé. All'apertura il periodo è **Questa settimana**, dal lunedì alla domenica della settimana in corso. Grafici di incassi e spese. I totali e il saldo dei conti arrivano fino a oggi. La previsione mostra i prossimi 6 mesi: spese e incassi già inseriti con data futura, più una stima ricavata dalla media degli ultimi 3 mesi completi (senza contare due volte quello che è già segnato). Il calendario in evidenza è quello di tutta la famiglia
+- Panoramica: filtri per periodo e per persona. All'apertura si vedono solo i propri movimenti; si può passare a tutta la famiglia, a un componente o a tutti tranne sé. All'apertura il periodo è **Questa settimana**, dal lunedì alla domenica della settimana in corso. Incassi, spese, grafici, elenco componenti e previsione seguono quei filtri. Il saldo disponibile è quello di oggi delle persone nel filtro Chi: il proprio saldo si vede sempre, quello degli altri solo se hanno attivato la condivisione dal profilo. La previsione mostra i prossimi 6 mesi: spese e incassi già inseriti con data futura, più una stima ricavata dalla media degli ultimi 3 mesi completi (senza contare due volte quello che è già segnato). Il calendario in evidenza è quello di tutta la famiglia
 - Calendario: all'apertura si vedono solo i propri appuntamenti. Dal filtro Chi si passa a tutta la famiglia, a un componente o a tutti tranne sé; in quel caso un avviso lo segnala. Mouse o tocco su un appuntamento mostra di chi è. Si modifica o elimina solo un proprio appuntamento
 - Movimenti condivisi: filtri e frecce di ordinamento sulle colonne, compreso il filtro tra movimenti già avvenuti e previsti. Un **trasferimento** sposta il saldo dal proprio conto al conto di un altro componente e non entra in incassi, spese, budget né grafici. **Nuovo movimento** e **Spesa futura** aprono una pagina dedicata; una spesa futura è un movimento con data successiva a oggi, segnato come Prevista. Si modifica o elimina solo un proprio movimento
 - Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
@@ -261,7 +261,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Budget mensili/annuali. La spesa conteggiata è quella di tutta la famiglia, per categorie con lo stesso nome. Un budget annuale usa l'anno intero
 - Conti (corrente, risparmio, contanti, carta): elenco con icone per modificare ed eliminare. **Aggiungi conto** apre una pagina dedicata. Il saldo non include i movimenti futuri. Un conto con movimenti non si può eliminare
 - Famiglia: il referente invita un account già registrato. L'invito arriva via email e nella pagina Famiglia, e scade dopo 7 giorni. Solo chi accetta entra nella famiglia. Solo il referente può rimuovere un componente; ognuno può uscire da solo
-- Profilo, scelta della newsletter e 2FA con codici di recupero
+- Profilo, scelta della newsletter, condivisione del saldo con la famiglia e 2FA con codici di recupero
 - In fondo al menu: la versione impostata nei parametri e il link About, che apre la pagina descrittiva modificabile dall'admin
 
 Conti e record restano del singolo utente. Dopo l'accettazione di un invito, incassi, spese, calendario e avanzamento dei budget usano i membri della stessa famiglia.

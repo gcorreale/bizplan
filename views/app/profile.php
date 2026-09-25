@@ -20,6 +20,11 @@ foreach ($shared as $person) {
         <input type="checkbox" name="newsletter" value="1" <?= (int) ($authUser['newsletter_opt_in'] ?? 0) === 1 ? 'checked' : '' ?>>
         Voglio ricevere la newsletter periodica
       </label>
+      <label class="check">
+        <input type="checkbox" name="share_balance" value="1" <?= (int) ($authUser['share_balance'] ?? 0) === 1 ? 'checked' : '' ?>>
+        Mostra il mio saldo agli altri componenti della famiglia
+      </label>
+      <p class="muted">Se è attivo, in panoramica gli altri vedono il saldo dei tuoi conti quando il filtro include te.</p>
       <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva profilo</button>
     </form>
     <p class="muted" style="margin-top:14px"><a href="/cookie">Gestisci i cookie</a></p>

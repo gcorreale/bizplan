@@ -126,6 +126,8 @@ body:not(.has-app-nav) > .theme-toggle {
 .auth-visual h1 { color: #fff; max-width: 11ch; }
 .auth-form { display: grid; place-items: center; padding: 40px 24px; }
 .auth-card { width: min(420px, 100%); }
+.auth-brand { margin-bottom: 18px; }
+.auth-brand .brand { color: inherit; }
 .form { display: grid; gap: 14px; }
 label { font-size: 0.78rem; font-weight: 650; letter-spacing: 0.01em; color: var(--muted); }
 .field { display: grid; gap: 8px; }

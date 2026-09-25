@@ -9,6 +9,7 @@
   </div>
   <div class="auth-form">
     <div class="auth-card">
+      <div class="auth-brand"><?= brand_html('/') ?></div>
       <h2>Accedi</h2>
       <?php require dirname(__DIR__) . '/partials/flashes.php'; ?>
       <form class="form" method="post" action="/login">

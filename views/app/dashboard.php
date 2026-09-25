@@ -1,5 +1,5 @@
 <?php
-$filters = $filters ?? ['periodo' => 'mese', 'from' => '', 'to' => '', 'chi' => 'io'];
+$filters = $filters ?? ['periodo' => 'settimana', 'from' => '', 'to' => '', 'chi' => 'io'];
 $series = $series ?? [];
 $periods = [
     'settimana' => 'Questa settimana',

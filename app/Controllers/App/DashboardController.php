@@ -92,7 +92,7 @@ final class DashboardController
         $periodo = $request->string('periodo');
         $allowed = ['settimana', 'mese', 'scorso', 'trimestre', 'semestre', 'anno', 'custom'];
         if (!in_array($periodo, $allowed, true)) {
-            $periodo = ($request->string('from') !== '' || $request->string('to') !== '') ? 'custom' : 'mese';
+            $periodo = ($request->string('from') !== '' || $request->string('to') !== '') ? 'custom' : 'settimana';
         }
         $today = new \DateTimeImmutable('today');
         if ($periodo === 'settimana') {

@@ -94,7 +94,7 @@ final class Settings
             'cookie_analytics_text' => 'Conteggio anonimo delle pagine pubbliche, senza nome e senza IP in chiaro.',
             'cookie_profiling_text' => 'Permette i sondaggi brevi nell\'area personale, per capire come usi FamilyPlan.',
             'app_version' => 'V. 1.0',
-            'about_text' => "FamilyPlan riunisce calendario, spese, budget e conti della famiglia in un unico spazio.\n\nOgni persona ha il proprio account. Il referente invita gli altri: calendario, spese e budget si condividono solo dopo che l'invito viene accettato. I conti restano di chi li ha creati.",
+            'about_text' => '<p>FamilyPlan riunisce calendario, spese, budget e conti della famiglia in un unico spazio.</p><p>Ogni persona ha il proprio account. Il referente invita gli altri: calendario, spese e budget si condividono solo dopo che l\'invito viene accettato. I conti restano di chi li ha creati.</p>',
         ];
     }
 }

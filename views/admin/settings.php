@@ -1,6 +1,6 @@
 <section class="card">
   <p class="lede">Logo, icona e colori si impostano in <a href="/admin/aspetto">Aspetto</a> e valgono per tutti.</p>
-  <form class="form" method="post" action="/admin/impostazioni">
+  <form class="form" method="post" action="/admin/impostazioni" data-page-editor data-site-name="<?= e(setting('site_name', 'FamilyPlan')) ?>" data-site-tagline="<?= e(setting('site_tagline', '')) ?>">
     <?= csrf_field() ?>
     <div class="grid-2">
       <div class="field"><label>Nome sito</label><input name="site_name" value="<?= e(setting('site_name')) ?>"></div>
@@ -13,11 +13,26 @@
       </div>
     </div>
     <p class="muted">La versione compare in fondo al menu dell'area personale, per esempio V. 1.1.</p>
-    <div class="field">
-      <label for="about-text">Pagina About</label>
-      <textarea id="about-text" name="about_text" rows="8" maxlength="4000"><?= e(setting('about_text')) ?></textarea>
+    <?php
+    $about = setting('about_text');
+    if ($about !== '' && !preg_match('/<[a-z]/i', $about)) {
+        $chunks = preg_split("/\n\s*\n/", trim($about)) ?: [];
+        $about = implode('', array_map(static fn (string $part): string => '<p>' . trim($part) . '</p>', array_values(array_filter($chunks, static fn (string $part): bool => trim($part) !== ''))));
+    }
+    ?>
+    <h2>Pagina About</h2>
+    <p class="muted">Stesso editor delle pagine: il + aggiunge titolo, testo, elenco, immagine, slide o video. La barra formatta grassetto, corsivo, sottolineato, barrato, link e allineamento.</p>
+    <div class="tpl-editor">
+      <div class="tpl-controls">
+        <input type="hidden" data-page-title value="About">
+        <div class="wp-canvas" data-page-blocks></div>
+        <textarea name="about_text" hidden data-page-content><?= e($about) ?></textarea>
+      </div>
+      <div class="tpl-preview-wrap">
+        <p class="muted">Anteprima</p>
+        <div class="tpl-preview" data-page-preview></div>
+      </div>
     </div>
-    <p class="muted">È il testo della pagina aperta dal link About, in fondo al menu. Una riga vuota inizia un nuovo paragrafo.</p>
     <label><input type="checkbox" name="registration_open" <?= setting('registration_open') === '1' ? 'checked' : '' ?>> Registrazioni aperte</label>
     <label><input type="checkbox" name="force_2fa" <?= setting('force_2fa') === '1' ? 'checked' : '' ?>> Forza 2FA per gli utenti</label>
     <label><input type="checkbox" name="analytics_enabled" <?= setting('analytics_enabled') === '1' ? 'checked' : '' ?>> Traccia le visite pubbliche</label>
@@ -41,6 +56,7 @@
     </div>
     <button class="btn btn-primary" type="submit">Salva parametri</button>
   </form>
+  <script type="application/json" id="fp-page-templates">[]</script>
 </section>
 <section class="card" style="margin-top:18px">
   <h2>Invio di prova</h2>

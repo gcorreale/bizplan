@@ -123,9 +123,12 @@ final class SettingsController
 
     private static function aboutText(string $value): string
     {
-        $value = trim(str_replace("\r\n", "\n", $value));
-        if (mb_strlen($value) > 4000) {
-            $value = mb_substr($value, 0, 4000);
+        $value = trim($value);
+        $value = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $value) ?? $value;
+        $value = preg_replace('/\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $value) ?? $value;
+        $value = preg_replace('/javascript\s*:/i', '', $value) ?? $value;
+        if (mb_strlen($value) > 20000) {
+            $value = mb_substr($value, 0, 20000);
         }
 
         return $value;

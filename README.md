@@ -270,7 +270,7 @@ Conti e record restano del singolo utente. Dopo l'accettazione di un invito, inc
 
 Il menu è in tre riquadri colorati, senza titoli: Dashboard, Visite, SEO, Utenti, Statistiche, Sondaggi e Newsletter; poi Banner, Pagine, Template e Cookie; poi Aspetto, Parametri e Account. Esci sta sotto.
 
-- Parametri: nome sito, tagline, timezone, versione mostrata in fondo al menu (per esempio V. 1.1), testo della pagina About, registrazioni, 2FA obbligatoria, SMTP e invio di prova
+- Parametri: nome sito, tagline, timezone, versione mostrata in fondo al menu (per esempio V. 1.1), pagina About con lo stesso editor a blocchi delle pagine, registrazioni, 2FA obbligatoria, SMTP e invio di prova
 - Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori (incluso il testo dei pulsanti) e font per tutti gli utenti
 - Newsletter in HTML, con lo stesso editor a blocchi delle pagine (testo formattato, immagini, slide e video). Parte solo verso gli utenti attivi che hanno accettato la newsletter, a gruppi di 5 per non andare in timeout. Se l'invio SMTP fallisce, dalla stessa pagina si può riprovare. In alto si vede quante newsletter sono partite e quante email sono state consegnate. L'archivio elenca ogni invio; il dettaglio mostra il messaggio partito e l'esito di ogni destinatario
 - Pagine: elenco con icone e pagina separata. Editor a blocchi con barra a icone (grassetto, corsivo, sottolineato, barrato, link, allineamento, elenco puntato o numerato). Si possono inserire immagini, slide e video (YouTube, Vimeo o file MP4/WebM), con anteprima nel template scelto

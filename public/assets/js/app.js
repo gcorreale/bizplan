@@ -1109,15 +1109,20 @@ document.querySelectorAll('[data-transfer-form]').forEach((form) => {
   const selected = form.dataset.transferAccountSelected || '';
   const fillAccounts = () => {
     const userId = userField ? userField.value : '';
-    const current = accountField.value;
-    accountField.innerHTML = '<option value="">Seleziona</option>';
-    accounts.filter((account) => String(account.user_id) === String(userId)).forEach((account) => {
-      const option = document.createElement('option');
-      option.value = String(account.id);
-      option.textContent = account.name;
-      if (String(account.id) === String(current || selected)) option.selected = true;
-      accountField.append(option);
+    const current = accountField.value || selected;
+    let keep = '';
+    [...accountField.options].forEach((option) => {
+      if (option.value === '') {
+        option.hidden = false;
+        option.disabled = false;
+        return;
+      }
+      const visible = option.dataset.user === String(userId);
+      option.hidden = !visible;
+      option.disabled = !visible;
+      if (visible && option.value === String(current)) keep = option.value;
     });
+    accountField.value = keep;
   };
   const paint = () => {
     const transfer = typeField.value === 'transfer';

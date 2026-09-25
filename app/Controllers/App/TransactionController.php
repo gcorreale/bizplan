@@ -260,7 +260,10 @@ final class TransactionController
             if ($toUser === $uid || !in_array($toUser, $ids, true)) {
                 Validator::fail($request, ['transfer_to_user_id' => 'Scegli un altro componente della famiglia.']);
             }
-            Account::findOwned($toAccount, $toUser);
+            $destination = Account::owned($toAccount, $toUser);
+            if ($destination === null || (int) ($destination['is_archived'] ?? 0) === 1) {
+                Validator::fail($request, ['transfer_to_account_id' => 'Scegli il conto di chi riceve i soldi.']);
+            }
         } elseif ($categoryId > 0) {
             Category::findOwned($categoryId, $uid);
         }

@@ -57,7 +57,11 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
         <label>Conto di destinazione</label>
         <select name="transfer_to_account_id" data-transfer-account>
           <option value="">Seleziona</option>
+          <?php foreach (($peerAccounts ?? []) as $account): ?>
+            <option value="<?= (int) $account['id'] ?>" data-user="<?= (int) $account['user_id'] ?>" <?= (string) $current('transfer_to_account_id') === (string) $account['id'] ? 'selected' : '' ?>><?= e($account['name']) ?></option>
+          <?php endforeach; ?>
         </select>
+        <?php if (!empty($errors['transfer_to_account_id'])): ?><span class="field-error"><?= e($errors['transfer_to_account_id']) ?></span><?php endif; ?>
       </div>
       <div class="field" data-not-transfer>
         <label>Categoria</label>

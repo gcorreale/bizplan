@@ -62,7 +62,6 @@ final class DashboardController
             'total' => $total,
             'income' => $income,
             'expense' => $expense,
-            'balanceMonth' => $income - $expense,
             'events' => Event::upcoming($ids, 5),
             'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $actualTo], 8),
             'shared' => $shared,

@@ -94,9 +94,9 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
   </article>
   <article class="card stat">
     <span class="stat-icon"><?= icon('budget') ?></span>
-    <span class="muted">Saldo del periodo</span>
-    <b><?= e(money($balanceMonth ?? 0)) ?></b>
-    <small class="muted">Conti personali <?= e(money($total ?? 0)) ?></small>
+    <span class="muted">Saldo disponibile</span>
+    <b><?= e(money($total ?? 0)) ?></b>
+    <small class="muted">Conti personali, aggiornato a oggi</small>
   </article>
 </div>
 <?php if (!empty($periodOpen)): ?>

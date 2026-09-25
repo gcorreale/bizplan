@@ -52,7 +52,7 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
     <input type="hidden" name="sort" value="<?= e($sort) ?>">
     <input type="hidden" name="dir" value="<?= e($dir) ?>">
     <div class="pills">
-      <?php foreach (['' => 'Tutti', 'income' => 'Incassi', 'expense' => 'Spese'] as $value => $label): ?>
+      <?php foreach (['' => 'Tutti', 'income' => 'Incassi', 'expense' => 'Spese', 'transfer' => 'Trasferimenti'] as $value => $label): ?>
         <label class="pill <?= ($filters['type'] ?? '') === $value ? 'is-on' : '' ?>">
           <input type="radio" name="type" value="<?= e($value) ?>" <?= ($filters['type'] ?? '') === $value ? 'checked' : '' ?>>
           <?= e($label) ?>
@@ -110,10 +110,10 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
     <?php foreach ($items as $tx): ?>
       <tr>
         <td><?= e($tx['occurred_on']) ?><?php if (($tx['occurred_on'] ?? '') > $today): ?> <span class="tx-badge">Prevista</span><?php endif; ?></td>
-        <td><?= e($tx['description'] ?: $tx['category_name'] ?: '') ?></td>
+        <td><?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'transfer' ? 'Trasferimento' : '')) ?><?php if ($tx['type'] === 'transfer'): ?> <span class="tx-badge">Trasferimento</span><?php endif; ?></td>
         <td><?= e($tx['owner_name'] ?? '') ?></td>
         <td><?= e($tx['account_name'] ?? '') ?></td>
-        <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
+        <td class="<?= $tx['type'] === 'income' ? 'amt-in' : ($tx['type'] === 'transfer' ? '' : 'amt-out') ?>"><?= $tx['type'] === 'transfer' ? '' : ($tx['type'] === 'income' ? '+' : '−') ?><?= e(money((float) $tx['amount'])) ?></td>
         <td>
           <?php if ((int) $tx['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
           <div class="row-actions">

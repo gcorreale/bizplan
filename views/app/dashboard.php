@@ -272,10 +272,10 @@ foreach ($forecastMonths as $point) {
           <tr>
             <td><?= e($tx['occurred_on']) ?></td>
             <td>
-              <?= e($tx['description'] ?: $tx['category_name'] ?: $tx['type']) ?>
+              <?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'transfer' ? 'Trasferimento' : $tx['type'])) ?>
               <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
             </td>
-            <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
+            <td class="<?= $tx['type'] === 'income' ? 'amt-in' : ($tx['type'] === 'transfer' ? '' : 'amt-out') ?>"><?= $tx['type'] === 'transfer' ? '' : ($tx['type'] === 'income' ? '+' : '−') ?><?= e(money((float) $tx['amount'])) ?></td>
           </tr>
         <?php endforeach; ?>
         </tbody>
@@ -339,10 +339,10 @@ foreach ($forecastMonths as $point) {
         <tr>
           <td><?= e($tx['occurred_on']) ?> <span class="tx-badge">Prevista</span></td>
           <td>
-            <?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'income' ? 'Incasso' : 'Spesa')) ?>
+            <?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'income' ? 'Incasso' : ($tx['type'] === 'transfer' ? 'Trasferimento' : 'Spesa'))) ?>
             <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
           </td>
-          <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
+          <td class="<?= $tx['type'] === 'income' ? 'amt-in' : ($tx['type'] === 'transfer' ? '' : 'amt-out') ?>"><?= $tx['type'] === 'transfer' ? '' : ($tx['type'] === 'income' ? '+' : '−') ?><?= e(money((float) $tx['amount'])) ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

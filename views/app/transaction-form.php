@@ -16,8 +16,8 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
 <section class="card">
   <p><a href="/app/movimenti">← Tutti i movimenti</a></p>
   <h2><?= $editing ? 'Modifica movimento' : ($planned ? 'Spesa futura' : 'Nuovo movimento') ?></h2>
-  <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica.</p>
-  <form class="form" method="post" action="<?= $editing ? '/app/movimenti/' . (int) $transaction['id'] : '/app/movimenti' ?>">
+  <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti della famiglia e non entra in incassi, spese o budget.</p>
+  <form class="form" method="post" action="<?= $editing ? '/app/movimenti/' . (int) $transaction['id'] : '/app/movimenti' ?>" data-transfer-form data-transfer-account-selected="<?= e((string) $current('transfer_to_account_id')) ?>">
     <?= csrf_field() ?>
     <div class="grid-2">
       <div class="field">
@@ -25,6 +25,7 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
         <select name="type">
           <option value="expense" <?= (string) $current('type', 'expense') === 'expense' ? 'selected' : '' ?>>Spesa</option>
           <option value="income" <?= (string) $current('type', '') === 'income' ? 'selected' : '' ?>>Incasso</option>
+          <option value="transfer" <?= (string) $current('type', '') === 'transfer' ? 'selected' : '' ?>>Trasferimento</option>
         </select>
       </div>
       <div class="field">
@@ -42,7 +43,23 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
         </select>
         <?php if (!empty($errors['account_id'])): ?><span class="field-error"><?= e($errors['account_id']) ?></span><?php endif; ?>
       </div>
-      <div class="field">
+      <div class="field" data-transfer-only>
+        <label>A chi</label>
+        <select name="transfer_to_user_id" data-transfer-user>
+          <option value="">Seleziona</option>
+          <?php foreach (($peers ?? []) as $peer): ?>
+            <option value="<?= (int) $peer['id'] ?>" <?= (string) $current('transfer_to_user_id') === (string) $peer['id'] ? 'selected' : '' ?>><?= e($peer['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <?php if (!empty($errors['transfer_to_user_id'])): ?><span class="field-error"><?= e($errors['transfer_to_user_id']) ?></span><?php endif; ?>
+      </div>
+      <div class="field" data-transfer-only>
+        <label>Conto di destinazione</label>
+        <select name="transfer_to_account_id" data-transfer-account>
+          <option value="">Seleziona</option>
+        </select>
+      </div>
+      <div class="field" data-not-transfer>
         <label>Categoria</label>
         <select name="category_id">
           <option value="">—</option>
@@ -51,7 +68,7 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
           <?php endforeach; ?>
         </select>
       </div>
-      <div class="field">
+      <div class="field" data-not-transfer>
         <label>Persona collegata</label>
         <select name="member_id">
           <option value="">—</option>
@@ -65,4 +82,5 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
     </div>
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Registra' ?></button>
   </form>
+  <script type="application/json" id="fp-peer-accounts"><?= json_encode($peerAccounts ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 </section>

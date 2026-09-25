@@ -1099,3 +1099,33 @@ document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
     button.setAttribute('aria-label', next === 'dark' ? 'Passa al tema chiaro' : 'Passa al tema scuro');
   });
 });
+
+document.querySelectorAll('[data-transfer-form]').forEach((form) => {
+  const typeField = form.querySelector('[name="type"]');
+  const userField = form.querySelector('[data-transfer-user]');
+  const accountField = form.querySelector('[data-transfer-account]');
+  const source = document.getElementById('fp-peer-accounts');
+  const accounts = source ? JSON.parse(source.textContent || '[]') : [];
+  const selected = form.dataset.transferAccountSelected || '';
+  const fillAccounts = () => {
+    const userId = userField ? userField.value : '';
+    const current = accountField.value;
+    accountField.innerHTML = '<option value="">Seleziona</option>';
+    accounts.filter((account) => String(account.user_id) === String(userId)).forEach((account) => {
+      const option = document.createElement('option');
+      option.value = String(account.id);
+      option.textContent = account.name;
+      if (String(account.id) === String(current || selected)) option.selected = true;
+      accountField.append(option);
+    });
+  };
+  const paint = () => {
+    const transfer = typeField.value === 'transfer';
+    form.querySelectorAll('[data-transfer-only]').forEach((node) => { node.hidden = !transfer; });
+    form.querySelectorAll('[data-not-transfer]').forEach((node) => { node.hidden = transfer; });
+  };
+  typeField.addEventListener('change', paint);
+  if (userField) userField.addEventListener('change', fillAccounts);
+  fillAccounts();
+  paint();
+});

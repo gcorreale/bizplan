@@ -131,6 +131,7 @@ body:not(.has-app-nav) > .theme-toggle {
 .form { display: grid; gap: 14px; }
 label { font-size: 0.78rem; font-weight: 650; letter-spacing: 0.01em; color: var(--muted); }
 .field { display: grid; gap: 8px; }
+.field[hidden] { display: none !important; }
 input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="number"],
 input[type="date"], input[type="datetime-local"], input[type="color"], input[type="url"],
 input[type="search"], input[type="file"], select, textarea {

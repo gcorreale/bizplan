@@ -75,6 +75,10 @@ final class Database
                 self::ensureColumn('users', 'must_change_password', $flag);
                 self::execSchemaFile();
             },
+            3 => static function (): void {
+                self::ensureColumn('transactions', 'transfer_to_user_id', 'INTEGER');
+                self::ensureColumn('transactions', 'transfer_to_account_id', 'INTEGER');
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

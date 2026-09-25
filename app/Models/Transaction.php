@@ -11,6 +11,7 @@ final class Transaction extends UserScopedModel
     protected static string $table = 'transactions';
     protected static array $fillable = [
         'user_id', 'account_id', 'category_id', 'member_id', 'type', 'amount', 'description', 'occurred_on',
+        'transfer_to_user_id', 'transfer_to_account_id',
     ];
 
     /** @return list<array<string, mixed>> */
@@ -109,14 +110,14 @@ final class Transaction extends UserScopedModel
         if ($ids === []) {
             return [];
         }
-        $params = $ids;
         $sql = 'SELECT t.*, a.name AS account_name, c.name AS category_name, u.name AS owner_name
                 FROM transactions t
                 LEFT JOIN accounts a ON a.id = t.account_id
                 LEFT JOIN categories c ON c.id = t.category_id
                 LEFT JOIN users u ON u.id = t.user_id
-                WHERE t.user_id IN (' . self::inClause($ids) . ')';
-        if (in_array($filters['type'] ?? '', ['income', 'expense'], true)) {
+                WHERE (t.user_id IN (' . self::inClause($ids) . ') OR (t.type = \'transfer\' AND t.transfer_to_user_id IN (' . self::inClause($ids) . ')))';
+        $params = [...$ids, ...$ids];
+        if (in_array($filters['type'] ?? '', ['income', 'expense', 'transfer'], true)) {
             $sql .= ' AND t.type = ?';
             $params[] = $filters['type'];
         }
@@ -139,7 +140,8 @@ final class Transaction extends UserScopedModel
         }
         $member = (int) ($filters['user_id'] ?? 0);
         if ($member > 0 && in_array($member, $ids, true)) {
-            $sql .= ' AND t.user_id = ?';
+            $sql .= ' AND (t.user_id = ? OR (t.type = \'transfer\' AND t.transfer_to_user_id = ?))';
+            $params[] = $member;
             $params[] = $member;
         }
         $q = trim((string) ($filters['q'] ?? ''));
@@ -471,6 +473,7 @@ final class Transaction extends UserScopedModel
                  LEFT JOIN categories c ON c.id = t.category_id
                  LEFT JOIN users u ON u.id = t.user_id
                  WHERE t.user_id IN (' . self::inClause($ids) . ')
+                   AND t.type IN (\'income\', \'expense\')
                    AND t.occurred_on > ? AND t.occurred_on <= ?
                  ORDER BY t.occurred_on ASC, t.id ASC
                  LIMIT 8',

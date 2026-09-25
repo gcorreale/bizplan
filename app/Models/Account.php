@@ -17,10 +17,14 @@ final class Account extends UserScopedModel
         $asOf ??= date('Y-m-d');
         $row = Database::fetch(
             "SELECT
-                COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0)
-                - COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS delta
-             FROM transactions WHERE user_id = ? AND account_id = ? AND occurred_on <= ?",
-            [$userId, $id, $asOf]
+                COALESCE(SUM(CASE WHEN type = 'income' AND user_id = ? AND account_id = ? THEN amount ELSE 0 END), 0)
+                - COALESCE(SUM(CASE WHEN type = 'expense' AND user_id = ? AND account_id = ? THEN amount ELSE 0 END), 0)
+                - COALESCE(SUM(CASE WHEN type = 'transfer' AND user_id = ? AND account_id = ? THEN amount ELSE 0 END), 0)
+                + COALESCE(SUM(CASE WHEN type = 'transfer' AND transfer_to_account_id = ? THEN amount ELSE 0 END), 0) AS delta
+             FROM transactions
+             WHERE occurred_on <= ?
+               AND ((user_id = ? AND account_id = ?) OR (type = 'transfer' AND transfer_to_account_id = ?))",
+            [$userId, $id, $userId, $id, $userId, $id, $id, $asOf, $userId, $id, $id]
         );
         return (float) $account['opening_balance'] + (float) ($row['delta'] ?? 0);
     }

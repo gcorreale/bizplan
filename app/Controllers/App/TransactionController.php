@@ -67,6 +67,7 @@ final class TransactionController
             'title' => $planned ? 'Spesa futura' : 'Nuovo movimento',
             'planned' => $planned,
             'plannedDate' => (new \DateTimeImmutable('first day of next month'))->format('Y-m-d'),
+            ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
             'members' => FamilyMember::forUser($uid),
@@ -88,6 +89,7 @@ final class TransactionController
         View::render('app.transaction-form', [
             'title' => 'Modifica movimento',
             'transaction' => $transaction,
+            ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
             'members' => FamilyMember::forUser($uid),
@@ -206,24 +208,62 @@ final class TransactionController
         Response::redirect('/app/categorie');
     }
 
+    /** @return array{peers:list<array<string,mixed>>,peerAccounts:list<array<string,mixed>>} */
+    private function transferChoices(int $uid): array
+    {
+        $peers = [];
+        $peerAccounts = [];
+        foreach (Household::members($uid) as $person) {
+            if ((int) $person['id'] === $uid) {
+                continue;
+            }
+            $peers[] = $person;
+            foreach (Account::forUser((int) $person['id']) as $account) {
+                if ((int) $account['is_archived'] === 1) {
+                    continue;
+                }
+                $peerAccounts[] = [
+                    'id' => (int) $account['id'],
+                    'user_id' => (int) $person['id'],
+                    'name' => (string) $account['name'],
+                ];
+            }
+        }
+
+        return ['peers' => $peers, 'peerAccounts' => $peerAccounts];
+    }
+
     /** @return array<string, mixed> */
     private function payload(Request $request, int $uid): array
     {
         $errors = Validator::validate($request->all(), [
             'account_id' => 'required|numeric',
-            'type' => 'required|in:income,expense',
+            'type' => 'required|in:income,expense,transfer',
             'amount' => 'required|numeric',
             'occurred_on' => 'required',
         ]);
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
+        $type = $request->string('type');
         Account::findOwned($request->int('account_id'), $uid);
         $categoryId = $request->int('category_id');
-        if ($categoryId > 0) {
+        $memberId = $request->int('member_id');
+        $toUser = 0;
+        $toAccount = 0;
+        if ($type === 'transfer') {
+            $categoryId = 0;
+            $memberId = 0;
+            $toUser = $request->int('transfer_to_user_id');
+            $toAccount = $request->int('transfer_to_account_id');
+            $ids = Household::memberIds($uid);
+            if ($toUser === $uid || !in_array($toUser, $ids, true)) {
+                Validator::fail($request, ['transfer_to_user_id' => 'Scegli un altro componente della famiglia.']);
+            }
+            Account::findOwned($toAccount, $toUser);
+        } elseif ($categoryId > 0) {
             Category::findOwned($categoryId, $uid);
         }
-        $memberId = $request->int('member_id');
         if ($memberId > 0) {
             FamilyMember::findOwned($memberId, $uid);
         }
@@ -232,7 +272,9 @@ final class TransactionController
             'account_id' => $request->int('account_id'),
             'category_id' => $categoryId > 0 ? $categoryId : null,
             'member_id' => $memberId > 0 ? $memberId : null,
-            'type' => $request->string('type'),
+            'type' => $type,
+            'transfer_to_user_id' => $toUser > 0 ? $toUser : null,
+            'transfer_to_account_id' => $toAccount > 0 ? $toAccount : null,
             'amount' => abs((float) $request->input('amount')),
             'description' => $request->string('description'),
             'occurred_on' => $request->string('occurred_on'),

@@ -126,6 +126,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     category_id INTEGER,
     member_id INTEGER,
     type TEXT NOT NULL,
+    transfer_to_user_id INTEGER,
+    transfer_to_account_id INTEGER,
     amount REAL NOT NULL,
     description TEXT DEFAULT '',
     occurred_on TEXT NOT NULL,

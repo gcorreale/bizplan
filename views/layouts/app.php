@@ -5,8 +5,8 @@ $links = [
     'app.dashboard' => ['/app', 'Panoramica', 'home'],
     'app.events' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.event-form' => ['/app/avvenimenti', 'Calendario', 'calendar'],
-    'app.transactions' => ['/app/movimenti', 'Spese', 'wallet'],
-    'app.transaction-form' => ['/app/movimenti', 'Spese', 'wallet'],
+    'app.transactions' => ['/app/movimenti', 'Movimenti', 'wallet'],
+    'app.transaction-form' => ['/app/movimenti', 'Movimenti', 'wallet'],
     'app.budgets' => ['/app/budget', 'Budget', 'budget'],
     'app.accounts' => ['/app/conti', 'Conti', 'bank'],
     'app.account-form' => ['/app/conti', 'Conti', 'bank'],
@@ -30,7 +30,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=34">
+    <link rel="stylesheet" href="/assets/css/app.css?v=35">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -120,7 +120,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=22"></script>
+<script src="/assets/js/app.js?v=23"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

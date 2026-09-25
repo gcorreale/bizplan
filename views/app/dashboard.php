@@ -122,6 +122,182 @@ foreach ($forecastMonths as $point) {
     $maxForecast = max($maxForecast, (float) $point['planned_expense'], (float) $point['estimate']);
 }
 ?>
+<div class="grid-2" style="margin-top:18px">
+  <section class="card">
+    <h2><?= e($grainLabel) ?></h2>
+    <?php if ($series === []): ?>
+      <p class="muted">Nessun movimento in questo periodo.</p>
+    <?php else: ?>
+      <div class="bars" role="img" aria-label="<?= e($grainLabel) ?>: <?= e($scopeLabel) ?>">
+        <?php foreach ($series as $point):
+          $inH = (float) $point['income'] <= 0 ? 0 : max(8, round(((float) $point['income'] / $maxBar) * 120));
+          $outH = (float) $point['expense'] <= 0 ? 0 : max(8, round(((float) $point['expense'] / $maxBar) * 120));
+        ?>
+          <div class="bar-col">
+            <div class="bar-pair">
+              <span class="bar bar-in" data-series="in" style="height: <?= (int) $inH ?>px" title="Incassi <?= e(money((float) $point['income'])) ?>"></span>
+              <span class="bar bar-out" data-series="out" style="height: <?= (int) $outH ?>px" title="Spese <?= e(money((float) $point['expense'])) ?>"></span>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <?php
+      $axisLast = count($series) - 1;
+      $axisStep = max(1, (int) ceil(count($series) / 6));
+      ?>
+      <div class="bar-axis">
+        <?php foreach ($series as $index => $point):
+          if ($index % $axisStep !== 0 && $index !== $axisLast) {
+              continue;
+          }
+          $pos = $axisLast === 0 ? 0 : ($index / $axisLast) * 100;
+          $edge = $index === 0 ? 'is-start' : ($index === $axisLast ? 'is-end' : '');
+        ?>
+          <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
+        <?php endforeach; ?>
+      </div>
+      <p class="legend legend-picks" data-bar-legend>
+        <button type="button" class="legend-pick" data-series="in"><span class="dot dot-in"></span> Incassi</button>
+        <button type="button" class="legend-pick" data-series="out"><span class="dot dot-out"></span> Spese</button>
+      </p>
+    <?php endif; ?>
+  </section>
+  <section class="card">
+    <h2>Spese per categoria</h2>
+    <?php if ($catTotal <= 0): ?>
+      <p class="muted">Nessuna spesa in questo periodo.</p>
+    <?php else: ?>
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="42" class="donut-track"></circle>
+          <?php foreach ($cats as $index => $cat):
+            $len = ((float) $cat['total'] / $catTotal) * $circumference;
+          ?>
+            <circle class="donut-slice" data-slice="<?= (int) $index ?>" cx="60" cy="60" r="42" fill="none" stroke="<?= e($cat['color']) ?>" stroke-width="14"
+              stroke-dasharray="<?= e(number_format($len, 2, '.', '')) ?> <?= e(number_format($circumference, 2, '.', '')) ?>"
+              stroke-dashoffset="<?= e(number_format(-$offset, 2, '.', '')) ?>"></circle>
+          <?php $offset += $len; endforeach; ?>
+        </svg>
+        <ul class="legend-list">
+          <?php foreach ($cats as $index => $cat): ?>
+            <li>
+              <button type="button" class="legend-pick" data-slice="<?= (int) $index ?>">
+                <i style="background: <?= e($cat['color']) ?>"></i>
+                <span class="legend-name"><?= e($cat['name']) ?></span>
+                <span class="legend-figures">
+                  <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
+                  <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $catTotal) * 100) ?>%</span>
+                </span>
+              </button>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+    <?php endif; ?>
+    <h2 style="margin-top:18px">Incassi per categoria</h2>
+    <?php if ($incomeTotal <= 0): ?>
+      <p class="muted">Nessun incasso in questo periodo.</p>
+    <?php else: ?>
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="42" class="donut-track"></circle>
+          <?php foreach ($incomeCats as $index => $cat):
+            $len = ((float) $cat['total'] / $incomeTotal) * $circumference;
+          ?>
+            <circle class="donut-slice" data-slice="<?= (int) $index ?>" cx="60" cy="60" r="42" fill="none" stroke="<?= e($cat['color']) ?>" stroke-width="14"
+              stroke-dasharray="<?= e(number_format($len, 2, '.', '')) ?> <?= e(number_format($circumference, 2, '.', '')) ?>"
+              stroke-dashoffset="<?= e(number_format(-$incomeOffset, 2, '.', '')) ?>"></circle>
+          <?php $incomeOffset += $len; endforeach; ?>
+        </svg>
+        <ul class="legend-list">
+          <?php foreach ($incomeCats as $index => $cat): ?>
+            <li>
+              <button type="button" class="legend-pick" data-slice="<?= (int) $index ?>">
+                <i style="background: <?= e($cat['color']) ?>"></i>
+                <span class="legend-name"><?= e($cat['name']) ?></span>
+                <span class="legend-figures">
+                  <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
+                  <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $incomeTotal) * 100) ?>%</span>
+                </span>
+              </button>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+    <?php endif; ?>
+  </section>
+</div>
+
+<section class="card" style="margin-top:18px">
+  <div class="section-head">
+    <h2>Componenti</h2>
+    <a class="btn btn-ghost btn-sm" href="/app/famiglia/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi utente</a>
+  </div>
+  <div class="people">
+    <?php foreach ($memberStats as $person):
+      $parts = preg_split('/\s+/', (string) $person['name']) ?: [''];
+      $initials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string) ($parts[1] ?? ''), 0, 1));
+      $personId = (int) $person['id'];
+      $query = [
+          'periodo' => $filters['periodo'] ?? 'mese',
+          'chi' => $personId === $currentUserId ? 'io' : $personId,
+      ];
+      if (($filters['periodo'] ?? '') === 'custom') {
+          $query['from'] = $filters['from'] ?? '';
+          $query['to'] = $filters['to'] ?? '';
+      }
+      $picked = $selectedId === $personId;
+    ?>
+      <article class="person <?= $picked ? 'is-selected' : '' ?>">
+        <span class="avatar"><?= e($initials) ?></span>
+        <div>
+          <a href="/app?<?= e(http_build_query($query)) ?>"><strong><?= e($person['name']) ?></strong></a>
+          <p class="muted">Incassi <?= e(money((float) $person['income'])) ?> · Spese <?= e(money((float) $person['expense'])) ?></p>
+        </div>
+      </article>
+    <?php endforeach; ?>
+  </div>
+</section>
+
+<div class="grid-2" style="margin-top:18px">
+  <section class="card">
+    <h2>Ultimi movimenti</h2>
+    <?php if (empty($recent)): ?>
+      <p class="muted">Nessun movimento in questo periodo. <a href="/app/movimenti">Registra il primo</a>.</p>
+    <?php else: ?>
+      <table class="table">
+        <tbody>
+        <?php foreach ($recent as $tx): ?>
+          <tr>
+            <td><?= e($tx['occurred_on']) ?></td>
+            <td>
+              <?= e($tx['description'] ?: $tx['category_name'] ?: $tx['type']) ?>
+              <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
+            </td>
+            <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php endif; ?>
+  </section>
+  <section class="card">
+    <h2>Prossimi in calendario</h2>
+    <?php if (empty($events)): ?>
+      <p class="muted">Nessun evento in programma.</p>
+    <?php else: foreach ($events as $event): ?>
+      <p><strong><?= e($event['title']) ?></strong><br><span class="muted"><?= e($event['start_at']) ?><?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?></span></p>
+    <?php endforeach; endif; ?>
+    <h2 style="margin-top:18px">Budget in corso</h2>
+    <?php if (empty($budgetRows)): ?>
+      <p class="muted">Nessun budget impostato.</p>
+    <?php else: foreach ($budgetRows as $row): ?>
+      <p class="muted"><?= e(money($row['spent'])) ?> / <?= e(money((float) $row['budget']['amount'])) ?></p>
+      <div class="progress <?= $row['pct'] > 90 ? 'warn' : '' ?>"><span style="width: <?= (int) $row['pct'] ?>%"></span></div>
+    <?php endforeach; endif; ?>
+  </section>
+</div>
+
 <section class="card" id="previsione" style="margin-top:18px">
   <div class="section-head">
     <h2>Previsione</h2>
@@ -173,172 +349,3 @@ foreach ($forecastMonths as $point) {
     <p style="margin-top:12px"><a href="/app/movimenti?when=previsti">Vedi tutti i movimenti previsti</a></p>
   <?php endif; ?>
 </section>
-
-<section class="card" style="margin-top:18px">
-  <div class="section-head">
-    <h2>Componenti</h2>
-    <a class="btn btn-ghost btn-sm" href="/app/famiglia/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi utente</a>
-  </div>
-  <div class="people">
-    <?php foreach ($memberStats as $person):
-      $parts = preg_split('/\s+/', (string) $person['name']) ?: [''];
-      $initials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string) ($parts[1] ?? ''), 0, 1));
-      $personId = (int) $person['id'];
-      $query = [
-          'periodo' => $filters['periodo'] ?? 'mese',
-          'chi' => $personId === $currentUserId ? 'io' : $personId,
-      ];
-      if (($filters['periodo'] ?? '') === 'custom') {
-          $query['from'] = $filters['from'] ?? '';
-          $query['to'] = $filters['to'] ?? '';
-      }
-      $picked = $selectedId === $personId;
-    ?>
-      <article class="person <?= $picked ? 'is-selected' : '' ?>">
-        <span class="avatar"><?= e($initials) ?></span>
-        <div>
-          <a href="/app?<?= e(http_build_query($query)) ?>"><strong><?= e($person['name']) ?></strong></a>
-          <p class="muted">Incassi <?= e(money((float) $person['income'])) ?> · Spese <?= e(money((float) $person['expense'])) ?></p>
-        </div>
-      </article>
-    <?php endforeach; ?>
-  </div>
-</section>
-
-<div class="grid-2" style="margin-top:18px">
-  <section class="card">
-    <h2><?= e($grainLabel) ?></h2>
-    <?php if ($series === []): ?>
-      <p class="muted">Nessun movimento in questo periodo.</p>
-    <?php else: ?>
-      <div class="bars" role="img" aria-label="<?= e($grainLabel) ?>: <?= e($scopeLabel) ?>">
-        <?php foreach ($series as $point):
-          $inH = (float) $point['income'] <= 0 ? 0 : max(8, round(((float) $point['income'] / $maxBar) * 120));
-          $outH = (float) $point['expense'] <= 0 ? 0 : max(8, round(((float) $point['expense'] / $maxBar) * 120));
-        ?>
-          <div class="bar-col">
-            <div class="bar-pair">
-              <span class="bar bar-in" style="height: <?= (int) $inH ?>px" title="Incassi <?= e(money((float) $point['income'])) ?>"></span>
-              <span class="bar bar-out" style="height: <?= (int) $outH ?>px" title="Spese <?= e(money((float) $point['expense'])) ?>"></span>
-            </div>
-          </div>
-        <?php endforeach; ?>
-      </div>
-      <?php
-      $axisLast = count($series) - 1;
-      $axisStep = max(1, (int) ceil(count($series) / 6));
-      ?>
-      <div class="bar-axis">
-        <?php foreach ($series as $index => $point):
-          if ($index % $axisStep !== 0 && $index !== $axisLast) {
-              continue;
-          }
-          $pos = $axisLast === 0 ? 0 : ($index / $axisLast) * 100;
-          $edge = $index === 0 ? 'is-start' : ($index === $axisLast ? 'is-end' : '');
-        ?>
-          <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
-        <?php endforeach; ?>
-      </div>
-      <p class="legend"><span class="dot dot-in"></span> Incassi <span class="dot dot-out"></span> Spese</p>
-    <?php endif; ?>
-  </section>
-  <section class="card">
-    <h2>Spese per categoria</h2>
-    <?php if ($catTotal <= 0): ?>
-      <p class="muted">Nessuna spesa in questo periodo.</p>
-    <?php else: ?>
-      <div class="donut-wrap">
-        <svg class="donut" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="42" class="donut-track"></circle>
-          <?php foreach ($cats as $cat):
-            $len = ((float) $cat['total'] / $catTotal) * $circumference;
-          ?>
-            <circle cx="60" cy="60" r="42" fill="none" stroke="<?= e($cat['color']) ?>" stroke-width="14"
-              stroke-dasharray="<?= e(number_format($len, 2, '.', '')) ?> <?= e(number_format($circumference, 2, '.', '')) ?>"
-              stroke-dashoffset="<?= e(number_format(-$offset, 2, '.', '')) ?>"></circle>
-          <?php $offset += $len; endforeach; ?>
-        </svg>
-        <ul class="legend-list">
-          <?php foreach ($cats as $cat): ?>
-            <li>
-              <i style="background: <?= e($cat['color']) ?>"></i>
-              <span class="legend-name"><?= e($cat['name']) ?></span>
-              <span class="legend-figures">
-                <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
-                <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $catTotal) * 100) ?>%</span>
-              </span>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      </div>
-    <?php endif; ?>
-    <h2 style="margin-top:18px">Incassi per categoria</h2>
-    <?php if ($incomeTotal <= 0): ?>
-      <p class="muted">Nessun incasso in questo periodo.</p>
-    <?php else: ?>
-      <div class="donut-wrap">
-        <svg class="donut" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="42" class="donut-track"></circle>
-          <?php foreach ($incomeCats as $cat):
-            $len = ((float) $cat['total'] / $incomeTotal) * $circumference;
-          ?>
-            <circle cx="60" cy="60" r="42" fill="none" stroke="<?= e($cat['color']) ?>" stroke-width="14"
-              stroke-dasharray="<?= e(number_format($len, 2, '.', '')) ?> <?= e(number_format($circumference, 2, '.', '')) ?>"
-              stroke-dashoffset="<?= e(number_format(-$incomeOffset, 2, '.', '')) ?>"></circle>
-          <?php $incomeOffset += $len; endforeach; ?>
-        </svg>
-        <ul class="legend-list">
-          <?php foreach ($incomeCats as $cat): ?>
-            <li>
-              <i style="background: <?= e($cat['color']) ?>"></i>
-              <span class="legend-name"><?= e($cat['name']) ?></span>
-              <span class="legend-figures">
-                <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
-                <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $incomeTotal) * 100) ?>%</span>
-              </span>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      </div>
-    <?php endif; ?>
-  </section>
-</div>
-
-<div class="grid-2" style="margin-top:18px">
-  <section class="card">
-    <h2>Ultimi movimenti</h2>
-    <?php if (empty($recent)): ?>
-      <p class="muted">Nessun movimento in questo periodo. <a href="/app/movimenti">Registra il primo</a>.</p>
-    <?php else: ?>
-      <table class="table">
-        <tbody>
-        <?php foreach ($recent as $tx): ?>
-          <tr>
-            <td><?= e($tx['occurred_on']) ?></td>
-            <td>
-              <?= e($tx['description'] ?: $tx['category_name'] ?: $tx['type']) ?>
-              <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
-            </td>
-            <td class="<?= $tx['type'] === 'income' ? 'amt-in' : 'amt-out' ?>"><?= $tx['type'] === 'income' ? '+' : '−' ?><?= e(money((float) $tx['amount'])) ?></td>
-          </tr>
-        <?php endforeach; ?>
-        </tbody>
-      </table>
-    <?php endif; ?>
-  </section>
-  <section class="card">
-    <h2>Prossimi in calendario</h2>
-    <?php if (empty($events)): ?>
-      <p class="muted">Nessun evento in programma.</p>
-    <?php else: foreach ($events as $event): ?>
-      <p><strong><?= e($event['title']) ?></strong><br><span class="muted"><?= e($event['start_at']) ?><?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?></span></p>
-    <?php endforeach; endif; ?>
-    <h2 style="margin-top:18px">Budget in corso</h2>
-    <?php if (empty($budgetRows)): ?>
-      <p class="muted">Nessun budget impostato.</p>
-    <?php else: foreach ($budgetRows as $row): ?>
-      <p class="muted"><?= e(money($row['spent'])) ?> / <?= e(money((float) $row['budget']['amount'])) ?></p>
-      <div class="progress <?= $row['pct'] > 90 ? 'warn' : '' ?>"><span style="width: <?= (int) $row['pct'] ?>%"></span></div>
-    <?php endforeach; endif; ?>
-  </section>
-</div>

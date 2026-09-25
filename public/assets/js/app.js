@@ -1,3 +1,30 @@
+document.querySelectorAll('.donut-wrap').forEach((wrap) => {
+  wrap.querySelectorAll('.legend-pick').forEach((button) => {
+    button.addEventListener('click', () => {
+      button.classList.toggle('is-on');
+      const slice = wrap.querySelector('.donut-slice[data-slice="' + button.dataset.slice + '"]');
+      if (slice) slice.classList.toggle('is-on');
+      wrap.classList.toggle('is-filtering', wrap.querySelector('.legend-pick.is-on') !== null);
+    });
+  });
+});
+
+document.querySelectorAll('[data-bar-legend]').forEach((legend) => {
+  const bars = legend.parentElement.querySelector('.bars');
+  if (!bars) return;
+  legend.querySelectorAll('.legend-pick').forEach((button) => {
+    button.addEventListener('click', () => {
+      button.classList.toggle('is-on');
+      bars.querySelectorAll('[data-series="' + button.dataset.series + '"]').forEach((bar) => {
+        bar.classList.toggle('is-on');
+      });
+      const active = legend.querySelector('.legend-pick.is-on') !== null;
+      legend.classList.toggle('is-filtering', active);
+      bars.classList.toggle('is-filtering', active);
+    });
+  });
+});
+
 document.addEventListener('submit', (event) => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;

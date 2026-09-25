@@ -7,6 +7,7 @@ $series = $series ?? [];
 $income = (float) $totals['income'];
 $expense = (float) $totals['expense'];
 $periods = [
+    'settimana' => 'Questa settimana',
     'mese' => 'Questo mese',
     'scorso' => 'Mese scorso',
     'trimestre' => 'Ultimi 3 mesi',
@@ -94,7 +95,7 @@ $donut = static function (array $rows): void {
         </div>
       </div>
     </div>
-    <p class="muted">Le date si applicano quando scegli Intervallo. Puoi aggiungere più categorie: restano in pillole sotto il menu.</p>
+    <p class="muted">Questa settimana è il lunedì–domenica che contiene oggi. Le date si applicano quando scegli Intervallo. Puoi aggiungere più categorie: restano in pillole sotto il menu.</p>
     <div class="row-actions">
       <button class="btn btn-primary btn-sm" type="submit">Applica filtri</button>
       <a class="btn btn-ghost btn-sm" href="/admin/statistiche">Azzera</a>

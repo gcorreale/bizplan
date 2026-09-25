@@ -28,6 +28,18 @@ function money(float $amount, string $currency = 'EUR'): string
     return $currency === 'EUR' ? $formatted . ' €' : $formatted . ' ' . $currency;
 }
 
+/** @return array{0:string,1:string} Lunedì e domenica della settimana che contiene il giorno. */
+function week_containing(string $day): array
+{
+    $date = new DateTimeImmutable($day);
+    $weekday = (int) $date->format('N');
+
+    return [
+        $date->modify('-' . ($weekday - 1) . ' days')->format('Y-m-d'),
+        $date->modify('+' . (7 - $weekday) . ' days')->format('Y-m-d'),
+    ];
+}
+
 function setting(string $key, string $default = ''): string
 {
     return \App\Core\Settings::get($key, $default);

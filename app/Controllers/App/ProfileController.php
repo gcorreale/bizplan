@@ -6,6 +6,7 @@ namespace App\Controllers\App;
 
 use App\Core\Auth;
 use App\Core\Request;
+use App\Core\Settings;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\Totp;
@@ -16,6 +17,14 @@ use App\Models\User;
 
 final class ProfileController
 {
+    public function about(Request $request): void
+    {
+        View::render('app.about', [
+            'title' => 'About',
+            'about' => Settings::get('about_text'),
+        ], 'app');
+    }
+
     public function show(Request $request): void
     {
         View::render('app.profile', [

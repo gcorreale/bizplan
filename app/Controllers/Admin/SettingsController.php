@@ -39,6 +39,8 @@ final class SettingsController
             'smtp_encryption' => $encryption,
             'smtp_from_email' => $request->string('smtp_from_email'),
             'smtp_from_name' => $request->string('smtp_from_name'),
+            'app_version' => self::versionLabel($request->string('app_version')),
+            'about_text' => self::aboutText($request->string('about_text')),
         ];
         $pass = $request->string('smtp_pass');
         if ($pass !== '') {
@@ -107,6 +109,26 @@ final class SettingsController
     {
         $height = (int) $value;
         return $height >= 24 && $height <= 150 ? $height : 32;
+    }
+
+    private static function versionLabel(string $value): string
+    {
+        $value = trim(preg_replace('/\s+/', ' ', $value) ?? '');
+        if (mb_strlen($value) > 24) {
+            $value = mb_substr($value, 0, 24);
+        }
+
+        return $value;
+    }
+
+    private static function aboutText(string $value): string
+    {
+        $value = trim(str_replace("\r\n", "\n", $value));
+        if (mb_strlen($value) > 4000) {
+            $value = mb_substr($value, 0, 4000);
+        }
+
+        return $value;
     }
 
     private static function font(string $value, string $fallback): string

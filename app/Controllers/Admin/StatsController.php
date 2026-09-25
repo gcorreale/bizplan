@@ -49,12 +49,14 @@ final class StatsController
     private function range(Request $request): array
     {
         $periodo = $request->string('periodo');
-        $allowed = ['mese', 'scorso', 'trimestre', 'anno', 'tutto', 'custom'];
+        $allowed = ['settimana', 'mese', 'scorso', 'trimestre', 'anno', 'tutto', 'custom'];
         if (!in_array($periodo, $allowed, true)) {
             $periodo = ($request->string('from') !== '' || $request->string('to') !== '') ? 'custom' : 'mese';
         }
         $today = new DateTimeImmutable('today');
-        if ($periodo === 'scorso') {
+        if ($periodo === 'settimana') {
+            [$from, $to] = week_containing($today->format('Y-m-d'));
+        } elseif ($periodo === 'scorso') {
             $from = $today->modify('first day of last month')->format('Y-m-d');
             $to = $today->modify('last day of last month')->format('Y-m-d');
         } elseif ($periodo === 'trimestre') {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
-use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -25,9 +24,24 @@ final class NewsletterController
             'title' => 'Newsletter',
             'recipients' => count(User::newsletterRecipients()),
             'campaign' => $campaign,
-            'history' => Database::fetchAll(
-                'SELECT id, subject, recipients, sent_count, created_at FROM newsletters ORDER BY id DESC LIMIT 12'
-            ),
+            'history' => NewsletterDispatch::archive(),
+            'totals' => NewsletterDispatch::totals(),
+        ], 'admin');
+    }
+
+    public function show(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        $newsletter = NewsletterDispatch::find($id);
+        if ($newsletter === null) {
+            Session::flash('error', 'Newsletter non trovata.');
+            Response::redirect('/admin/newsletter');
+        }
+        View::render('admin.newsletter-show', [
+            'title' => 'Newsletter',
+            'newsletter' => $newsletter,
+            'status' => NewsletterDispatch::status($id),
+            'people' => NewsletterDispatch::recipientRows($id),
         ], 'admin');
     }
 

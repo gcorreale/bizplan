@@ -2,6 +2,7 @@
 $filters = $filters ?? ['periodo' => 'mese', 'from' => '', 'to' => '', 'chi' => 'io'];
 $series = $series ?? [];
 $periods = [
+    'settimana' => 'Questa settimana',
     'mese' => 'Questo mese',
     'scorso' => 'Mese scorso',
     'trimestre' => 'Ultimi 3 mesi',
@@ -70,7 +71,7 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
       <div class="field"><label for="dash-from">Dal</label><input id="dash-from" type="date" name="from" value="<?= e($filters['from'] ?? '') ?>"></div>
       <div class="field"><label for="dash-to">Al</label><input id="dash-to" type="date" name="to" value="<?= e($filters['to'] ?? '') ?>"></div>
     </div>
-    <p class="muted">Le date si applicano quando scegli Intervallo.</p>
+    <p class="muted">Questa settimana è il lunedì–domenica che contiene oggi. Le date si applicano quando scegli Intervallo.</p>
     <div class="row-actions">
       <button class="btn btn-primary btn-sm" type="submit"><?= icon('sliders', 'btn-icon') ?> Applica filtri</button>
       <a class="btn btn-ghost btn-sm" href="/app"><?= icon('undo', 'btn-icon') ?> Azzera</a>

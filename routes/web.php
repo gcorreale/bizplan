@@ -104,6 +104,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/famiglia', [MemberController::class, 'store']);
     $router->post('/famiglia/inviti/{id}/annulla', [MemberController::class, 'cancel']);
     $router->post('/famiglia/{id}/elimina', [MemberController::class, 'destroy']);
+    $router->get('/about', [ProfileController::class, 'about']);
     $router->get('/profilo', [ProfileController::class, 'show']);
     $router->post('/profilo', [ProfileController::class, 'update']);
     $router->post('/profilo/condividi', [ProfileController::class, 'addMember']);
@@ -129,6 +130,7 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->post('/smtp', [AdminSettings::class, 'saveSmtp']);
     $router->post('/smtp/test', [AdminSettings::class, 'testSmtp']);
     $router->get('/newsletter', [AdminNewsletters::class, 'index']);
+    $router->get('/newsletter/{id}', [AdminNewsletters::class, 'show']);
     $router->post('/newsletter', [AdminNewsletters::class, 'send']);
     $router->post('/newsletter/{id}/continua', [AdminNewsletters::class, 'continueSend']);
     $router->post('/newsletter/{id}/riprova', [AdminNewsletters::class, 'retry']);

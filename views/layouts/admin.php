@@ -6,6 +6,7 @@ $links = [
     'admin.settings' => ['/admin/impostazioni', 'Parametri', 'sliders'],
     'admin.appearance' => ['/admin/aspetto', 'Aspetto', 'palette'],
     'admin.newsletter' => ['/admin/newsletter', 'Newsletter', 'mail'],
+    'admin.newsletter-show' => ['/admin/newsletter', 'Newsletter', 'mail'],
     'admin.pages' => ['/admin/pagine', 'Pagine', 'page'],
     'admin.page-form' => ['/admin/pagine', 'Pagine', 'page'],
     'admin.page-edit' => ['/admin/pagine', 'Pagine', 'page'],
@@ -36,7 +37,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=37">
+    <link rel="stylesheet" href="/assets/css/app.css?v=40">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

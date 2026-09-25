@@ -7,7 +7,17 @@
       <div class="field"><label>Tagline</label><input name="site_tagline" value="<?= e(setting('site_tagline')) ?>"></div>
       <div class="field"><label>Email contatto</label><input type="email" name="contact_email" value="<?= e(setting('contact_email')) ?>"></div>
       <div class="field"><label>Timezone</label><input name="timezone" value="<?= e(setting('timezone')) ?>"></div>
+      <div class="field">
+        <label for="app-version">Versione</label>
+        <input id="app-version" name="app_version" maxlength="24" value="<?= e(setting('app_version')) ?>" placeholder="V. 1.1">
+      </div>
     </div>
+    <p class="muted">La versione compare in fondo al menu dell'area personale, per esempio V. 1.1.</p>
+    <div class="field">
+      <label for="about-text">Pagina About</label>
+      <textarea id="about-text" name="about_text" rows="8" maxlength="4000"><?= e(setting('about_text')) ?></textarea>
+    </div>
+    <p class="muted">È il testo della pagina aperta dal link About, in fondo al menu. Una riga vuota inizia un nuovo paragrafo.</p>
     <label><input type="checkbox" name="registration_open" <?= setting('registration_open') === '1' ? 'checked' : '' ?>> Registrazioni aperte</label>
     <label><input type="checkbox" name="force_2fa" <?= setting('force_2fa') === '1' ? 'checked' : '' ?>> Forza 2FA per gli utenti</label>
     <label><input type="checkbox" name="analytics_enabled" <?= setting('analytics_enabled') === '1' ? 'checked' : '' ?>> Traccia le visite pubbliche</label>

@@ -30,7 +30,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=37">
+    <link rel="stylesheet" href="/assets/css/app.css?v=40">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -66,6 +66,11 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <form class="sidebar-logout" method="post" action="/logout"><?= csrf_field() ?>
       <button class="btn btn-ghost btn-sm nav-logout" type="submit"><?= icon('logout') ?><span>Esci</span></button>
     </form>
+    <div class="sidebar-foot">
+      <?php $appVersion = trim(setting('app_version')); ?>
+      <?php if ($appVersion !== ''): ?><span><?= e($appVersion) ?></span><?php endif; ?>
+      <a class="<?= ($current === 'app.about') ? 'is-active' : '' ?>" href="/app/about">About</a>
+    </div>
   </aside>
 
   <div class="main">

@@ -92,6 +92,48 @@ final class NewsletterDispatch
         ];
     }
 
+    /** @return array{campaigns:int,emails:int} */
+    public static function totals(): array
+    {
+        $row = Database::fetch(
+            'SELECT COUNT(*) AS campaigns, COALESCE(SUM(sent_count), 0) AS emails FROM newsletters'
+        ) ?? [];
+
+        return [
+            'campaigns' => (int) ($row['campaigns'] ?? 0),
+            'emails' => (int) ($row['emails'] ?? 0),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function archive(): array
+    {
+        return Database::fetchAll(
+            "SELECT n.id, n.subject, n.recipients, n.sent_count, n.created_at,
+                (SELECT COUNT(*) FROM newsletter_recipients r WHERE r.newsletter_id = n.id AND r.status = 'failed') AS failed,
+                (SELECT COUNT(*) FROM newsletter_recipients r WHERE r.newsletter_id = n.id AND r.status = 'pending') AS pending
+             FROM newsletters n
+             ORDER BY n.id DESC"
+        );
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function find(int $id): ?array
+    {
+        $row = Database::fetch('SELECT * FROM newsletters WHERE id = ?', [$id]);
+
+        return $row === null ? null : $row;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function recipientRows(int $id): array
+    {
+        return Database::fetchAll(
+            'SELECT email, status, sent_at FROM newsletter_recipients WHERE newsletter_id = ? ORDER BY id ASC',
+            [$id]
+        );
+    }
+
     /** @return list<int> */
     public static function pendingIds(): array
     {

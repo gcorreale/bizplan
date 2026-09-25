@@ -253,7 +253,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 
 ### Utente (`/app`)
 
-- Panoramica: filtri per periodo e per persona. All'apertura si vedono solo i propri movimenti; si può passare a tutta la famiglia, a un componente o a tutti tranne sé. Grafici di incassi e spese. I totali e il saldo dei conti arrivano fino a oggi. La previsione mostra i prossimi 6 mesi: spese e incassi già inseriti con data futura, più una stima ricavata dalla media degli ultimi 3 mesi completi (senza contare due volte quello che è già segnato). Il calendario in evidenza è quello di tutta la famiglia
+- Panoramica: filtri per periodo e per persona. All'apertura si vedono solo i propri movimenti; si può passare a tutta la famiglia, a un componente o a tutti tranne sé. Tra i periodi c'è **Questa settimana**, dal lunedì alla domenica della settimana in corso. Grafici di incassi e spese. I totali e il saldo dei conti arrivano fino a oggi. La previsione mostra i prossimi 6 mesi: spese e incassi già inseriti con data futura, più una stima ricavata dalla media degli ultimi 3 mesi completi (senza contare due volte quello che è già segnato). Il calendario in evidenza è quello di tutta la famiglia
 - Calendario: all'apertura si vedono solo i propri appuntamenti. Dal filtro Chi si passa a tutta la famiglia, a un componente o a tutti tranne sé; in quel caso un avviso lo segnala. Mouse o tocco su un appuntamento mostra di chi è. Si modifica o elimina solo un proprio appuntamento
 - Movimenti condivisi: filtri e frecce di ordinamento sulle colonne, compreso il filtro tra movimenti già avvenuti e previsti. **Nuovo movimento** e **Spesa futura** aprono una pagina dedicata; una spesa futura è un movimento con data successiva a oggi, segnato come Prevista. Si modifica o elimina solo un proprio movimento
 - Categorie: elenco con colore, filtro per tipo e ricerca per nome. **Nuova categoria** e la modifica aprono una pagina dedicata; elimina è un'icona
@@ -262,23 +262,24 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Conti (corrente, risparmio, contanti, carta): elenco con icone per modificare ed eliminare. **Aggiungi conto** apre una pagina dedicata. Il saldo non include i movimenti futuri. Un conto con movimenti non si può eliminare
 - Famiglia: il referente invita un account già registrato. L'invito arriva via email e nella pagina Famiglia, e scade dopo 7 giorni. Solo chi accetta entra nella famiglia. Solo il referente può rimuovere un componente; ognuno può uscire da solo
 - Profilo, scelta della newsletter e 2FA con codici di recupero
+- In fondo al menu: la versione impostata nei parametri e il link About, che apre la pagina descrittiva modificabile dall'admin
 
 Conti e record restano del singolo utente. Dopo l'accettazione di un invito, incassi, spese, calendario e avanzamento dei budget usano i membri della stessa famiglia.
 
 ### Admin (`/admin`)
 
-Il menu è in tre riquadri, senza titoli: Dashboard, Visite, SEO, Utenti, Statistiche, Sondaggi e Newsletter; poi Banner, Pagine, Template e Cookie; poi Aspetto, Parametri e Account. Esci sta sotto.
+Il menu è in tre riquadri colorati, senza titoli: Dashboard, Visite, SEO, Utenti, Statistiche, Sondaggi e Newsletter; poi Banner, Pagine, Template e Cookie; poi Aspetto, Parametri e Account. Esci sta sotto.
 
-- Parametri: nome sito, tagline, timezone, registrazioni, 2FA obbligatoria, SMTP e invio di prova
+- Parametri: nome sito, tagline, timezone, versione mostrata in fondo al menu (per esempio V. 1.1), testo della pagina About, registrazioni, 2FA obbligatoria, SMTP e invio di prova
 - Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori (incluso il testo dei pulsanti) e font per tutti gli utenti
-- Newsletter in HTML, con lo stesso editor a blocchi delle pagine (testo formattato, immagini, slide e video). Parte solo verso gli utenti attivi che hanno accettato la newsletter, a gruppi di 5 per non andare in timeout. Se l'invio SMTP fallisce, dalla stessa pagina si può riprovare
+- Newsletter in HTML, con lo stesso editor a blocchi delle pagine (testo formattato, immagini, slide e video). Parte solo verso gli utenti attivi che hanno accettato la newsletter, a gruppi di 5 per non andare in timeout. Se l'invio SMTP fallisce, dalla stessa pagina si può riprovare. In alto si vede quante newsletter sono partite e quante email sono state consegnate. L'archivio elenca ogni invio; il dettaglio mostra il messaggio partito e l'esito di ogni destinatario
 - Pagine: elenco con icone e pagina separata. Editor a blocchi con barra a icone (grassetto, corsivo, sottolineato, barrato, link, allineamento, elenco puntato o numerato). Si possono inserire immagini, slide e video (YouTube, Vimeo o file MP4/WebM), con anteprima nel template scelto
 - Template: elenco e creazione su pagina separata, sezioni visive e anteprima. Placeholder: `{{title}}`, `{{content}}`, `{{excerpt}}`, `{{site_name}}`, `{{site_tagline}}`
 - SEO globale
 - Banner: posizioni, immagine e conteggio di visioni e click
 - Sondaggi brevi in registrazione o nell’area utente
 - Testi e consensi cookie
-- Statistiche globali di incassi e spese, con filtri e grafici, senza dettaglio per singola persona
+- Statistiche globali di incassi e spese, con filtri e grafici, senza dettaglio per singola persona. **Questa settimana** usa il lunedì–domenica della settimana in corso
 - Visite e pagine più viste
 - Utenti: creazione, modifica di nome, email e password, sospensione e riattivazione. Una password impostata dall'admin va cambiata al primo accesso
 - 2FA dell’amministratore

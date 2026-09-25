@@ -1104,8 +1104,6 @@ document.querySelectorAll('[data-transfer-form]').forEach((form) => {
   const typeField = form.querySelector('[name="type"]');
   const userField = form.querySelector('[data-transfer-user]');
   const accountField = form.querySelector('[data-transfer-account]');
-  const source = document.getElementById('fp-peer-accounts');
-  const accounts = source ? JSON.parse(source.textContent || '[]') : [];
   const selected = form.dataset.transferAccountSelected || '';
   const fillAccounts = () => {
     const userId = userField ? userField.value : '';

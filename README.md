@@ -262,7 +262,7 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Conti (corrente, risparmio, contanti, carta): elenco con icone per modificare ed eliminare. **Aggiungi conto** apre una pagina dedicata. Il saldo non include i movimenti futuri. Un conto con movimenti non si può eliminare
 - Famiglia: il referente invita un account già registrato. L'invito arriva via email e nella pagina Famiglia, e scade dopo 7 giorni. Solo chi accetta entra nella famiglia. Solo il referente può rimuovere un componente; ognuno può uscire da solo
 - Profilo, scelta della newsletter, condivisione del saldo con la famiglia e 2FA con codici di recupero
-- In fondo al menu: la versione impostata nei parametri e il link About, che apre la pagina descrittiva modificabile dall'admin
+- In fondo al menu: la versione impostata nei parametri, il link About e il pulsante **Installa FamilyPlan come Webapp**. Su Android, Windows, Chrome ed Edge il pulsante apre la finestra di installazione e crea la scorciatoia tra le app. Su iPhone e iPad il pulsante indica Condividi e poi Aggiungi a Home, perché Safari non consente l'installazione automatica. La scorciatoia apre l'area personale.
 
 Conti e record restano del singolo utente. Dopo l'accettazione di un invito, incassi, spese, calendario e avanzamento dei budget usano i membri della stessa famiglia.
 

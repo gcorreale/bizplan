@@ -30,7 +30,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=42">
+    <link rel="stylesheet" href="/assets/css/app.css?v=43">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -63,6 +63,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
         </a>
       <?php endforeach; ?>
     </nav>
+    <?php require __DIR__ . '/../partials/install-app.php'; ?>
     <form class="sidebar-logout" method="post" action="/logout"><?= csrf_field() ?>
       <button class="btn btn-ghost btn-sm nav-logout" type="submit"><?= icon('logout') ?><span>Esci</span></button>
     </form>
@@ -125,7 +126,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=27"></script>
+<script src="/assets/js/app.js?v=28"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

@@ -489,6 +489,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 }
 .sidebar-foot a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .sidebar-foot a.is-active { color: #fff; }
+.install-app { margin: 10px 0 4px; }
+.sidebar .install-app .btn, .admin-shell .install-app .btn { width: 100%; }
+.install-help { margin: 8px 0 0; font-size: 0.82rem; line-height: 1.4; }
+.sidebar .install-help { color: rgba(243, 247, 244, 0.88); }
 .side-nav a {
   display: flex; align-items: center; gap: 12px;
   padding: 8px 10px; min-height: 48px;

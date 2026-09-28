@@ -1133,6 +1133,50 @@ document.querySelectorAll('[data-transfer-form]').forEach((form) => {
   paint();
 });
 
+(() => {
+  const box = document.querySelector('[data-install-app]');
+  const button = document.querySelector('[data-install-btn]');
+  if (!box || !button) return;
+  const help = box.querySelector('[data-install-help]');
+  const installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (installed) {
+    box.hidden = true;
+    return;
+  }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let promptEvent = null;
+  const showHelp = (text) => {
+    if (!help) return;
+    help.hidden = false;
+    help.textContent = text;
+  };
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    promptEvent = event;
+  });
+  window.addEventListener('appinstalled', () => {
+    box.hidden = true;
+  });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+  button.addEventListener('click', async () => {
+    if (promptEvent) {
+      promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      promptEvent = null;
+      if (choice.outcome === 'accepted') box.hidden = true;
+      return;
+    }
+    if (ios) {
+      showHelp('Su iPhone e iPad tocca Condividi, poi Aggiungi a Home. L’icona resta tra le app.');
+      return;
+    }
+    showHelp('Se non si apre la finestra di installazione, usa l’icona nella barra degli indirizzi oppure il menu del browser e scegli Installa app.');
+  });
+})();
+
 document.querySelectorAll('form.filters input[name="periodo"]').forEach((input) => {
   input.addEventListener('change', () => {
     if (input instanceof HTMLInputElement && input.checked && input.form) {

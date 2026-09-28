@@ -27,7 +27,7 @@ $robots = Settings::get('seo_robots', 'index,follow');
         <meta property="og:image" content="<?= e(Settings::get('seo_og_image')) ?>">
     <?php endif; ?>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=28">
+    <link rel="stylesheet" href="/assets/css/app.css?v=43">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body>
@@ -61,11 +61,12 @@ $robots = Settings::get('seo_robots', 'index,follow');
 <?php banner_slot('public_bottom'); ?>
 <footer>
   <div class="wrap site-footer">
+    <?php require __DIR__ . '/../partials/install-app.php'; ?>
     <span>© <?= date('Y') ?> <?= e(Settings::get('site_name', 'FamilyPlan')) ?></span>
     <span><a href="/cookie">Cookie</a></span>
   </div>
 </footer>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
-<script src="/assets/js/app.js?v=22"></script>
+<script src="/assets/js/app.js?v=28"></script>
 </body>
 </html>

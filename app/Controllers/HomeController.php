@@ -34,7 +34,7 @@ final class HomeController
     public function show(Request $request): void
     {
         $slug = (string) $request->param('slug');
-        if (in_array($slug, ['login', 'register', 'app', 'admin', 'robots.txt', 'sitemap.xml'], true)) {
+        if (in_array($slug, ['login', 'register', 'app', 'admin', 'robots.txt', 'sitemap.xml', 'manifest.webmanifest'], true)) {
             Response::abort(404);
         }
         $page = Page::publishedBySlug($slug);
@@ -67,5 +67,31 @@ final class HomeController
         }
         $xml .= '</urlset>';
         Response::text($xml, 'application/xml; charset=UTF-8');
+    }
+
+    public function manifest(Request $request): void
+    {
+        $name = Settings::get('site_name', 'FamilyPlan');
+        $payload = [
+            'id' => '/app',
+            'name' => $name,
+            'short_name' => $name,
+            'description' => Settings::get('site_tagline', 'Calendario e spese della famiglia'),
+            'start_url' => '/app',
+            'scope' => '/',
+            'display' => 'standalone',
+            'lang' => 'it',
+            'background_color' => Settings::get('color_bg', '#FBF8F3'),
+            'theme_color' => Settings::get('color_primary', '#1F5C45'),
+            'icons' => [
+                ['src' => '/assets/img/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/assets/img/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/assets/img/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ],
+        ];
+        Response::text(
+            json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            'application/manifest+json; charset=UTF-8'
+        );
     }
 }

@@ -53,7 +53,7 @@ function head_icons(): void
     }
     $name = setting('site_name', 'FamilyPlan');
     echo '<link rel="icon" href="' . e($icon) . '">';
-    echo '<link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">';
+    echo '<link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png?v=2">';
     echo '<link rel="manifest" href="/manifest.webmanifest">';
     echo '<meta name="apple-mobile-web-app-title" content="' . e($name) . '">';
     echo '<meta name="mobile-web-app-capable" content="yes">';

@@ -1132,3 +1132,11 @@ document.querySelectorAll('[data-transfer-form]').forEach((form) => {
   fillAccounts();
   paint();
 });
+
+document.querySelectorAll('form.filters input[name="periodo"]').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (input instanceof HTMLInputElement && input.checked && input.form) {
+      input.form.requestSubmit();
+    }
+  });
+});

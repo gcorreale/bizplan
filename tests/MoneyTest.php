@@ -139,6 +139,44 @@ final class MoneyTest extends DatabaseTestCase
         $this->assertCount(5, $done);
     }
 
+    public function testHiddenMovementIsVisibleOnlyToItsOwner(): void
+    {
+        $ada = $this->user('Ada', 'ada@example.test');
+        $bea = $this->user('Bea', 'bea@example.test');
+        Household::ensure($ada);
+        $invite = Household::invite($ada, 'bea@example.test');
+        Household::acceptToken($bea, $invite['token']);
+        $account = Account::create([
+            'user_id' => $bea,
+            'name' => 'Contanti',
+            'type' => 'cash',
+            'opening_balance' => 0,
+        ]);
+        Transaction::create([
+            'user_id' => $bea,
+            'account_id' => $account,
+            'type' => 'expense',
+            'amount' => 40,
+            'occurred_on' => '2026-09-02',
+            'description' => 'Privata',
+            'hide_from_family' => 1,
+        ]);
+        Transaction::create([
+            'user_id' => $bea,
+            'account_id' => $account,
+            'type' => 'expense',
+            'amount' => 10,
+            'occurred_on' => '2026-09-03',
+            'description' => 'Condivisa',
+        ]);
+        $ids = Household::memberIds($ada);
+
+        $this->assertCount(1, Transaction::filtered($ids, [], 300, $ada));
+        $this->assertCount(2, Transaction::filtered($ids, [], 300, $bea));
+        $this->assertSame(10.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $ada));
+        $this->assertSame(50.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $bea));
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

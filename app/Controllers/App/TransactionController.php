@@ -51,11 +51,11 @@ final class TransactionController
         ];
         View::render('app.transactions', [
             'title' => 'Spese e movimenti',
-            'items' => Transaction::filtered($ids, $filters),
+            'items' => Transaction::filtered($ids, $filters, 300, $uid),
             'shared' => Household::members($uid),
             'filters' => $filters,
-            'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31'),
-            'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31'),
+            'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid),
+            'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid),
         ], 'app');
     }
 
@@ -281,6 +281,7 @@ final class TransactionController
             'amount' => abs((float) $request->input('amount')),
             'description' => $request->string('description'),
             'occurred_on' => $request->string('occurred_on'),
+            'hide_from_family' => $request->bool('hide_from_family') ? 1 : 0,
         ];
     }
 

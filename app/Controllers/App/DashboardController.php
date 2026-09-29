@@ -35,7 +35,7 @@ final class DashboardController
                 continue;
             }
             [$budgetFrom, $budgetTo] = Budget::periodRange($budget, (int) date('Y'), (int) date('n'));
-            $spent = Transaction::spentLikeCategory($ids, (int) $budget['category_id'], $budgetFrom, $budgetTo);
+            $spent = Transaction::spentLikeCategory($ids, (int) $budget['category_id'], $budgetFrom, $budgetTo, $uid);
             $budgetRows[] = [
                 'budget' => $budget,
                 'spent' => $spent,
@@ -44,8 +44,8 @@ final class DashboardController
         }
         $days = (int) (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($to))->days;
         $grain = $days <= 45 ? 'day' : ($days <= 800 ? 'month' : 'year');
-        $income = Transaction::sumForUsers($scopeIds, 'income', $from, $actualTo);
-        $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo);
+        $income = Transaction::sumForUsers($scopeIds, 'income', $from, $actualTo, $uid);
+        $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo, $uid);
         View::render('app.dashboard', [
             'title' => 'Panoramica',
             'total' => $total,
@@ -55,14 +55,14 @@ final class DashboardController
             'income' => $income,
             'expense' => $expense,
             'events' => Event::upcoming($ids, 5),
-            'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $actualTo], 8),
+            'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $actualTo], 8, $uid),
             'shared' => $shared,
-            'memberStats' => Transaction::byMember($scopeIds, $from, $actualTo),
-            'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain),
+            'memberStats' => Transaction::byMember($scopeIds, $from, $actualTo, $uid),
+            'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain, $uid),
             'grain' => $grain,
-            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo),
-            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $actualTo),
-            'forecast' => Transaction::forecast($scopeIds, $today),
+            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo, $uid),
+            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $actualTo, $uid),
+            'forecast' => Transaction::forecast($scopeIds, $today, 6, 3, $uid),
             'periodOpen' => $to > $today,
             'budgetRows' => $budgetRows,
             'filters' => [
@@ -185,7 +185,7 @@ final class DashboardController
             }
             $included[] = $name;
             $balanceIds[] = $id;
-            $total += Account::availableTotal($id, $today);
+            $total += Account::availableTotal($id, $today, $uid);
         }
         $visible = $included !== [];
         if ($scope === 'io') {

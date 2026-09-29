@@ -110,7 +110,7 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
     <?php foreach ($items as $tx): ?>
       <tr>
         <td><?= e($tx['occurred_on']) ?><?php if (($tx['occurred_on'] ?? '') > $today): ?> <span class="tx-badge">Prevista</span><?php endif; ?></td>
-        <td><?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'transfer' ? 'Trasferimento' : '')) ?><?php if ($tx['type'] === 'transfer'): ?> <span class="tx-badge">Trasferimento</span><?php endif; ?></td>
+        <td><?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'transfer' ? 'Trasferimento' : '')) ?><?php if ($tx['type'] === 'transfer'): ?> <span class="tx-badge">Trasferimento</span><?php endif; ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?></td>
         <td><?= e($tx['owner_name'] ?? '') ?></td>
         <td><?= e($tx['account_name'] ?? '') ?></td>
         <td class="<?= $tx['type'] === 'income' ? 'amt-in' : ($tx['type'] === 'transfer' ? '' : 'amt-out') ?>"><?= $tx['type'] === 'transfer' ? '' : ($tx['type'] === 'income' ? '+' : '−') ?><?= e(money((float) $tx['amount'])) ?></td>

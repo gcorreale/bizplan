@@ -84,6 +84,11 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
       <div class="field"><label>Data</label><input type="date" name="occurred_on" required value="<?= e($current('occurred_on', $planned ? ($plannedDate ?? date('Y-m-d')) : date('Y-m-d'))) ?>"></div>
       <div class="field"><label>Descrizione</label><input name="description" value="<?= e($current('description')) ?>"></div>
     </div>
+    <label class="check">
+      <input type="checkbox" name="hide_from_family" value="1" <?= (string) $current('hide_from_family', '0') === '1' ? 'checked' : '' ?>>
+      Nascondi a famiglia
+    </label>
+    <p class="muted">Se è attivo, questo movimento resta solo tuo: gli altri componenti non lo vedono negli elenchi né nei totali.</p>
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Registra' ?></button>
   </form>
   <script type="application/json" id="fp-peer-accounts"><?= json_encode($peerAccounts ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>

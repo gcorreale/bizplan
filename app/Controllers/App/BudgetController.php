@@ -37,7 +37,7 @@ final class BudgetController
                 continue;
             }
             [$rangeFrom, $rangeTo] = Budget::periodRange($budget, $year, $month);
-            $spent = Transaction::spentLikeCategory($ids, (int) $budget['category_id'], $rangeFrom, $rangeTo);
+            $spent = Transaction::spentLikeCategory($ids, (int) $budget['category_id'], $rangeFrom, $rangeTo, $uid);
             $rows[] = [
                 'budget' => $budget,
                 'category' => $cats[(int) $budget['category_id']] ?? null,

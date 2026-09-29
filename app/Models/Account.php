@@ -11,10 +11,16 @@ final class Account extends UserScopedModel
     protected static string $table = 'accounts';
     protected static array $fillable = ['user_id', 'name', 'type', 'currency', 'opening_balance', 'color', 'is_archived'];
 
-    public static function balance(int $id, int $userId, ?string $asOf = null): float
+    public static function balance(int $id, int $userId, ?string $asOf = null, int $viewerId = 0): float
     {
         $account = self::findOwned($id, $userId);
         $asOf ??= date('Y-m-d');
+        $hidden = '';
+        $hiddenParams = [];
+        if ($viewerId > 0) {
+            $hidden = ' AND (hide_from_family = 0 OR user_id = ?)';
+            $hiddenParams = [$viewerId];
+        }
         $row = Database::fetch(
             "SELECT
                 COALESCE(SUM(CASE WHEN type = 'income' AND user_id = ? AND account_id = ? THEN amount ELSE 0 END), 0)
@@ -23,13 +29,13 @@ final class Account extends UserScopedModel
                 + COALESCE(SUM(CASE WHEN type = 'transfer' AND transfer_to_account_id = ? THEN amount ELSE 0 END), 0) AS delta
              FROM transactions
              WHERE occurred_on <= ?
-               AND ((user_id = ? AND account_id = ?) OR (type = 'transfer' AND transfer_to_account_id = ?))",
-            [$userId, $id, $userId, $id, $userId, $id, $id, $asOf, $userId, $id, $id]
+               AND ((user_id = ? AND account_id = ?) OR (type = 'transfer' AND transfer_to_account_id = ?)){$hidden}",
+            [$userId, $id, $userId, $id, $userId, $id, $id, $asOf, $userId, $id, $id, ...$hiddenParams]
         );
         return (float) $account['opening_balance'] + (float) ($row['delta'] ?? 0);
     }
 
-    public static function availableTotal(int $userId, ?string $asOf = null): float
+    public static function availableTotal(int $userId, ?string $asOf = null, int $viewerId = 0): float
     {
         $asOf ??= date('Y-m-d');
         $total = 0.0;
@@ -37,7 +43,7 @@ final class Account extends UserScopedModel
             if ((int) $account['is_archived'] === 1) {
                 continue;
             }
-            $total += self::balance((int) $account['id'], $userId, $asOf);
+            $total += self::balance((int) $account['id'], $userId, $asOf, $viewerId);
         }
 
         return $total;

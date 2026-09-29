@@ -283,7 +283,7 @@ foreach ($forecastMonths as $point) {
           <tr>
             <td><?= e($tx['occurred_on']) ?></td>
             <td>
-              <?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'transfer' ? 'Trasferimento' : $tx['type'])) ?>
+              <?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'transfer' ? 'Trasferimento' : $tx['type'])) ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?>
               <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
             </td>
             <td class="<?= $tx['type'] === 'income' ? 'amt-in' : ($tx['type'] === 'transfer' ? '' : 'amt-out') ?>"><?= $tx['type'] === 'transfer' ? '' : ($tx['type'] === 'income' ? '+' : '−') ?><?= e(money((float) $tx['amount'])) ?></td>

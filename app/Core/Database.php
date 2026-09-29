@@ -83,6 +83,10 @@ final class Database
                 $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
                 self::ensureColumn('users', 'share_balance', $flag);
             },
+            5 => static function (): void {
+                $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+                self::ensureColumn('transactions', 'hide_from_family', $flag);
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

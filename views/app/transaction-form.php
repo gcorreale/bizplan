@@ -72,15 +72,6 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
           <?php endforeach; ?>
         </select>
       </div>
-      <div class="field" data-not-transfer>
-        <label>Persona collegata</label>
-        <select name="member_id">
-          <option value="">—</option>
-          <?php foreach ($members as $member): ?>
-            <option value="<?= (int) $member['id'] ?>" <?= (string) $current('member_id') === (string) $member['id'] ? 'selected' : '' ?>><?= e($member['name']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
       <div class="field"><label>Data</label><input type="date" name="occurred_on" required value="<?= e($current('occurred_on', $planned ? ($plannedDate ?? date('Y-m-d')) : date('Y-m-d'))) ?>"></div>
       <div class="field"><label>Descrizione</label><input name="description" value="<?= e($current('description')) ?>"></div>
     </div>

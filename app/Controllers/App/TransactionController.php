@@ -13,7 +13,6 @@ use App\Core\Validator;
 use App\Core\View;
 use App\Models\Account;
 use App\Models\Category;
-use App\Models\FamilyMember;
 use App\Models\Household;
 use App\Models\Transaction;
 
@@ -70,7 +69,6 @@ final class TransactionController
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
-            'members' => FamilyMember::forUser($uid),
         ], 'app');
     }
 
@@ -92,7 +90,6 @@ final class TransactionController
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
-            'members' => FamilyMember::forUser($uid),
         ], 'app');
     }
 
@@ -248,12 +245,10 @@ final class TransactionController
         $type = $request->string('type');
         Account::findOwned($request->int('account_id'), $uid);
         $categoryId = $request->int('category_id');
-        $memberId = $request->int('member_id');
         $toUser = 0;
         $toAccount = 0;
         if ($type === 'transfer') {
             $categoryId = 0;
-            $memberId = 0;
             $toUser = $request->int('transfer_to_user_id');
             $toAccount = $request->int('transfer_to_account_id');
             $ids = Household::memberIds($uid);
@@ -267,14 +262,10 @@ final class TransactionController
         } elseif ($categoryId > 0) {
             Category::findOwned($categoryId, $uid);
         }
-        if ($memberId > 0) {
-            FamilyMember::findOwned($memberId, $uid);
-        }
-
         return [
             'account_id' => $request->int('account_id'),
             'category_id' => $categoryId > 0 ? $categoryId : null,
-            'member_id' => $memberId > 0 ? $memberId : null,
+            'member_id' => null,
             'type' => $type,
             'transfer_to_user_id' => $toUser > 0 ? $toUser : null,
             'transfer_to_account_id' => $toAccount > 0 ? $toAccount : null,

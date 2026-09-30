@@ -409,6 +409,37 @@ final class Transaction extends UserScopedModel
         );
     }
 
+    /**
+     * Media degli ultimi mesi completi, per nome categoria.
+     *
+     * @param list<int> $ids
+     * @return array<string, float>
+     */
+    public static function monthlyAverageByCategory(array $ids, string $type, string $today, int $months = 3, int $viewerId = 0): array
+    {
+        if ($ids === [] || $months < 1) {
+            return [];
+        }
+        $todayDate = new \DateTimeImmutable($today);
+        $historyEnd = $todayDate->modify('first day of this month')->modify('-1 day');
+        $historyStart = $historyEnd->modify('first day of this month')->modify('-' . ($months - 1) . ' months');
+        [$visible, $visibleParams] = self::familyVisible('t.', $viewerId);
+        $rows = Database::fetchAll(
+            "SELECT COALESCE(c.name, 'Senza categoria') AS name, COALESCE(SUM(t.amount), 0) AS total
+             FROM transactions t
+             LEFT JOIN categories c ON c.id = t.category_id
+             WHERE t.user_id IN (" . self::inClause($ids) . ") AND t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?" . $visible . "
+             GROUP BY COALESCE(c.name, 'Senza categoria')",
+            [...$ids, $type, $historyStart->format('Y-m-d'), $historyEnd->format('Y-m-d'), ...$visibleParams]
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(string) $row['name']] = round((float) $row['total'] / $months, 2);
+        }
+
+        return $out;
+    }
+
     /** @param list<int> $ids @return list<array<string, mixed>> */
     public static function byMember(array $ids, string $from, string $to, int $viewerId = 0): array
     {

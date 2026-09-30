@@ -61,6 +61,7 @@ final class DashboardController
             'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain, $uid),
             'grain' => $grain,
             'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo, $uid),
+            'expenseAverage' => Transaction::monthlyAverageByCategory($scopeIds, 'expense', $today, 3, $uid),
             'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $actualTo, $uid),
             'forecast' => Transaction::forecast($scopeIds, $today, 6, 3, $uid),
             'periodOpen' => $to > $today,

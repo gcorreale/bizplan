@@ -24,6 +24,11 @@ $catTotal = 0.0;
 foreach ($cats as $cat) {
     $catTotal += (float) $cat['total'];
 }
+$expenseAverage = $expenseAverage ?? [];
+$averageTotal = 0.0;
+foreach ($expenseAverage as $averageAmount) {
+    $averageTotal += (float) $averageAmount;
+}
 $incomeCats = $incomeCats ?? [];
 $incomeTotal = 0.0;
 foreach ($incomeCats as $cat) {
@@ -199,12 +204,22 @@ foreach ($forecastMonths as $point) {
                   <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
                   <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $catTotal) * 100) ?>%</span>
                 </span>
+                <?php
+                  $avg = (float) ($expenseAverage[$cat['name']] ?? 0);
+                  $avgPct = $averageTotal > 0 ? (int) round($avg / $averageTotal * 100) : 0;
+                ?>
+                <span class="legend-figures legend-figures-avg">
+                  <span class="legend-avg-label">media</span>
+                  <span class="legend-amt"><?= e(money($avg)) ?></span>
+                  <span class="legend-pct"><?= $avgPct ?>%</span>
+                </span>
               </button>
             </li>
           <?php endforeach; ?>
         </ul>
       </div>
     <?php endif; ?>
+    <p class="muted">Spesa media mensile <?= e(money($averageTotal)) ?><?php if ($averageTotal > 0 && $catTotal > 0): ?> · questo periodo è il <?= (int) round($catTotal / $averageTotal * 100) ?>%<?php endif; ?>. È la media degli ultimi 3 mesi completi.</p>
     <h2 style="margin-top:18px">Incassi per categoria</h2>
     <?php if ($incomeTotal <= 0): ?>
       <p class="muted">Nessun incasso in questo periodo.</p>

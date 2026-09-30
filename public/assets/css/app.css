@@ -439,8 +439,31 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .legend-figures { margin-left: auto; color: inherit; display: flex; align-items: baseline; gap: 10px; white-space: nowrap; flex-shrink: 0; }
 .legend-amt { margin-left: 0; color: var(--ink); font-weight: 700; }
 .legend-pct { margin-left: 0; color: var(--pine); font-weight: 700; min-width: 2.6rem; text-align: right; }
-.legend-figures-avg { flex: 1 0 100%; justify-content: flex-end; font-size: 0.78rem; }
-.legend-avg-label { margin-left: 0; color: var(--muted); font-weight: 650; }
+.legend-pick:has(.legend-rows) { align-items: flex-start; gap: 10px; }
+.legend-pick:has(.legend-rows) i { margin-top: 6px; }
+.legend-rows { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.legend-rows span { margin-left: 0; color: inherit; }
+.legend-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.2rem 3.2rem;
+  align-items: baseline;
+  column-gap: 10px;
+}
+.legend-row .legend-name { margin: 0; }
+.legend-row .legend-amt,
+.legend-row .legend-pct {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.legend-row-avg { font-size: 0.78rem; color: var(--muted); }
+.legend-row-avg .legend-amt,
+.legend-row-avg .legend-pct { color: var(--muted); font-weight: 650; }
+.cat-average {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px;
+  margin: 14px 0 4px; padding-top: 10px; border-top: 1px solid var(--line);
+}
+.cat-average strong { font-variant-numeric: tabular-nums; }
 .amt-in { color: var(--pine); font-weight: 700; }
 .amt-out { color: var(--clay); font-weight: 700; }
 .filters { display: grid; gap: 14px; }

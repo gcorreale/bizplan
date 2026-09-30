@@ -199,19 +199,21 @@ foreach ($forecastMonths as $point) {
             <li>
               <button type="button" class="legend-pick" data-slice="<?= (int) $index ?>">
                 <i style="background: <?= e($cat['color']) ?>"></i>
-                <span class="legend-name"><?= e($cat['name']) ?></span>
-                <span class="legend-figures">
-                  <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
-                  <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $catTotal) * 100) ?>%</span>
-                </span>
-                <?php
-                  $avg = (float) ($expenseAverage[$cat['name']] ?? 0);
-                  $avgPct = $averageTotal > 0 ? (int) round($avg / $averageTotal * 100) : 0;
-                ?>
-                <span class="legend-figures legend-figures-avg">
-                  <span class="legend-avg-label">media</span>
-                  <span class="legend-amt"><?= e(money($avg)) ?></span>
-                  <span class="legend-pct"><?= $avgPct ?>%</span>
+                <span class="legend-rows">
+                  <span class="legend-row">
+                    <span class="legend-name"><?= e($cat['name']) ?></span>
+                    <span class="legend-amt"><?= e(money((float) $cat['total'])) ?></span>
+                    <span class="legend-pct"><?= (int) round(((float) $cat['total'] / $catTotal) * 100) ?>%</span>
+                  </span>
+                  <?php
+                    $avg = (float) ($expenseAverage[$cat['name']] ?? 0);
+                    $avgPct = $averageTotal > 0 ? (int) round($avg / $averageTotal * 100) : 0;
+                  ?>
+                  <span class="legend-row legend-row-avg">
+                    <span class="legend-avg-label">Media mensile</span>
+                    <span class="legend-amt"><?= e(money($avg)) ?></span>
+                    <span class="legend-pct"><?= $avgPct ?>%</span>
+                  </span>
                 </span>
               </button>
             </li>
@@ -219,7 +221,12 @@ foreach ($forecastMonths as $point) {
         </ul>
       </div>
     <?php endif; ?>
-    <p class="muted">Spesa media mensile <?= e(money($averageTotal)) ?><?php if ($averageTotal > 0 && $catTotal > 0): ?> · questo periodo è il <?= (int) round($catTotal / $averageTotal * 100) ?>%<?php endif; ?>. È la media degli ultimi 3 mesi completi.</p>
+    <p class="cat-average">
+      <span>Spesa media mensile</span>
+      <strong><?= e(money($averageTotal)) ?></strong>
+      <?php if ($averageTotal > 0 && $catTotal > 0): ?><span>questo periodo <?= (int) round($catTotal / $averageTotal * 100) ?>%</span><?php endif; ?>
+    </p>
+    <p class="muted">Media degli ultimi 3 mesi completi. La percentuale è la quota di quella media.</p>
     <h2 style="margin-top:18px">Incassi per categoria</h2>
     <?php if ($incomeTotal <= 0): ?>
       <p class="muted">Nessun incasso in questo periodo.</p>

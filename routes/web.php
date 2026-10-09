@@ -87,6 +87,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->get('/lista', [ShoppingListController::class, 'index']);
     $router->post('/lista', [ShoppingListController::class, 'add']);
     $router->post('/lista/archivia', [ShoppingListController::class, 'archive']);
+    $router->post('/lista/condividi', [ShoppingListController::class, 'share']);
     $router->get('/lista/archivio', [ShoppingListController::class, 'archiveIndex']);
     $router->get('/lista/archivio/{id}', [ShoppingListController::class, 'showArchived']);
     $router->post('/lista/archivio/{id}/elimina', [ShoppingListController::class, 'destroyList']);

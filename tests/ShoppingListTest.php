@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Models\Household;
 use App\Models\ShoppingList;
 use App\Models\User;
 use RuntimeException;
@@ -67,5 +68,51 @@ final class ShoppingListTest extends DatabaseTestCase
         ShoppingList::deleteList((int) $archived[0]['id'], $ada);
         $this->assertSame([], ShoppingList::archivedFor($ada));
         $this->assertSame([], ShoppingList::items((int) $archived[0]['id']));
+    }
+
+    public function testFamilyCanCheckASharedOpenListUntilItIsArchived(): void
+    {
+        $ada = User::create([
+            'name' => 'Ada',
+            'email' => 'ada-share@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        $bea = User::create([
+            'name' => 'Bea',
+            'email' => 'bea-share@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        Household::ensure($ada);
+        $invite = Household::invite($ada, 'bea-share@example.test');
+        Household::acceptToken($bea, $invite['token']);
+
+        $list = ShoppingList::ensureOpen($ada);
+        $milk = ShoppingList::addItem((int) $list['id'], $ada, 'Latte');
+        $this->assertSame([], ShoppingList::sharedOpenFor($bea));
+        $this->assertFalse(ShoppingList::viewerMayToggle($milk, $bea));
+
+        ShoppingList::setShared($ada, true);
+        $shared = ShoppingList::sharedOpenFor($bea);
+        $this->assertCount(1, $shared);
+        $this->assertSame('Ada', $shared[0]['owner_name']);
+        $this->assertSame('Latte', $shared[0]['items'][0]['label']);
+        $this->assertTrue(ShoppingList::viewerMayToggle($milk, $bea));
+        $this->assertSame([], ShoppingList::sharedOpenFor($ada));
+
+        ShoppingList::toggleItem($milk, $bea);
+        $this->assertSame(1, (int) ShoppingList::itemOwned($milk, $ada)['is_done']);
+
+        ShoppingList::setShared($ada, false);
+        $this->assertSame([], ShoppingList::sharedOpenFor($bea));
+        $this->assertFalse(ShoppingList::viewerMayToggle($milk, $bea));
+
+        ShoppingList::setShared($ada, true);
+        ShoppingList::archiveOpen($ada);
+        $this->assertSame([], ShoppingList::sharedOpenFor($bea));
+        $this->assertFalse(ShoppingList::viewerMayToggle($milk, $bea));
+        $this->assertCount(1, ShoppingList::archivedFor($ada));
+        $this->assertTrue(ShoppingList::viewerMayToggle($milk, $ada));
     }
 }

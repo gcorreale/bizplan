@@ -1,7 +1,9 @@
 <?php
 $editingId = (int) ($editingId ?? 0);
 $listId = (int) ($list['id'] ?? 0);
+$canManage = $canManage ?? true;
 ?>
+<?php if ($canManage): ?>
 <form class="shop-add" method="post" action="/app/lista">
   <?= csrf_field() ?>
   <input type="hidden" name="list_id" value="<?= $listId ?>">
@@ -11,9 +13,10 @@ $listId = (int) ($list['id'] ?? 0);
   </div>
   <button class="btn btn-primary" type="submit"><?= icon('plus', 'btn-icon') ?> Aggiungi</button>
 </form>
+<?php endif; ?>
 
 <?php if (($items ?? []) === []): ?>
-  <p class="muted">Nessuna voce. Aggiungi quello che ti serve.</p>
+  <p class="muted"><?= $canManage ? 'Nessuna voce. Aggiungi quello che ti serve.' : 'Nessuna voce.' ?></p>
 <?php else: ?>
   <ul class="shop-list">
     <?php foreach ($items as $item):
@@ -37,6 +40,7 @@ $listId = (int) ($list['id'] ?? 0);
         <?php else: ?>
           <span class="shop-label"><?= e($item['label']) ?></span>
         <?php endif; ?>
+        <?php if ($canManage): ?>
         <div class="shop-actions">
           <?php if (!$editing): ?>
             <a class="icon-action" href="<?= e($listUrl) ?>?voce=<?= (int) $item['id'] ?>" aria-label="Modifica" title="Modifica"><?= icon('pencil') ?></a>
@@ -46,6 +50,7 @@ $listId = (int) ($list['id'] ?? 0);
             <button class="icon-action" type="submit" aria-label="Elimina" title="Elimina"><?= icon('trash') ?></button>
           </form>
         </div>
+        <?php endif; ?>
       </li>
     <?php endforeach; ?>
   </ul>

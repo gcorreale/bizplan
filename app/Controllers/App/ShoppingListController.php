@@ -24,6 +24,7 @@ final class ShoppingListController
             'items' => ShoppingList::items((int) $list['id']),
             'editingId' => $request->int('voce'),
             'archived' => false,
+            'sharedLists' => ShoppingList::sharedOpenFor($uid),
         ], 'app');
     }
 
@@ -59,6 +60,14 @@ final class ShoppingListController
         $item = ShoppingList::deleteItem((int) $request->param('id'), $uid);
         Session::flash('success', 'Voce eliminata.');
         Response::redirect($this->back($item));
+    }
+
+    public function share(Request $request): void
+    {
+        $shared = $request->bool('shared_with_family');
+        ShoppingList::setShared(Auth::userId(), $shared);
+        Session::flash('success', $shared ? 'Lista condivisa con la famiglia.' : 'Lista visibile solo a te.');
+        Response::redirect('/app/lista');
     }
 
     public function archive(Request $request): void

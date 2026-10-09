@@ -10,7 +10,7 @@ use App\Core\Response;
 final class ShoppingList extends UserScopedModel
 {
     protected static string $table = 'shopping_lists';
-    protected static array $fillable = ['user_id', 'title', 'archived_at'];
+    protected static array $fillable = ['user_id', 'title', 'archived_at', 'shared_with_family'];
 
     /** @return array<string, mixed> */
     public static function ensureOpen(int $userId): array
@@ -60,6 +60,69 @@ final class ShoppingList extends UserScopedModel
         );
     }
 
+    public static function setShared(int $userId, bool $shared): void
+    {
+        $open = self::ensureOpen($userId);
+        self::updateById((int) $open['id'], [
+            'shared_with_family' => $shared ? 1 : 0,
+        ]);
+    }
+
+    /**
+     * Liste aperte e condivise dagli altri componenti della famiglia.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function sharedOpenFor(int $viewerId): array
+    {
+        $others = array_values(array_filter(
+            Household::memberIds($viewerId),
+            static fn (int $id): bool => $id !== $viewerId
+        ));
+        if ($others === []) {
+            return [];
+        }
+        $placeholders = implode(', ', array_fill(0, count($others), '?'));
+        $lists = Database::fetchAll(
+            'SELECT l.*, u.name AS owner_name
+             FROM shopping_lists l
+             JOIN users u ON u.id = l.user_id
+             WHERE l.user_id IN (' . $placeholders . ')
+               AND l.shared_with_family = 1
+               AND l.archived_at IS NULL
+             ORDER BY u.name ASC, l.id DESC',
+            $others
+        );
+        foreach ($lists as &$list) {
+            $list['items'] = self::items((int) $list['id']);
+        }
+
+        return $lists;
+    }
+
+    public static function viewerMayToggle(int $itemId, int $userId): bool
+    {
+        $row = Database::fetch(
+            'SELECT l.user_id AS owner_id, l.archived_at, l.shared_with_family
+             FROM shopping_items i
+             JOIN shopping_lists l ON l.id = i.list_id
+             WHERE i.id = ?
+             LIMIT 1',
+            [$itemId]
+        );
+        if ($row === null) {
+            return false;
+        }
+        if ((int) $row['owner_id'] === $userId) {
+            return true;
+        }
+        if ((int) $row['shared_with_family'] !== 1 || ($row['archived_at'] ?? null) !== null) {
+            return false;
+        }
+
+        return in_array((int) $row['owner_id'], Household::memberIds($userId), true);
+    }
+
     public static function addItem(int $listId, int $userId, string $label): int
     {
         self::findOwned($listId, $userId);
@@ -102,7 +165,20 @@ final class ShoppingList extends UserScopedModel
     /** @return array<string, mixed> */
     public static function toggleItem(int $itemId, int $userId): array
     {
-        $item = self::itemOwned($itemId, $userId);
+        if (!self::viewerMayToggle($itemId, $userId)) {
+            Response::abort(404, 'Risorsa non trovata.');
+        }
+        $item = Database::fetch(
+            'SELECT i.*, l.archived_at, l.user_id AS owner_id
+             FROM shopping_items i
+             JOIN shopping_lists l ON l.id = i.list_id
+             WHERE i.id = ?
+             LIMIT 1',
+            [$itemId]
+        );
+        if ($item === null) {
+            Response::abort(404, 'Risorsa non trovata.');
+        }
         $done = (int) $item['is_done'] === 1 ? 0 : 1;
         Database::execute(
             'UPDATE shopping_items SET is_done = ?, updated_at = ? WHERE id = ?',

@@ -90,6 +90,10 @@ final class Database
             6 => static function (): void {
                 self::execSchemaFile();
             },
+            7 => static function (): void {
+                $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+                self::ensureColumn('shopping_lists', 'shared_with_family', $flag);
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

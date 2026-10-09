@@ -8,8 +8,16 @@ $listUrl = !empty($archived) ? '/app/lista/archivio/' . (int) $list['id'] : '/ap
     <p class="muted">Archiviata il <?= e($archivedStamp ? date('d/m/Y H:i', $archivedStamp) : (string) $list['archived_at']) ?>. Puoi ancora modificare, completare o eliminare le voci.</p>
   <?php else: ?>
     <p class="muted">Segna una voce quando l’hai presa: il testo diventa più chiaro e barrato.</p>
+    <form class="shop-share" method="post" action="/app/lista/condividi">
+      <?= csrf_field() ?>
+      <label class="check">
+        <input type="checkbox" name="shared_with_family" value="1" <?= (int) ($list['shared_with_family'] ?? 0) === 1 ? 'checked' : '' ?> onchange="this.form.requestSubmit()">
+        Condividi con la famiglia
+      </label>
+    </form>
+    <p class="muted">Gli altri componenti vedono questa lista e possono segnare le voci. Se la archivi, non la vedono più.</p>
   <?php endif; ?>
-  <?php require __DIR__ . '/../partials/shopping-items.php'; ?>
+  <?php $canManage = true; require __DIR__ . '/../partials/shopping-items.php'; ?>
   <?php if (empty($archived)): ?>
     <div class="shop-foot">
       <form method="post" action="/app/lista/archivia" data-confirm="Archiviare questa lista? Le voci passano in Liste spesa completate.">
@@ -27,3 +35,19 @@ $listUrl = !empty($archived) ? '/app/lista/archivio/' . (int) $list['id'] : '/ap
     </div>
   <?php endif; ?>
 </section>
+<?php if (empty($archived)): ?>
+  <?php foreach ($sharedLists ?? [] as $shared): ?>
+    <section class="card shop-shared">
+      <h2>Lista di <?= e((string) $shared['owner_name']) ?></h2>
+      <p class="muted">Puoi segnare le voci già prese. Aggiunta, modifica e archivio restano a chi ha condiviso la lista.</p>
+      <?php
+        $list = $shared;
+        $items = $shared['items'] ?? [];
+        $editingId = 0;
+        $listUrl = '/app/lista';
+        $canManage = false;
+        require __DIR__ . '/../partials/shopping-items.php';
+      ?>
+    </section>
+  <?php endforeach; ?>
+<?php endif; ?>

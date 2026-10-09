@@ -296,6 +296,7 @@ CREATE TABLE IF NOT EXISTS shopping_lists (
     user_id INTEGER NOT NULL,
     title TEXT NOT NULL,
     archived_at TEXT,
+    shared_with_family INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

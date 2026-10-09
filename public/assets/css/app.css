@@ -313,6 +313,10 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .shop-edit { display: grid; gap: 8px; flex: 1; min-width: 0; }
 .shop-edit input { width: 100%; min-width: 0; }
 .shop-edit-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.shop-share { margin: 4px 0 16px; }
+.shop-share .check { margin: 0; }
+.shop-shared { margin-top: 16px; }
+.shop-shared h2 { font-size: 1.25rem; margin-bottom: 6px; }
 .shop-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line);

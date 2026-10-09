@@ -94,6 +94,19 @@ final class Database
                 $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
                 self::ensureColumn('shopping_lists', 'shared_with_family', $flag);
             },
+            8 => static function (): void {
+                self::ensureColumn('visits', 'country', 'TEXT');
+                self::ensureColumn('visits', 'browser', 'TEXT');
+                self::ensureColumn('visits', 'os', 'TEXT');
+                self::ensureColumn('visits', 'device', 'TEXT');
+                foreach (self::fetchAll('SELECT id, user_agent FROM visits') as $row) {
+                    $agent = \App\Core\UserAgent::parse((string) ($row['user_agent'] ?? ''));
+                    self::execute(
+                        'UPDATE visits SET browser = ?, os = ?, device = ? WHERE id = ?',
+                        [$agent['browser'], $agent['os'], $agent['device'], (int) $row['id']]
+                    );
+                }
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

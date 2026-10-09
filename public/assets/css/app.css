@@ -212,6 +212,22 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .page-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
 .visit-note { margin: 16px 0 0; color: var(--muted); font-size: 0.88rem; }
 .visit-note b { color: var(--ink); }
+.visit-filters { display: grid; gap: 14px; }
+.visit-bars { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.visit-bars li { display: grid; grid-template-columns: minmax(108px, 168px) minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.visit-bars a, .visit-bars span { color: inherit; font-weight: 650; font-size: 0.92rem; }
+.visit-bars b { min-width: 2.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+.visit-map { margin: 8px 0 4px; }
+.visit-map-svg { width: 100%; height: auto; display: block; }
+.visit-map path { fill: color-mix(in srgb, var(--ink) 10%, var(--paper)); stroke: var(--card); stroke-width: 0.6; }
+.visit-map a { cursor: pointer; }
+.visit-map a.is-l1 path { fill: color-mix(in srgb, var(--pine) 30%, var(--paper)); }
+.visit-map a.is-l2 path { fill: color-mix(in srgb, var(--pine) 52%, var(--paper)); }
+.visit-map a.is-l3 path { fill: color-mix(in srgb, var(--pine) 74%, var(--paper)); }
+.visit-map a.is-l4 path { fill: var(--pine); }
+.visit-map a.is-on path, .visit-map a:hover path { fill: var(--clay); }
+.visit-map-credit { margin: 8px 0 14px; color: var(--muted); font-size: 0.78rem; }
+.visit-map-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .progress { height: 8px; background: var(--sand); border-radius: 99px; overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--pine); }
 .progress.warn > span { background: var(--clay); }

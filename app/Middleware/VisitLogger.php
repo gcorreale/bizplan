@@ -6,8 +6,10 @@ namespace App\Middleware;
 
 use App\Core\Auth;
 use App\Core\Consent;
+use App\Core\GeoIp;
 use App\Core\Request;
 use App\Core\Settings;
+use App\Core\UserAgent;
 use App\Models\Visit;
 
 final class VisitLogger
@@ -28,6 +30,7 @@ final class VisitLogger
             return;
         }
         $user = Auth::user();
+        $agent = UserAgent::parse($request->userAgent());
         Visit::record([
             'path' => substr($path, 0, 255),
             'method' => $request->method(),
@@ -36,6 +39,10 @@ final class VisitLogger
             'referer' => $request->referer(),
             'user_id' => $user['id'] ?? null,
             'visited_at' => date('Y-m-d H:i:s'),
+            'country' => GeoIp::country($request->ip()),
+            'browser' => $agent['browser'],
+            'os' => $agent['os'],
+            'device' => $agent['device'],
         ]);
     }
 }

@@ -281,7 +281,7 @@ Il menu è in tre riquadri colorati, senza titoli: Dashboard, Visite, SEO, Utent
 - Sondaggi brevi in registrazione o nell’area utente
 - Testi e consensi cookie
 - Statistiche globali di incassi e spese, con filtri e grafici, senza dettaglio per singola persona. **Questa settimana** usa il lunedì–domenica della settimana in corso
-- Visite e pagine più viste
+- Visite: mappa dei paesi, browser, sistema, dispositivo e pagine. Filtri per data, paese, browser e dispositivo. Un clic su un paese della mappa mostra solo quei visitatori. L’IP resta in hash: il paese si calcola al momento della visita, quindi le visite precedenti a questo aggiornamento non hanno un paese
 - Utenti: creazione, modifica di nome, email e password, sospensione e riattivazione. Una password impostata dall'admin va cambiata al primo accesso
 - 2FA dell’amministratore
 
@@ -303,7 +303,7 @@ Mitigazioni applicate in applicazione e, in produzione, da web server:
 | SQL | PDO prepared statements |
 | Isolation | Modelli `UserScopedModel` |
 | Honeypot | Campo trappola in registrazione |
-| IP visite | SHA-256, non salvati in chiaro |
+| IP visite | SHA-256, non salvati in chiaro. Si conserva solo il paese ricavato dall’indirizzo |
 | Upload | MIME reale, max 2 MB |
 | Proxy | `X-Forwarded-For` solo se l’IP è in `TRUSTED_PROXIES` |
 

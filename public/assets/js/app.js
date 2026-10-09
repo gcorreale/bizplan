@@ -1185,6 +1185,15 @@ document.querySelectorAll('form.filters input[name="periodo"]').forEach((input) 
   });
 });
 
+document.querySelectorAll('form.visit-filters').forEach((form) => {
+  form.querySelectorAll('input[name="periodo"], select').forEach((input) => {
+    input.addEventListener('change', () => {
+      if (input instanceof HTMLInputElement && input.type === 'radio' && !input.checked) return;
+      form.submit();
+    });
+  });
+});
+
 document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((input) => {
   input.addEventListener('change', () => {
     if (!(input instanceof HTMLInputElement) || !input.form) return;

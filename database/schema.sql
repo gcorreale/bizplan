@@ -74,6 +74,10 @@ CREATE TABLE IF NOT EXISTS visits (
     user_agent TEXT DEFAULT '',
     referer TEXT DEFAULT '',
     user_id INTEGER,
+    country TEXT DEFAULT '',
+    browser TEXT DEFAULT '',
+    os TEXT DEFAULT '',
+    device TEXT DEFAULT '',
     visited_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 

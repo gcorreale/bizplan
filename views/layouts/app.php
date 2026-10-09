@@ -33,7 +33,7 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=49">
+    <link rel="stylesheet" href="/assets/css/app.css?v=50">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -129,7 +129,7 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=29"></script>
+<script src="/assets/js/app.js?v=30"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

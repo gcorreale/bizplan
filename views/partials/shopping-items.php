@@ -1,0 +1,46 @@
+<?php
+$editingId = (int) ($editingId ?? 0);
+$listId = (int) ($list['id'] ?? 0);
+?>
+<form class="shop-add" method="post" action="/app/lista">
+  <?= csrf_field() ?>
+  <input type="hidden" name="list_id" value="<?= $listId ?>">
+  <div class="field">
+    <label for="shop-label">Nuova voce</label>
+    <input id="shop-label" name="label" maxlength="120" required placeholder="Latte, pane, frutta…">
+  </div>
+  <button class="btn btn-primary" type="submit"><?= icon('plus', 'btn-icon') ?> Aggiungi</button>
+</form>
+
+<?php if (($items ?? []) === []): ?>
+  <p class="muted">Nessuna voce. Aggiungi quello che ti serve.</p>
+<?php else: ?>
+  <ul class="shop-list">
+    <?php foreach ($items as $item):
+      $done = (int) $item['is_done'] === 1;
+      $editing = $editingId === (int) $item['id'];
+    ?>
+      <li class="shop-item<?= $done ? ' is-done' : '' ?>">
+        <form method="post" action="/app/lista/voci/<?= (int) $item['id'] ?>/fatto">
+          <?= csrf_field() ?>
+          <button class="shop-check" type="submit" aria-pressed="<?= $done ? 'true' : 'false' ?>" aria-label="<?= $done ? 'Segna come da fare' : 'Segna come completata' ?>"><?= $done ? '✓' : '' ?></button>
+        </form>
+        <?php if ($editing): ?>
+          <form class="shop-edit" method="post" action="/app/lista/voci/<?= (int) $item['id'] ?>">
+            <?= csrf_field() ?>
+            <input name="label" maxlength="120" required value="<?= e($item['label']) ?>">
+            <button class="btn btn-primary btn-sm" type="submit">Salva</button>
+            <a class="btn btn-ghost btn-sm" href="<?= e($listUrl) ?>">Annulla</a>
+          </form>
+        <?php else: ?>
+          <span class="shop-label"><?= e($item['label']) ?></span>
+          <a class="btn btn-ghost btn-sm" href="<?= e($listUrl) ?>?voce=<?= (int) $item['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+        <?php endif; ?>
+        <form method="post" action="/app/lista/voci/<?= (int) $item['id'] ?>/elimina" data-confirm="Eliminare questa voce?">
+          <?= csrf_field() ?>
+          <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+        </form>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+<?php endif; ?>

@@ -1184,3 +1184,10 @@ document.querySelectorAll('form.filters input[name="periodo"]').forEach((input) 
     }
   });
 });
+
+document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (!(input instanceof HTMLInputElement) || !input.form) return;
+    input.form.requestSubmit();
+  });
+});

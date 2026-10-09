@@ -109,6 +109,12 @@ final class ShoppingListTest extends DatabaseTestCase
         $this->assertFalse(ShoppingList::viewerMayToggle($milk, $bea));
 
         ShoppingList::setShared($ada, true);
+        ShoppingList::addItem((int) $list['id'], $ada, 'Frutta');
+        $stillOpen = ShoppingList::openFor($ada);
+        $this->assertSame((int) $list['id'], (int) $stillOpen['id']);
+        $this->assertSame(1, (int) $stillOpen['shared_with_family']);
+        $this->assertCount(1, ShoppingList::sharedOpenFor($bea));
+
         ShoppingList::archiveOpen($ada);
         $this->assertSame([], ShoppingList::sharedOpenFor($bea));
         $this->assertFalse(ShoppingList::viewerMayToggle($milk, $bea));

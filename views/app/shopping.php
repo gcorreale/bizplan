@@ -11,7 +11,7 @@ $listUrl = !empty($archived) ? '/app/lista/archivio/' . (int) $list['id'] : '/ap
     <form class="shop-share" method="post" action="/app/lista/condividi">
       <?= csrf_field() ?>
       <label class="check">
-        <input type="checkbox" name="shared_with_family" value="1" <?= (int) ($list['shared_with_family'] ?? 0) === 1 ? 'checked' : '' ?> onchange="this.form.requestSubmit()">
+        <input type="checkbox" name="shared_with_family" value="1" <?= (int) ($list['shared_with_family'] ?? 0) === 1 ? 'checked' : '' ?>>
         Condividi con la famiglia
       </label>
     </form>

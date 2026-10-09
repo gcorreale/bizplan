@@ -29,17 +29,23 @@ $listId = (int) ($list['id'] ?? 0);
           <form class="shop-edit" method="post" action="/app/lista/voci/<?= (int) $item['id'] ?>">
             <?= csrf_field() ?>
             <input name="label" maxlength="120" required value="<?= e($item['label']) ?>">
-            <button class="btn btn-primary btn-sm" type="submit">Salva</button>
-            <a class="btn btn-ghost btn-sm" href="<?= e($listUrl) ?>">Annulla</a>
+            <span class="shop-edit-actions">
+              <button class="btn btn-primary btn-sm" type="submit">Salva</button>
+              <a class="btn btn-ghost btn-sm" href="<?= e($listUrl) ?>">Annulla</a>
+            </span>
           </form>
         <?php else: ?>
           <span class="shop-label"><?= e($item['label']) ?></span>
-          <a class="btn btn-ghost btn-sm" href="<?= e($listUrl) ?>?voce=<?= (int) $item['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
         <?php endif; ?>
-        <form method="post" action="/app/lista/voci/<?= (int) $item['id'] ?>/elimina" data-confirm="Eliminare questa voce?">
-          <?= csrf_field() ?>
-          <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
-        </form>
+        <div class="shop-actions">
+          <?php if (!$editing): ?>
+            <a class="icon-action" href="<?= e($listUrl) ?>?voce=<?= (int) $item['id'] ?>" aria-label="Modifica" title="Modifica"><?= icon('pencil') ?></a>
+          <?php endif; ?>
+          <form method="post" action="/app/lista/voci/<?= (int) $item['id'] ?>/elimina" data-confirm="Eliminare questa voce?">
+            <?= csrf_field() ?>
+            <button class="icon-action" type="submit" aria-label="Elimina" title="Elimina"><?= icon('trash') ?></button>
+          </form>
+        </div>
       </li>
     <?php endforeach; ?>
   </ul>

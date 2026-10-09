@@ -294,7 +294,7 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .shop-add .field { flex: 1; min-width: 180px; margin: 0; }
 .shop-list, .shop-archive { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .shop-item {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 10px; flex-wrap: nowrap;
   padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper);
 }
 .shop-check {
@@ -303,10 +303,16 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   font-weight: 700; cursor: pointer; padding: 0;
 }
 .shop-item.is-done .shop-check { background: var(--pine); color: #fff; }
-.shop-label { flex: 1; min-width: 120px; font-weight: 650; }
+.shop-label { flex: 1; min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto; }
+.shop-actions form { margin: 0; }
 .shop-item.is-done .shop-label { color: var(--muted); text-decoration: line-through; font-weight: 500; }
-.shop-edit { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 180px; }
-.shop-edit input { flex: 1; }
+.shop-item:has(.shop-edit) { align-items: flex-start; }
+.shop-item:has(.shop-edit) .shop-check { margin-top: 8px; }
+.shop-item:has(.shop-edit) .shop-actions { margin-top: 4px; }
+.shop-edit { display: grid; gap: 8px; flex: 1; min-width: 0; }
+.shop-edit input { width: 100%; min-width: 0; }
+.shop-edit-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .shop-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line);

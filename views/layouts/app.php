@@ -20,7 +20,8 @@ $links = [
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
-$bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
+$bottom = ['app.dashboard', 'app.transactions', 'app.shopping', 'app.events'];
+$bottomLabel = ['app.shopping' => 'Spesa'];
 ?>
 <!doctype html>
 <html lang="it"<?= theme_choice() !== '' ? ' data-theme="' . e(theme_choice()) . '"' : '' ?>>
@@ -32,7 +33,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=47">
+    <link rel="stylesheet" href="/assets/css/app.css?v=48">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -119,7 +120,7 @@ $bottom = ['app.dashboard', 'app.events', 'app.transactions', 'app.budgets'];
     <?php foreach ($bottom as $key): [$href, $label, $iconName] = $links[$key]; ?>
       <a class="<?= ($current === $key || (isset($links[$current]) && $links[$current][0] === $href)) ? 'is-active' : '' ?>" href="<?= e($href) ?>">
         <?= icon($iconName) ?>
-        <span><?= e($label) ?></span>
+        <span><?= e($bottomLabel[$key] ?? $label) ?></span>
       </a>
     <?php endforeach; ?>
     <button class="bottom-more" type="button" data-menu-open aria-label="Altre voci">

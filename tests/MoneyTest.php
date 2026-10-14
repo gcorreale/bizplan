@@ -177,6 +177,65 @@ final class MoneyTest extends DatabaseTestCase
         $this->assertSame(50.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $bea));
     }
 
+    public function testCategoryMenusAreAlphabetical(): void
+    {
+        $ada = $this->user('Ada', 'ada-sort@example.test');
+        foreach (['Zucca', 'Abbigliamento', 'bar'] as $name) {
+            Category::create(['user_id' => $ada, 'name' => $name, 'type' => 'expense', 'color' => '#D4784A']);
+        }
+        $names = array_map(static fn (array $row): string => (string) $row['name'], Category::forUser($ada));
+
+        $this->assertSame(['Abbigliamento', 'bar', 'Zucca'], $names);
+    }
+
+    public function testFamilyOverviewListsEveryCategoryIncludingPersonalOnes(): void
+    {
+        $ada = $this->user('Ada', 'ada-cats@example.test');
+        $bea = $this->user('Bea', 'bea-cats@example.test');
+        Household::ensure($ada);
+        $invite = Household::invite($ada, 'bea-cats@example.test');
+        Household::acceptToken($bea, $invite['token']);
+        $adaAccount = Account::create(['user_id' => $ada, 'name' => 'A', 'type' => 'cash', 'opening_balance' => 0]);
+        $beaAccount = Account::create(['user_id' => $bea, 'name' => 'B', 'type' => 'cash', 'opening_balance' => 0]);
+        $spend = static function (int $userId, int $accountId, string $name, float $amount, int $hidden = 0): void {
+            $category = Category::create(['user_id' => $userId, 'name' => $name, 'type' => 'expense', 'color' => '#D4784A']);
+            Transaction::create([
+                'user_id' => $userId,
+                'account_id' => $accountId,
+                'category_id' => $category,
+                'type' => 'expense',
+                'amount' => $amount,
+                'occurred_on' => '2026-09-10',
+                'hide_from_family' => $hidden,
+            ]);
+        };
+        $spend($ada, $adaAccount, 'Bar', 10);
+        $spend($bea, $beaAccount, 'Bar', 4);
+        $spend($ada, $adaAccount, 'Vestiti', 7);
+        $spend($bea, $beaAccount, 'Debiti', 9, 1);
+        foreach (['Altro', 'Bollette', 'Casa', 'Detersivi', 'Farmacia', 'Scuola', 'Svago', 'Trasporti'] as $name) {
+            $spend($ada, $adaAccount, $name, 1);
+        }
+        $ids = Household::memberIds($ada);
+
+        $visibleToAda = [];
+        foreach (Transaction::byCategory($ids, 'expense', '2026-09-01', '2026-09-30', $ada) as $row) {
+            $visibleToAda[(string) $row['name']] = (float) $row['total'];
+        }
+        $this->assertArrayNotHasKey('Debiti', $visibleToAda);
+        $this->assertCount(10, $visibleToAda);
+
+        $family = [];
+        foreach (Transaction::byCategory($ids, 'expense', '2026-09-01', '2026-09-30', 0) as $row) {
+            $family[(string) $row['name']] = (float) $row['total'];
+        }
+        $this->assertSame(14.0, $family['Bar']);
+        $this->assertSame(7.0, $family['Vestiti']);
+        $this->assertSame(9.0, $family['Debiti']);
+        $this->assertCount(11, $family);
+        $this->assertEquals(29.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $ada));
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

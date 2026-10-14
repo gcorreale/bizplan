@@ -403,8 +403,7 @@ final class Transaction extends UserScopedModel
              LEFT JOIN categories c ON c.id = t.category_id
              WHERE t.user_id IN (" . self::inClause($ids) . ") AND t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?" . self::familyVisible('t.', $viewerId)[0] . "
              GROUP BY COALESCE(c.name, 'Senza categoria')
-             ORDER BY total DESC
-             LIMIT 8",
+             ORDER BY total DESC",
             [...$ids, $type, $from, $to, ...self::familyVisible('t.', $viewerId)[1]]
         );
     }

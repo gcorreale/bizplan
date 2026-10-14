@@ -180,6 +180,9 @@ foreach ($forecastMonths as $point) {
   <section class="card">
     <h2>Spese per categoria</h2>
     <p class="muted"><?= e($filterSummary) ?></p>
+    <?php if (($filters['chi'] ?? '') === 'famiglia'): ?>
+      <p class="muted">Ci sono tutte le categorie con un importo: quelle in comune e quelle di un solo componente, anche se il movimento è segnato come nascosto.</p>
+    <?php endif; ?>
     <?php if ($catTotal <= 0): ?>
       <p class="muted">Nessuna spesa in questo periodo.</p>
     <?php else: ?>

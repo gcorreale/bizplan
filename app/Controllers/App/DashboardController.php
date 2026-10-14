@@ -46,6 +46,8 @@ final class DashboardController
         $grain = $days <= 45 ? 'day' : ($days <= 800 ? 'month' : 'year');
         $income = Transaction::sumForUsers($scopeIds, 'income', $from, $actualTo, $uid);
         $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo, $uid);
+        // Tutta la famiglia mostra ogni categoria, anche le spese segnate come nascoste.
+        $categoryViewer = $scope === 'famiglia' ? 0 : $uid;
         View::render('app.dashboard', [
             'title' => 'Panoramica',
             'total' => $total,
@@ -60,9 +62,9 @@ final class DashboardController
             'memberStats' => Transaction::byMember($scopeIds, $from, $actualTo, $uid),
             'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain, $uid),
             'grain' => $grain,
-            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo, $uid),
-            'expenseAverage' => Transaction::monthlyAverageByCategory($scopeIds, 'expense', $today, 3, $uid),
-            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $actualTo, $uid),
+            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo, $categoryViewer),
+            'expenseAverage' => Transaction::monthlyAverageByCategory($scopeIds, 'expense', $today, 3, $categoryViewer),
+            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $actualTo, $categoryViewer),
             'forecast' => Transaction::forecast($scopeIds, $today, 6, 3, $uid),
             'periodOpen' => $to > $today,
             'budgetRows' => $budgetRows,

@@ -21,10 +21,15 @@ final class View
         $data['settings'] = Settings::all();
         $data['authUser'] = Auth::user();
         $data['authAdmin'] = Auth::admin();
-        $data['flashes'] = Session::flashes();
+        $flashes = Session::flashes();
+        $data['flashes'] = $flashes;
         $data['csrf'] = Csrf::token();
-        $data['old'] = Session::pullFlash('old', []);
-        $data['errors'] = Session::pullFlash('errors', []);
+        if (!array_key_exists('old', $data)) {
+            $data['old'] = is_array($flashes['old'] ?? null) ? $flashes['old'] : [];
+        }
+        if (!array_key_exists('errors', $data)) {
+            $data['errors'] = is_array($flashes['errors'] ?? null) ? $flashes['errors'] : [];
+        }
 
         extract($data, EXTR_SKIP);
         ob_start();

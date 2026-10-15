@@ -177,6 +177,29 @@ final class MoneyTest extends DatabaseTestCase
         $this->assertSame(50.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $bea));
     }
 
+    public function testSimilarFamilyCategoryIsReportedAndOwnNameIsIgnored(): void
+    {
+        $ada = $this->user('Ada', 'ada-similar@example.test');
+        $bea = $this->user('Bea', 'bea-similar@example.test');
+        Household::ensure($ada);
+        $invite = Household::invite($ada, 'bea-similar@example.test');
+        Household::acceptToken($bea, $invite['token']);
+        Category::create(['user_id' => $bea, 'name' => 'Spese auto', 'type' => 'expense', 'color' => '#D4784A']);
+        Category::create(['user_id' => $bea, 'name' => 'Carburanti', 'type' => 'expense', 'color' => '#1F5C45']);
+        Category::create(['user_id' => $ada, 'name' => 'Viaggi', 'type' => 'expense', 'color' => '#888888']);
+
+        $spese = Category::similarInFamily($ada, 'Spese');
+        $this->assertCount(1, $spese);
+        $this->assertSame('Bea', $spese[0]['owner_name']);
+        $this->assertSame('Spese auto', $spese[0]['name']);
+
+        $fuel = Category::similarInFamily($ada, 'Carburante');
+        $this->assertSame('Carburanti', $fuel[0]['name']);
+        $this->assertSame([], Category::similarInFamily($ada, 'Ristorante'));
+        $this->assertSame([], Category::similarInFamily($ada, 'Viaggi'));
+        $this->assertSame(Category::fold('Spese auto'), Category::fold('  spese   AUTO '));
+    }
+
     public function testCategoryMenusAreAlphabetical(): void
     {
         $ada = $this->user('Ada', 'ada-sort@example.test');

@@ -165,9 +165,24 @@ final class TransactionController
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
+        $name = $request->string('name');
+        $similar = Category::similarInFamily($uid, $name);
+        if ($similar !== [] && $request->string('similar_for') !== Category::fold($name)) {
+            View::render('app.category-form', [
+                'title' => 'Nuova categoria',
+                'category' => null,
+                'old' => [
+                    'name' => $name,
+                    'type' => $request->string('type'),
+                    'color' => self::categoryColor($request->string('color')),
+                ],
+                'similar' => $similar,
+                'similarFor' => Category::fold($name),
+            ], 'app');
+        }
         Category::create([
             'user_id' => $uid,
-            'name' => $request->string('name'),
+            'name' => $name,
             'type' => $request->string('type'),
             'color' => self::categoryColor($request->string('color')),
         ]);

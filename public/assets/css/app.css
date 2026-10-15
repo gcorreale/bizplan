@@ -181,6 +181,12 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .flash { padding: 12px 14px; border-radius: 14px; margin-bottom: 16px; }
 .flash-success { background: #e5f4ec; color: #145c3a; }
 .flash-error { background: #fde8e4; color: #8b2e2e; }
+.flash-warn {
+  background: color-mix(in srgb, var(--clay) 16%, var(--card));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--clay) 35%, var(--line));
+}
+.flash-warn ul { margin: 8px 0 0; padding-left: 18px; }
 .field-error { color: #8b2e2e; font-size: 0.8rem; }
 
 .app-shell, .admin-shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }

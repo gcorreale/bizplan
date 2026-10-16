@@ -9,6 +9,7 @@ use App\Core\Request;
 use App\Core\View;
 use App\Models\Account;
 use App\Models\Budget;
+use App\Models\Category;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\Transaction;
@@ -22,6 +23,8 @@ final class DashboardController
         $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
         [$from, $to, $periodo] = $this->range($request);
         [$scopeIds, $scope, $scopeLabel] = $this->scope($request->string('chi'), $uid, $shared, $ids);
+        $categoryNames = Category::namesForUsers($ids);
+        $category = Category::pickName($categoryNames, $request->string('categoria'));
         $today = (new \DateTimeImmutable('today'))->format('Y-m-d');
         $actualTo = $to > $today ? $today : $to;
         [$total, $balanceVisible, $balanceLabel, $balanceNote, $balanceIds] = $this->availableBalance($scopeIds, $uid, $shared, $scope, $today);
@@ -44,8 +47,8 @@ final class DashboardController
         }
         $days = (int) (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($to))->days;
         $grain = $days <= 45 ? 'day' : ($days <= 800 ? 'month' : 'year');
-        $income = Transaction::sumForUsers($scopeIds, 'income', $from, $actualTo, $uid);
-        $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo, $uid);
+        $income = Transaction::sumForUsers($scopeIds, 'income', $from, $actualTo, $uid, $category);
+        $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo, $uid, $category);
         // Tutta la famiglia mostra ogni categoria, anche le spese segnate come nascoste.
         $categoryViewer = $scope === 'famiglia' ? 0 : $uid;
         View::render('app.dashboard', [
@@ -57,15 +60,16 @@ final class DashboardController
             'income' => $income,
             'expense' => $expense,
             'events' => Event::upcoming($ids, 5),
-            'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $actualTo], 8, $uid),
+            'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $actualTo, 'category' => $category], 8, $uid),
             'shared' => $shared,
-            'memberStats' => Transaction::byMember($scopeIds, $from, $actualTo, $uid),
-            'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain, $uid),
+            'memberStats' => Transaction::byMember($scopeIds, $from, $actualTo, $uid, $category),
+            'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain, $uid, $category),
             'grain' => $grain,
-            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo, $categoryViewer),
-            'expenseAverage' => Transaction::monthlyAverageByCategory($scopeIds, 'expense', $today, 3, $categoryViewer),
-            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $actualTo, $categoryViewer),
-            'forecast' => Transaction::forecast($scopeIds, $today, 6, 3, $uid),
+            'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo, $categoryViewer, $category),
+            'expenseAverage' => Transaction::monthlyAverageByCategory($scopeIds, 'expense', $today, 3, $categoryViewer, $category),
+            'incomeCats' => Transaction::byCategory($scopeIds, 'income', $from, $actualTo, $categoryViewer, $category),
+            'forecast' => Transaction::forecast($scopeIds, $today, 6, 3, $uid, $category),
+            'categoryNames' => $categoryNames,
             'periodOpen' => $to > $today,
             'budgetRows' => $budgetRows,
             'filters' => [
@@ -73,6 +77,7 @@ final class DashboardController
                 'from' => $from,
                 'to' => $to,
                 'chi' => $scope,
+                'categoria' => $category,
             ],
             'scopeLabel' => $scopeLabel,
             'selectedId' => in_array($scope, ['famiglia', 'altri'], true) ? 0 : (int) ($scopeIds[0] ?? 0),

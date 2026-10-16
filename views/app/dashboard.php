@@ -1,5 +1,6 @@
 <?php
-$filters = $filters ?? ['periodo' => 'settimana', 'from' => '', 'to' => '', 'chi' => 'io'];
+$filters = $filters ?? ['periodo' => 'settimana', 'from' => '', 'to' => '', 'chi' => 'io', 'categoria' => ''];
+$categoryNames = $categoryNames ?? [];
 $series = $series ?? [];
 $periods = [
     'settimana' => 'Questa settimana',
@@ -40,6 +41,9 @@ $incomeOffset = 0.0;
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi movimenti';
 $periodLabel = $periods[$filters['periodo'] ?? 'settimana'] ?? 'Periodo';
 $filterSummary = $periodLabel . ' · ' . $scopeLabel;
+if (($filters['categoria'] ?? '') !== '') {
+    $filterSummary .= ' · ' . $filters['categoria'];
+}
 $balanceVisible = $balanceVisible ?? true;
 $balanceLabel = $balanceLabel ?? 'I tuoi conti, aggiornato a oggi';
 $balanceNote = $balanceNote ?? '';
@@ -52,7 +56,7 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
 </div>
 <section class="card">
   <h2>Filtra le statistiche</h2>
-    <p class="muted">Incassi, spese, grafici, componenti e previsione seguono periodo e Chi. Il saldo disponibile segue Chi ed è aggiornato a oggi: il tuo è sempre visibile, quello degli altri solo se nel profilo hanno attivato la condivisione.</p>
+    <p class="muted">Incassi, spese, grafici, componenti e previsione seguono periodo, Chi e categoria. Il saldo disponibile segue Chi ed è aggiornato a oggi: il tuo è sempre visibile, quello degli altri solo se nel profilo hanno attivato la condivisione.</p>
   <form class="filters" method="get" action="/app" style="margin-top:14px">
     <div class="pills">
       <?php foreach ($periods as $value => $label): ?>
@@ -78,10 +82,19 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
           <?php endforeach; ?>
         </select>
       </div>
+      <div class="field">
+        <label for="dash-categoria">Categoria</label>
+        <select id="dash-categoria" name="categoria">
+          <option value="">Tutte le categorie</option>
+          <?php foreach ($categoryNames as $name): ?>
+            <option value="<?= e($name) ?>" <?= ($filters['categoria'] ?? '') === $name ? 'selected' : '' ?>><?= e($name) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
       <div class="field"><label for="dash-from">Dal</label><input id="dash-from" type="date" name="from" value="<?= e($filters['from'] ?? '') ?>"></div>
       <div class="field"><label for="dash-to">Al</label><input id="dash-to" type="date" name="to" value="<?= e($filters['to'] ?? '') ?>"></div>
     </div>
-    <p class="muted">Questa settimana è il lunedì–domenica che contiene oggi. Le date si applicano quando scegli Intervallo.</p>
+    <p class="muted">Questa settimana è il lunedì–domenica che contiene oggi. Le date si applicano quando scegli Intervallo. La categoria include anche i componenti che usano lo stesso nome; i trasferimenti restano fuori.</p>
     <div class="row-actions">
       <button class="btn btn-primary btn-sm" type="submit"><?= icon('sliders', 'btn-icon') ?> Applica filtri</button>
       <a class="btn btn-ghost btn-sm" href="/app"><?= icon('undo', 'btn-icon') ?> Azzera</a>
@@ -282,6 +295,9 @@ foreach ($forecastMonths as $point) {
       if (($filters['periodo'] ?? '') === 'custom') {
           $query['from'] = $filters['from'] ?? '';
           $query['to'] = $filters['to'] ?? '';
+      }
+      if (($filters['categoria'] ?? '') !== '') {
+          $query['categoria'] = $filters['categoria'];
       }
       $picked = $selectedId === $personId;
     ?>

@@ -1,5 +1,6 @@
 <?php
-$filters = $filters ?? ['type' => '', 'from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'sort' => 'occurred_on', 'dir' => 'desc', 'when' => ''];
+$filters = $filters ?? ['type' => '', 'from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'sort' => 'occurred_on', 'dir' => 'desc', 'when' => '', 'category' => ''];
+$categoryNames = $categoryNames ?? [];
 $today = date('Y-m-d');
 $shownIncome = 0.0;
 $shownExpense = 0.0;
@@ -26,6 +27,7 @@ $sortHref = static function (string $column) use ($filters, $sort, $dir): string
         'user_id' => (string) (int) ($filters['user_id'] ?? 0),
         'q' => $filters['q'] ?? '',
         'when' => $filters['when'] ?? '',
+        'categoria' => $filters['category'] ?? '',
         'sort' => $column,
         'dir' => $next,
     ];
@@ -76,6 +78,15 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
           <option value="0" <?= (int) ($filters['user_id'] ?? 0) === 0 ? 'selected' : '' ?>>Tutti</option>
           <?php foreach ($shared as $person): ?>
             <option value="<?= (int) $person['id'] ?>" <?= (int) ($filters['user_id'] ?? 0) === (int) $person['id'] ? 'selected' : '' ?>><?= e($person['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="field">
+        <label for="mov-categoria">Categoria</label>
+        <select id="mov-categoria" name="categoria">
+          <option value="">Tutte le categorie</option>
+          <?php foreach ($categoryNames as $name): ?>
+            <option value="<?= e($name) ?>" <?= ($filters['category'] ?? '') === $name ? 'selected' : '' ?>><?= e($name) ?></option>
           <?php endforeach; ?>
         </select>
       </div>

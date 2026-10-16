@@ -37,6 +37,8 @@ final class TransactionController
                 $member = $uid;
             }
         }
+        $categoryNames = Category::namesForUsers($ids);
+        $category = Category::pickName($categoryNames, $request->string('categoria'));
         $filters = [
             'type' => $request->string('type'),
             'from' => $request->string('from'),
@@ -47,14 +49,16 @@ final class TransactionController
             'dir' => $request->string('dir', 'desc'),
             'when' => $when,
             'today' => date('Y-m-d'),
+            'category' => $category,
         ];
         View::render('app.transactions', [
             'title' => 'Spese e movimenti',
             'items' => Transaction::filtered($ids, $filters, 300, $uid),
             'shared' => Household::members($uid),
             'filters' => $filters,
-            'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid),
-            'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid),
+            'categoryNames' => $categoryNames,
+            'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $category),
+            'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $category),
         ], 'app');
     }
 

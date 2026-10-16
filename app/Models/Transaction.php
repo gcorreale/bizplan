@@ -67,16 +67,17 @@ final class Transaction extends UserScopedModel
         return (float) ($row['total'] ?? 0);
     }
 
-    public static function sumForUsers(array $ids, string $type, string $from, string $to, int $viewerId = 0): float
+    public static function sumForUsers(array $ids, string $type, string $from, string $to, int $viewerId = 0, string $category = ''): float
     {
         if ($ids === []) {
             return 0.0;
         }
         $in = self::inClause($ids);
         [$visible, $visibleParams] = self::familyVisible('', $viewerId);
+        [$categorySql, $categoryParams] = self::categoryFilter($category);
         $row = Database::fetch(
-            "SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE user_id IN ($in) AND type = ? AND occurred_on >= ? AND occurred_on <= ?{$visible}",
-            [...$ids, $type, $from, $to, ...$visibleParams]
+            "SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE user_id IN ($in) AND type = ? AND occurred_on >= ? AND occurred_on <= ?{$visible}{$categorySql}",
+            [...$ids, $type, $from, $to, ...$visibleParams, ...$categoryParams]
         );
         return (float) ($row['total'] ?? 0);
     }
@@ -104,7 +105,7 @@ final class Transaction extends UserScopedModel
 
     /**
      * @param list<int> $ids
-     * @param array{type?:string,from?:string,to?:string,user_id?:int,q?:string,sort?:string,dir?:string,when?:string,today?:string} $filters
+     * @param array{type?:string,from?:string,to?:string,user_id?:int,q?:string,sort?:string,dir?:string,when?:string,today?:string,category?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function filtered(array $ids, array $filters, int $limit = 300, int $viewerId = 0): array
@@ -154,6 +155,9 @@ final class Transaction extends UserScopedModel
             $sql .= ' AND t.description LIKE ?';
             $params[] = '%' . $q . '%';
         }
+        [$categorySql, $categoryParams] = self::categoryFilter((string) ($filters['category'] ?? ''), 't');
+        $sql .= $categorySql;
+        array_push($params, ...$categoryParams);
         $columns = [
             'occurred_on' => 't.occurred_on',
             'description' => 't.description',
@@ -273,7 +277,7 @@ final class Transaction extends UserScopedModel
      * @param list<int> $ids
      * @return list<array{key:string,label:string,income:float,expense:float}>
      */
-    public static function seriesForUsers(array $ids, string $from, string $to, string $grain, int $viewerId = 0): array
+    public static function seriesForUsers(array $ids, string $from, string $to, string $grain, int $viewerId = 0, string $category = ''): array
     {
         $map = [];
         if ($ids !== []) {
@@ -283,12 +287,13 @@ final class Transaction extends UserScopedModel
                 default => 7,
             };
             [$visible, $visibleParams] = self::familyVisible('', $viewerId);
+            [$categorySql, $categoryParams] = self::categoryFilter($category);
             $rows = Database::fetchAll(
                 'SELECT substr(occurred_on, 1, ' . $len . ') AS bucket, type, COALESCE(SUM(amount), 0) AS total
                  FROM transactions
-                 WHERE user_id IN (' . self::inClause($ids) . ') AND occurred_on >= ? AND occurred_on <= ?' . $visible . '
+                 WHERE user_id IN (' . self::inClause($ids) . ') AND occurred_on >= ? AND occurred_on <= ?' . $visible . $categorySql . '
                  GROUP BY bucket, type',
-                [...$ids, $from, $to, ...$visibleParams]
+                [...$ids, $from, $to, ...$visibleParams, ...$categoryParams]
             );
             foreach ($rows as $row) {
                 $map[(string) $row['bucket']][(string) $row['type']] = (float) $row['total'];
@@ -390,21 +395,24 @@ final class Transaction extends UserScopedModel
     }
 
     /** @param list<int> $ids @return list<array<string, mixed>> */
-    public static function byCategory(array $ids, string $type, string $from, string $to, int $viewerId = 0): array
+    public static function byCategory(array $ids, string $type, string $from, string $to, int $viewerId = 0, string $category = ''): array
     {
         if ($ids === []) {
             return [];
         }
+        [$visible, $visibleParams] = self::familyVisible('t.', $viewerId);
+        [$categorySql, $categoryParams] = self::categoryFilter($category, 't');
+
         return Database::fetchAll(
             "SELECT COALESCE(c.name, 'Senza categoria') AS name,
                     COALESCE(MAX(c.color), '#8A8178') AS color,
                     COALESCE(SUM(t.amount), 0) AS total
              FROM transactions t
              LEFT JOIN categories c ON c.id = t.category_id
-             WHERE t.user_id IN (" . self::inClause($ids) . ") AND t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?" . self::familyVisible('t.', $viewerId)[0] . "
+             WHERE t.user_id IN (" . self::inClause($ids) . ") AND t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?" . $visible . $categorySql . "
              GROUP BY COALESCE(c.name, 'Senza categoria')
              ORDER BY total DESC",
-            [...$ids, $type, $from, $to, ...self::familyVisible('t.', $viewerId)[1]]
+            [...$ids, $type, $from, $to, ...$visibleParams, ...$categoryParams]
         );
     }
 
@@ -414,7 +422,7 @@ final class Transaction extends UserScopedModel
      * @param list<int> $ids
      * @return array<string, float>
      */
-    public static function monthlyAverageByCategory(array $ids, string $type, string $today, int $months = 3, int $viewerId = 0): array
+    public static function monthlyAverageByCategory(array $ids, string $type, string $today, int $months = 3, int $viewerId = 0, string $category = ''): array
     {
         if ($ids === [] || $months < 1) {
             return [];
@@ -423,13 +431,14 @@ final class Transaction extends UserScopedModel
         $historyEnd = $todayDate->modify('first day of this month')->modify('-1 day');
         $historyStart = $historyEnd->modify('first day of this month')->modify('-' . ($months - 1) . ' months');
         [$visible, $visibleParams] = self::familyVisible('t.', $viewerId);
+        [$categorySql, $categoryParams] = self::categoryFilter($category, 't');
         $rows = Database::fetchAll(
             "SELECT COALESCE(c.name, 'Senza categoria') AS name, COALESCE(SUM(t.amount), 0) AS total
              FROM transactions t
              LEFT JOIN categories c ON c.id = t.category_id
-             WHERE t.user_id IN (" . self::inClause($ids) . ") AND t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?" . $visible . "
+             WHERE t.user_id IN (" . self::inClause($ids) . ") AND t.type = ? AND t.occurred_on >= ? AND t.occurred_on <= ?" . $visible . $categorySql . "
              GROUP BY COALESCE(c.name, 'Senza categoria')",
-            [...$ids, $type, $historyStart->format('Y-m-d'), $historyEnd->format('Y-m-d'), ...$visibleParams]
+            [...$ids, $type, $historyStart->format('Y-m-d'), $historyEnd->format('Y-m-d'), ...$visibleParams, ...$categoryParams]
         );
         $out = [];
         foreach ($rows as $row) {
@@ -440,23 +449,24 @@ final class Transaction extends UserScopedModel
     }
 
     /** @param list<int> $ids @return list<array<string, mixed>> */
-    public static function byMember(array $ids, string $from, string $to, int $viewerId = 0): array
+    public static function byMember(array $ids, string $from, string $to, int $viewerId = 0, string $category = ''): array
     {
         if ($ids === []) {
             return [];
         }
         [$visible, $visibleParams] = self::familyVisible('t.', $viewerId);
+        [$categorySql, $categoryParams] = self::categoryFilter($category, 't');
 
         return Database::fetchAll(
             "SELECT u.id, u.name,
                     COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) AS income,
                     COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END), 0) AS expense
              FROM users u
-             LEFT JOIN transactions t ON t.user_id = u.id AND t.occurred_on >= ? AND t.occurred_on <= ?" . $visible . "
+             LEFT JOIN transactions t ON t.user_id = u.id AND t.occurred_on >= ? AND t.occurred_on <= ?" . $visible . $categorySql . "
              WHERE u.id IN (" . self::inClause($ids) . ")
              GROUP BY u.id, u.name
              ORDER BY u.name ASC",
-            [$from, $to, ...$visibleParams, ...$ids]
+            [$from, $to, ...$visibleParams, ...$categoryParams, ...$ids]
         );
     }
 
@@ -477,7 +487,7 @@ final class Transaction extends UserScopedModel
      *   upcoming:list<array<string,mixed>>
      * }
      */
-    public static function forecast(array $ids, string $today, int $months = 6, int $historyMonths = 3, int $viewerId = 0): array
+    public static function forecast(array $ids, string $today, int $months = 6, int $historyMonths = 3, int $viewerId = 0, string $category = ''): array
     {
         $todayDate = new \DateTimeImmutable($today);
         $monthStart = $todayDate->modify('first day of this month');
@@ -486,7 +496,7 @@ final class Transaction extends UserScopedModel
         $historyStart = $historyEnd->modify('first day of this month')->modify('-' . max(0, $historyMonths - 1) . ' months');
         $average = 0.0;
         if ($historyMonths > 0) {
-            $spent = self::sumForUsers($ids, 'expense', $historyStart->format('Y-m-d'), $historyEnd->format('Y-m-d'), $viewerId);
+            $spent = self::sumForUsers($ids, 'expense', $historyStart->format('Y-m-d'), $historyEnd->format('Y-m-d'), $viewerId, $category);
             $average = $spent / $historyMonths;
         }
 
@@ -494,18 +504,20 @@ final class Transaction extends UserScopedModel
         $upcoming = [];
         if ($ids !== []) {
             [$visible, $visibleParams] = self::familyVisible('', $viewerId);
+            [$categorySql, $categoryParams] = self::categoryFilter($category);
             $rows = Database::fetchAll(
                 'SELECT substr(occurred_on, 1, 7) AS ym, type, COALESCE(SUM(amount), 0) AS total
                  FROM transactions
                  WHERE user_id IN (' . self::inClause($ids) . ')
-                   AND occurred_on > ? AND occurred_on <= ?' . $visible . '
+                   AND occurred_on > ? AND occurred_on <= ?' . $visible . $categorySql . '
                  GROUP BY ym, type',
-                [...$ids, $today, $horizonEnd->format('Y-m-d'), ...$visibleParams]
+                [...$ids, $today, $horizonEnd->format('Y-m-d'), ...$visibleParams, ...$categoryParams]
             );
             foreach ($rows as $row) {
                 $map[(string) $row['ym']][(string) $row['type']] = (float) $row['total'];
             }
             [$rowVisible, $rowVisibleParams] = self::familyVisible('t.', $viewerId);
+            [$rowCategorySql, $rowCategoryParams] = self::categoryFilter($category, 't');
             $upcoming = Database::fetchAll(
                 'SELECT t.*, a.name AS account_name, c.name AS category_name, u.name AS owner_name
                  FROM transactions t
@@ -514,10 +526,10 @@ final class Transaction extends UserScopedModel
                  LEFT JOIN users u ON u.id = t.user_id
                  WHERE t.user_id IN (' . self::inClause($ids) . ')
                    AND t.type IN (\'income\', \'expense\')
-                   AND t.occurred_on > ? AND t.occurred_on <= ?' . $rowVisible . '
+                   AND t.occurred_on > ? AND t.occurred_on <= ?' . $rowVisible . $rowCategorySql . '
                  ORDER BY t.occurred_on ASC, t.id ASC
                  LIMIT 8',
-                [...$ids, $today, $horizonEnd->format('Y-m-d'), ...$rowVisibleParams]
+                [...$ids, $today, $horizonEnd->format('Y-m-d'), ...$rowVisibleParams, ...$rowCategoryParams]
             );
         }
 
@@ -580,5 +592,27 @@ final class Transaction extends UserScopedModel
     private static function inClause(array $ids): string
     {
         return implode(',', array_fill(0, count($ids), '?'));
+    }
+
+    /**
+     * Stesso nome, anche se ogni componente ha la propria categoria.
+     *
+     * @return array{0:string,1:list<string>}
+     */
+    private static function categoryFilter(string $category, string $alias = ''): array
+    {
+        $category = trim($category);
+        if ($category === '') {
+            return ['', []];
+        }
+        $prefix = $alias === '' ? '' : $alias . '.';
+        if (mb_strtolower($category) === 'senza categoria') {
+            return [' AND ' . $prefix . 'category_id IS NULL AND ' . $prefix . "type <> 'transfer'", []];
+        }
+
+        return [
+            ' AND ' . $prefix . 'category_id IN (SELECT id FROM categories WHERE LOWER(name) = LOWER(?))',
+            [$category],
+        ];
     }
 }

@@ -259,6 +259,53 @@ final class MoneyTest extends DatabaseTestCase
         $this->assertEquals(29.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $ada));
     }
 
+    public function testCategoryFilterMatchesTheSameNameAcrossTheFamily(): void
+    {
+        $ada = $this->user('Ada', 'ada-filter@example.test');
+        $bea = $this->user('Bea', 'bea-filter@example.test');
+        Household::ensure($ada);
+        $invite = Household::invite($ada, 'bea-filter@example.test');
+        Household::acceptToken($bea, $invite['token']);
+        $adaAccount = Account::create(['user_id' => $ada, 'name' => 'A', 'type' => 'cash', 'opening_balance' => 0]);
+        $beaAccount = Account::create(['user_id' => $bea, 'name' => 'B', 'type' => 'cash', 'opening_balance' => 0]);
+        $adaBar = Category::create(['user_id' => $ada, 'name' => 'Bar', 'type' => 'expense', 'color' => '#D4784A']);
+        $beaBar = Category::create(['user_id' => $bea, 'name' => 'bar', 'type' => 'expense', 'color' => '#1F5C45']);
+        $casa = Category::create(['user_id' => $ada, 'name' => 'Casa', 'type' => 'expense', 'color' => '#888888']);
+        $spend = static function (int $userId, int $accountId, ?int $categoryId, float $amount, string $type = 'expense'): void {
+            Transaction::create([
+                'user_id' => $userId,
+                'account_id' => $accountId,
+                'category_id' => $categoryId,
+                'type' => $type,
+                'amount' => $amount,
+                'occurred_on' => '2026-10-12',
+            ]);
+        };
+        $spend($ada, $adaAccount, $adaBar, 10);
+        $spend($bea, $beaAccount, $beaBar, 4);
+        $spend($ada, $adaAccount, $casa, 7);
+        $spend($ada, $adaAccount, null, 3);
+        $spend($ada, $adaAccount, null, 2, 'transfer');
+        $ids = Household::memberIds($ada);
+
+        $names = Category::namesForUsers($ids);
+        $this->assertSame(['Bar', 'Casa', 'Senza categoria'], array_values(array_filter(
+            $names,
+            static fn (string $name): bool => in_array(mb_strtolower($name), ['bar', 'casa', 'senza categoria'], true)
+        )));
+        $this->assertSame('Bar', Category::pickName($names, 'BAR'));
+        $this->assertSame('', Category::pickName($names, 'Inesistente'));
+
+        $rows = Transaction::filtered($ids, ['category' => 'Bar'], 20, $ada);
+        $this->assertCount(2, $rows);
+        $this->assertEquals(14.0, array_sum(array_map(static fn (array $row): float => (float) $row['amount'], $rows)));
+        $this->assertEquals(14.0, Transaction::sumForUsers($ids, 'expense', '2026-10-01', '2026-10-31', $ada, 'Bar'));
+        $this->assertEquals(3.0, Transaction::sumForUsers($ids, 'expense', '2026-10-01', '2026-10-31', $ada, 'Senza categoria'));
+        $plain = Transaction::filtered($ids, ['category' => 'Senza categoria'], 20, $ada);
+        $this->assertCount(1, $plain);
+        $this->assertSame('expense', $plain[0]['type']);
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

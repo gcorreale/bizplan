@@ -82,6 +82,35 @@ function otpauth_uri(string $secret, string $account): string
     return Totp::uri($secret, $account, setting('site_name', 'FamilyPlan'));
 }
 
+function movement_label(string $type): string
+{
+    return match ($type) {
+        'income' => 'Entrata',
+        'expense' => 'Uscita',
+        'transfer' => 'Trasferimento',
+        'savings' => 'Salvadanaio',
+        default => $type,
+    };
+}
+
+function movement_amount_class(string $type): string
+{
+    return match ($type) {
+        'income' => 'amt-in',
+        'expense' => 'amt-out',
+        default => '',
+    };
+}
+
+function movement_amount_prefix(string $type): string
+{
+    return match ($type) {
+        'income' => '+',
+        'expense', 'savings' => '−',
+        default => '',
+    };
+}
+
 function icon(string $name, string $class = 'nav-icon'): string
 {
     $paths = [
@@ -118,6 +147,7 @@ function icon(string $name, string $class = 'nav-icon'): string
         'moon' => '<path d="M16.5 14.2A6.2 6.2 0 0 1 9.8 7.5 6.4 6.4 0 1 0 16.5 14.2z"/>',
         'clipboard' => '<rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5.5h6V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1zM8.5 11h7M8.5 15h4"/>',
         'cart' => '<path d="M5 7h15l-1.6 8.2a2 2 0 0 1-2 1.6H9.2a2 2 0 0 1-2-1.5L5 7z"/><path d="M5 7 4 4H2"/><circle cx="9" cy="19.5" r="1.3" fill="currentColor"/><circle cx="17" cy="19.5" r="1.3" fill="currentColor"/>',
+        'piggy' => '<path d="M8 14.2c0-3 2.2-5.2 5.2-5.2 1.8 0 3.2.7 4.1 1.8l2.4-.7v2.8l-2.1.7c-.2 2.2-2 3.9-4.4 3.9-2.9 0-5.2-1.5-5.2-3.3z"/><path d="M10.2 8.4 11 6h3.4"/><circle cx="14.6" cy="13" r=".7" fill="currentColor"/><path d="M16.4 14.2h2"/><path d="M9.2 17.6 8.4 20M14.6 17.8l.8 2.2"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>',
         'check' => '<path d="m5 12 5 5L20 7"/>',
         'clock' => '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',

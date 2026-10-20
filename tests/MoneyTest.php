@@ -306,6 +306,37 @@ final class MoneyTest extends DatabaseTestCase
         $this->assertSame('expense', $plain[0]['type']);
     }
 
+    public function testSavingsReduceTheBalanceAndStayOutOfExpenses(): void
+    {
+        $ada = $this->user('Ada', 'ada-piggy@example.test');
+        $account = Account::create([
+            'user_id' => $ada,
+            'name' => 'Corrente',
+            'type' => 'checking',
+            'opening_balance' => 200,
+        ]);
+        $move = static function (string $type, float $amount, string $date) use ($ada, $account): void {
+            Transaction::create([
+                'user_id' => $ada,
+                'account_id' => $account,
+                'type' => $type,
+                'amount' => $amount,
+                'occurred_on' => $date,
+                'description' => $type,
+            ]);
+        };
+        $move('income', 10, '2026-10-01');
+        $move('expense', 30, '2026-10-02');
+        $move('savings', 25, '2026-10-03');
+        $move('savings', 40, '2026-10-20');
+
+        $this->assertEquals(155.0, Account::balance($account, $ada, '2026-10-16'));
+        $this->assertEquals(30.0, Transaction::sumForUsers([$ada], 'expense', '2026-10-01', '2026-10-31', $ada));
+        $rows = Transaction::filtered([$ada], ['type' => 'savings'], 20, $ada);
+        $this->assertCount(2, $rows);
+        $this->assertSame('savings', $rows[0]['type']);
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

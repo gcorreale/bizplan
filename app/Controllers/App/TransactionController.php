@@ -15,6 +15,7 @@ use App\Models\Account;
 use App\Models\Category;
 use App\Models\Household;
 use App\Models\Transaction;
+use App\Models\User;
 
 final class TransactionController
 {
@@ -57,6 +58,7 @@ final class TransactionController
             'shared' => Household::members($uid),
             'filters' => $filters,
             'categoryNames' => $categoryNames,
+            'piggyEnabled' => $this->piggyEnabled($uid),
             'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $category),
             'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $category),
         ], 'app');
@@ -70,6 +72,8 @@ final class TransactionController
             'title' => $planned ? 'Spesa futura' : 'Nuovo movimento',
             'planned' => $planned,
             'plannedDate' => (new \DateTimeImmutable('first day of next month'))->format('Y-m-d'),
+            'presetType' => $request->string('tipo'),
+            'piggyEnabled' => $this->piggyEnabled($uid),
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
@@ -79,9 +83,34 @@ final class TransactionController
     public function store(Request $request): void
     {
         $uid = Auth::userId();
-        Transaction::create(['user_id' => $uid, ...$this->payload($request, $uid)]);
+        $data = $this->payload($request, $uid, $this->piggyEnabled($uid));
+        Transaction::create(['user_id' => $uid, ...$data]);
         Session::flash('success', 'Movimento registrato.');
-        Response::redirect('/app/movimenti');
+        Response::redirect($data['type'] === 'savings' ? '/app/salvadanaio' : '/app/movimenti');
+    }
+
+    public function piggy(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!$this->piggyEnabled($uid)) {
+            Session::flash('error', 'Attiva Salvadanaio dal profilo per vedere questa pagina.');
+            Response::redirect('/app/profilo');
+        }
+        $ids = Household::memberIds($uid);
+        $today = date('Y-m-d');
+        $items = Transaction::filtered($ids, ['type' => 'savings', 'sort' => 'occurred_on', 'dir' => 'desc'], 300, $uid);
+        $total = 0.0;
+        foreach ($items as $item) {
+            if ((string) ($item['occurred_on'] ?? '') <= $today) {
+                $total += (float) $item['amount'];
+            }
+        }
+        View::render('app.piggy', [
+            'title' => 'Salvadanaio',
+            'items' => $items,
+            'total' => $total,
+            'today' => $today,
+        ], 'app');
     }
 
     public function edit(Request $request): void
@@ -91,6 +120,7 @@ final class TransactionController
         View::render('app.transaction-form', [
             'title' => 'Modifica movimento',
             'transaction' => $transaction,
+            'piggyEnabled' => $this->piggyEnabled($uid) || (string) ($transaction['type'] ?? '') === 'savings',
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
@@ -101,17 +131,19 @@ final class TransactionController
     {
         $uid = Auth::userId();
         $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
-        Transaction::updateById((int) $transaction['id'], $this->payload($request, $uid));
+        $data = $this->payload($request, $uid, $this->piggyEnabled($uid) || (string) ($transaction['type'] ?? '') === 'savings');
+        Transaction::updateById((int) $transaction['id'], $data);
         Session::flash('success', 'Movimento aggiornato.');
-        Response::redirect('/app/movimenti');
+        Response::redirect($data['type'] === 'savings' ? '/app/salvadanaio' : '/app/movimenti');
     }
 
     public function destroy(Request $request): void
     {
         $uid = Auth::userId();
-        Transaction::deleteOwned((int) $request->param('id'), $uid);
+        $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
+        Transaction::deleteOwned((int) $transaction['id'], $uid);
         Session::flash('success', 'Movimento eliminato.');
-        Response::redirect('/app/movimenti');
+        Response::redirect((string) ($transaction['type'] ?? '') === 'savings' ? '/app/salvadanaio' : '/app/movimenti');
     }
 
     public function categories(Request $request): void
@@ -249,12 +281,19 @@ final class TransactionController
         return ['peers' => $peers, 'peerAccounts' => $peerAccounts];
     }
 
+    private function piggyEnabled(int $uid): bool
+    {
+        $user = User::find($uid);
+
+        return (int) ($user['piggy_enabled'] ?? 0) === 1;
+    }
+
     /** @return array<string, mixed> */
-    private function payload(Request $request, int $uid): array
+    private function payload(Request $request, int $uid, bool $allowSavings): array
     {
         $errors = Validator::validate($request->all(), [
             'account_id' => 'required|numeric',
-            'type' => 'required|in:income,expense,transfer',
+            'type' => 'required|in:income,expense,transfer' . ($allowSavings ? ',savings' : ''),
             'amount' => 'required|numeric',
             'occurred_on' => 'required',
         ]);

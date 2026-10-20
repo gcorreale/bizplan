@@ -107,6 +107,12 @@ final class Database
                     );
                 }
             },
+            9 => static function (): void {
+                $off = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+                $on = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+                self::ensureColumn('users', 'show_balance', $on);
+                self::ensureColumn('users', 'piggy_enabled', $off);
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

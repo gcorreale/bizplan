@@ -123,7 +123,7 @@ final class Transaction extends UserScopedModel
         [$visible, $visibleParams] = self::familyVisible('t.', $viewerId);
         $sql .= $visible;
         array_push($params, ...$visibleParams);
-        if (in_array($filters['type'] ?? '', ['income', 'expense', 'transfer'], true)) {
+        if (in_array($filters['type'] ?? '', ['income', 'expense', 'transfer', 'savings'], true)) {
             $sql .= ' AND t.type = ?';
             $params[] = $filters['type'];
         }

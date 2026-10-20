@@ -25,6 +25,16 @@ foreach ($shared as $person) {
         Mostra il mio saldo agli altri componenti della famiglia
       </label>
       <p class="muted">Se è attivo, in panoramica gli altri vedono il saldo dei tuoi conti quando il filtro include te.</p>
+      <label class="check">
+        <input type="checkbox" name="show_balance" value="1" <?= (int) ($authUser['show_balance'] ?? 1) === 1 ? 'checked' : '' ?>>
+        Visualizza saldo
+      </label>
+      <p class="muted">Se è attivo, in panoramica e nei conti vedi il saldo calcolato con entrate e uscite.</p>
+      <label class="check">
+        <input type="checkbox" name="piggy_enabled" value="1" <?= (int) ($authUser['piggy_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
+        Abilita Salvadanaio
+      </label>
+      <p class="muted">Se è attivo, nel menu compare Salvadanaio e nel tipo di movimento la voce Salvadanaio. Quegli importi non sono spese e vengono tolti dal saldo.</p>
       <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva profilo</button>
     </form>
     <p class="muted" style="margin-top:14px"><a href="/cookie">Gestisci i cookie</a></p>

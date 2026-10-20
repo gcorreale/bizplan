@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS users (
     newsletter_opt_in_at TEXT,
     must_change_password INTEGER NOT NULL DEFAULT 0,
     share_balance INTEGER NOT NULL DEFAULT 0,
+    show_balance INTEGER NOT NULL DEFAULT 1,
+    piggy_enabled INTEGER NOT NULL DEFAULT 0,
     last_login_at TEXT,
     last_login_ip TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,

@@ -7,6 +7,18 @@ $links = [
     'app.event-form' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.transactions' => ['/app/movimenti', 'Movimenti', 'wallet'],
     'app.transaction-form' => ['/app/movimenti', 'Movimenti', 'wallet'],
+];
+if ((int) ($authUser['piggy_enabled'] ?? 0) === 1) {
+    $withPiggy = [];
+    foreach ($links as $key => $link) {
+        $withPiggy[$key] = $link;
+        if ($key === 'app.transaction-form') {
+            $withPiggy['app.piggy'] = ['/app/salvadanaio', 'Salvadanaio', 'piggy'];
+        }
+    }
+    $links = $withPiggy;
+}
+$links += [
     'app.budgets' => ['/app/budget', 'Budget', 'budget'],
     'app.accounts' => ['/app/conti', 'Conti', 'bank'],
     'app.account-form' => ['/app/conti', 'Conti', 'bank'],

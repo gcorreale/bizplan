@@ -3,6 +3,8 @@ $transaction = $transaction ?? null;
 $old = is_array($old ?? null) ? $old : [];
 $editing = $transaction !== null;
 $planned = !$editing && !empty($planned);
+$piggyEnabled = !empty($piggyEnabled);
+$defaultType = ($piggyEnabled && (string) ($presetType ?? '') === 'savings') ? 'savings' : 'expense';
 $current = static function (string $key, mixed $fallback = '') use ($old, $transaction) {
     if (array_key_exists($key, $old)) {
         return $old[$key];
@@ -16,16 +18,22 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
 <section class="card">
   <p><a href="/app/movimenti">← Tutti i movimenti</a></p>
   <h2><?= $editing ? 'Modifica movimento' : ($planned ? 'Spesa futura' : 'Nuovo movimento') ?></h2>
-  <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti della famiglia e non entra in incassi, spese o budget.</p>
+  <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti della famiglia e non entra in entrate, uscite o budget. Un versamento nel salvadanaio non è un’uscita: viene tolto dal saldo disponibile.</p>
   <form class="form" method="post" action="<?= $editing ? '/app/movimenti/' . (int) $transaction['id'] : '/app/movimenti' ?>" data-transfer-form data-transfer-account-selected="<?= e((string) $current('transfer_to_account_id')) ?>">
     <?= csrf_field() ?>
     <div class="grid-2">
       <div class="field">
         <label>Tipo</label>
         <select name="type">
-          <option value="expense" <?= (string) $current('type', 'expense') === 'expense' ? 'selected' : '' ?>>Spesa</option>
-          <option value="income" <?= (string) $current('type', '') === 'income' ? 'selected' : '' ?>>Incasso</option>
-          <option value="transfer" <?= (string) $current('type', '') === 'transfer' ? 'selected' : '' ?>>Trasferimento</option>
+          <?php
+          $typeOptions = ['expense' => 'Uscita', 'income' => 'Entrata', 'transfer' => 'Trasferimento'];
+          if ($piggyEnabled || (string) $current('type', $defaultType) === 'savings') {
+              $typeOptions['savings'] = 'Salvadanaio';
+          }
+          foreach ($typeOptions as $value => $label):
+          ?>
+            <option value="<?= e($value) ?>" <?= (string) $current('type', $defaultType) === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
         </select>
       </div>
       <div class="field">

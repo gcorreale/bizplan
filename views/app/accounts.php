@@ -12,7 +12,9 @@ $types = [
     <h2>I tuoi conti</h2>
     <a class="btn btn-primary" href="/app/conti/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi conto</a>
   </div>
-  <p class="muted">Il saldo è quello di oggi. Un movimento con data futura resta fuori finché quel giorno non arriva.</p>
+  <p class="muted">Il saldo è quello di oggi. Un movimento con data futura resta fuori finché quel giorno non arriva. I versamenti nel salvadanaio sono già stati tolti e non contano come uscite.</p>
+  <?php $showBalance = (int) ($authUser['show_balance'] ?? 1) === 1; ?>
+  <?php if (!$showBalance): ?><p class="muted">Visualizza saldo è disattivato nel profilo: gli importi dei conti restano nascosti.</p><?php endif; ?>
   <?php if (empty($rows)): ?>
     <p class="muted">Nessun conto ancora. Aggiungine uno per registrare i movimenti.</p>
   <?php else: ?>
@@ -29,7 +31,7 @@ $types = [
           <?php if ((int) $a['is_archived'] === 1): ?><br><span class="muted">Archiviato</span><?php endif; ?>
         </td>
         <td><?= e($types[$a['type']] ?? $a['type']) ?></td>
-        <td><?= e(money((float) $row['balance'], (string) $a['currency'])) ?></td>
+        <td><?= !empty($showBalance) ? e(money((float) $row['balance'], (string) $a['currency'])) : '—' ?></td>
         <td class="row-actions">
           <a class="icon-action" href="/app/conti/<?= (int) $a['id'] ?>" aria-label="Modifica <?= e($a['name']) ?>" title="Modifica"><?= icon('pencil') ?></a>
           <form method="post" action="/app/conti/<?= (int) $a['id'] ?>/elimina" data-confirm="Eliminare questo conto?">

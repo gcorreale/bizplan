@@ -44,6 +44,7 @@ $filterSummary = $periodLabel . ' · ' . $scopeLabel;
 if (($filters['categoria'] ?? '') !== '') {
     $filterSummary .= ' · ' . $filters['categoria'];
 }
+$showBalance = (int) ($authUser['show_balance'] ?? 1) === 1;
 $balanceVisible = $balanceVisible ?? true;
 $balanceLabel = $balanceLabel ?? 'I tuoi conti, aggiornato a oggi';
 $balanceNote = $balanceNote ?? '';
@@ -102,27 +103,29 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
   </form>
 </section>
 
-<div class="grid-3" style="margin-top:18px">
+<div class="<?= $showBalance ? 'grid-3' : 'grid-2' ?>" style="margin-top:18px">
   <article class="card stat stat-income">
     <span class="stat-icon"><?= icon('wallet') ?></span>
-    <span class="muted">Incassi</span>
+    <span class="muted">Entrate</span>
     <b><?= e(money($income ?? 0)) ?></b>
     <small class="muted"><?= e($filterSummary) ?></small>
   </article>
   <article class="card stat stat-expense">
     <span class="stat-icon"><?= icon('tags') ?></span>
-    <span class="muted">Spese</span>
+    <span class="muted">Uscite</span>
     <b><?= e(money($expense ?? 0)) ?></b>
     <small class="muted"><?= e($filterSummary) ?></small>
   </article>
+  <?php if ($showBalance): ?>
   <article class="card stat">
     <span class="stat-icon"><?= icon('budget') ?></span>
     <span class="muted">Saldo disponibile</span>
     <b><?= !empty($balanceVisible) ? e(money($total ?? 0)) : '—' ?></b>
     <small class="muted"><?= e($balanceLabel) ?></small>
   </article>
+  <?php endif; ?>
 </div>
-<?php if ($balanceNote !== ''): ?>
+<?php if ($showBalance && $balanceNote !== ''): ?>
   <p class="muted"><?= e($balanceNote) ?></p>
 <?php endif; ?>
 <?php if (!empty($periodOpen)): ?>
@@ -324,10 +327,10 @@ foreach ($forecastMonths as $point) {
           <tr>
             <td><?= e($tx['occurred_on']) ?></td>
             <td>
-              <?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'transfer' ? 'Trasferimento' : $tx['type'])) ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?>
+              <?= e($tx['description'] ?: $tx['category_name'] ?: movement_label((string) $tx['type'])) ?><?php if ((string) $tx['type'] === 'savings'): ?> <span class="tx-badge">Salvadanaio</span><?php endif; ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?>
               <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
             </td>
-            <td class="<?= $tx['type'] === 'income' ? 'amt-in' : ($tx['type'] === 'transfer' ? '' : 'amt-out') ?>"><?= $tx['type'] === 'transfer' ? '' : ($tx['type'] === 'income' ? '+' : '−') ?><?= e(money((float) $tx['amount'])) ?></td>
+            <td class="<?= e(movement_amount_class((string) $tx['type'])) ?>"><?= e(movement_amount_prefix((string) $tx['type'])) ?><?= e(money((float) $tx['amount'])) ?></td>
           </tr>
         <?php endforeach; ?>
         </tbody>
@@ -361,8 +364,10 @@ foreach ($forecastMonths as $point) {
     <p><span class="muted">Spese già inserite</span><strong class="amt-out"><?= e(money($plannedExpense)) ?></strong></p>
     <p><span class="muted">Incassi già inseriti</span><strong class="amt-in"><?= e(money($plannedIncome)) ?></strong></p>
     <p><span class="muted">Stima ancora da inserire</span><strong><?= e(money($forecastExtra)) ?></strong></p>
+    <?php if ($showBalance): ?>
     <p><span class="muted">Saldo fra 6 mesi</span><strong><?= !empty($balanceVisible) ? e(money($projected)) : '—' ?></strong><span class="muted">solo movimenti inseriti · <?= e($scopeLabel) ?></span></p>
     <p><span class="muted">Saldo con spese abituali</span><strong><?= !empty($balanceVisible) ? e(money($projectedHabit)) : '—' ?></strong><span class="muted">inseriti più stima · <?= e($scopeLabel) ?></span></p>
+    <?php endif; ?>
   </div>
   <?php if ($forecastMonths !== []): ?>
     <div class="bars" role="img" aria-label="Previsione spese dei prossimi 6 mesi">
@@ -391,10 +396,10 @@ foreach ($forecastMonths as $point) {
         <tr>
           <td><?= e($tx['occurred_on']) ?> <span class="tx-badge">Prevista</span></td>
           <td>
-            <?= e($tx['description'] ?: $tx['category_name'] ?: ($tx['type'] === 'income' ? 'Incasso' : ($tx['type'] === 'transfer' ? 'Trasferimento' : 'Spesa'))) ?>
+            <?= e($tx['description'] ?: $tx['category_name'] ?: movement_label((string) $tx['type'])) ?>
             <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
           </td>
-          <td class="<?= $tx['type'] === 'income' ? 'amt-in' : ($tx['type'] === 'transfer' ? '' : 'amt-out') ?>"><?= $tx['type'] === 'transfer' ? '' : ($tx['type'] === 'income' ? '+' : '−') ?><?= e(money((float) $tx['amount'])) ?></td>
+          <td class="<?= e(movement_amount_class((string) $tx['type'])) ?>"><?= e(movement_amount_prefix((string) $tx['type'])) ?><?= e(money((float) $tx['amount'])) ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

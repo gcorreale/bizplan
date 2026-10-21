@@ -117,6 +117,9 @@ final class Database
                 $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
                 self::ensureColumn('transactions', 'to_cash', $flag);
             },
+            11 => static function (): void {
+                self::ensureColumn('accounts', 'balance_adjustment', 'REAL NOT NULL DEFAULT 0');
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

@@ -430,6 +430,57 @@ final class MoneyTest extends DatabaseTestCase
         ]));
     }
 
+    public function testOpeningAndCurrentBalanceStayIndependent(): void
+    {
+        $ada = $this->user('Ada', 'ada@example.test');
+        $account = Account::create([
+            'user_id' => $ada,
+            'name' => 'Posta',
+            'type' => 'checking',
+            'opening_balance' => 0,
+        ]);
+        Transaction::create([
+            'user_id' => $ada,
+            'account_id' => $account,
+            'type' => 'income',
+            'amount' => 197.04,
+            'occurred_on' => '2026-10-01',
+        ]);
+        $today = '2026-10-21';
+
+        $this->assertEquals(197.04, Account::balance($account, $ada, $today));
+
+        Account::syncBalances($account, $ada, 50, 197.04, $today);
+        $saved = Account::findOwned($account, $ada);
+        $this->assertEquals(50.0, (float) $saved['opening_balance']);
+        $this->assertEquals(197.04, Account::balance($account, $ada, $today));
+
+        Account::syncBalances($account, $ada, 80, 180, $today);
+        $saved = Account::findOwned($account, $ada);
+        $this->assertEquals(80.0, (float) $saved['opening_balance']);
+        $this->assertEquals(180.0, Account::balance($account, $ada, $today));
+        $this->assertEquals(-97.04, (float) $saved['balance_adjustment']);
+
+        Transaction::create([
+            'user_id' => $ada,
+            'account_id' => $account,
+            'type' => 'expense',
+            'amount' => 10,
+            'occurred_on' => '2026-10-20',
+        ]);
+        Transaction::create([
+            'user_id' => $ada,
+            'account_id' => $account,
+            'type' => 'expense',
+            'amount' => 5,
+            'occurred_on' => '2026-10-25',
+        ]);
+
+        $this->assertEquals(170.0, Account::balance($account, $ada, $today));
+        $this->assertEquals(165.0, Account::balance($account, $ada, '2026-10-25'));
+        $this->assertEquals(170.0, Account::availableTotal($ada, $today));
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

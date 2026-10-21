@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS accounts (
     type TEXT NOT NULL DEFAULT 'checking',
     currency TEXT NOT NULL DEFAULT 'EUR',
     opening_balance REAL NOT NULL DEFAULT 0,
+    balance_adjustment REAL NOT NULL DEFAULT 0,
     color TEXT DEFAULT '#1F5C45',
     is_archived INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,

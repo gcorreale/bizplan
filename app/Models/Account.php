@@ -9,11 +9,35 @@ use App\Core\Database;
 final class Account extends UserScopedModel
 {
     protected static string $table = 'accounts';
-    protected static array $fillable = ['user_id', 'name', 'type', 'currency', 'opening_balance', 'color', 'is_archived'];
+    protected static array $fillable = ['user_id', 'name', 'type', 'currency', 'opening_balance', 'balance_adjustment', 'color', 'is_archived'];
 
     public static function balance(int $id, int $userId, ?string $asOf = null, int $viewerId = 0): float
     {
         $account = self::findOwned($id, $userId);
+
+        return (float) $account['opening_balance']
+            + (float) ($account['balance_adjustment'] ?? 0)
+            + self::movementDelta($id, $userId, $asOf, $viewerId);
+    }
+
+    /**
+     * Salva saldo iniziale e saldo di oggi come valori distinti.
+     * I movimenti restano: la differenza finisce in balance_adjustment.
+     */
+    public static function syncBalances(int $id, int $userId, float $opening, float $current, ?string $asOf = null): void
+    {
+        self::findOwned($id, $userId);
+        $openingCents = self::cents($opening);
+        $currentCents = self::cents($current);
+        $deltaCents = self::cents(self::movementDelta($id, $userId, $asOf));
+        self::updateById($id, [
+            'opening_balance' => $openingCents / 100,
+            'balance_adjustment' => ($currentCents - $openingCents - $deltaCents) / 100,
+        ]);
+    }
+
+    public static function movementDelta(int $id, int $userId, ?string $asOf = null, int $viewerId = 0): float
+    {
         $asOf ??= date('Y-m-d');
         $hidden = '';
         $hiddenParams = [];
@@ -34,7 +58,13 @@ final class Account extends UserScopedModel
                AND ((user_id = ? AND account_id = ?) OR (type = 'transfer' AND transfer_to_account_id = ?)){$hidden}",
             [$userId, $id, $userId, $id, $userId, $id, $userId, $id, $userId, $id, $id, $asOf, $userId, $id, $id, ...$hiddenParams]
         );
-        return (float) $account['opening_balance'] + (float) ($row['delta'] ?? 0);
+
+        return (float) ($row['delta'] ?? 0);
+    }
+
+    private static function cents(float $amount): int
+    {
+        return (int) round($amount * 100);
     }
 
     public static function availableTotal(int $userId, ?string $asOf = null, int $viewerId = 0): float

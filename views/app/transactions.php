@@ -64,8 +64,8 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
       <?php
       $typePills = ['' => 'Tutti', 'income' => 'Entrate', 'expense' => 'Uscite', 'transfer' => 'Trasferimenti'];
       if ($piggyEnabled) {
-          $typePills['savings'] = 'Versamenti';
-          $typePills['withdrawal'] = 'Prelievi';
+          $typePills['savings'] = 'Inserisci in salvadanaio';
+          $typePills['withdrawal'] = 'Prelievo da salvadanaio';
       }
       foreach ($typePills as $value => $label): ?>
         <label class="pill <?= ($filters['type'] ?? '') === $value ? 'is-on' : '' ?>">

@@ -125,7 +125,7 @@ final class TransactionController
         View::render('app.transaction-form', [
             'title' => 'Modifica movimento',
             'transaction' => $transaction,
-            'piggyEnabled' => $this->piggyEnabled($uid) || $this->isPiggyType((string) ($transaction['type'] ?? '')),
+            'piggyEnabled' => $this->piggyEnabled($uid),
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),

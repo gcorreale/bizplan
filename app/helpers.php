@@ -88,8 +88,8 @@ function movement_label(string $type): string
         'income' => 'Entrata',
         'expense' => 'Uscita',
         'transfer' => 'Trasferimento',
-        'savings' => 'Versamento',
-        'withdrawal' => 'Prelievo',
+        'savings' => 'Inserisci in salvadanaio',
+        'withdrawal' => 'Prelievo da salvadanaio',
         default => $type,
     };
 }

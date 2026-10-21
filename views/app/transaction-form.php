@@ -40,9 +40,13 @@ $accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($sel
         <select name="type">
           <?php
           $typeOptions = ['expense' => 'Uscita', 'income' => 'Entrata', 'transfer' => 'Trasferimento'];
-          if ($piggyEnabled || in_array($selectedType, ['savings', 'withdrawal'], true)) {
-              $typeOptions['savings'] = 'Versamento';
-              $typeOptions['withdrawal'] = 'Prelievo';
+          if ($piggyEnabled) {
+              $typeOptions['savings'] = 'Inserisci in salvadanaio';
+              $typeOptions['withdrawal'] = 'Prelievo da salvadanaio';
+          } elseif ($selectedType === 'savings') {
+              $typeOptions['savings'] = 'Inserisci in salvadanaio';
+          } elseif ($selectedType === 'withdrawal') {
+              $typeOptions['withdrawal'] = 'Prelievo da salvadanaio';
           }
           foreach ($typeOptions as $value => $label):
           ?>

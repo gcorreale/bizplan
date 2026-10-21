@@ -113,6 +113,10 @@ final class Database
                 self::ensureColumn('users', 'show_balance', $on);
                 self::ensureColumn('users', 'piggy_enabled', $off);
             },
+            10 => static function (): void {
+                $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+                self::ensureColumn('transactions', 'to_cash', $flag);
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

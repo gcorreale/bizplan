@@ -5,6 +5,7 @@ $today = date('Y-m-d');
 $shownIncome = 0.0;
 $shownExpense = 0.0;
 $shownSavings = 0.0;
+$shownWithdrawals = 0.0;
 $plannedExpense = 0.0;
 $piggyEnabled = !empty($piggyEnabled);
 foreach ($items as $tx) {
@@ -18,6 +19,8 @@ foreach ($items as $tx) {
         }
     } elseif ($tx['type'] === 'savings') {
         $shownSavings += (float) $tx['amount'];
+    } elseif ($tx['type'] === 'withdrawal') {
+        $shownWithdrawals += (float) $tx['amount'];
     }
 }
 $sort = $filters['sort'] ?? 'occurred_on';
@@ -52,7 +55,7 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
 <section class="card">
   <div class="section-head">
     <h2>Filtra movimenti</h2>
-    <p class="muted">Entrate <?= e(money($shownIncome)) ?> · Uscite <?= e(money($shownExpense)) ?><?php if ($plannedExpense > 0): ?> · di cui previste <?= e(money($plannedExpense)) ?><?php endif; ?><?php if ($piggyEnabled): ?> · Salvadanaio <?= e(money($shownSavings)) ?><?php endif; ?></p>
+    <p class="muted">Entrate <?= e(money($shownIncome)) ?> · Uscite <?= e(money($shownExpense)) ?><?php if ($plannedExpense > 0): ?> · di cui previste <?= e(money($plannedExpense)) ?><?php endif; ?><?php if ($piggyEnabled): ?> · Salvadanaio <?= e(money($shownSavings - $shownWithdrawals)) ?><?php if ($shownWithdrawals > 0): ?> · prelievi <?= e(money($shownWithdrawals)) ?><?php endif; ?><?php endif; ?></p>
   </div>
   <form class="filters" method="get" action="/app/movimenti">
     <input type="hidden" name="sort" value="<?= e($sort) ?>">
@@ -61,7 +64,8 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
       <?php
       $typePills = ['' => 'Tutti', 'income' => 'Entrate', 'expense' => 'Uscite', 'transfer' => 'Trasferimenti'];
       if ($piggyEnabled) {
-          $typePills['savings'] = 'Salvadanaio';
+          $typePills['savings'] = 'Versamenti';
+          $typePills['withdrawal'] = 'Prelievi';
       }
       foreach ($typePills as $value => $label): ?>
         <label class="pill <?= ($filters['type'] ?? '') === $value ? 'is-on' : '' ?>">
@@ -130,10 +134,11 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
     <?php foreach ($items as $tx): ?>
       <tr>
         <td><?= e($tx['occurred_on']) ?><?php if (($tx['occurred_on'] ?? '') > $today): ?> <span class="tx-badge">Prevista</span><?php endif; ?></td>
-        <td><?= e($tx['description'] ?: $tx['category_name'] ?: movement_label((string) $tx['type'])) ?><?php if (in_array($tx['type'], ['transfer', 'savings'], true)): ?> <span class="tx-badge"><?= e(movement_label((string) $tx['type'])) ?></span><?php endif; ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?></td>
+        <td><?= e($tx['description'] ?: $tx['category_name'] ?: movement_label((string) $tx['type'])) ?><?php if (in_array($tx['type'], ['transfer', 'savings', 'withdrawal'], true)): ?> <span class="tx-badge"><?= e(movement_label((string) $tx['type'])) ?></span><?php endif; ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?></td>
         <td><?= e($tx['owner_name'] ?? '') ?></td>
-        <td><?= e($tx['account_name'] ?? '') ?></td>
-        <td class="<?= e(movement_amount_class((string) $tx['type'])) ?>"><?= e(movement_amount_prefix((string) $tx['type'])) ?><?= e(money((float) $tx['amount'])) ?></td>
+        <td><?= e(movement_place($tx)) ?></td>
+        <?php $cashOut = (int) ($tx['to_cash'] ?? 0) === 1; ?>
+        <td class="<?= e(movement_amount_class((string) $tx['type'], $cashOut)) ?>"><?= e(movement_amount_prefix((string) $tx['type'], $cashOut)) ?><?= e(money((float) $tx['amount'])) ?></td>
         <td>
           <?php if ((int) $tx['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
           <div class="row-actions">

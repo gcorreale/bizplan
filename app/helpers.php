@@ -88,27 +88,40 @@ function movement_label(string $type): string
         'income' => 'Entrata',
         'expense' => 'Uscita',
         'transfer' => 'Trasferimento',
-        'savings' => 'Salvadanaio',
+        'savings' => 'Versamento',
+        'withdrawal' => 'Prelievo',
         default => $type,
     };
 }
 
-function movement_amount_class(string $type): string
+function movement_amount_class(string $type, bool $toCash = false): string
 {
     return match ($type) {
         'income' => 'amt-in',
+        'withdrawal' => $toCash ? '' : 'amt-in',
         'expense' => 'amt-out',
         default => '',
     };
 }
 
-function movement_amount_prefix(string $type): string
+function movement_amount_prefix(string $type, bool $toCash = false): string
 {
     return match ($type) {
         'income' => '+',
+        'withdrawal' => $toCash ? '' : '+',
         'expense', 'savings' => '−',
         default => '',
     };
+}
+
+/** Conto collegato al movimento, oppure Contanti se il prelievo non torna su un conto. */
+function movement_place(array $tx): string
+{
+    if ((string) ($tx['type'] ?? '') === 'withdrawal' && (int) ($tx['to_cash'] ?? 0) === 1) {
+        return 'Contanti';
+    }
+
+    return (string) ($tx['account_name'] ?? '');
 }
 
 function icon(string $name, string $class = 'nav-icon'): string

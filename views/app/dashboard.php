@@ -327,10 +327,11 @@ foreach ($forecastMonths as $point) {
           <tr>
             <td><?= e($tx['occurred_on']) ?></td>
             <td>
-              <?= e($tx['description'] ?: $tx['category_name'] ?: movement_label((string) $tx['type'])) ?><?php if ((string) $tx['type'] === 'savings'): ?> <span class="tx-badge">Salvadanaio</span><?php endif; ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?>
+              <?= e($tx['description'] ?: $tx['category_name'] ?: movement_label((string) $tx['type'])) ?><?php if (in_array((string) $tx['type'], ['savings', 'withdrawal'], true)): ?> <span class="tx-badge"><?= e(movement_label((string) $tx['type'])) ?></span><?php endif; ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?>
               <?php if ($showOwner && !empty($tx['owner_name'])): ?><br><span class="muted"><?= e($tx['owner_name']) ?></span><?php endif; ?>
             </td>
-            <td class="<?= e(movement_amount_class((string) $tx['type'])) ?>"><?= e(movement_amount_prefix((string) $tx['type'])) ?><?= e(money((float) $tx['amount'])) ?></td>
+            <?php $cashOut = (int) ($tx['to_cash'] ?? 0) === 1; ?>
+            <td class="<?= e(movement_amount_class((string) $tx['type'], $cashOut)) ?>"><?= e(movement_amount_prefix((string) $tx['type'], $cashOut)) ?><?= e(money((float) $tx['amount'])) ?></td>
           </tr>
         <?php endforeach; ?>
         </tbody>

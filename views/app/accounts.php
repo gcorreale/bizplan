@@ -12,7 +12,7 @@ $types = [
     <h2>I tuoi conti</h2>
     <a class="btn btn-primary" href="/app/conti/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi conto</a>
   </div>
-  <p class="muted">Il saldo è quello di oggi. Un movimento con data futura resta fuori finché quel giorno non arriva. I versamenti nel salvadanaio sono già stati tolti e non contano come uscite.</p>
+  <p class="muted">Il saldo è quello di oggi. Un movimento con data futura resta fuori finché quel giorno non arriva. I versamenti nel salvadanaio sono già stati tolti e non contano come uscite. Un prelievo verso un conto rientra nel saldo; un prelievo in contanti no.</p>
   <?php $showBalance = (int) ($authUser['show_balance'] ?? 1) === 1; ?>
   <?php if (!$showBalance): ?><p class="muted">Visualizza saldo è disattivato nel profilo: gli importi dei conti restano nascosti.</p><?php endif; ?>
   <?php if (empty($rows)): ?>

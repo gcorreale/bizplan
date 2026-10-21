@@ -84,9 +84,12 @@ final class TransactionController
     {
         $uid = Auth::userId();
         $data = $this->payload($request, $uid, $this->piggyEnabled($uid));
+        if ($this->isPiggyType((string) $data['type'])) {
+            $this->guardPiggy($request, $uid, $data);
+        }
         Transaction::create(['user_id' => $uid, ...$data]);
         Session::flash('success', 'Movimento registrato.');
-        Response::redirect($data['type'] === 'savings' ? '/app/salvadanaio' : '/app/movimenti');
+        Response::redirect($this->afterMovement((string) $data['type']));
     }
 
     public function piggy(Request $request): void
@@ -98,12 +101,14 @@ final class TransactionController
         }
         $ids = Household::memberIds($uid);
         $today = date('Y-m-d');
-        $items = Transaction::filtered($ids, ['type' => 'savings', 'sort' => 'occurred_on', 'dir' => 'desc'], 300, $uid);
+        $items = Transaction::filtered($ids, ['type' => 'piggy', 'sort' => 'occurred_on', 'dir' => 'desc'], 300, $uid);
         $total = 0.0;
         foreach ($items as $item) {
-            if ((string) ($item['occurred_on'] ?? '') <= $today) {
-                $total += (float) $item['amount'];
+            if ((string) ($item['occurred_on'] ?? '') > $today) {
+                continue;
             }
+            $amount = (float) $item['amount'];
+            $total += (string) ($item['type'] ?? '') === 'withdrawal' ? -$amount : $amount;
         }
         View::render('app.piggy', [
             'title' => 'Salvadanaio',
@@ -120,7 +125,7 @@ final class TransactionController
         View::render('app.transaction-form', [
             'title' => 'Modifica movimento',
             'transaction' => $transaction,
-            'piggyEnabled' => $this->piggyEnabled($uid) || (string) ($transaction['type'] ?? '') === 'savings',
+            'piggyEnabled' => $this->piggyEnabled($uid) || $this->isPiggyType((string) ($transaction['type'] ?? '')),
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
@@ -131,19 +136,27 @@ final class TransactionController
     {
         $uid = Auth::userId();
         $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
-        $data = $this->payload($request, $uid, $this->piggyEnabled($uid) || (string) ($transaction['type'] ?? '') === 'savings');
+        $data = $this->payload($request, $uid, $this->piggyEnabled($uid) || $this->isPiggyType((string) ($transaction['type'] ?? '')));
+        if ($this->isPiggyType((string) $data['type']) || $this->isPiggyType((string) ($transaction['type'] ?? ''))) {
+            $this->guardPiggy($request, $uid, $data, (int) $transaction['id']);
+        }
         Transaction::updateById((int) $transaction['id'], $data);
         Session::flash('success', 'Movimento aggiornato.');
-        Response::redirect($data['type'] === 'savings' ? '/app/salvadanaio' : '/app/movimenti');
+        Response::redirect($this->afterMovement((string) $data['type']));
     }
 
     public function destroy(Request $request): void
     {
         $uid = Auth::userId();
         $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
+        if ((string) ($transaction['type'] ?? '') === 'savings'
+            && !Transaction::piggyCovered(Household::memberIds($uid), $uid, (int) $transaction['id'])) {
+            Session::flash('error', 'Non puoi eliminare questo versamento: un prelievo resterebbe scoperto.');
+            Response::redirect('/app/salvadanaio');
+        }
         Transaction::deleteOwned((int) $transaction['id'], $uid);
         Session::flash('success', 'Movimento eliminato.');
-        Response::redirect((string) ($transaction['type'] ?? '') === 'savings' ? '/app/salvadanaio' : '/app/movimenti');
+        Response::redirect($this->afterMovement((string) ($transaction['type'] ?? '')));
     }
 
     public function categories(Request $request): void
@@ -288,23 +301,54 @@ final class TransactionController
         return (int) ($user['piggy_enabled'] ?? 0) === 1;
     }
 
+    private function isPiggyType(string $type): bool
+    {
+        return in_array($type, ['savings', 'withdrawal'], true);
+    }
+
+    private function afterMovement(string $type): string
+    {
+        return $this->isPiggyType($type) ? '/app/salvadanaio' : '/app/movimenti';
+    }
+
+    /** @param array<string, mixed> $data */
+    private function guardPiggy(Request $request, int $uid, array $data, int $excludeId = 0): void
+    {
+        $incoming = null;
+        if ($this->isPiggyType((string) $data['type'])) {
+            $incoming = [
+                'type' => (string) $data['type'],
+                'amount' => (float) $data['amount'],
+                'occurred_on' => (string) $data['occurred_on'],
+            ];
+        }
+        if (!Transaction::piggyCovered(Household::memberIds($uid), $uid, $excludeId, $incoming)) {
+            Validator::fail($request, ['amount' => 'Nel salvadanaio non resta abbastanza per coprire i prelievi.']);
+        }
+    }
+
     /** @return array<string, mixed> */
     private function payload(Request $request, int $uid, bool $allowSavings): array
     {
-        $errors = Validator::validate($request->all(), [
-            'account_id' => 'required|numeric',
-            'type' => 'required|in:income,expense,transfer' . ($allowSavings ? ',savings' : ''),
+        $typeGuess = $request->string('type');
+        $toCash = $allowSavings && $typeGuess === 'withdrawal' && $request->string('to_cash') === '1';
+        $rules = [
+            'type' => 'required|in:income,expense,transfer' . ($allowSavings ? ',savings,withdrawal' : ''),
             'amount' => 'required|numeric',
             'occurred_on' => 'required',
-        ]);
+        ];
+        if (!$toCash) {
+            $rules['account_id'] = 'required|numeric';
+        }
+        $errors = Validator::validate($request->all(), $rules);
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
         $type = $request->string('type');
-        Account::findOwned($request->int('account_id'), $uid);
         $categoryId = $request->int('category_id');
         $toUser = 0;
         $toAccount = 0;
+        $accountId = $toCash ? 0 : $request->int('account_id');
         if ($type === 'transfer') {
             $categoryId = 0;
             $toUser = $request->int('transfer_to_user_id');
@@ -313,21 +357,38 @@ final class TransactionController
             if ($toUser === $uid || !in_array($toUser, $ids, true)) {
                 Validator::fail($request, ['transfer_to_user_id' => 'Scegli un altro componente della famiglia.']);
             }
+            Account::findOwned($accountId, $uid);
             $destination = Account::owned($toAccount, $toUser);
             if ($destination === null || (int) ($destination['is_archived'] ?? 0) === 1) {
                 Validator::fail($request, ['transfer_to_account_id' => 'Scegli il conto di chi riceve i soldi.']);
             }
-        } elseif ($categoryId > 0) {
-            Category::findOwned($categoryId, $uid);
+        } elseif ($type === 'withdrawal') {
+            $categoryId = 0;
+            if (!$toCash) {
+                $destination = Account::owned($accountId, $uid);
+                if ($destination === null || (int) ($destination['is_archived'] ?? 0) === 1) {
+                    Validator::fail($request, ['account_id' => 'Scegli il conto su cui versare il prelievo.']);
+                }
+            }
+        } else {
+            Account::findOwned($accountId, $uid);
+            if ($categoryId > 0) {
+                Category::findOwned($categoryId, $uid);
+            }
+        }
+        $amount = abs((float) $request->input('amount'));
+        if ($this->isPiggyType($type) && $amount <= 0) {
+            Validator::fail($request, ['amount' => 'Indica un importo maggiore di zero.']);
         }
         return [
-            'account_id' => $request->int('account_id'),
+            'account_id' => $accountId,
             'category_id' => $categoryId > 0 ? $categoryId : null,
             'member_id' => null,
             'type' => $type,
             'transfer_to_user_id' => $toUser > 0 ? $toUser : null,
             'transfer_to_account_id' => $toAccount > 0 ? $toAccount : null,
-            'amount' => abs((float) $request->input('amount')),
+            'to_cash' => $type === 'withdrawal' && $toCash ? 1 : 0,
+            'amount' => $amount,
             'description' => $request->string('description'),
             'occurred_on' => $request->string('occurred_on'),
             'hide_from_family' => $request->bool('hide_from_family') ? 1 : 0,

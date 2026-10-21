@@ -11,7 +11,7 @@ final class Transaction extends UserScopedModel
     protected static string $table = 'transactions';
     protected static array $fillable = [
         'user_id', 'account_id', 'category_id', 'member_id', 'type', 'amount', 'description', 'occurred_on',
-        'transfer_to_user_id', 'transfer_to_account_id', 'hide_from_family',
+        'transfer_to_user_id', 'transfer_to_account_id', 'hide_from_family', 'to_cash',
     ];
 
     /** @return list<array<string, mixed>> */
@@ -123,7 +123,9 @@ final class Transaction extends UserScopedModel
         [$visible, $visibleParams] = self::familyVisible('t.', $viewerId);
         $sql .= $visible;
         array_push($params, ...$visibleParams);
-        if (in_array($filters['type'] ?? '', ['income', 'expense', 'transfer', 'savings'], true)) {
+        if (($filters['type'] ?? '') === 'piggy') {
+            $sql .= " AND t.type IN ('savings', 'withdrawal')";
+        } elseif (in_array($filters['type'] ?? '', ['income', 'expense', 'transfer', 'savings', 'withdrawal'], true)) {
             $sql .= ' AND t.type = ?';
             $params[] = $filters['type'];
         }
@@ -572,6 +574,60 @@ final class Transaction extends UserScopedModel
             'months' => $monthsOut,
             'upcoming' => $upcoming,
         ];
+    }
+
+    /**
+     * Il salvadanaio non va mai in negativo: i versamenti dello stesso giorno coprono i prelievi di quel giorno.
+     *
+     * @param list<int> $ids
+     * @param array{type:string,amount:float,occurred_on:string}|null $incoming
+     */
+    public static function piggyCovered(array $ids, int $viewerId, int $excludeId = 0, ?array $incoming = null): bool
+    {
+        if ($ids === []) {
+            return $incoming === null || ($incoming['type'] ?? '') !== 'withdrawal';
+        }
+        [$visible, $visibleParams] = self::familyVisible('', $viewerId);
+        $sql = 'SELECT id, type, amount, occurred_on FROM transactions
+                WHERE user_id IN (' . self::inClause($ids) . ")
+                  AND type IN ('savings', 'withdrawal')" . $visible;
+        $params = [...$ids, ...$visibleParams];
+        if ($excludeId > 0) {
+            $sql .= ' AND id <> ?';
+            $params[] = $excludeId;
+        }
+        $rows = Database::fetchAll($sql, $params);
+        if ($incoming !== null && in_array($incoming['type'], ['savings', 'withdrawal'], true)) {
+            $rows[] = [
+                'id' => 0,
+                'type' => $incoming['type'],
+                'amount' => $incoming['amount'],
+                'occurred_on' => $incoming['occurred_on'],
+            ];
+        }
+        usort($rows, static function (array $a, array $b): int {
+            $byDate = strcmp((string) $a['occurred_on'], (string) $b['occurred_on']);
+            if ($byDate !== 0) {
+                return $byDate;
+            }
+            $rank = static fn (array $row): int => ($row['type'] ?? '') === 'withdrawal' ? 1 : 0;
+            $byRank = $rank($a) <=> $rank($b);
+            if ($byRank !== 0) {
+                return $byRank;
+            }
+
+            return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
+        });
+        $cents = 0;
+        foreach ($rows as $row) {
+            $amount = (int) round(((float) $row['amount']) * 100);
+            $cents += ($row['type'] ?? '') === 'withdrawal' ? -$amount : $amount;
+            if ($cents < 0) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

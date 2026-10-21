@@ -138,6 +138,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     amount REAL NOT NULL,
     description TEXT DEFAULT '',
     hide_from_family INTEGER NOT NULL DEFAULT 0,
+    to_cash INTEGER NOT NULL DEFAULT 0,
     occurred_on TEXT NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP

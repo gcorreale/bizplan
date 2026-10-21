@@ -1104,6 +1104,9 @@ document.querySelectorAll('[data-transfer-form]').forEach((form) => {
   const typeField = form.querySelector('[name="type"]');
   const userField = form.querySelector('[data-transfer-user]');
   const accountField = form.querySelector('[data-transfer-account]');
+  const cashField = form.querySelector('[data-withdrawal-destination]');
+  const sourceAccount = form.querySelector('[data-account-field] [name="account_id"]');
+  const accountLabel = form.querySelector('[data-account-label]');
   const selected = form.dataset.transferAccountSelected || '';
   const fillAccounts = () => {
     const userId = userField ? userField.value : '';
@@ -1123,11 +1126,24 @@ document.querySelectorAll('[data-transfer-form]').forEach((form) => {
     accountField.value = keep;
   };
   const paint = () => {
-    const transfer = typeField.value === 'transfer';
+    const type = typeField.value;
+    const transfer = type === 'transfer';
+    const withdrawal = type === 'withdrawal';
+    const cash = withdrawal && cashField && cashField.value === '1';
     form.querySelectorAll('[data-transfer-only]').forEach((node) => { node.hidden = !transfer; });
-    form.querySelectorAll('[data-not-transfer]').forEach((node) => { node.hidden = transfer; });
+    form.querySelectorAll('[data-not-transfer]').forEach((node) => { node.hidden = transfer || withdrawal; });
+    form.querySelectorAll('[data-withdrawal-only]').forEach((node) => { node.hidden = !withdrawal; });
+    form.querySelectorAll('[data-account-field]').forEach((node) => { node.hidden = cash; });
+    if (sourceAccount) {
+      sourceAccount.required = !cash;
+      sourceAccount.disabled = cash;
+    }
+    if (accountLabel) {
+      accountLabel.textContent = withdrawal ? 'Conto di destinazione' : (type === 'savings' ? 'Conto da cui esce' : 'Conto');
+    }
   };
   typeField.addEventListener('change', paint);
+  if (cashField) cashField.addEventListener('change', paint);
   if (userField) userField.addEventListener('change', fillAccounts);
   fillAccounts();
   paint();

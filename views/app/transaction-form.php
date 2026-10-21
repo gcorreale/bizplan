@@ -4,7 +4,8 @@ $old = is_array($old ?? null) ? $old : [];
 $editing = $transaction !== null;
 $planned = !$editing && !empty($planned);
 $piggyEnabled = !empty($piggyEnabled);
-$defaultType = ($piggyEnabled && (string) ($presetType ?? '') === 'savings') ? 'savings' : 'expense';
+$preset = (string) ($presetType ?? '');
+$defaultType = ($piggyEnabled && in_array($preset, ['savings', 'withdrawal'], true)) ? $preset : 'expense';
 $current = static function (string $key, mixed $fallback = '') use ($old, $transaction) {
     if (array_key_exists($key, $old)) {
         return $old[$key];
@@ -14,11 +15,23 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
     }
     return $fallback;
 };
+$selectedType = (string) $current('type', $defaultType);
+$toCashSelected = (string) $current('to_cash', '0') === '1';
+$cashWithdrawal = $selectedType === 'withdrawal' && $toCashSelected;
+$heading = $editing ? 'Modifica movimento' : ($planned ? 'Spesa futura' : 'Nuovo movimento');
+if (!$editing && $defaultType === 'savings') {
+    $heading = 'Nuovo versamento';
+} elseif (!$editing && $defaultType === 'withdrawal') {
+    $heading = 'Nuovo prelievo';
+}
+$backHref = in_array($selectedType, ['savings', 'withdrawal'], true) ? '/app/salvadanaio' : '/app/movimenti';
+$backLabel = in_array($selectedType, ['savings', 'withdrawal'], true) ? '← Salvadanaio' : '← Tutti i movimenti';
+$accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($selectedType === 'savings' ? 'Conto da cui esce' : 'Conto');
 ?>
 <section class="card">
-  <p><a href="/app/movimenti">← Tutti i movimenti</a></p>
-  <h2><?= $editing ? 'Modifica movimento' : ($planned ? 'Spesa futura' : 'Nuovo movimento') ?></h2>
-  <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti della famiglia e non entra in entrate, uscite o budget. Un versamento nel salvadanaio non è un’uscita: viene tolto dal saldo disponibile.</p>
+  <p><a href="<?= e($backHref) ?>"><?= e($backLabel) ?></a></p>
+  <h2><?= e($heading) ?></h2>
+  <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti della famiglia e non entra in entrate, uscite o budget. Un versamento nel salvadanaio non è un’uscita: viene tolto dal saldo del conto scelto. Un prelievo lo rimette su un conto, oppure lo sposta in contanti senza farlo rientrare in nessun conto.</p>
   <form class="form" method="post" action="<?= $editing ? '/app/movimenti/' . (int) $transaction['id'] : '/app/movimenti' ?>" data-transfer-form data-transfer-account-selected="<?= e((string) $current('transfer_to_account_id')) ?>">
     <?= csrf_field() ?>
     <div class="grid-2">
@@ -27,12 +40,13 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
         <select name="type">
           <?php
           $typeOptions = ['expense' => 'Uscita', 'income' => 'Entrata', 'transfer' => 'Trasferimento'];
-          if ($piggyEnabled || (string) $current('type', $defaultType) === 'savings') {
-              $typeOptions['savings'] = 'Salvadanaio';
+          if ($piggyEnabled || in_array($selectedType, ['savings', 'withdrawal'], true)) {
+              $typeOptions['savings'] = 'Versamento';
+              $typeOptions['withdrawal'] = 'Prelievo';
           }
           foreach ($typeOptions as $value => $label):
           ?>
-            <option value="<?= e($value) ?>" <?= (string) $current('type', $defaultType) === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+            <option value="<?= e($value) ?>" <?= $selectedType === $value ? 'selected' : '' ?>><?= e($label) ?></option>
           <?php endforeach; ?>
         </select>
       </div>
@@ -41,9 +55,16 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
         <input type="number" step="0.01" min="0" name="amount" required value="<?= e($current('amount')) ?>">
         <?php if (!empty($errors['amount'])): ?><span class="field-error"><?= e($errors['amount']) ?></span><?php endif; ?>
       </div>
-      <div class="field">
-        <label>Conto</label>
-        <select name="account_id" required>
+      <div class="field" data-withdrawal-only <?= $selectedType === 'withdrawal' ? '' : 'hidden' ?>>
+        <label>Destinazione</label>
+        <select name="to_cash" data-withdrawal-destination>
+          <option value="0" <?= $toCashSelected ? '' : 'selected' ?>>Su un conto</option>
+          <option value="1" <?= $toCashSelected ? 'selected' : '' ?>>In contanti</option>
+        </select>
+      </div>
+      <div class="field" data-account-field <?= $cashWithdrawal ? 'hidden' : '' ?>>
+        <label data-account-label><?= e($accountLabel) ?></label>
+        <select name="account_id" <?= $cashWithdrawal ? 'disabled' : 'required' ?>>
           <option value="">Seleziona</option>
           <?php foreach ($accounts as $account): ?>
             <option value="<?= (int) $account['id'] ?>" <?= (string) $current('account_id') === (string) $account['id'] ? 'selected' : '' ?>><?= e($account['name']) ?></option>
@@ -71,7 +92,7 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
         </select>
         <?php if (!empty($errors['transfer_to_account_id'])): ?><span class="field-error"><?= e($errors['transfer_to_account_id']) ?></span><?php endif; ?>
       </div>
-      <div class="field" data-not-transfer>
+      <div class="field" data-not-transfer <?= in_array($selectedType, ['transfer', 'withdrawal'], true) ? 'hidden' : '' ?>>
         <label>Categoria</label>
         <select name="category_id">
           <option value="">—</option>

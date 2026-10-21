@@ -67,6 +67,6 @@ $robots = Settings::get('seo_robots', 'index,follow');
   </div>
 </footer>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
-<script src="/assets/js/app.js?v=30"></script>
+<script src="/assets/js/app.js?v=31"></script>
 </body>
 </html>

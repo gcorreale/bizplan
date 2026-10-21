@@ -337,6 +337,99 @@ final class MoneyTest extends DatabaseTestCase
         $this->assertSame('savings', $rows[0]['type']);
     }
 
+    public function testWithdrawalMovesPiggyMoneyToAnAccountOrToCash(): void
+    {
+        $ada = $this->user('Ada', 'ada-withdraw@example.test');
+        $checking = Account::create([
+            'user_id' => $ada,
+            'name' => 'Corrente',
+            'type' => 'checking',
+            'opening_balance' => 200,
+        ]);
+        $wallet = Account::create([
+            'user_id' => $ada,
+            'name' => 'Portafoglio',
+            'type' => 'cash',
+            'opening_balance' => 10,
+        ]);
+        $savings = Transaction::create([
+            'user_id' => $ada,
+            'account_id' => $checking,
+            'type' => 'savings',
+            'amount' => 80,
+            'occurred_on' => '2026-10-01',
+            'description' => 'Accantonamento',
+        ]);
+        Transaction::create([
+            'user_id' => $ada,
+            'account_id' => $checking,
+            'type' => 'withdrawal',
+            'to_cash' => 0,
+            'amount' => 30,
+            'occurred_on' => '2026-10-02',
+            'description' => 'Rientro sul conto',
+        ]);
+        Transaction::create([
+            'user_id' => $ada,
+            'account_id' => 0,
+            'type' => 'withdrawal',
+            'to_cash' => 1,
+            'amount' => 20,
+            'occurred_on' => '2026-10-02',
+            'description' => 'In tasca',
+        ]);
+        Transaction::create([
+            'user_id' => $ada,
+            'account_id' => $checking,
+            'type' => 'withdrawal',
+            'to_cash' => 0,
+            'amount' => 10,
+            'occurred_on' => '2026-10-20',
+            'description' => 'Prelievo futuro',
+        ]);
+
+        $this->assertEquals(150.0, Account::balance($checking, $ada, '2026-10-02'));
+        $this->assertEquals(160.0, Account::balance($checking, $ada, '2026-10-20'));
+        $this->assertEquals(10.0, Account::balance($wallet, $ada, '2026-10-20'));
+        $this->assertEquals(0.0, Transaction::sumForUsers([$ada], 'expense', '2026-10-01', '2026-10-31', $ada));
+        $this->assertEquals(0.0, Transaction::sumForUsers([$ada], 'income', '2026-10-01', '2026-10-31', $ada));
+
+        $rows = Transaction::filtered([$ada], ['type' => 'piggy'], 20, $ada);
+        $this->assertCount(4, $rows);
+        $cash = Transaction::filtered([$ada], ['type' => 'withdrawal'], 20, $ada);
+        $this->assertCount(3, $cash);
+        $pocket = null;
+        foreach ($cash as $row) {
+            if ((string) $row['description'] === 'In tasca') {
+                $pocket = $row;
+            }
+        }
+        $this->assertNotNull($pocket);
+        $this->assertSame('Contanti', movement_place($pocket));
+        $this->assertSame(1, (int) $pocket['to_cash']);
+
+        $this->assertTrue(Transaction::piggyCovered([$ada], $ada, 0, [
+            'type' => 'withdrawal',
+            'amount' => 20,
+            'occurred_on' => '2026-10-02',
+        ]));
+        $this->assertFalse(Transaction::piggyCovered([$ada], $ada, 0, [
+            'type' => 'withdrawal',
+            'amount' => 21,
+            'occurred_on' => '2026-10-02',
+        ]));
+        $this->assertFalse(Transaction::piggyCovered([$ada], $ada, $savings, [
+            'type' => 'savings',
+            'amount' => 40,
+            'occurred_on' => '2026-10-01',
+        ]));
+        $this->assertTrue(Transaction::piggyCovered([$ada], $ada, $savings, [
+            'type' => 'savings',
+            'amount' => 60,
+            'occurred_on' => '2026-10-01',
+        ]));
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

@@ -34,7 +34,7 @@ foreach ($shared as $person) {
         <input type="checkbox" name="piggy_enabled" value="1" <?= (int) ($authUser['piggy_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
         Abilita Salvadanaio
       </label>
-      <p class="muted">Se è attivo, nel menu compare Salvadanaio e nel tipo di movimento la voce Salvadanaio. Quegli importi non sono spese e vengono tolti dal saldo.</p>
+      <p class="muted">Se è attivo, nel menu compare Salvadanaio. Un versamento non è una spesa e viene tolto dal saldo del conto. Un prelievo lo rimette su un conto oppure lo sposta in contanti.</p>
       <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva profilo</button>
     </form>
     <p class="muted" style="margin-top:14px"><a href="/cookie">Gestisci i cookie</a></p>

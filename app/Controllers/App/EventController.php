@@ -15,14 +15,12 @@ use App\Models\Household;
 
 final class EventController
 {
-    private const CHI_SESSION = 'calendar_chi';
-
     public function index(Request $request): void
     {
         $uid = Auth::userId();
         $shared = Household::members($uid);
         $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
-        [$scopeIds, $chi, $scopeLabel] = $this->scope($this->resolveChi($request, $ids), $uid, $shared, $ids);
+        [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'io'), $uid, $shared, $ids);
         $year = $request->int('year', (int) date('Y'));
         $month = $request->int('month', (int) date('n'));
         $start = sprintf('%04d-%02d-01 00:00:00', $year, $month);
@@ -54,29 +52,7 @@ final class EventController
         $payload = $this->payload($request, $uid);
         Event::create(['user_id' => $uid, ...$payload]);
         Session::flash('success', 'Avvenimento creato.');
-        $this->redirectToEvent($payload['start_at']);
-    }
-
-    /**
-     * Ricorda la scelta del filtro Chi tra un mese e l'altro, e tra una visita e l'altra.
-     * Con altri familiari, la prima volta apre "Tutta la famiglia" così i condivisi si vedono subito.
-     *
-     * @param list<int> $ids
-     */
-    private function resolveChi(Request $request, array $ids): string
-    {
-        if ($request->has('chi')) {
-            $chi = $request->string('chi');
-            Session::set(self::CHI_SESSION, $chi);
-
-            return $chi;
-        }
-        $saved = Session::get(self::CHI_SESSION);
-        if (is_string($saved) && $saved !== '') {
-            return $saved;
-        }
-
-        return count($ids) > 1 ? 'famiglia' : 'io';
+        $this->redirectToEvent($payload['start_at'], $request->string('chi', 'io'));
     }
 
     /**
@@ -139,18 +115,15 @@ final class EventController
         ];
     }
 
-    private function redirectToEvent(string $startAt): never
+    private function redirectToEvent(string $startAt, string $chi = 'io'): never
     {
         $when = strtotime($startAt) ?: time();
         $query = [
             'year' => (int) date('Y', $when),
             'month' => (int) date('n', $when),
             'day' => (int) date('j', $when),
+            'chi' => $chi !== '' ? $chi : 'io',
         ];
-        $chi = Session::get(self::CHI_SESSION);
-        if (is_string($chi) && $chi !== '') {
-            $query['chi'] = $chi;
-        }
         Response::redirect('/app/avvenimenti?' . http_build_query($query));
     }
 
@@ -172,7 +145,7 @@ final class EventController
         $payload = $this->payload($request, $uid);
         Event::updateById((int) $event['id'], $payload);
         Session::flash('success', 'Avvenimento aggiornato.');
-        $this->redirectToEvent($payload['start_at']);
+        $this->redirectToEvent($payload['start_at'], $request->string('chi', 'io'));
     }
 
     public function destroy(Request $request): void
@@ -182,15 +155,11 @@ final class EventController
         Event::deleteOwned((int) $event['id'], $uid);
         Session::flash('success', 'Avvenimento eliminato.');
         $when = strtotime((string) $event['start_at']) ?: time();
-        $query = [
+        Response::redirect('/app/avvenimenti?' . http_build_query([
             'year' => (int) date('Y', $when),
             'month' => (int) date('n', $when),
             'day' => (int) date('j', $when),
-        ];
-        $chi = Session::get(self::CHI_SESSION);
-        if (is_string($chi) && $chi !== '') {
-            $query['chi'] = $chi;
-        }
-        Response::redirect('/app/avvenimenti?' . http_build_query($query));
+            'chi' => 'io',
+        ]));
     }
 }

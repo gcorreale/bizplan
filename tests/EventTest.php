@@ -6,8 +6,6 @@ namespace Tests;
 
 use App\Controllers\App\EventController;
 use App\Core\Database;
-use App\Core\Request;
-use App\Core\Session;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\User;
@@ -135,38 +133,31 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('accettano l\'invito', $html);
     }
 
-    public function testChiSelectionIsRememberedBetweenMonths(): void
+    public function testScopeDefaultsToSoloIoAndHonorsExplicitChi(): void
     {
-        $this->withSession();
         $controller = new EventController();
-        $resolve = new ReflectionMethod(EventController::class, 'resolveChi');
+        $scope = new ReflectionMethod(EventController::class, 'scope');
+        $shared = [
+            ['id' => 7, 'name' => 'Giuseppe'],
+            ['id' => 9, 'name' => 'Chiara'],
+        ];
+        $ids = [7, 9];
 
-        $first = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', ['chi' => 'famiglia'], [], []), [1, 2]);
-        $this->assertSame('famiglia', $first);
+        [$soloIds, $soloChi, $soloLabel] = $scope->invoke($controller, 'io', 7, $shared, $ids);
+        $this->assertSame([7], $soloIds);
+        $this->assertSame('io', $soloChi);
+        $this->assertSame('Solo i tuoi appuntamenti', $soloLabel);
 
-        $nextMonth = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', ['year' => '2026', 'month' => '12'], [], []), [1, 2]);
-        $this->assertSame('famiglia', $nextMonth);
+        [$familyIds, $familyChi] = $scope->invoke($controller, 'famiglia', 7, $shared, $ids);
+        $this->assertSame([7, 9], $familyIds);
+        $this->assertSame('famiglia', $familyChi);
 
-        $switch = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', ['chi' => '2'], [], []), [1, 2]);
-        $this->assertSame('2', $switch);
-        $this->assertSame('2', Session::get('calendar_chi'));
+        [$emptyChiIds, $emptyChi] = $scope->invoke($controller, '', 7, $shared, $ids);
+        $this->assertSame([7], $emptyChiIds);
+        $this->assertSame('io', $emptyChi);
     }
 
-    public function testFamilyFilterIsDefaultWhenThereAreOtherMembers(): void
-    {
-        $this->withSession();
-        $controller = new EventController();
-        $resolve = new ReflectionMethod(EventController::class, 'resolveChi');
-
-        $alone = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', [], [], []), [7]);
-        $this->assertSame('io', $alone);
-
-        Session::forget('calendar_chi');
-        $withFamily = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', [], [], []), [7, 9]);
-        $this->assertSame('famiglia', $withFamily);
-    }
-
-    public function testMonthLinksKeepTheChiFilter(): void
+    public function testMonthLinksKeepTheChiFilterAndDefaultViewIsSoloIo(): void
     {
         $chi = 'famiglia';
         $year = 2026;
@@ -186,19 +177,20 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=12&amp;chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=famiglia', $html);
+        $this->assertStringContainsString('data-auto-submit', $html);
         $calendarPos = strpos($html, 'class="calendar"');
         $sheetPos = strpos($html, 'id="day-sheet"');
         $this->assertNotFalse($calendarPos);
         $this->assertNotFalse($sheetPos);
         $this->assertLessThan($sheetPos, $calendarPos, 'Il dettaglio giorno deve stare sotto la griglia.');
-    }
 
-    private function withSession(): void
-    {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
-        }
-        $_SESSION = [];
+        $chi = 'io';
+        $scopeLabel = 'Solo i tuoi appuntamenti';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/events.php';
+        $soloHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('value="io" selected', $soloHtml);
+        $this->assertStringNotContainsString('Vista attuale:', $soloHtml);
     }
 
     /** @return array{0:int,1:int} */

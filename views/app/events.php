@@ -45,7 +45,7 @@ if ($nextMonth > 12) {
     <input type="hidden" name="month" value="<?= (int) $month ?>">
     <div class="field">
       <label for="cal-chi">Chi</label>
-      <select id="cal-chi" name="chi" onchange="this.form.submit()">
+      <select id="cal-chi" name="chi" data-auto-submit>
         <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
         <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
         <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>

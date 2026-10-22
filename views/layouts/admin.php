@@ -111,7 +111,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=32"></script>
+<script src="/assets/js/app.js?v=33"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

@@ -16,7 +16,7 @@ use App\Core\Settings;
 <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
 <?= $content ?>
 <?php require __DIR__ . '/../partials/install-app.php'; ?>
-<script src="/assets/js/app.js?v=32"></script>
+<script src="/assets/js/app.js?v=33"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

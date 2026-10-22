@@ -1202,6 +1202,14 @@ document.querySelectorAll('form.filters input[name="periodo"]').forEach((input) 
   });
 });
 
+document.querySelectorAll('form.filters select[data-auto-submit], #cal-chi').forEach((select) => {
+  select.addEventListener('change', () => {
+    if (select instanceof HTMLSelectElement && select.form) {
+      select.form.requestSubmit();
+    }
+  });
+});
+
 document.querySelectorAll('form.visit-filters').forEach((form) => {
   form.querySelectorAll('input[name="periodo"], select').forEach((input) => {
     input.addEventListener('change', () => {

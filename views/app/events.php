@@ -69,6 +69,37 @@ if ($nextMonth > 12) {
   </div>
 </section>
 
+<section class="card" style="margin-top:18px">
+  <div class="calendar">
+    <?php foreach ($week as $w): ?><div class="cal-head"><?= e($w) ?></div><?php endforeach; ?>
+    <?php for ($i = 1; $i < $startWeekday; $i++): ?><div class="cal-pad"></div><?php endfor; ?>
+    <?php for ($d = 1; $d <= $daysInMonth; $d++):
+      $iso = sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $d);
+      $count = count($byDay[$d] ?? []);
+    ?>
+      <button
+        type="button"
+        class="cal-cell<?= $d === $selectedDay ? ' is-selected' : '' ?><?= $d === $todayDay ? ' is-today' : '' ?>"
+        data-day="<?= $d ?>"
+        data-date="<?= e($iso) ?>"
+        aria-label="<?= $d ?> <?= e($monthLabel) ?><?= $count ? ', ' . $count . ' avvenimenti' : '' ?>"
+      >
+        <strong><?= $d ?></strong>
+        <?php if ($count): ?><span class="cal-count"><?= $count ?></span><?php endif; ?>
+        <?php foreach (array_slice($byDay[$d] ?? [], 0, 3) as $event):
+          $mine = (int) $event['user_id'] === $currentUserId;
+          $owner = (string) ($event['owner_name'] ?? '');
+        ?>
+          <span class="chip cal-chip<?= $mine ? '' : ' is-other' ?>" data-day="<?= $d ?>" tabindex="0" style="background: <?= e($event['color']) ?>">
+            <?= e($event['title']) ?>
+            <?php if ($owner !== ''): ?><span class="cal-who"><?= $mine ? 'Tuo' : e($owner) ?></span><?php endif; ?>
+          </span>
+        <?php endforeach; ?>
+      </button>
+    <?php endfor; ?>
+  </div>
+</section>
+
 <section class="card day-sheet" id="day-sheet" <?= $selectedDay > 0 ? '' : 'hidden' ?> data-today="<?= $todayDay ?>">
   <div class="section-head">
     <h2 id="day-sheet-title">
@@ -161,35 +192,4 @@ if ($nextMonth > 12) {
     </div>
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Crea</button>
   </form>
-</section>
-
-<section class="card" style="margin-top:18px">
-  <div class="calendar">
-    <?php foreach ($week as $w): ?><div class="cal-head"><?= e($w) ?></div><?php endforeach; ?>
-    <?php for ($i = 1; $i < $startWeekday; $i++): ?><div class="cal-pad"></div><?php endfor; ?>
-    <?php for ($d = 1; $d <= $daysInMonth; $d++):
-      $iso = sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $d);
-      $count = count($byDay[$d] ?? []);
-    ?>
-      <button
-        type="button"
-        class="cal-cell<?= $d === $selectedDay ? ' is-selected' : '' ?><?= $d === $todayDay ? ' is-today' : '' ?>"
-        data-day="<?= $d ?>"
-        data-date="<?= e($iso) ?>"
-        aria-label="<?= $d ?> <?= e($monthLabel) ?><?= $count ? ', ' . $count . ' avvenimenti' : '' ?>"
-      >
-        <strong><?= $d ?></strong>
-        <?php if ($count): ?><span class="cal-count"><?= $count ?></span><?php endif; ?>
-        <?php foreach (array_slice($byDay[$d] ?? [], 0, 3) as $event):
-          $mine = (int) $event['user_id'] === $currentUserId;
-          $owner = (string) ($event['owner_name'] ?? '');
-        ?>
-          <span class="chip cal-chip<?= $mine ? '' : ' is-other' ?>" tabindex="0" style="background: <?= e($event['color']) ?>">
-            <?= e($event['title']) ?>
-            <?php if ($owner !== ''): ?><span class="cal-who"><?= $mine ? 'Tuo' : e($owner) ?></span><?php endif; ?>
-          </span>
-        <?php endforeach; ?>
-      </button>
-    <?php endfor; ?>
-  </div>
 </section>

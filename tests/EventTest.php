@@ -186,6 +186,11 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=12&amp;chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=famiglia', $html);
+        $calendarPos = strpos($html, 'class="calendar"');
+        $sheetPos = strpos($html, 'id="day-sheet"');
+        $this->assertNotFalse($calendarPos);
+        $this->assertNotFalse($sheetPos);
+        $this->assertLessThan($sheetPos, $calendarPos, 'Il dettaglio giorno deve stare sotto la griglia.');
     }
 
     private function withSession(): void

@@ -141,7 +141,7 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=31"></script>
+<script src="/assets/js/app.js?v=32"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

@@ -159,7 +159,7 @@ function openDay(day) {
   document.querySelectorAll('.cal-cell').forEach((cell) => {
     cell.classList.toggle('is-selected', cell.dataset.day === String(day));
   });
-  sheet.scrollIntoView({ block: 'nearest' });
+  sheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function showEventForm(isoDate) {
@@ -180,9 +180,10 @@ function showEventForm(isoDate) {
 document.querySelectorAll('.cal-chip').forEach((chip) => {
   chip.addEventListener('click', (event) => {
     event.stopPropagation();
-    const open = chip.classList.contains('is-open');
+    const day = chip.dataset.day || chip.closest('.cal-cell')?.dataset.day;
     document.querySelectorAll('.cal-chip.is-open').forEach((el) => el.classList.remove('is-open'));
-    if (!open) chip.classList.add('is-open');
+    chip.classList.add('is-open');
+    if (day) openDay(day);
   });
 });
 

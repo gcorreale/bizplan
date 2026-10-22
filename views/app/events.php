@@ -15,12 +15,9 @@ $scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
 $currentUserId = (int) ($currentUserId ?? 0);
 $shared = $shared ?? [];
 $monthQuery = static function (int $y, int $m, int $day = 0) use ($chi): string {
-    $query = ['year' => $y, 'month' => $m];
+    $query = ['year' => $y, 'month' => $m, 'chi' => (string) $chi];
     if ($day > 0) {
         $query['day'] = $day;
-    }
-    if ($chi !== 'io') {
-        $query['chi'] = $chi;
     }
 
     return '/app/avvenimenti?' . http_build_query($query);
@@ -63,7 +60,7 @@ if ($nextMonth > 12) {
     </div>
   </form>
   <?php if ($chi !== 'io'): ?>
-    <p class="cal-scope">Questi non sono solo i tuoi appuntamenti. Vista attuale: <?= e($scopeLabel) ?>. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
+    <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con la famiglia” sì. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
   <?php endif; ?>
   <div class="row-actions">
     <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Mese precedente</a>

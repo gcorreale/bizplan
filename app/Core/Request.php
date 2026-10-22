@@ -69,6 +69,11 @@ final class Request
         return $this->body[$key] ?? $this->query[$key] ?? $default;
     }
 
+    public function has(string $key): bool
+    {
+        return array_key_exists($key, $this->body) || array_key_exists($key, $this->query);
+    }
+
     public function string(string $key, string $default = ''): string
     {
         $value = $this->input($key, $default);

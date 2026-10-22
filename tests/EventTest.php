@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Controllers\App\EventController;
 use App\Core\Database;
+use App\Core\Request;
+use App\Core\Session;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\User;
+use ReflectionMethod;
 
 final class EventTest extends DatabaseTestCase
 {
@@ -129,6 +133,67 @@ final class EventTest extends DatabaseTestCase
         ], 7, false);
 
         $this->assertStringContainsString('accettano l\'invito', $html);
+    }
+
+    public function testChiSelectionIsRememberedBetweenMonths(): void
+    {
+        $this->withSession();
+        $controller = new EventController();
+        $resolve = new ReflectionMethod(EventController::class, 'resolveChi');
+
+        $first = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', ['chi' => 'famiglia'], [], []), [1, 2]);
+        $this->assertSame('famiglia', $first);
+
+        $nextMonth = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', ['year' => '2026', 'month' => '12'], [], []), [1, 2]);
+        $this->assertSame('famiglia', $nextMonth);
+
+        $switch = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', ['chi' => '2'], [], []), [1, 2]);
+        $this->assertSame('2', $switch);
+        $this->assertSame('2', Session::get('calendar_chi'));
+    }
+
+    public function testFamilyFilterIsDefaultWhenThereAreOtherMembers(): void
+    {
+        $this->withSession();
+        $controller = new EventController();
+        $resolve = new ReflectionMethod(EventController::class, 'resolveChi');
+
+        $alone = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', [], [], []), [7]);
+        $this->assertSame('io', $alone);
+
+        Session::forget('calendar_chi');
+        $withFamily = $resolve->invoke($controller, new Request('GET', '/app/avvenimenti', [], [], []), [7, 9]);
+        $this->assertSame('famiglia', $withFamily);
+    }
+
+    public function testMonthLinksKeepTheChiFilter(): void
+    {
+        $chi = 'famiglia';
+        $year = 2026;
+        $month = 11;
+        $selectedDay = 0;
+        $scopeLabel = 'Tutta la famiglia';
+        $currentUserId = 1;
+        $shared = [['id' => 1, 'name' => 'Ada'], ['id' => 2, 'name' => 'Bea']];
+        $events = [];
+        $daysInMonth = 30;
+        $startWeekday = 7;
+        $authUser = ['id' => 1];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/events.php';
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString('chi=famiglia', $html);
+        $this->assertStringContainsString('year=2026&amp;month=12&amp;chi=famiglia', $html);
+        $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=famiglia', $html);
+    }
+
+    private function withSession(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+        $_SESSION = [];
     }
 
     /** @return array{0:int,1:int} */

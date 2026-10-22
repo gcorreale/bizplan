@@ -173,6 +173,8 @@ CREATE TABLE IF NOT EXISTS events (
     end_at TEXT,
     all_day INTEGER NOT NULL DEFAULT 0,
     color TEXT DEFAULT '#1F5C45',
+    interested_user_id INTEGER,
+    shared_with_family INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

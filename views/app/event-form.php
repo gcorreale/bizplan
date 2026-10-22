@@ -10,6 +10,18 @@ if (!empty($event['end_at'])) {
     $stamp = strtotime((string) $event['end_at']);
     $end = $stamp ? date('Y-m-d\TH:i', $stamp) : '';
 }
+$currentUserId = (int) ($authUser['id'] ?? 0);
+$people = $people ?? [];
+$hasOld = ($old ?? []) !== [];
+$selectedPerson = (int) ($hasOld ? ($old['interested_user_id'] ?? 0) : ($event['interested_user_id'] ?? 0));
+if ($selectedPerson < 1) {
+    $selectedPerson = $currentUserId;
+}
+$sharedOn = $hasOld
+    ? !empty($old['shared_with_family'])
+    : (int) ($event['shared_with_family'] ?? 0) === 1;
+$personFieldId = 'edit-interested';
+$shareFieldId = 'edit-share';
 ?>
 <section class="card">
   <p><a href="/app/avvenimenti">← Calendario</a></p>
@@ -21,15 +33,7 @@ if (!empty($event['end_at'])) {
       <div class="field"><label>Luogo</label><input name="location" value="<?= e($old['location'] ?? ($event['location'] ?? '')) ?>"></div>
       <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required value="<?= e($old['start_at'] ?? $start) ?>"></div>
       <div class="field"><label>Fine</label><input type="datetime-local" name="end_at" value="<?= e($old['end_at'] ?? $end) ?>"></div>
-      <div class="field">
-        <label>Persona collegata</label>
-        <select name="member_id">
-          <option value="">Nessuna</option>
-          <?php foreach ($members as $member): ?>
-            <option value="<?= (int) $member['id'] ?>" <?= (string) ($old['member_id'] ?? ($event['member_id'] ?? '')) === (string) $member['id'] ? 'selected' : '' ?>><?= e($member['name']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
+      <?php require __DIR__ . '/../partials/event-person.php'; ?>
       <div class="field"><label>Colore</label><input type="color" name="color" value="<?= e($old['color'] ?? ($event['color'] ?? '#1F5C45')) ?>"></div>
       <div class="field"><label><input type="checkbox" name="all_day" <?= !empty($old['all_day']) || (int) ($event['all_day'] ?? 0) === 1 ? 'checked' : '' ?>> Tutto il giorno</label></div>
       <div class="field"><label>Note</label><textarea name="description"><?= e($old['description'] ?? ($event['description'] ?? '')) ?></textarea></div>

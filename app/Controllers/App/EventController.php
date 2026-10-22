@@ -11,7 +11,6 @@ use App\Core\Session;
 use App\Core\Validator;
 use App\Core\View;
 use App\Models\Event;
-use App\Models\FamilyMember;
 use App\Models\Household;
 
 final class EventController
@@ -33,8 +32,8 @@ final class EventController
         }
         View::render('app.events', [
             'title' => 'Calendario',
-            'events' => Event::inRange($scopeIds, $start, $end),
-            'members' => FamilyMember::forUser($uid),
+            'events' => Event::inRange($scopeIds, $start, $end, $uid),
+            'people' => $shared,
             'shared' => $shared,
             'chi' => $chi,
             'scopeLabel' => $scopeLabel,
@@ -97,14 +96,15 @@ final class EventController
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
-        $memberId = $request->int('member_id');
-        if ($memberId > 0) {
-            FamilyMember::findOwned($memberId, $uid);
-        }
         $color = $request->string('color', '#1F5C45');
+        $interested = $request->int('interested_user_id');
+        if (!in_array($interested, Household::memberIds($uid), true)) {
+            $interested = $uid;
+        }
 
         return [
-            'member_id' => $memberId > 0 ? $memberId : null,
+            'interested_user_id' => $interested,
+            'shared_with_family' => $request->bool('shared_with_family') ? 1 : 0,
             'title' => $request->string('title'),
             'description' => $request->string('description'),
             'location' => $request->string('location'),
@@ -133,7 +133,7 @@ final class EventController
         View::render('app.event-form', [
             'title' => 'Modifica avvenimento',
             'event' => $event,
-            'members' => FamilyMember::forUser($uid),
+            'people' => Household::members($uid),
         ], 'app');
     }
 

@@ -120,6 +120,11 @@ final class Database
             11 => static function (): void {
                 self::ensureColumn('accounts', 'balance_adjustment', 'REAL NOT NULL DEFAULT 0');
             },
+            12 => static function (): void {
+                $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+                self::ensureColumn('events', 'interested_user_id', 'INTEGER');
+                self::ensureColumn('events', 'shared_with_family', $flag);
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

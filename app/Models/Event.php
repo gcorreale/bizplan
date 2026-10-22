@@ -10,27 +10,33 @@ final class Event extends UserScopedModel
 {
     protected static string $table = 'events';
     protected static array $fillable = [
-        'user_id', 'member_id', 'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
+        'user_id', 'member_id', 'interested_user_id', 'shared_with_family',
+        'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
     ];
 
     /**
+     * I propri avvenimenti si vedono sempre. Quelli degli altri solo se condivisi.
+     *
      * @param list<int> $userIds
      * @return list<array<string, mixed>>
      */
-    public static function upcoming(array $userIds, int $limit = 8): array
+    public static function upcoming(array $userIds, int $viewerId, int $limit = 8): array
     {
         if ($userIds === []) {
             return [];
         }
 
         return Database::fetchAll(
-            'SELECT e.*, u.name AS owner_name
+            'SELECT e.*, u.name AS owner_name, iu.name AS interested_name
              FROM events e
              LEFT JOIN users u ON u.id = e.user_id
-             WHERE e.user_id IN (' . self::inClause($userIds) . ') AND e.start_at >= ?
+             LEFT JOIN users iu ON iu.id = e.interested_user_id
+             WHERE e.user_id IN (' . self::inClause($userIds) . ')
+               AND (e.user_id = ? OR e.shared_with_family = 1)
+               AND e.start_at >= ?
              ORDER BY e.start_at ASC
              LIMIT ' . (int) $limit,
-            [...$userIds, date('Y-m-d H:i:s')]
+            [...$userIds, $viewerId, date('Y-m-d H:i:s')]
         );
     }
 
@@ -38,19 +44,22 @@ final class Event extends UserScopedModel
      * @param list<int> $userIds
      * @return list<array<string, mixed>>
      */
-    public static function inRange(array $userIds, string $from, string $to): array
+    public static function inRange(array $userIds, string $from, string $to, int $viewerId): array
     {
         if ($userIds === []) {
             return [];
         }
 
         return Database::fetchAll(
-            'SELECT e.*, u.name AS owner_name
+            'SELECT e.*, u.name AS owner_name, iu.name AS interested_name
              FROM events e
              LEFT JOIN users u ON u.id = e.user_id
-             WHERE e.user_id IN (' . self::inClause($userIds) . ') AND e.start_at >= ? AND e.start_at <= ?
+             LEFT JOIN users iu ON iu.id = e.interested_user_id
+             WHERE e.user_id IN (' . self::inClause($userIds) . ')
+               AND (e.user_id = ? OR e.shared_with_family = 1)
+               AND e.start_at >= ? AND e.start_at <= ?
              ORDER BY e.start_at ASC',
-            [...$userIds, $from, $to]
+            [...$userIds, $viewerId, $from, $to]
         );
     }
 

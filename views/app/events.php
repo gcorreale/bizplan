@@ -107,6 +107,17 @@ if ($nextMonth > 12) {
                   <?php endif; ?>
                   <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
                   <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
+                  <?php
+                    $interestedId = (int) ($event['interested_user_id'] ?? 0);
+                    if ($interestedId > 0 && $interestedId !== (int) $event['user_id']):
+                      $interestedLabel = $interestedId === $currentUserId ? 'te' : (string) ($event['interested_name'] ?? '');
+                      if ($interestedLabel !== ''):
+                  ?>
+                    · Per <?= e($interestedLabel) ?>
+                  <?php endif; endif; ?>
+                  <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
+                    · Condiviso con la famiglia
+                  <?php endif; ?>
                 </p>
                 <?php if (!empty($event['description'])): ?><p><?= e($event['description']) ?></p><?php endif; ?>
               </div>
@@ -135,15 +146,18 @@ if ($nextMonth > 12) {
       <div class="field"><label>Luogo</label><input name="location"></div>
       <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required></div>
       <div class="field"><label>Fine</label><input type="datetime-local" name="end_at"></div>
-      <div class="field">
-        <label>Persona collegata</label>
-        <select name="member_id">
-          <option value="">Nessuna</option>
-          <?php foreach ($members as $member): ?>
-            <option value="<?= (int) $member['id'] ?>"><?= e($member['name']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
+      <?php
+        $people = $people ?? [];
+        $hasOld = ($old ?? []) !== [];
+        $selectedPerson = (int) ($hasOld ? ($old['interested_user_id'] ?? 0) : 0);
+        if ($selectedPerson < 1) {
+            $selectedPerson = $currentUserId;
+        }
+        $sharedOn = $hasOld && !empty($old['shared_with_family']);
+        $personFieldId = 'new-interested';
+        $shareFieldId = 'new-share';
+        require __DIR__ . '/../partials/event-person.php';
+      ?>
       <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
       <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
       <div class="field"><label>Note</label><textarea name="description"></textarea></div>

@@ -59,7 +59,7 @@ final class DashboardController
             'balanceNote' => $balanceNote,
             'income' => $income,
             'expense' => $expense,
-            'events' => Event::upcoming($ids, 5),
+            'events' => Event::upcoming($ids, $uid, 5),
             'recent' => Transaction::filtered($scopeIds, ['from' => $from, 'to' => $actualTo, 'category' => $category], 8, $uid),
             'shared' => $shared,
             'memberStats' => Transaction::byMember($scopeIds, $from, $actualTo, $uid, $category),

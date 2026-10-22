@@ -343,7 +343,15 @@ foreach ($forecastMonths as $point) {
     <?php if (empty($events)): ?>
       <p class="muted">Nessun evento in programma.</p>
     <?php else: foreach ($events as $event): ?>
-      <p><strong><?= e($event['title']) ?></strong><br><span class="muted"><?= e($event['start_at']) ?><?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?></span></p>
+      <p><strong><?= e($event['title']) ?></strong><br><span class="muted"><?= e($event['start_at']) ?><?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?><?php
+        $interestedId = (int) ($event['interested_user_id'] ?? 0);
+        if ($interestedId > 0 && $interestedId !== (int) $event['user_id']) {
+            $interestedLabel = $interestedId === (int) ($currentUserId ?? 0) ? 'te' : (string) ($event['interested_name'] ?? '');
+            if ($interestedLabel !== '') {
+                echo ' · Per ' . e($interestedLabel);
+            }
+        }
+      ?></span></p>
     <?php endforeach; endif; ?>
     <h2 style="margin-top:18px">Budget in corso</h2>
     <?php if (empty($budgetRows)): ?>

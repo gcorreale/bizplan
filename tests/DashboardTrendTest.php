@@ -89,8 +89,7 @@ final class DashboardTrendTest extends DatabaseTestCase
         $this->assertStringContainsString('trend-dot-out', $html);
         $this->assertStringContainsString('class="trend-y"', $html);
         $this->assertStringContainsString('€</text>', $html);
-        $this->assertStringContainsString('viewBox="0 0 640 148"', $html);
-        $this->assertStringContainsString('preserveAspectRatio="none"', $html);
-        $this->assertStringContainsString('width="100%"', $html);
+        $this->assertStringContainsString('viewBox="0 0 640 200"', $html);
+        $this->assertStringContainsString('preserveAspectRatio="xMidYMid meet"', $html);
     }
 }

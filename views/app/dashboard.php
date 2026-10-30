@@ -160,11 +160,11 @@ $trendScaleLabel = static function (float $value): string {
     return number_format($value, $value >= 100 || fmod($value, 1.0) < 0.01 ? 0 : 2, ',', '.') . ' €';
 };
 $trendW = 640.0;
-$trendH = 148.0;
-$trendPadL = 54.0;
-$trendPadR = 10.0;
-$trendPadT = 10.0;
-$trendPadB = 8.0;
+$trendH = 200.0;
+$trendPadL = 56.0;
+$trendPadR = 12.0;
+$trendPadT = 12.0;
+$trendPadB = 10.0;
 $trendCount = count($trend12);
 $trendSpanX = max(1.0, $trendCount - 1);
 $trendInnerW = $trendW - $trendPadL - $trendPadR;
@@ -204,7 +204,7 @@ $trendAxisWidthPct = ($trendInnerW / $trendW) * 100;
     <p class="muted">Nessun movimento negli ultimi 12 mesi.</p>
   <?php else: ?>
     <div class="trend-chart" role="img" aria-label="Grafico a linee delle entrate e uscite negli ultimi 12 mesi">
-      <svg class="trend-svg" viewBox="0 0 <?= (int) $trendW ?> <?= (int) $trendH ?>" width="100%" height="<?= (int) $trendH ?>" preserveAspectRatio="none">
+      <svg class="trend-svg" viewBox="0 0 <?= (int) $trendW ?> <?= (int) $trendH ?>" preserveAspectRatio="xMidYMid meet">
         <?php for ($g = 0; $g <= 4; $g++):
           $tick = $trendMax * (1 - $g / 4);
           $gy = $trendPadT + ($g / 4) * $trendInnerH;
@@ -215,12 +215,12 @@ $trendAxisWidthPct = ($trendInnerW / $trendW) * 100;
         <path class="trend-line trend-line-in" d="<?= e($trendLine($trendIncomePts)) ?>" fill="none"></path>
         <path class="trend-line trend-line-out" d="<?= e($trendLine($trendExpensePts)) ?>" fill="none"></path>
         <?php foreach ($trendIncomePts as $pt): ?>
-          <circle class="trend-dot trend-dot-in" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3">
+          <circle class="trend-dot trend-dot-in" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3.5">
             <title><?= e($pt['label']) ?> · Entrate <?= e(money((float) $pt['value'])) ?></title>
           </circle>
         <?php endforeach; ?>
         <?php foreach ($trendExpensePts as $pt): ?>
-          <circle class="trend-dot trend-dot-out" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3">
+          <circle class="trend-dot trend-dot-out" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3.5">
             <title><?= e($pt['label']) ?> · Uscite <?= e(money((float) $pt['value'])) ?></title>
           </circle>
         <?php endforeach; ?>

@@ -160,11 +160,11 @@ $trendScaleLabel = static function (float $value): string {
     return number_format($value, $value >= 100 || fmod($value, 1.0) < 0.01 ? 0 : 2, ',', '.') . ' €';
 };
 $trendW = 640.0;
-$trendH = 200.0;
-$trendPadL = 56.0;
-$trendPadR = 12.0;
-$trendPadT = 12.0;
-$trendPadB = 10.0;
+$trendH = 140.0;
+$trendPadL = 4.0;
+$trendPadR = 8.0;
+$trendPadT = 8.0;
+$trendPadB = 8.0;
 $trendCount = count($trend12);
 $trendSpanX = max(1.0, $trendCount - 1);
 $trendInnerW = $trendW - $trendPadL - $trendPadR;
@@ -192,8 +192,10 @@ $trendLine = static function (array $pts): string {
 
     return implode(' ', $parts);
 };
-$trendAxisLeftPct = ($trendPadL / $trendW) * 100;
-$trendAxisWidthPct = ($trendInnerW / $trendW) * 100;
+$trendTicks = [];
+for ($g = 0; $g <= 4; $g++) {
+    $trendTicks[] = $trendScaleLabel($trendMax * (1 - $g / 4));
+}
 ?>
 <section class="card trend-card" style="margin-top:18px">
   <div class="section-head">
@@ -204,37 +206,42 @@ $trendAxisWidthPct = ($trendInnerW / $trendW) * 100;
     <p class="muted">Nessun movimento negli ultimi 12 mesi.</p>
   <?php else: ?>
     <div class="trend-chart" role="img" aria-label="Grafico a linee delle entrate e uscite negli ultimi 12 mesi">
-      <svg class="trend-svg" viewBox="0 0 <?= (int) $trendW ?> <?= (int) $trendH ?>" preserveAspectRatio="xMidYMid meet">
-        <?php for ($g = 0; $g <= 4; $g++):
-          $tick = $trendMax * (1 - $g / 4);
-          $gy = $trendPadT + ($g / 4) * $trendInnerH;
-        ?>
-          <line class="trend-grid" x1="<?= e(number_format($trendPadL, 2, '.', '')) ?>" y1="<?= e(number_format($gy, 2, '.', '')) ?>" x2="<?= e(number_format($trendW - $trendPadR, 2, '.', '')) ?>" y2="<?= e(number_format($gy, 2, '.', '')) ?>"></line>
-          <text class="trend-y" x="<?= e(number_format($trendPadL - 6, 2, '.', '')) ?>" y="<?= e(number_format($gy + 3.5, 2, '.', '')) ?>" text-anchor="end"><?= e($trendScaleLabel($tick)) ?></text>
-        <?php endfor; ?>
-        <path class="trend-line trend-line-in" d="<?= e($trendLine($trendIncomePts)) ?>" fill="none"></path>
-        <path class="trend-line trend-line-out" d="<?= e($trendLine($trendExpensePts)) ?>" fill="none"></path>
-        <?php foreach ($trendIncomePts as $pt): ?>
-          <circle class="trend-dot trend-dot-in" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3.5">
-            <title><?= e($pt['label']) ?> · Entrate <?= e(money((float) $pt['value'])) ?></title>
-          </circle>
-        <?php endforeach; ?>
-        <?php foreach ($trendExpensePts as $pt): ?>
-          <circle class="trend-dot trend-dot-out" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3.5">
-            <title><?= e($pt['label']) ?> · Uscite <?= e(money((float) $pt['value'])) ?></title>
-          </circle>
-        <?php endforeach; ?>
-      </svg>
-      <div class="trend-axis" style="margin-left: <?= e(number_format($trendAxisLeftPct, 2, '.', '')) ?>%; width: <?= e(number_format($trendAxisWidthPct, 2, '.', '')) ?>%">
-        <?php foreach ($trend12 as $index => $point):
-          if ($index % 2 !== 0 && $index !== $trendCount - 1) {
-              continue;
-          }
-          $pos = $trendCount <= 1 ? 0 : ($index / ($trendCount - 1)) * 100;
-          $edge = $index === 0 ? 'is-start' : ($index === $trendCount - 1 ? 'is-end' : '');
-        ?>
-          <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
-        <?php endforeach; ?>
+      <div class="trend-top">
+        <div class="trend-y-scale" aria-hidden="true">
+          <?php foreach ($trendTicks as $tickLabel): ?>
+            <span><?= e($tickLabel) ?></span>
+          <?php endforeach; ?>
+        </div>
+        <svg class="trend-svg" viewBox="0 0 <?= (int) $trendW ?> <?= (int) $trendH ?>" preserveAspectRatio="xMidYMid meet">
+          <?php for ($g = 0; $g <= 4; $g++):
+            $gy = $trendPadT + ($g / 4) * $trendInnerH;
+          ?>
+            <line class="trend-grid" x1="<?= e(number_format($trendPadL, 2, '.', '')) ?>" y1="<?= e(number_format($gy, 2, '.', '')) ?>" x2="<?= e(number_format($trendW - $trendPadR, 2, '.', '')) ?>" y2="<?= e(number_format($gy, 2, '.', '')) ?>"></line>
+          <?php endfor; ?>
+          <path class="trend-line trend-line-in" d="<?= e($trendLine($trendIncomePts)) ?>" fill="none"></path>
+          <path class="trend-line trend-line-out" d="<?= e($trendLine($trendExpensePts)) ?>" fill="none"></path>
+          <?php foreach ($trendIncomePts as $pt): ?>
+            <circle class="trend-dot trend-dot-in" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3">
+              <title><?= e($pt['label']) ?> · Entrate <?= e(money((float) $pt['value'])) ?></title>
+            </circle>
+          <?php endforeach; ?>
+          <?php foreach ($trendExpensePts as $pt): ?>
+            <circle class="trend-dot trend-dot-out" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3">
+              <title><?= e($pt['label']) ?> · Uscite <?= e(money((float) $pt['value'])) ?></title>
+            </circle>
+          <?php endforeach; ?>
+        </svg>
+        <div class="trend-axis">
+          <?php foreach ($trend12 as $index => $point):
+            if ($index % 2 !== 0 && $index !== $trendCount - 1) {
+                continue;
+            }
+            $pos = $trendCount <= 1 ? 0 : ($index / ($trendCount - 1)) * 100;
+            $edge = $index === 0 ? 'is-start' : ($index === $trendCount - 1 ? 'is-end' : '');
+          ?>
+            <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
+          <?php endforeach; ?>
+        </div>
       </div>
       <p class="legend">
         <span><span class="dot dot-in"></span> Entrate</span>

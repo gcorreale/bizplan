@@ -471,24 +471,57 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .bar-in { background: var(--pine); }
 .bar-out { background: var(--clay); }
 .trend-card .section-head { align-items: baseline; }
-.trend-chart { display: grid; gap: 6px; width: 100%; }
+.trend-chart { display: grid; gap: 8px; width: 100%; }
+.trend-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 4px;
+}
+.trend-y-scale {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  box-sizing: border-box;
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  align-self: stretch;
+}
 .trend-svg {
+  grid-column: 2;
+  grid-row: 1;
   width: 100%;
   height: auto;
-  aspect-ratio: 640 / 200;
+  aspect-ratio: 640 / 140;
   display: block;
+  min-width: 0;
 }
+.trend-axis {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  height: 1.1rem;
+}
+.trend-axis span {
+  position: absolute; top: 0; color: var(--muted); font-size: 0.72rem;
+  white-space: nowrap; transform: translateX(-50%);
+}
+.trend-axis span.is-start { transform: none; }
+.trend-axis span.is-end { transform: translateX(-100%); }
 .trend-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.trend-y { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.trend-line { stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.trend-line { stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .trend-line-in { stroke: var(--pine); }
 .trend-line-out { stroke: var(--clay); }
 .trend-dot-in { fill: var(--pine); }
 .trend-dot-out { fill: var(--clay); }
-.trend-axis { position: relative; height: 1.1rem; }
-.trend-axis span { position: absolute; top: 0; color: var(--muted); font-size: 0.72rem; white-space: nowrap; transform: translateX(-50%); }
-.trend-axis span.is-start { transform: none; }
-.trend-axis span.is-end { transform: translateX(-100%); }
 .legend { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 0.85rem; }
 .dot { width: 10px; height: 10px; border-radius: 99px; display: inline-block; }
 .dot-in { background: var(--pine); }

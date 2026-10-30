@@ -525,6 +525,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .cat-average strong { font-variant-numeric: tabular-nums; }
 .amt-in { color: var(--pine); font-weight: 700; }
 .amt-out { color: var(--clay); font-weight: 700; }
+.table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table-movements tfoot th {
+  border-bottom: 0; border-top: 2px solid var(--line);
+  padding-top: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--card) 88%, var(--ink) 4%);
+}
+.card:has(.table-movements) .table-movements { min-width: 720px; }
 .filters { display: grid; gap: 14px; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill {

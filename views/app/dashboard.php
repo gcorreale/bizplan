@@ -132,6 +132,92 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
   <p class="muted">Incassi e spese di questo periodo arrivano fino a oggi. I movimenti con data successiva sono nella previsione.</p>
 <?php endif; ?>
 <?php
+$trend12 = $trend12 ?? [];
+$trendMax = 1.0;
+foreach ($trend12 as $point) {
+    $trendMax = max($trendMax, (float) $point['income'], (float) $point['expense']);
+}
+$trendW = 640.0;
+$trendH = 220.0;
+$trendPadL = 8.0;
+$trendPadR = 8.0;
+$trendPadT = 16.0;
+$trendPadB = 28.0;
+$trendCount = count($trend12);
+$trendSpanX = max(1.0, $trendCount - 1);
+$trendInnerW = $trendW - $trendPadL - $trendPadR;
+$trendInnerH = $trendH - $trendPadT - $trendPadB;
+$trendIncomePts = [];
+$trendExpensePts = [];
+foreach ($trend12 as $index => $point) {
+    $x = $trendPadL + ($index / $trendSpanX) * $trendInnerW;
+    $yIn = $trendPadT + (1 - ((float) $point['income'] / $trendMax)) * $trendInnerH;
+    $yOut = $trendPadT + (1 - ((float) $point['expense'] / $trendMax)) * $trendInnerH;
+    $trendIncomePts[] = ['x' => $x, 'y' => $yIn, 'label' => (string) $point['label'], 'value' => (float) $point['income']];
+    $trendExpensePts[] = ['x' => $x, 'y' => $yOut, 'label' => (string) $point['label'], 'value' => (float) $point['expense']];
+}
+$trendLine = static function (array $pts): string {
+    if ($pts === []) {
+        return '';
+    }
+    $parts = [];
+    foreach ($pts as $i => $pt) {
+        $parts[] = ($i === 0 ? 'M' : 'L')
+            . number_format((float) $pt['x'], 2, '.', '')
+            . ' '
+            . number_format((float) $pt['y'], 2, '.', '');
+    }
+
+    return implode(' ', $parts);
+};
+?>
+<section class="card trend-card" style="margin-top:18px">
+  <div class="section-head">
+    <h2>Entrate e uscite · ultimi 12 mesi</h2>
+    <p class="muted"><?= e($scopeLabel) ?><?php if (($filters['categoria'] ?? '') !== ''): ?> · <?= e($filters['categoria']) ?><?php endif; ?></p>
+  </div>
+  <?php if ($trend12 === []): ?>
+    <p class="muted">Nessun movimento negli ultimi 12 mesi.</p>
+  <?php else: ?>
+    <div class="trend-chart" role="img" aria-label="Grafico a linee delle entrate e uscite negli ultimi 12 mesi">
+      <svg class="trend-svg" viewBox="0 0 <?= (int) $trendW ?> <?= (int) $trendH ?>" preserveAspectRatio="none">
+        <?php for ($g = 0; $g <= 4; $g++):
+          $gy = $trendPadT + ($g / 4) * $trendInnerH;
+        ?>
+          <line class="trend-grid" x1="<?= e(number_format($trendPadL, 2, '.', '')) ?>" y1="<?= e(number_format($gy, 2, '.', '')) ?>" x2="<?= e(number_format($trendW - $trendPadR, 2, '.', '')) ?>" y2="<?= e(number_format($gy, 2, '.', '')) ?>"></line>
+        <?php endfor; ?>
+        <path class="trend-line trend-line-in" d="<?= e($trendLine($trendIncomePts)) ?>" fill="none"></path>
+        <path class="trend-line trend-line-out" d="<?= e($trendLine($trendExpensePts)) ?>" fill="none"></path>
+        <?php foreach ($trendIncomePts as $pt): ?>
+          <circle class="trend-dot trend-dot-in" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3.5">
+            <title><?= e($pt['label']) ?> · Entrate <?= e(money((float) $pt['value'])) ?></title>
+          </circle>
+        <?php endforeach; ?>
+        <?php foreach ($trendExpensePts as $pt): ?>
+          <circle class="trend-dot trend-dot-out" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3.5">
+            <title><?= e($pt['label']) ?> · Uscite <?= e(money((float) $pt['value'])) ?></title>
+          </circle>
+        <?php endforeach; ?>
+      </svg>
+      <div class="trend-axis">
+        <?php foreach ($trend12 as $index => $point):
+          if ($index % 2 !== 0 && $index !== $trendCount - 1) {
+              continue;
+          }
+          $pos = $trendCount <= 1 ? 0 : ($index / ($trendCount - 1)) * 100;
+          $edge = $index === 0 ? 'is-start' : ($index === $trendCount - 1 ? 'is-end' : '');
+        ?>
+          <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
+        <?php endforeach; ?>
+      </div>
+      <p class="legend">
+        <span><span class="dot dot-in"></span> Entrate</span>
+        <span><span class="dot dot-out"></span> Uscite</span>
+      </p>
+    </div>
+  <?php endif; ?>
+</section>
+<?php
 $forecast = $forecast ?? [
     'average' => 0,
     'planned_expense' => 0,

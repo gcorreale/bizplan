@@ -470,6 +470,19 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .grid-2 > *, .grid-3 > * { min-width: 0; }
 .bar-in { background: var(--pine); }
 .bar-out { background: var(--clay); }
+.trend-card .section-head { align-items: baseline; }
+.trend-chart { display: grid; gap: 8px; }
+.trend-svg { width: 100%; height: auto; min-height: 180px; display: block; }
+.trend-grid { stroke: var(--line); stroke-width: 1; }
+.trend-line { stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.trend-line-in { stroke: var(--pine); }
+.trend-line-out { stroke: var(--clay); }
+.trend-dot-in { fill: var(--pine); }
+.trend-dot-out { fill: var(--clay); }
+.trend-axis { position: relative; height: 1.15rem; margin: 0 8px; }
+.trend-axis span { position: absolute; top: 0; color: var(--muted); font-size: 0.72rem; white-space: nowrap; transform: translateX(-50%); }
+.trend-axis span.is-start { transform: none; }
+.trend-axis span.is-end { transform: translateX(-100%); }
 .legend { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 0.85rem; }
 .dot { width: 10px; height: 10px; border-radius: 99px; display: inline-block; }
 .dot-in { background: var(--pine); }

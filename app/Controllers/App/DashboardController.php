@@ -49,6 +49,8 @@ final class DashboardController
         $grain = $days <= 45 ? 'day' : ($days <= 800 ? 'month' : 'year');
         $income = Transaction::sumForUsers($scopeIds, 'income', $from, $actualTo, $uid, $category);
         $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo, $uid, $category);
+        $trendStart = (new \DateTimeImmutable($today))->modify('first day of this month')->modify('-11 months')->format('Y-m-d');
+        $trend12 = Transaction::seriesForUsers($scopeIds, $trendStart, $today, 'month', $uid, $category);
         // Tutta la famiglia mostra ogni categoria, anche le spese segnate come nascoste.
         $categoryViewer = $scope === 'famiglia' ? 0 : $uid;
         View::render('app.dashboard', [
@@ -64,6 +66,7 @@ final class DashboardController
             'shared' => $shared,
             'memberStats' => Transaction::byMember($scopeIds, $from, $actualTo, $uid, $category),
             'series' => Transaction::seriesForUsers($scopeIds, $from, $actualTo, $grain, $uid, $category),
+            'trend12' => $trend12,
             'grain' => $grain,
             'expenseCats' => Transaction::byCategory($scopeIds, 'expense', $from, $actualTo, $categoryViewer, $category),
             'expenseAverage' => Transaction::monthlyAverageByCategory($scopeIds, 'expense', $today, 3, $categoryViewer, $category),

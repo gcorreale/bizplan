@@ -87,5 +87,8 @@ final class DashboardTrendTest extends DatabaseTestCase
         $this->assertStringContainsString('trend-line-out', $html);
         $this->assertStringContainsString('trend-dot-in', $html);
         $this->assertStringContainsString('trend-dot-out', $html);
+        $this->assertStringContainsString('class="trend-y"', $html);
+        $this->assertStringContainsString('€</text>', $html);
+        $this->assertStringContainsString('viewBox="0 0 640 148"', $html);
     }
 }

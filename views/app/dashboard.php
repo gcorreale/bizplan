@@ -204,7 +204,7 @@ $trendAxisWidthPct = ($trendInnerW / $trendW) * 100;
     <p class="muted">Nessun movimento negli ultimi 12 mesi.</p>
   <?php else: ?>
     <div class="trend-chart" role="img" aria-label="Grafico a linee delle entrate e uscite negli ultimi 12 mesi">
-      <svg class="trend-svg" viewBox="0 0 <?= (int) $trendW ?> <?= (int) $trendH ?>" preserveAspectRatio="xMidYMid meet">
+      <svg class="trend-svg" viewBox="0 0 <?= (int) $trendW ?> <?= (int) $trendH ?>" width="100%" height="<?= (int) $trendH ?>" preserveAspectRatio="none">
         <?php for ($g = 0; $g <= 4; $g++):
           $tick = $trendMax * (1 - $g / 4);
           $gy = $trendPadT + ($g / 4) * $trendInnerH;

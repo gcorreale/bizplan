@@ -271,6 +271,31 @@ foreach ($forecastMonths as $point) {
     $maxForecast = max($maxForecast, (float) $point['planned_expense'], (float) $point['estimate']);
 }
 ?>
+<?php
+$seriesRawMax = 0.0;
+foreach ($series as $point) {
+    $seriesRawMax = max($seriesRawMax, (float) $point['income'], (float) $point['expense']);
+}
+$seriesMax = $trendNice($seriesRawMax);
+$seriesCount = count($series);
+$seriesSpanX = max(1.0, $seriesCount - 1);
+$seriesInnerW = $trendW - $trendPadL - $trendPadR;
+$seriesInnerH = $trendH - $trendPadT - $trendPadB;
+$seriesIncomePts = [];
+$seriesExpensePts = [];
+foreach ($series as $index => $point) {
+    $x = $trendPadL + ($index / $seriesSpanX) * $seriesInnerW;
+    $yIn = $trendPadT + (1 - ((float) $point['income'] / $seriesMax)) * $seriesInnerH;
+    $yOut = $trendPadT + (1 - ((float) $point['expense'] / $seriesMax)) * $seriesInnerH;
+    $seriesIncomePts[] = ['x' => $x, 'y' => $yIn, 'label' => (string) $point['label'], 'value' => (float) $point['income']];
+    $seriesExpensePts[] = ['x' => $x, 'y' => $yOut, 'label' => (string) $point['label'], 'value' => (float) $point['expense']];
+}
+$seriesTicks = [];
+for ($g = 0; $g <= 4; $g++) {
+    $seriesTicks[] = $trendScaleLabel($seriesMax * (1 - $g / 4));
+}
+$seriesAxisStep = max(1, (int) ceil(max(1, $seriesCount) / 6));
+?>
 <div class="grid-2" style="margin-top:18px">
   <section class="card">
     <h2><?= e($grainLabel) ?></h2>
@@ -278,38 +303,49 @@ foreach ($forecastMonths as $point) {
     <?php if ($series === []): ?>
       <p class="muted">Nessun movimento in questo periodo.</p>
     <?php else: ?>
-      <div class="bars" role="img" aria-label="<?= e($grainLabel) ?>: <?= e($scopeLabel) ?>">
-        <?php foreach ($series as $point):
-          $inH = (float) $point['income'] <= 0 ? 0 : max(8, round(((float) $point['income'] / $maxBar) * 120));
-          $outH = (float) $point['expense'] <= 0 ? 0 : max(8, round(((float) $point['expense'] / $maxBar) * 120));
-        ?>
-          <div class="bar-col">
-            <div class="bar-pair">
-              <span class="bar bar-in" data-series="in" style="height: <?= (int) $inH ?>px" title="Incassi <?= e(money((float) $point['income'])) ?>"></span>
-              <span class="bar bar-out" data-series="out" style="height: <?= (int) $outH ?>px" title="Spese <?= e(money((float) $point['expense'])) ?>"></span>
-            </div>
+      <div class="trend-chart" role="img" aria-label="<?= e($grainLabel) ?>: <?= e($scopeLabel) ?>">
+        <div class="trend-top">
+          <div class="trend-y-scale" aria-hidden="true">
+            <?php foreach ($seriesTicks as $tickLabel): ?>
+              <span><?= e($tickLabel) ?></span>
+            <?php endforeach; ?>
           </div>
-        <?php endforeach; ?>
+          <svg class="trend-svg" viewBox="0 0 <?= (int) $trendW ?> <?= (int) $trendH ?>" preserveAspectRatio="xMidYMid meet">
+            <?php for ($g = 0; $g <= 4; $g++):
+              $gy = $trendPadT + ($g / 4) * $seriesInnerH;
+            ?>
+              <line class="trend-grid" x1="<?= e(number_format($trendPadL, 2, '.', '')) ?>" y1="<?= e(number_format($gy, 2, '.', '')) ?>" x2="<?= e(number_format($trendW - $trendPadR, 2, '.', '')) ?>" y2="<?= e(number_format($gy, 2, '.', '')) ?>"></line>
+            <?php endfor; ?>
+            <path class="trend-line trend-line-in" d="<?= e($trendLine($seriesIncomePts)) ?>" fill="none"></path>
+            <path class="trend-line trend-line-out" d="<?= e($trendLine($seriesExpensePts)) ?>" fill="none"></path>
+            <?php foreach ($seriesIncomePts as $pt): ?>
+              <circle class="trend-dot trend-dot-in" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3">
+                <title><?= e($pt['label']) ?> · Incassi <?= e(money((float) $pt['value'])) ?></title>
+              </circle>
+            <?php endforeach; ?>
+            <?php foreach ($seriesExpensePts as $pt): ?>
+              <circle class="trend-dot trend-dot-out" cx="<?= e(number_format((float) $pt['x'], 2, '.', '')) ?>" cy="<?= e(number_format((float) $pt['y'], 2, '.', '')) ?>" r="3">
+                <title><?= e($pt['label']) ?> · Spese <?= e(money((float) $pt['value'])) ?></title>
+              </circle>
+            <?php endforeach; ?>
+          </svg>
+          <div class="trend-axis">
+            <?php foreach ($series as $index => $point):
+              if ($index % $seriesAxisStep !== 0 && $index !== $seriesCount - 1) {
+                  continue;
+              }
+              $pos = $seriesCount <= 1 ? 0 : ($index / ($seriesCount - 1)) * 100;
+              $edge = $index === 0 ? 'is-start' : ($index === $seriesCount - 1 ? 'is-end' : '');
+            ?>
+              <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
+            <?php endforeach; ?>
+          </div>
+        </div>
+        <p class="legend">
+          <span><span class="dot dot-in"></span> Incassi</span>
+          <span><span class="dot dot-out"></span> Spese</span>
+        </p>
       </div>
-      <?php
-      $axisLast = count($series) - 1;
-      $axisStep = max(1, (int) ceil(count($series) / 6));
-      ?>
-      <div class="bar-axis">
-        <?php foreach ($series as $index => $point):
-          if ($index % $axisStep !== 0 && $index !== $axisLast) {
-              continue;
-          }
-          $pos = $axisLast === 0 ? 0 : ($index / $axisLast) * 100;
-          $edge = $index === 0 ? 'is-start' : ($index === $axisLast ? 'is-end' : '');
-        ?>
-          <span class="<?= e($edge) ?>" style="left: <?= e(number_format($pos, 2, '.', '')) ?>%"><?= e($point['label']) ?></span>
-        <?php endforeach; ?>
-      </div>
-      <p class="legend legend-picks" data-bar-legend>
-        <button type="button" class="legend-pick" data-series="in"><span class="dot dot-in"></span> Incassi</button>
-        <button type="button" class="legend-pick" data-series="out"><span class="dot dot-out"></span> Spese</button>
-      </p>
     <?php endif; ?>
   </section>
   <section class="card">

@@ -31,7 +31,7 @@ final class DashboardTrendTest extends DatabaseTestCase
             'type' => 'income',
             'amount' => 1000,
             'description' => 'Stipendio',
-            'occurred_on' => date('Y-m-15'),
+            'occurred_on' => date('Y-m-d', strtotime('first day of this month') ?: time()),
         ]);
         Transaction::create([
             'user_id' => $uid,
@@ -60,8 +60,12 @@ final class DashboardTrendTest extends DatabaseTestCase
         ];
         $filters = ['periodo' => 'trimestre', 'from' => '', 'to' => '', 'chi' => 'io', 'categoria' => ''];
         $scopeLabel = 'Solo i tuoi movimenti';
-        $series = [];
-        $grain = 'month';
+        $series = [
+            ['key' => '2026-10-20', 'label' => '20/10', 'income' => 500.0, 'expense' => 0.0],
+            ['key' => '2026-10-21', 'label' => '21/10', 'income' => 0.0, 'expense' => 40.0],
+            ['key' => '2026-10-22', 'label' => '22/10', 'income' => 0.0, 'expense' => 20.0],
+        ];
+        $grain = 'day';
         $expenseCats = [];
         $incomeCats = [];
         $expenseAverage = [];
@@ -83,13 +87,17 @@ final class DashboardTrendTest extends DatabaseTestCase
         $html = (string) ob_get_clean();
 
         $this->assertStringContainsString('Entrate e uscite · ultimi 12 mesi', $html);
+        $this->assertStringContainsString('Andamento giornaliero', $html);
         $this->assertStringContainsString('trend-line-in', $html);
         $this->assertStringContainsString('trend-line-out', $html);
         $this->assertStringContainsString('trend-dot-in', $html);
         $this->assertStringContainsString('trend-dot-out', $html);
         $this->assertStringContainsString('trend-y-scale', $html);
         $this->assertStringNotContainsString('class="trend-y"', $html);
+        $this->assertStringNotContainsString('class="bars"', $html);
         $this->assertStringContainsString('viewBox="0 0 640 140"', $html);
         $this->assertStringContainsString('preserveAspectRatio="xMidYMid meet"', $html);
+        $this->assertStringContainsString('Incassi', $html);
+        $this->assertStringContainsString('Spese', $html);
     }
 }

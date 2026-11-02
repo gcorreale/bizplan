@@ -141,10 +141,20 @@ $trendNice = static function (float $value): float {
     if ($value <= 0) {
         return 1.0;
     }
+    // Piccolo margine sopra il picco, poi arrotonda a un multiplo “bello”
+    // più fine (1–2–2.5–3…), così 2,8k → 3k invece di 5k.
+    $value *= 1.05;
     $exp = (int) floor(log10($value));
     $step = 10 ** $exp;
     $scaled = $value / $step;
-    $nice = $scaled <= 1 ? 1.0 : ($scaled <= 2 ? 2.0 : ($scaled <= 5 ? 5.0 : 10.0));
+    $candidates = [1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0];
+    $nice = 10.0;
+    foreach ($candidates as $candidate) {
+        if ($scaled <= $candidate) {
+            $nice = $candidate;
+            break;
+        }
+    }
 
     return $nice * $step;
 };

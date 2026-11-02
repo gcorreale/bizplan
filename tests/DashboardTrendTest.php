@@ -61,7 +61,7 @@ final class DashboardTrendTest extends DatabaseTestCase
         $filters = ['periodo' => 'trimestre', 'from' => '', 'to' => '', 'chi' => 'io', 'categoria' => ''];
         $scopeLabel = 'Solo i tuoi movimenti';
         $series = [
-            ['key' => '2026-10-20', 'label' => '20/10', 'income' => 500.0, 'expense' => 0.0],
+            ['key' => '2026-10-20', 'label' => '20/10', 'income' => 2800.0, 'expense' => 0.0],
             ['key' => '2026-10-21', 'label' => '21/10', 'income' => 0.0, 'expense' => 40.0],
             ['key' => '2026-10-22', 'label' => '22/10', 'income' => 0.0, 'expense' => 20.0],
         ];
@@ -99,5 +99,14 @@ final class DashboardTrendTest extends DatabaseTestCase
         $this->assertStringContainsString('preserveAspectRatio="xMidYMid meet"', $html);
         $this->assertStringContainsString('Incassi', $html);
         $this->assertStringContainsString('Spese', $html);
+        // Scala Y aderente al picco (~2,8k → 3k, non 5k).
+        $this->assertMatchesRegularExpression(
+            '/Andamento giornaliero[\s\S]*?<div class="trend-y-scale"[^>]*>\s*<span>3k €<\/span>/u',
+            $html
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/Andamento giornaliero[\s\S]*?<div class="trend-y-scale"[^>]*>\s*<span>5k €<\/span>/u',
+            $html
+        );
     }
 }

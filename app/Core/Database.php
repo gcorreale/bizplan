@@ -128,28 +128,11 @@ final class Database
             13 => static function (): void {
                 self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
                 self::execSchemaFile();
-                if (!self::tableExists('deadlines')) {
-                    $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
-                    $active = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
-                    self::pdo()->exec(
-                        'CREATE TABLE IF NOT EXISTS deadlines (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            user_id INTEGER NOT NULL,
-                            title TEXT NOT NULL,
-                            description TEXT DEFAULT \'\',
-                            due_on TEXT NOT NULL,
-                            amount REAL,
-                            color TEXT DEFAULT \'#C45C26\',
-                            is_active ' . $active . ',
-                            alert_muted ' . $flag . ',
-                            shared_with_family ' . $flag . ',
-                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-                        )'
-                    );
-                    self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_deadlines_user ON deadlines (user_id)');
-                    self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_deadlines_due ON deadlines (due_on)');
-                }
+                self::ensureDeadlinesTable();
+            },
+            14 => static function (): void {
+                self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
+                self::ensureDeadlinesTable();
             },
         ];
         foreach ($steps as $version => $callback) {
@@ -159,7 +142,56 @@ final class Database
             $callback();
             self::insert('INSERT INTO schema_migrations (version) VALUES (?)', [$version]);
         }
+        // Ripara installazioni dove la v13 risultava applicata senza la tabella.
+        self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
+        self::ensureDeadlinesTable();
         Seeder::run();
+    }
+
+    private static function ensureDeadlinesTable(): void
+    {
+        if (self::tableExists('deadlines')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS deadlines (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    user_id INT NOT NULL,
+                    title TEXT NOT NULL,
+                    description TEXT,
+                    due_on TEXT NOT NULL,
+                    amount DOUBLE NULL,
+                    color VARCHAR(16) DEFAULT \'#C45C26\',
+                    is_active TINYINT NOT NULL DEFAULT 1,
+                    alert_muted TINYINT NOT NULL DEFAULT 0,
+                    shared_with_family TINYINT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec('CREATE INDEX idx_deadlines_user ON deadlines (user_id)');
+            self::pdo()->exec('CREATE INDEX idx_deadlines_due ON deadlines (due_on)');
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS deadlines (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT DEFAULT \'\',
+                due_on TEXT NOT NULL,
+                amount REAL,
+                color TEXT DEFAULT \'#C45C26\',
+                is_active INTEGER NOT NULL DEFAULT 1,
+                alert_muted INTEGER NOT NULL DEFAULT 0,
+                shared_with_family INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_deadlines_user ON deadlines (user_id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_deadlines_due ON deadlines (due_on)');
     }
 
     /** @return array<string, mixed>|null */

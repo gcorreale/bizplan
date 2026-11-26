@@ -47,7 +47,7 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=65">
+    <link rel="stylesheet" href="/assets/css/app.css?v=66">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -65,6 +65,13 @@ if (!empty($authUser['id'])) {
     }
 }
 $alertCount = count($deadlineAlerts);
+$alertPayload = array_map(static function (array $row): array {
+    return [
+        'id' => (int) ($row['id'] ?? 0),
+        'title' => (string) ($row['title'] ?? ''),
+        'due_on' => (string) ($row['due_on'] ?? ''),
+    ];
+}, $deadlineAlerts);
 ?>
 <div class="app-shell">
   <header class="mobile-bar">
@@ -80,6 +87,9 @@ $alertCount = count($deadlineAlerts);
             <span class="alert-count"><?= (int) $alertCount ?></span>
           </button>
         </form>
+        <button class="icon-btn alert-sound-toggle is-on" type="button" data-deadline-sound-toggle aria-pressed="true" title="Disattiva suono campanellino" aria-label="Disattiva suono campanellino">
+          <?= icon('bell-off') ?>
+        </button>
       <?php endif; ?>
       <a class="icon-btn" href="/app/profilo" aria-label="Profilo"><?= icon('user') ?></a>
     </div>
@@ -134,6 +144,10 @@ $alertCount = count($deadlineAlerts);
               <span class="alert-count"><?= (int) $alertCount ?></span>
             </button>
           </form>
+          <button class="alert-sound-toggle is-on" type="button" data-deadline-sound-toggle aria-pressed="true" title="Disattiva suono campanellino" aria-label="Disattiva suono campanellino">
+            <?= icon('bell-off', 'nav-icon') ?>
+            <span class="alert-sound-label">Suono</span>
+          </button>
         <?php endif; ?>
         <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
       </div>
@@ -166,6 +180,19 @@ $alertCount = count($deadlineAlerts);
       <div class="warn-banner">Per continuare scegli una nuova password. Quella attuale è stata impostata da un amministratore.</div>
     <?php endif; ?>
     <?php require __DIR__ . '/../partials/flashes.php'; ?>
+    <?php if ($alertCount > 0): ?>
+      <div class="alert-notify-bar" data-deadline-notify hidden>
+        <div>
+          <strong>Allarmi scadenze</strong>
+          <p class="muted">Attiva le notifiche del browser e il campanellino (ogni 5 minuti finché non silenzi).</p>
+        </div>
+        <div class="alert-notify-actions">
+          <button class="btn btn-primary btn-sm" type="button" data-deadline-notify-enable>Attiva</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-deadline-sound-off>Senza suono</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-deadline-notify-dismiss>Non ora</button>
+        </div>
+      </div>
+    <?php endif; ?>
     <?= $content ?>
   </div>
 
@@ -182,7 +209,8 @@ $alertCount = count($deadlineAlerts);
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=39"></script>
+<script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script src="/assets/js/app.js?v=40"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

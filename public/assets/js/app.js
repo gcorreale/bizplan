@@ -1431,3 +1431,183 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     input.form.requestSubmit();
   });
 });
+
+(() => {
+  const node = document.getElementById('fp-deadline-alerts');
+  if (!node) return;
+  let alerts = [];
+  try {
+    alerts = JSON.parse(node.textContent || '[]');
+  } catch {
+    alerts = [];
+  }
+  if (!Array.isArray(alerts) || alerts.length === 0) return;
+
+  const SOUND_KEY = 'fp.deadline.sound';
+  const DISMISS_KEY = 'fp.deadline.notify.dismiss';
+  const INTERVAL_MS = 5 * 60 * 1000;
+  const bar = document.querySelector('[data-deadline-notify]');
+  let audioCtx = null;
+  let timer = null;
+  let started = false;
+
+  const soundOn = () => localStorage.getItem(SOUND_KEY) !== '0';
+  const setSound = (on) => localStorage.setItem(SOUND_KEY, on ? '1' : '0');
+  const dismissed = () => {
+    const raw = localStorage.getItem(DISMISS_KEY) || '';
+    const stamp = alerts.map((row) => String(row.id)).sort().join(',');
+    return raw === stamp;
+  };
+  const dismissBar = () => {
+    const stamp = alerts.map((row) => String(row.id)).sort().join(',');
+    localStorage.setItem(DISMISS_KEY, stamp);
+    if (bar) bar.hidden = true;
+  };
+
+  const ensureAudio = async () => {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') {
+      try { await audioCtx.resume(); } catch { /* ignore */ }
+    }
+    return audioCtx;
+  };
+
+  const playBell = async () => {
+    if (!soundOn()) return;
+    const ctx = await ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [0, 0.14].forEach((delay, index) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(index === 0 ? 1046.5 : 784, now + delay);
+      gain.gain.setValueAtTime(0.0001, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 1.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + 1.1);
+    });
+  };
+
+  const dueLabel = (value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return '';
+    const [y, m, d] = String(value).split('-');
+    return d + '/' + m + '/' + y;
+  };
+
+  const pushNotification = () => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const first = alerts[0];
+    const title = alerts.length === 1
+      ? 'Scadenza: ' + (first.title || 'In scadenza')
+      : alerts.length + ' scadenze da controllare';
+    const body = alerts.slice(0, 3).map((row) => {
+      const when = dueLabel(row.due_on);
+      return (row.title || 'Scadenza') + (when ? ' · ' + when : '');
+    }).join('\n');
+    try {
+      const note = new Notification(title, {
+        body,
+        tag: 'familyplan-deadlines',
+        renotify: true,
+        icon: '/assets/img/icon-192.png',
+        badge: '/assets/img/icon-192.png',
+      });
+      note.onclick = () => {
+        window.focus();
+        note.close();
+        if (window.location.pathname !== '/app/scadenze') {
+          window.location.href = '/app/scadenze';
+        }
+      };
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const pulse = async () => {
+    pushNotification();
+    await playBell();
+  };
+
+  const startLoop = async () => {
+    if (started) return;
+    started = true;
+    await pulse();
+    timer = window.setInterval(() => { pulse(); }, INTERVAL_MS);
+  };
+
+  const showBarIfNeeded = () => {
+    if (!bar) return;
+    const needsPermission = 'Notification' in window && Notification.permission === 'default';
+    if (needsPermission && !dismissed()) {
+      bar.hidden = false;
+    }
+  };
+
+  bar?.querySelector('[data-deadline-notify-enable]')?.addEventListener('click', async () => {
+    setSound(true);
+    if ('Notification' in window && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch { /* ignore */ }
+    }
+    dismissBar();
+    await startLoop();
+  });
+  bar?.querySelector('[data-deadline-sound-off]')?.addEventListener('click', async () => {
+    setSound(false);
+    if ('Notification' in window && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch { /* ignore */ }
+    }
+    dismissBar();
+    await startLoop();
+  });
+  bar?.querySelector('[data-deadline-notify-dismiss]')?.addEventListener('click', () => {
+    dismissBar();
+  });
+
+  const unlockAudio = () => {
+    if (soundOn()) ensureAudio();
+  };
+
+  const syncSoundButtons = () => {
+    const on = soundOn();
+    document.querySelectorAll('[data-deadline-sound-toggle]').forEach((button) => {
+      if (!(button instanceof HTMLElement)) return;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const label = on ? 'Disattiva suono campanellino' : 'Attiva suono campanellino';
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      const text = button.querySelector('.alert-sound-label');
+      if (text) text.textContent = on ? 'Suono' : 'Muto';
+    });
+  };
+  document.querySelectorAll('[data-deadline-sound-toggle]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      setSound(!soundOn());
+      syncSoundButtons();
+      if (soundOn()) {
+        await ensureAudio();
+        await playBell();
+      }
+    });
+  });
+  syncSoundButtons();
+
+  showBarIfNeeded();
+  // Con allarmi attivi: notifica + campanellino subito e ogni 5 minuti.
+  startLoop();
+
+  ['pointerdown', 'keydown', 'touchstart'].forEach((eventName) => {
+    window.addEventListener(eventName, unlockAudio, { once: true, passive: true });
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (timer) window.clearInterval(timer);
+  });
+})();

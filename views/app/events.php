@@ -249,13 +249,13 @@ if ($nextMonth > 12) {
         require __DIR__ . '/../partials/event-person.php';
       ?>
       <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
+      <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
+      <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
       <?php
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
         $remindFieldId = 'new-remind';
         require __DIR__ . '/../partials/remind-before.php';
       ?>
-      <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
-      <div class="field"><label>Note</label><textarea name="description"></textarea></div>
     </div>
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Crea</button>
   </form>

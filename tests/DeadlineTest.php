@@ -140,8 +140,10 @@ final class DeadlineTest extends DatabaseTestCase
         require dirname(__DIR__) . '/views/app/deadline-form.php';
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('Ricorda', $html);
-        $this->assertStringContainsString('0 min prima', $html);
-        $this->assertStringContainsString('24h prima', $html);
+        $this->assertStringContainsString('remind-pills', $html);
+        $this->assertStringContainsString('0 min', $html);
+        $this->assertStringContainsString('24 h', $html);
+        $this->assertStringContainsString('name="remind_before_minutes"', $html);
 
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertStringContainsString("'Dashboard'", $layout);

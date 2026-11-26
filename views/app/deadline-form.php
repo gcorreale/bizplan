@@ -39,15 +39,15 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $deadl
         <label>Colore</label>
         <input type="color" name="color" value="<?= e($current('color', '#C45C26')) ?>">
       </div>
+      <div class="field field-span">
+        <label>Note</label>
+        <textarea name="description"><?= e($current('description')) ?></textarea>
+      </div>
       <?php
         $remindValue = $current('remind_before_minutes', 0);
         $remindFieldId = 'deadline-remind';
         require __DIR__ . '/../partials/remind-before.php';
       ?>
-      <div class="field">
-        <label>Note</label>
-        <textarea name="description"><?= e($current('description')) ?></textarea>
-      </div>
     </div>
     <label class="check">
       <input type="checkbox" name="is_active" value="1" <?= (string) $current('is_active', '1') === '1' ? 'checked' : '' ?>>

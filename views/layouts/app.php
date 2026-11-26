@@ -54,11 +54,15 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
 <?php
 $deadlineAlerts = [];
 if (!empty($authUser['id'])) {
-    $deadlineAlerts = \App\Models\Deadline::alerting(
-        \App\Models\Household::memberIds((int) $authUser['id']),
-        (int) $authUser['id'],
-        date('Y-m-d')
-    );
+    try {
+        $deadlineAlerts = \App\Models\Deadline::alerting(
+            \App\Models\Household::memberIds((int) $authUser['id']),
+            (int) $authUser['id'],
+            date('Y-m-d')
+        );
+    } catch (Throwable) {
+        $deadlineAlerts = [];
+    }
 }
 $alertCount = count($deadlineAlerts);
 ?>

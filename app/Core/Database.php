@@ -128,6 +128,28 @@ final class Database
             13 => static function (): void {
                 self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
                 self::execSchemaFile();
+                if (!self::tableExists('deadlines')) {
+                    $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+                    $active = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+                    self::pdo()->exec(
+                        'CREATE TABLE IF NOT EXISTS deadlines (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            user_id INTEGER NOT NULL,
+                            title TEXT NOT NULL,
+                            description TEXT DEFAULT \'\',
+                            due_on TEXT NOT NULL,
+                            amount REAL,
+                            color TEXT DEFAULT \'#C45C26\',
+                            is_active ' . $active . ',
+                            alert_muted ' . $flag . ',
+                            shared_with_family ' . $flag . ',
+                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                        )'
+                    );
+                    self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_deadlines_user ON deadlines (user_id)');
+                    self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_deadlines_due ON deadlines (due_on)');
+                }
             },
         ];
         foreach ($steps as $version => $callback) {

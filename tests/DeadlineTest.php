@@ -83,13 +83,15 @@ final class DeadlineTest extends DatabaseTestCase
             'due_on' => '2026-11-20',
             'is_active' => 1,
             'alert_muted' => 0,
+            'remind_before_minutes' => 0,
         ]);
         Deadline::create([
             'user_id' => $uid,
             'title' => 'Vicina',
-            'due_on' => '2026-11-28',
+            'due_on' => '2026-11-27',
             'is_active' => 1,
             'alert_muted' => 0,
+            'remind_before_minutes' => 1440, // reminder dal 26/11
         ]);
         Deadline::create([
             'user_id' => $uid,
@@ -97,6 +99,7 @@ final class DeadlineTest extends DatabaseTestCase
             'due_on' => '2026-12-20',
             'is_active' => 1,
             'alert_muted' => 0,
+            'remind_before_minutes' => 0,
         ]);
         Deadline::create([
             'user_id' => $uid,
@@ -104,14 +107,45 @@ final class DeadlineTest extends DatabaseTestCase
             'due_on' => '2026-11-21',
             'is_active' => 1,
             'alert_muted' => 1,
+            'remind_before_minutes' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Troppo presto',
+            'due_on' => '2026-11-30',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'remind_before_minutes' => 0,
         ]);
 
+        // Il filtro SQL usa $today; il reminder usa l'orologio reale (26/11/2026).
         $titles = array_column(Deadline::alerting([$uid], $uid, '2026-11-26'), 'title');
         $this->assertEqualsCanonicalizing(['Passata', 'Vicina'], $titles);
 
         Deadline::updateById($past, ['alert_muted' => 1]);
         $after = array_column(Deadline::alerting([$uid], $uid, '2026-11-26'), 'title');
         $this->assertSame(['Vicina'], $after);
+    }
+
+    public function testRemindBeforeOptionsAndForms(): void
+    {
+        $this->assertSame('1h prima', remind_before_label(60));
+        $this->assertSame(1440, remind_before_normalize('1440'));
+        $this->assertSame(0, remind_before_normalize(999));
+
+        $deadline = null;
+        $old = [];
+        $errors = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadline-form.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Ricorda', $html);
+        $this->assertStringContainsString('0 min prima', $html);
+        $this->assertStringContainsString('24h prima', $html);
+
+        $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
+        $this->assertStringContainsString("'Dashboard'", $layout);
+        $this->assertStringNotContainsString("'Panoramica'", $layout);
     }
 
     public function testPaymentMethodsHelper(): void

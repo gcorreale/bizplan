@@ -142,6 +142,32 @@ function payment_method_label(string $value): string
     return payment_methods()[$value] ?? '';
 }
 
+/** @return array<int, string> */
+function remind_before_options(): array
+{
+    return [
+        0 => '0 min prima',
+        5 => '5 min prima',
+        60 => '1h prima',
+        120 => '2h prima',
+        360 => '6h prima',
+        720 => '12h prima',
+        1440 => '24h prima',
+    ];
+}
+
+function remind_before_normalize(mixed $value): int
+{
+    $minutes = is_numeric($value) ? (int) $value : 0;
+
+    return array_key_exists($minutes, remind_before_options()) ? $minutes : 0;
+}
+
+function remind_before_label(mixed $value): string
+{
+    return remind_before_options()[remind_before_normalize($value)] ?? '0 min prima';
+}
+
 function icon(string $name, string $class = 'nav-icon'): string
 {
     $paths = [

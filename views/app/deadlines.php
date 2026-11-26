@@ -85,6 +85,7 @@ $labels = ['past' => 'Passata', 'today' => 'Oggi', 'soon' => 'Vicina', 'ok' => '
             <p class="muted">
               <?= e($dueLabel) ?>
               · <?= e($labels[$status] ?? '') ?>
+              · Ricorda <?= e(remind_before_label($row['remind_before_minutes'] ?? 0)) ?>
               <?php if ($row['amount'] !== null && $row['amount'] !== ''): ?> · <?= e(money((float) $row['amount'])) ?><?php endif; ?>
               <?php if (!empty($row['owner_name']) && (int) $row['user_id'] !== $currentUserId): ?> · <?= e($row['owner_name']) ?><?php endif; ?>
               <?php if ((int) ($row['shared_with_family'] ?? 0) === 1 && $mine): ?> · Condivisa<?php endif; ?>

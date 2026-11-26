@@ -116,6 +116,7 @@ final class EventController
             'end_at' => $request->string('end_at') !== '' ? str_replace('T', ' ', $request->string('end_at')) : null,
             'all_day' => $request->bool('all_day') ? 1 : 0,
             'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', $color) ? $color : '#1F5C45',
+            'remind_before_minutes' => remind_before_normalize($request->input('remind_before_minutes', 0)),
         ];
     }
 

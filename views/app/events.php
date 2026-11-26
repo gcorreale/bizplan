@@ -161,6 +161,7 @@ if ($nextMonth > 12) {
                 <p class="muted">
                   <?php if ($isDeadline): ?>
                     Scadenza
+                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0)) ?>
                     <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
                     <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
                     <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
@@ -173,6 +174,7 @@ if ($nextMonth > 12) {
                       <?= e(date('H:i', strtotime((string) $event['start_at']) ?: time())) ?>
                       <?php if (!empty($event['end_at'])): ?> – <?= e(date('H:i', strtotime((string) $event['end_at']) ?: time())) ?><?php endif; ?>
                     <?php endif; ?>
+                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0)) ?>
                     <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
                     <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
                     <?php
@@ -247,6 +249,11 @@ if ($nextMonth > 12) {
         require __DIR__ . '/../partials/event-person.php';
       ?>
       <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
+      <?php
+        $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
+        $remindFieldId = 'new-remind';
+        require __DIR__ . '/../partials/remind-before.php';
+      ?>
       <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
       <div class="field"><label>Note</label><textarea name="description"></textarea></div>
     </div>

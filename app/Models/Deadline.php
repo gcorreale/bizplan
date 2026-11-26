@@ -11,7 +11,7 @@ final class Deadline extends UserScopedModel
     protected static string $table = 'deadlines';
     protected static array $fillable = [
         'user_id', 'title', 'description', 'due_on', 'amount', 'color',
-        'is_active', 'alert_muted', 'shared_with_family',
+        'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
     ];
 
     /**
@@ -60,7 +60,7 @@ final class Deadline extends UserScopedModel
     }
 
     /**
-     * Scadenze attive in corso, vicine (entro $soonDays) o già passate, non silenziate.
+     * Scadenze attive il cui reminder è scattato (o già passate), non silenziate.
      *
      * @param list<int> $userIds
      * @return list<array<string, mixed>>
@@ -71,8 +71,7 @@ final class Deadline extends UserScopedModel
             return [];
         }
         $until = (new \DateTimeImmutable($today))->modify('+' . max(0, $soonDays) . ' days')->format('Y-m-d');
-
-        return Database::fetchAll(
+        $rows = Database::fetchAll(
             'SELECT d.*, u.name AS owner_name
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
@@ -84,6 +83,17 @@ final class Deadline extends UserScopedModel
              ORDER BY d.due_on ASC, d.id ASC',
             [...$userIds, $viewerId, $until]
         );
+        $now = time();
+        $out = [];
+        foreach ($rows as $row) {
+            $due = strtotime((string) $row['due_on'] . ' 00:00:00') ?: 0;
+            $remindAt = $due - (remind_before_normalize($row['remind_before_minutes'] ?? 0) * 60);
+            if ($now >= $remindAt) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
     }
 
     /** @param list<int> $ids */

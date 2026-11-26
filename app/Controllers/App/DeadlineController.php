@@ -141,6 +141,7 @@ final class DeadlineController
             'is_active' => $active,
             'alert_muted' => $request->bool('alert_muted') ? 1 : 0,
             'shared_with_family' => $request->bool('shared_with_family') ? 1 : 0,
+            'remind_before_minutes' => remind_before_normalize($request->input('remind_before_minutes', 0)),
         ];
     }
 

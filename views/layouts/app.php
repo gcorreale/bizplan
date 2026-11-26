@@ -2,7 +2,7 @@
 use App\Core\Settings;
 $current = $view ?? '';
 $links = [
-    'app.dashboard' => ['/app', 'Panoramica', 'home'],
+    'app.dashboard' => ['/app', 'Dashboard', 'home'],
     'app.events' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.event-form' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.deadlines' => ['/app/scadenze', 'Scadenze', 'bell'],

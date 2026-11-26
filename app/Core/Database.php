@@ -134,6 +134,11 @@ final class Database
                 self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
                 self::ensureDeadlinesTable();
             },
+            15 => static function (): void {
+                self::ensureDeadlinesTable();
+                self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
+                self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -145,6 +150,12 @@ final class Database
         // Ripara installazioni dove la v13 risultava applicata senza la tabella.
         self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
         self::ensureDeadlinesTable();
+        if (self::tableExists('deadlines')) {
+            self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
+        }
+        if (self::tableExists('events')) {
+            self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
+        }
         Seeder::run();
     }
 
@@ -166,6 +177,7 @@ final class Database
                     is_active TINYINT NOT NULL DEFAULT 1,
                     alert_muted TINYINT NOT NULL DEFAULT 0,
                     shared_with_family TINYINT NOT NULL DEFAULT 0,
+                    remind_before_minutes INT NOT NULL DEFAULT 0,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )'
@@ -186,6 +198,7 @@ final class Database
                 is_active INTEGER NOT NULL DEFAULT 1,
                 alert_muted INTEGER NOT NULL DEFAULT 0,
                 shared_with_family INTEGER NOT NULL DEFAULT 0,
+                remind_before_minutes INTEGER NOT NULL DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )'

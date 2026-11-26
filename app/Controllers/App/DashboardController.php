@@ -54,7 +54,7 @@ final class DashboardController
         // Tutta la famiglia mostra ogni categoria, anche le spese segnate come nascoste.
         $categoryViewer = $scope === 'famiglia' ? 0 : $uid;
         View::render('app.dashboard', [
-            'title' => 'Panoramica',
+            'title' => 'Dashboard',
             'total' => $total,
             'balanceVisible' => $balanceVisible,
             'balanceLabel' => $balanceLabel,

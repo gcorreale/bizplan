@@ -182,7 +182,7 @@ $alertCount = count($deadlineAlerts);
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=34"></script>
+<script src="/assets/js/app.js?v=35"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

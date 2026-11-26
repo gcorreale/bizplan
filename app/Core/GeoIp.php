@@ -75,22 +75,30 @@ final class GeoIp
     {
         $gz = App::path('database/geo/' . $name . '.bin.gz');
         $bin = App::path('storage/cache/' . $name . '.bin');
+        if (is_file($bin) && (!is_file($gz) || filemtime($bin) >= filemtime($gz))) {
+            return $bin;
+        }
         if (!is_file($gz)) {
             return is_file($bin) ? $bin : null;
         }
-        if (!is_file($bin) || filemtime($bin) < filemtime($gz)) {
-            $raw = gzdecode((string) file_get_contents($gz));
-            if (!is_string($raw) || $raw === '') {
-                return null;
-            }
-            $dir = dirname($bin);
-            if (!is_dir($dir)) {
-                mkdir($dir, 0750, true);
-            }
-            file_put_contents($bin, $raw);
+        $raw = @gzdecode((string) file_get_contents($gz));
+        if (!is_string($raw) || $raw === '') {
+            return is_file($bin) ? $bin : null;
+        }
+        $dir = dirname($bin);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        if (@file_put_contents($bin, $raw) !== false && is_file($bin)) {
+            return $bin;
+        }
+        // Se storage/cache non è scrivibile (aaPanel), usa un file temporaneo.
+        $tmp = sys_get_temp_dir() . '/familyplan-' . $name . '.bin';
+        if ((!is_file($tmp) || filemtime($tmp) < filemtime($gz)) && @file_put_contents($tmp, $raw) === false) {
+            return null;
         }
 
-        return is_file($bin) ? $bin : null;
+        return is_file($tmp) ? $tmp : null;
     }
 
     private static function isPrivateV4(string $packed): bool

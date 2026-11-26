@@ -107,18 +107,61 @@ final class Request
 
     public function ip(): string
     {
-        $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
         $trusted = array_filter(array_map('trim', explode(',', Env::get('TRUSTED_PROXIES', '') ?: '')));
-        if ($trusted !== [] && in_array($remote, $trusted, true)) {
-            $forwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
-            if ($forwarded !== '') {
-                $first = trim(explode(',', $forwarded)[0]);
-                if (filter_var($first, FILTER_VALIDATE_IP)) {
-                    return $first;
+        $canPeel = in_array($remote, $trusted, true) || self::isPrivateOrLocal($remote);
+        if (!$canPeel) {
+            return $remote;
+        }
+
+        foreach (self::forwardedCandidates() as $candidate) {
+            if (filter_var($candidate, FILTER_VALIDATE_IP) && !self::isPrivateOrLocal($candidate)) {
+                return $candidate;
+            }
+        }
+        foreach (self::forwardedCandidates() as $candidate) {
+            if (filter_var($candidate, FILTER_VALIDATE_IP)) {
+                return $candidate;
+            }
+        }
+
+        return $remote;
+    }
+
+    /** @return list<string> */
+    private static function forwardedCandidates(): array
+    {
+        $out = [];
+        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_X_REAL_IP'] as $header) {
+            $value = trim((string) ($_SERVER[$header] ?? ''));
+            if ($value !== '') {
+                $out[] = $value;
+            }
+        }
+        $forwarded = (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+        if ($forwarded !== '') {
+            foreach (explode(',', $forwarded) as $part) {
+                $part = trim($part);
+                if ($part !== '') {
+                    $out[] = $part;
                 }
             }
         }
-        return $remote;
+
+        return $out;
+    }
+
+    private static function isPrivateOrLocal(string $ip): bool
+    {
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            return true;
+        }
+
+        return filter_var(
+            $ip,
+            FILTER_VALIDATE_IP,
+            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+        ) === false;
     }
 
     public function userAgent(): string

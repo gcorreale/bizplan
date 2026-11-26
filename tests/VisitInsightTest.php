@@ -12,6 +12,24 @@ use App\Models\Visit;
 
 final class VisitInsightTest extends DatabaseTestCase
 {
+    public function testIpUsesForwardedHeadersBehindLocalProxy(): void
+    {
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '79.32.10.20, 10.0.0.1';
+        unset($_SERVER['HTTP_CF_CONNECTING_IP'], $_SERVER['HTTP_TRUE_CLIENT_IP'], $_SERVER['HTTP_X_REAL_IP']);
+        $this->assertSame('79.32.10.20', (new Request('GET', '/', [], [], []))->ip());
+
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $_SERVER['HTTP_CF_CONNECTING_IP'] = '8.8.8.8';
+        $this->assertSame('8.8.8.8', (new Request('GET', '/', [], [], []))->ip());
+        $this->assertSame('us', GeoIp::country((new Request('GET', '/', [], [], []))->ip()));
+
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '8.8.8.8';
+        unset($_SERVER['HTTP_CF_CONNECTING_IP']);
+        $this->assertSame('203.0.113.10', (new Request('GET', '/', [], [], []))->ip());
+    }
+
     public function testBrowserAndCountryAreStoredAndCanBeFiltered(): void
     {
         $this->assertSame('chrome', UserAgent::parse('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36')['browser']);

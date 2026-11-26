@@ -141,7 +141,7 @@ $topBrowserLabel = is_array($topBrowser) ? UserAgent::browser((string) $topBrows
       $code = (string) $row['key'];
       return $query(['paese' => $selected === $code ? '' : $code]);
   }); ?>
-  <p class="visit-note">L’indirizzo IP resta solo in forma hashata. Il paese si ricava al momento della visita: le visite già registrate prima di questo aggiornamento restano senza paese.</p>
+  <p class="visit-note">L’indirizzo IP resta solo in forma hashata. Il paese si ricava al momento della visita dai dati GeoIP locali. Dietro nginx/Cloudflare serve l’IP reale del visitatore (l’app usa già <code>X-Forwarded-For</code> / <code>CF-Connecting-IP</code> quando il proxy è locale). Le visite già registrate senza paese non si possono ricostruire.</p>
 </section>
 
 <div class="grid-2" style="margin-top:18px">

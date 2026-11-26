@@ -350,9 +350,9 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame(['Riaperta'], array_column($alerts, 'title'));
     }
 
-    public function testRecipientFilterAndInstallmentSeriesDates(): void
+    public function testRecipientAndPayerFilters(): void
     {
-        [$ada] = $this->family();
+        [$ada, $bea] = $this->family();
         $ids = Household::memberIds($ada);
         Deadline::create([
             'user_id' => $ada,
@@ -362,6 +362,8 @@ final class DeadlineTest extends DatabaseTestCase
             'is_active' => 1,
             'recipient' => 'Enel Energia',
             'payment_method' => 'transfer',
+            'payer_mode' => 'self',
+            'payer_user_id' => $ada,
         ]);
         Deadline::create([
             'user_id' => $ada,
@@ -370,10 +372,30 @@ final class DeadlineTest extends DatabaseTestCase
             'amount' => 40,
             'is_active' => 1,
             'recipient' => 'Italgas',
+            'payer_mode' => 'other',
+            'payer_other' => 'Nonno Mario',
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Mutuo Bea',
+            'due_on' => '2026-11-13',
+            'is_active' => 1,
+            'payer_mode' => 'member',
+            'payer_user_id' => $bea,
         ]);
         $enel = Deadline::listed($ids, $ada, true, ['recipient' => 'enel']);
         $this->assertCount(1, $enel);
         $this->assertSame('Luce', $enel[0]['title']);
+        $this->assertSame(['Gas'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'nonno']), 'title'));
+        $this->assertSame(['Gas'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'altro']), 'title'));
+        $this->assertSame(['Luce'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'io']), 'title'));
+        $this->assertSame(['Mutuo Bea'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'Bea']), 'title'));
+    }
+
+    public function testInstallmentSeriesDates(): void
+    {
+        [$ada] = $this->family();
+        $ids = Household::memberIds($ada);
 
         Deadline::create([
             'user_id' => $ada,
@@ -445,6 +467,7 @@ final class DeadlineTest extends DatabaseTestCase
         $monthTotal = ['total' => 120.0, 'count' => 1, 'with_amount' => 1];
         $monthOptions = [['value' => '2026-11', 'label' => 'novembre 2026']];
         $recipientFilter = '';
+        $payerFilter = '';
         $statusFilter = 'tutte';
         $perPage = 25;
         $page = 1;
@@ -464,6 +487,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Totale mese', $html);
         $this->assertStringContainsString('Debiti da pagare', $html);
         $this->assertStringContainsString('Destinatario', $html);
+        $this->assertStringContainsString('name="chi_paga"', $html);
         $this->assertStringContainsString('Per pagina', $html);
         $this->assertStringContainsString('name="chi"', $html);
         $this->assertStringContainsString('name="stato"', $html);

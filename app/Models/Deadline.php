@@ -19,7 +19,7 @@ final class Deadline extends UserScopedModel
 
     /**
      * @param list<int> $userIds
-     * @param array{recipient?:string,month?:string,include_inactive?:bool,status?:string} $filters
+     * @param array{recipient?:string,payer?:string,month?:string,include_inactive?:bool,status?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
@@ -31,6 +31,7 @@ final class Deadline extends UserScopedModel
         $sql = 'SELECT d.*, u.name AS owner_name
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
+             LEFT JOIN users pu ON pu.id = d.payer_user_id
              WHERE d.user_id IN (' . self::inClause($userIds) . ')
                AND (d.user_id = ? OR d.shared_with_family = 1)' . $active;
         $params = [...$userIds, $viewerId];
@@ -38,6 +39,25 @@ final class Deadline extends UserScopedModel
         if ($recipient !== '') {
             $sql .= ' AND LOWER(COALESCE(d.recipient, \'\')) LIKE ?';
             $params[] = '%' . mb_strtolower($recipient) . '%';
+        }
+        $payer = trim((string) ($filters['payer'] ?? ''));
+        if ($payer !== '') {
+            $needle = mb_strtolower($payer);
+            if ($needle === 'altro') {
+                $sql .= ' AND d.payer_mode = \'other\'';
+            } elseif (in_array($needle, ['io', 'me'], true)) {
+                $sql .= ' AND d.payer_mode = \'self\'';
+            } else {
+                $like = '%' . $needle . '%';
+                $sql .= ' AND (
+                    (d.payer_mode = \'other\' AND LOWER(COALESCE(d.payer_other, \'\')) LIKE ?)
+                    OR (d.payer_mode = \'self\' AND LOWER(COALESCE(u.name, \'\')) LIKE ?)
+                    OR (d.payer_mode = \'member\' AND LOWER(COALESCE(pu.name, \'\')) LIKE ?)
+                )';
+                $params[] = $like;
+                $params[] = $like;
+                $params[] = $like;
+            }
         }
         $month = (string) ($filters['month'] ?? '');
         if (preg_match('/^\d{4}-\d{2}$/', $month) === 1) {

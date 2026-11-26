@@ -29,6 +29,7 @@ final class DeadlineController
             $month = date('Y-m');
         }
         $recipient = mb_substr($request->string('destinatario'), 0, 120);
+        $payer = mb_substr($request->string('chi_paga'), 0, 120);
         $status = $request->string('stato', 'tutte');
         if (!in_array($status, ['tutte', 'aperte', 'completate', 'disattivate'], true)) {
             $status = 'tutte';
@@ -40,6 +41,7 @@ final class DeadlineController
         $page = max(1, $request->int('page', 1));
         $listFilters = [
             'recipient' => $recipient,
+            'payer' => $payer,
             'status' => match ($status) {
                 'aperte' => 'open',
                 'completate' => 'completed',
@@ -72,6 +74,7 @@ final class DeadlineController
             'monthTotal' => $monthTotal,
             'monthOptions' => $this->monthOptions($allForMonths, $today),
             'recipientFilter' => $recipient,
+            'payerFilter' => $payer,
             'statusFilter' => $status,
             'perPage' => $perPage,
             'page' => $page,

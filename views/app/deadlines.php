@@ -8,6 +8,7 @@ $month = (string) ($month ?? date('Y-m'));
 $monthTotal = is_array($monthTotal ?? null) ? $monthTotal : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
 $monthOptions = is_array($monthOptions ?? null) ? $monthOptions : [];
 $recipientFilter = (string) ($recipientFilter ?? '');
+$payerFilter = (string) ($payerFilter ?? '');
 $statusFilter = (string) ($statusFilter ?? 'tutte');
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
@@ -58,6 +59,7 @@ $queryBase = array_filter([
     'totale' => $showMonthTotal ? '1' : null,
     'mese' => $showMonthTotal ? $month : null,
     'destinatario' => $recipientFilter !== '' ? $recipientFilter : null,
+    'chi_paga' => $payerFilter !== '' ? $payerFilter : null,
     'stato' => $statusFilter !== 'tutte' ? $statusFilter : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
     'chi' => $chi !== 'famiglia' ? $chi : null,
@@ -70,7 +72,7 @@ $pageHref = static function (int $target) use ($queryBase): string {
 
     return '/app/scadenze' . ($query !== [] ? '?' . http_build_query($query) : '');
 };
-$hasFilters = $showMonthTotal || $recipientFilter !== '' || $statusFilter !== 'tutte' || $chi !== 'famiglia';
+$hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' || $statusFilter !== 'tutte' || $chi !== 'famiglia';
 ?>
 <div class="page-action">
   <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
@@ -120,6 +122,17 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $statusFilter !== 't
       <div class="field" style="margin:0">
         <label for="deadline-destinatario">Destinatario</label>
         <input id="deadline-destinatario" name="destinatario" value="<?= e($recipientFilter) ?>" placeholder="Cerca destinatario" autocomplete="off">
+      </div>
+      <div class="field" style="margin:0">
+        <label for="deadline-chi-paga">Chi paga</label>
+        <input id="deadline-chi-paga" name="chi_paga" value="<?= e($payerFilter) ?>" placeholder="Es. nonno, altro, io…" list="deadline-chi-paga-list" autocomplete="off">
+        <datalist id="deadline-chi-paga-list">
+          <option value="io"></option>
+          <option value="altro"></option>
+          <?php foreach ($shared as $person): ?>
+            <option value="<?= e((string) $person['name']) ?>"></option>
+          <?php endforeach; ?>
+        </datalist>
       </div>
       <div class="field" style="margin:0">
         <label for="deadline-per-page">Per pagina</label>

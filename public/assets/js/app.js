@@ -28,7 +28,11 @@ document.querySelectorAll('[data-bar-legend]').forEach((legend) => {
 document.addEventListener('submit', (event) => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
-  if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+  const submitter = event.submitter;
+  const message = (submitter instanceof HTMLElement && submitter.dataset.confirm)
+    || form.dataset.confirm
+    || '';
+  if (message !== '' && !window.confirm(message)) {
     event.preventDefault();
   }
 });
@@ -1231,15 +1235,50 @@ document.querySelectorAll('[data-deadline-payment]').forEach((select) => {
     if (!(box instanceof HTMLElement)) return;
     const on = select.value === 'installments';
     box.classList.toggle('is-hidden', !on);
-    box.querySelectorAll('input').forEach((field) => {
+    box.querySelectorAll('input[name="installment_number"], input[name="installment_total"]').forEach((field) => {
       if (field instanceof HTMLInputElement) {
         field.required = on;
-        if (!on) field.value = '';
       }
     });
   };
   select.addEventListener('change', sync);
   sync();
+});
+
+document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
+  if (!(form instanceof HTMLFormElement)) return;
+  const picks = () => Array.from(form.querySelectorAll('[data-deadline-pick]')).filter((el) => el instanceof HTMLInputElement);
+  const selectAll = form.querySelector('[data-deadline-select-all]');
+  const sumOut = form.querySelector('[data-deadline-sum-out]');
+  const moneyIt = (value) => value.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  selectAll?.addEventListener('change', () => {
+    if (!(selectAll instanceof HTMLInputElement)) return;
+    picks().forEach((pick) => { pick.checked = selectAll.checked; });
+  });
+  form.querySelector('[data-deadline-sum]')?.addEventListener('click', () => {
+    let total = 0;
+    let count = 0;
+    let withAmount = 0;
+    picks().forEach((pick) => {
+      if (!(pick instanceof HTMLInputElement) || !pick.checked) return;
+      count += 1;
+      const raw = pick.getAttribute('data-amount') || '';
+      if (raw !== '' && !Number.isNaN(Number(raw))) {
+        total += Number(raw);
+        withAmount += 1;
+      }
+    });
+    if (!(sumOut instanceof HTMLElement)) return;
+    if (count === 0) {
+      sumOut.hidden = false;
+      sumOut.textContent = 'Nessuna selezione';
+      return;
+    }
+    sumOut.hidden = false;
+    sumOut.textContent = 'Somma selezionate: ' + moneyIt(total)
+      + ' (' + count + (count === 1 ? ' voce' : ' voci')
+      + (withAmount !== count ? ', ' + withAmount + ' con importo' : '') + ')';
+  });
 });
 
 document.querySelectorAll('form.visit-filters').forEach((form) => {

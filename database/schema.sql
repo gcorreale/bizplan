@@ -199,6 +199,7 @@ CREATE TABLE IF NOT EXISTS deadlines (
     payment_method TEXT NOT NULL DEFAULT '',
     installment_number INTEGER,
     installment_total INTEGER,
+    recipient TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

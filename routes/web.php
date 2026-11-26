@@ -108,6 +108,8 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/budget/{id}/elimina', [BudgetController::class, 'destroy']);
     $router->get('/avvenimenti', [EventController::class, 'index']);
     $router->post('/avvenimenti', [EventController::class, 'store']);
+    $router->get('/avvenimenti/{id}/duplica', [EventController::class, 'duplicateForm']);
+    $router->post('/avvenimenti/{id}/duplica', [EventController::class, 'duplicate']);
     $router->get('/avvenimenti/{id}', [EventController::class, 'edit']);
     $router->post('/avvenimenti/{id}', [EventController::class, 'update']);
     $router->post('/avvenimenti/{id}/elimina', [EventController::class, 'destroy']);
@@ -115,6 +117,9 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->get('/scadenze/nuova', [DeadlineController::class, 'create']);
     $router->post('/scadenze', [DeadlineController::class, 'store']);
     $router->post('/scadenze/silenzia', [DeadlineController::class, 'mute']);
+    $router->post('/scadenze/massive', [DeadlineController::class, 'bulk']);
+    $router->get('/scadenze/{id}/duplica', [DeadlineController::class, 'duplicateForm']);
+    $router->post('/scadenze/{id}/duplica', [DeadlineController::class, 'duplicate']);
     $router->get('/scadenze/{id}', [DeadlineController::class, 'edit']);
     $router->post('/scadenze/{id}', [DeadlineController::class, 'update']);
     $router->post('/scadenze/{id}/attiva', [DeadlineController::class, 'toggle']);

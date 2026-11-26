@@ -12,6 +12,7 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $deadl
     return $fallback;
 };
 $paymentMethod = (string) $current('payment_method', '');
+$cadence = (string) $current('installment_cadence', 'monthly');
 ?>
 <section class="card">
   <p><a href="/app/scadenze">← Tutte le scadenze</a></p>
@@ -27,7 +28,7 @@ $paymentMethod = (string) $current('payment_method', '');
         <?php if (!empty($errors['title'])): ?><span class="field-error"><?= e($errors['title']) ?></span><?php endif; ?>
       </div>
       <div class="field">
-        <label>Data scadenza</label>
+        <label>Data scadenza<?= $editing ? '' : ' (prima rata)' ?></label>
         <input type="date" name="due_on" required value="<?= e($current('due_on', date('Y-m-d'))) ?>">
         <?php if (!empty($errors['due_on'])): ?><span class="field-error"><?= e($errors['due_on']) ?></span><?php endif; ?>
       </div>
@@ -35,6 +36,10 @@ $paymentMethod = (string) $current('payment_method', '');
         <label>Importo (facoltativo)</label>
         <input type="number" step="0.01" min="0" name="amount" value="<?= e($current('amount')) ?>">
         <?php if (!empty($errors['amount'])): ?><span class="field-error"><?= e($errors['amount']) ?></span><?php endif; ?>
+      </div>
+      <div class="field">
+        <label>Destinatario</label>
+        <input name="recipient" maxlength="160" value="<?= e($current('recipient')) ?>" placeholder="Es. Enel, condominio, banca…">
       </div>
       <div class="field">
         <label>Modalità di pagamento</label>
@@ -48,16 +53,35 @@ $paymentMethod = (string) $current('payment_method', '');
       </div>
       <div class="field field-span deadline-installments<?= $paymentMethod === 'installments' ? '' : ' is-hidden' ?>" data-deadline-installments>
         <div class="grid-2">
-          <div class="field" style="margin:0">
-            <label>Numero rata</label>
-            <input type="number" min="1" step="1" name="installment_number" value="<?= e($current('installment_number')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
-            <?php if (!empty($errors['installment_number'])): ?><span class="field-error"><?= e($errors['installment_number']) ?></span><?php endif; ?>
-          </div>
-          <div class="field" style="margin:0">
-            <label>Rate totali</label>
-            <input type="number" min="1" step="1" name="installment_total" value="<?= e($current('installment_total')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
-            <?php if (!empty($errors['installment_total'])): ?><span class="field-error"><?= e($errors['installment_total']) ?></span><?php endif; ?>
-          </div>
+          <?php if ($editing): ?>
+            <div class="field" style="margin:0">
+              <label>Numero rata</label>
+              <input type="number" min="1" step="1" name="installment_number" value="<?= e($current('installment_number', 1)) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+              <?php if (!empty($errors['installment_number'])): ?><span class="field-error"><?= e($errors['installment_number']) ?></span><?php endif; ?>
+            </div>
+            <div class="field" style="margin:0">
+              <label>Rate totali</label>
+              <input type="number" min="1" max="120" step="1" name="installment_total" value="<?= e($current('installment_total')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+              <?php if (!empty($errors['installment_total'])): ?><span class="field-error"><?= e($errors['installment_total']) ?></span><?php endif; ?>
+            </div>
+          <?php else: ?>
+            <div class="field" style="margin:0">
+              <label>Rate totali</label>
+              <input type="number" min="1" max="120" step="1" name="installment_total" value="<?= e($current('installment_total', 1)) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+              <p class="muted" style="margin:6px 0 0">Questa scadenza sarà salvata come <strong>rata 1</strong>.</p>
+              <?php if (!empty($errors['installment_total'])): ?><span class="field-error"><?= e($errors['installment_total']) ?></span><?php endif; ?>
+            </div>
+            <div class="field" style="margin:0">
+              <label>Cadenza rate</label>
+              <select name="installment_cadence">
+                <?php foreach (installment_cadences() as $value => $label): ?>
+                  <option value="<?= e($value) ?>" <?= $cadence === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+              <p class="muted" style="margin:6px 0 0">Le altre rate vengono create automaticamente.</p>
+              <?php if (!empty($errors['installment_cadence'])): ?><span class="field-error"><?= e($errors['installment_cadence']) ?></span><?php endif; ?>
+            </div>
+          <?php endif; ?>
         </div>
       </div>
       <div class="field">

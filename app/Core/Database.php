@@ -143,6 +143,11 @@ final class Database
                 self::ensureDeadlinesTable();
                 self::ensureDeadlinePaymentColumns();
             },
+            17 => static function (): void {
+                self::ensureDeadlinesTable();
+                self::ensureDeadlinePaymentColumns();
+                self::ensureColumn('deadlines', 'recipient', "TEXT NOT NULL DEFAULT ''");
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -157,6 +162,7 @@ final class Database
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
+            self::ensureColumn('deadlines', 'recipient', "TEXT NOT NULL DEFAULT ''");
         }
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -193,6 +199,7 @@ final class Database
                     payment_method VARCHAR(32) NOT NULL DEFAULT \'\',
                     installment_number INT NULL,
                     installment_total INT NULL,
+                    recipient VARCHAR(160) NOT NULL DEFAULT \'\',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )'
@@ -217,6 +224,7 @@ final class Database
                 payment_method TEXT NOT NULL DEFAULT \'\',
                 installment_number INTEGER,
                 installment_total INTEGER,
+                recipient TEXT NOT NULL DEFAULT \'\',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )'

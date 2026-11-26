@@ -167,4 +167,49 @@ final class EventController
             'chi' => 'io',
         ]));
     }
+
+    public function duplicateForm(Request $request): void
+    {
+        $uid = Auth::userId();
+        $event = Event::findOwned((int) $request->param('id'), $uid);
+        View::render('app.event-duplicate', [
+            'title' => 'Duplica evento',
+            'event' => $event,
+        ], 'app');
+    }
+
+    public function duplicate(Request $request): void
+    {
+        $uid = Auth::userId();
+        $source = Event::findOwned((int) $request->param('id'), $uid);
+        $date = $request->string('due_on');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            Validator::fail($request, ['due_on' => 'Scegli una data valida.']);
+        }
+        $allDay = (int) ($source['all_day'] ?? 0) === 1;
+        $oldStart = strtotime((string) $source['start_at']) ?: time();
+        $time = date('H:i:s', $oldStart);
+        $startAt = $allDay ? $date . ' 00:00:00' : $date . ' ' . $time;
+        $endAt = null;
+        if (!empty($source['end_at'])) {
+            $oldEnd = strtotime((string) $source['end_at']) ?: $oldStart;
+            $delta = $oldEnd - $oldStart;
+            $endAt = date('Y-m-d H:i:s', (strtotime($startAt) ?: time()) + max(0, $delta));
+        }
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => (int) ($source['interested_user_id'] ?? $uid),
+            'shared_with_family' => (int) ($source['shared_with_family'] ?? 0),
+            'title' => (string) $source['title'],
+            'description' => (string) ($source['description'] ?? ''),
+            'location' => (string) ($source['location'] ?? ''),
+            'start_at' => $startAt,
+            'end_at' => $endAt,
+            'all_day' => $allDay ? 1 : 0,
+            'color' => (string) ($source['color'] ?? '#1F5C45'),
+            'remind_before_minutes' => remind_before_normalize($source['remind_before_minutes'] ?? 0),
+        ]);
+        Session::flash('success', 'Evento duplicato.');
+        $this->redirectToEvent($startAt, 'io');
+    }
 }

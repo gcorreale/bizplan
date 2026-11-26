@@ -25,19 +25,27 @@ final class DeadlineController
         if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
             $month = date('Y-m');
         }
-        $allItems = Deadline::listed($ids, $uid, true);
-        $items = $allItems;
-        $monthTotal = ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
-        if ($showMonthTotal) {
-            $from = $month . '-01';
-            $to = (new \DateTimeImmutable($from))->modify('last day of this month')->format('Y-m-d');
-            $items = array_values(array_filter(
-                $allItems,
-                static fn (array $row): bool => (string) ($row['due_on'] ?? '') >= $from
-                    && (string) ($row['due_on'] ?? '') <= $to
-            ));
-            $monthTotal = Deadline::monthTotal($ids, $uid, $month);
+        $recipient = mb_substr($request->string('destinatario'), 0, 120);
+        $perPage = $request->int('per_page', 25);
+        if (!in_array($perPage, [10, 25, 50, 100], true)) {
+            $perPage = 25;
         }
+        $page = max(1, $request->int('page', 1));
+        $listFilters = ['recipient' => $recipient];
+        if ($showMonthTotal) {
+            $listFilters['month'] = $month;
+        }
+        $filtered = Deadline::listed($ids, $uid, true, $listFilters);
+        $totalRows = count($filtered);
+        $totalPages = max(1, (int) ceil($totalRows / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $items = array_slice($filtered, ($page - 1) * $perPage, $perPage);
+        $monthTotal = $showMonthTotal
+            ? Deadline::monthTotal($ids, $uid, $month)
+            : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
+        $allForMonths = Deadline::listed($ids, $uid, true);
         View::render('app.deadlines', [
             'title' => 'Scadenze',
             'items' => $items,
@@ -47,7 +55,12 @@ final class DeadlineController
             'showMonthTotal' => $showMonthTotal,
             'month' => $month,
             'monthTotal' => $monthTotal,
-            'monthOptions' => $this->monthOptions($allItems, $today),
+            'monthOptions' => $this->monthOptions($allForMonths, $today),
+            'recipientFilter' => $recipient,
+            'perPage' => $perPage,
+            'page' => $page,
+            'totalRows' => $totalRows,
+            'totalPages' => $totalPages,
         ], 'app');
     }
 
@@ -62,8 +75,14 @@ final class DeadlineController
     public function store(Request $request): void
     {
         $uid = Auth::userId();
-        Deadline::create(['user_id' => $uid, ...$this->payload($request)]);
-        Session::flash('success', 'Scadenza creata.');
+        [$payload, $cadence] = $this->payload($request, true);
+        $created = $this->createInstallmentSeries($uid, $payload, $cadence);
+        Session::flash(
+            'success',
+            $created > 1
+                ? 'Create ' . $created . ' scadenze a rate.'
+                : 'Scadenza creata.'
+        );
         Response::redirect('/app/scadenze');
     }
 
@@ -81,7 +100,8 @@ final class DeadlineController
     {
         $uid = Auth::userId();
         $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
-        Deadline::updateById((int) $deadline['id'], $this->payload($request));
+        [$payload] = $this->payload($request, false);
+        Deadline::updateById((int) $deadline['id'], $payload);
         Session::flash('success', 'Scadenza aggiornata.');
         Response::redirect('/app/scadenze');
     }
@@ -129,8 +149,86 @@ final class DeadlineController
         Response::redirect('/app/scadenze');
     }
 
-    /** @return array<string, mixed> */
-    private function payload(Request $request): array
+    public function bulk(Request $request): void
+    {
+        $uid = Auth::userId();
+        $azione = $request->string('azione');
+        $rawIds = $request->input('ids', []);
+        if (!is_array($rawIds)) {
+            $rawIds = [];
+        }
+        $ids = [];
+        foreach ($rawIds as $raw) {
+            $id = (int) $raw;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === [] || $azione !== 'annulla') {
+            Session::flash('error', 'Seleziona almeno una scadenza.');
+            Response::redirect('/app/scadenze');
+        }
+        $done = 0;
+        foreach ($ids as $id) {
+            $row = Deadline::owned($id, $uid);
+            if ($row === null) {
+                continue;
+            }
+            Deadline::updateById($id, [
+                'is_active' => 0,
+                'alert_muted' => 1,
+            ]);
+            $done++;
+        }
+        Session::flash('success', $done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.');
+        Response::redirect('/app/scadenze');
+    }
+
+    public function duplicateForm(Request $request): void
+    {
+        $uid = Auth::userId();
+        $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
+        View::render('app.deadline-duplicate', [
+            'title' => 'Duplica scadenza',
+            'deadline' => $deadline,
+            'backTo' => $this->backTo($request, '/app/scadenze'),
+        ], 'app');
+    }
+
+    public function duplicate(Request $request): void
+    {
+        $uid = Auth::userId();
+        $source = Deadline::findOwned((int) $request->param('id'), $uid);
+        $dueOn = $request->string('due_on');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueOn)) {
+            Validator::fail($request, ['due_on' => 'Scegli una data valida.']);
+        }
+        $copy = [
+            'user_id' => $uid,
+            'title' => (string) $source['title'],
+            'description' => (string) ($source['description'] ?? ''),
+            'due_on' => $dueOn,
+            'amount' => $source['amount'] ?? null,
+            'color' => (string) ($source['color'] ?? '#C45C26'),
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'shared_with_family' => (int) ($source['shared_with_family'] ?? 0),
+            'remind_before_minutes' => remind_before_normalize($source['remind_before_minutes'] ?? 0),
+            'payment_method' => (string) ($source['payment_method'] ?? ''),
+            'installment_number' => $source['installment_number'] ?? null,
+            'installment_total' => $source['installment_total'] ?? null,
+            'recipient' => (string) ($source['recipient'] ?? ''),
+        ];
+        Deadline::create($copy);
+        Session::flash('success', 'Scadenza duplicata.');
+        Response::redirect($this->backTo($request, '/app/scadenze'));
+    }
+
+    /**
+     * @return array{0:array<string, mixed>,1:string}
+     */
+    private function payload(Request $request, bool $creating): array
     {
         $errors = Validator::validate($request->all(), [
             'title' => 'required|max:120',
@@ -160,23 +258,35 @@ final class DeadlineController
 
         $installmentNumber = null;
         $installmentTotal = null;
+        $cadence = '';
         if ($paymentMethod === 'installments') {
-            $numRaw = trim((string) $request->input('installment_number', ''));
             $totRaw = trim((string) $request->input('installment_total', ''));
-            if ($numRaw === '' || !ctype_digit($numRaw) || (int) $numRaw < 1) {
-                Validator::fail($request, ['installment_number' => 'Indica il numero della rata.']);
+            if ($totRaw === '' || !ctype_digit($totRaw) || (int) $totRaw < 1 || (int) $totRaw > 120) {
+                Validator::fail($request, ['installment_total' => 'Indica quante rate sono in totale (1–120).']);
             }
-            if ($totRaw === '' || !ctype_digit($totRaw) || (int) $totRaw < 1) {
-                Validator::fail($request, ['installment_total' => 'Indica quante rate sono in totale.']);
-            }
-            $installmentNumber = (int) $numRaw;
             $installmentTotal = (int) $totRaw;
-            if ($installmentNumber > $installmentTotal) {
-                Validator::fail($request, ['installment_number' => 'Il numero rata non può superare il totale.']);
+            if ($creating) {
+                $installmentNumber = 1;
+                $cadence = $request->string('installment_cadence', 'monthly');
+                if ($installmentTotal > 1 && !array_key_exists($cadence, installment_cadences())) {
+                    Validator::fail($request, ['installment_cadence' => 'Scegli la cadenza delle rate.']);
+                }
+                if ($installmentTotal === 1) {
+                    $cadence = '';
+                }
+            } else {
+                $numRaw = trim((string) $request->input('installment_number', ''));
+                if ($numRaw === '' || !ctype_digit($numRaw) || (int) $numRaw < 1) {
+                    Validator::fail($request, ['installment_number' => 'Indica il numero della rata.']);
+                }
+                $installmentNumber = (int) $numRaw;
+                if ($installmentNumber > $installmentTotal) {
+                    Validator::fail($request, ['installment_number' => 'Il numero rata non può superare il totale.']);
+                }
             }
         }
 
-        return [
+        return [[
             'title' => $request->string('title'),
             'description' => $request->string('description'),
             'due_on' => $request->string('due_on'),
@@ -189,7 +299,37 @@ final class DeadlineController
             'payment_method' => $paymentMethod,
             'installment_number' => $installmentNumber,
             'installment_total' => $installmentTotal,
-        ];
+            'recipient' => mb_substr($request->string('recipient'), 0, 160),
+        ], $cadence];
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function createInstallmentSeries(int $uid, array $payload, string $cadence): int
+    {
+        $total = (int) ($payload['installment_total'] ?? 0);
+        $method = (string) ($payload['payment_method'] ?? '');
+        $baseDue = (string) $payload['due_on'];
+        if ($method !== 'installments' || $total < 1) {
+            Deadline::create(['user_id' => $uid, ...$payload]);
+
+            return 1;
+        }
+        $payload['installment_number'] = 1;
+        Deadline::create(['user_id' => $uid, ...$payload]);
+        $created = 1;
+        if ($total === 1 || $cadence === '' || installment_cadence_months($cadence) < 1) {
+            return $created;
+        }
+        for ($n = 2; $n <= $total; $n++) {
+            $row = $payload;
+            $row['installment_number'] = $n;
+            $row['due_on'] = installment_due_on($baseDue, $cadence, $n - 1);
+            $row['alert_muted'] = 0;
+            Deadline::create(['user_id' => $uid, ...$row]);
+            $created++;
+        }
+
+        return $created;
     }
 
     /**

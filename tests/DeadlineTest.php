@@ -23,6 +23,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertContains('payment_method', $deadlineCols);
         $this->assertContains('installment_number', $deadlineCols);
         $this->assertContains('installment_total', $deadlineCols);
+        $this->assertContains('recipient', $deadlineCols);
     }
 
     public function testListedAndCalendarHideInactiveAndPrivateOfOthers(): void
@@ -174,6 +175,9 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame('tra 5 giorni', deadline_days_label(5));
         $this->assertSame('oggi', deadline_days_label(0));
         $this->assertSame('scaduta da 2 giorni', deadline_days_label(-2));
+        $this->assertSame('Mensile', installment_cadences()['monthly']);
+        $this->assertSame('2027-02-15', installment_due_on('2026-11-15', 'quarterly', 1));
+        $this->assertSame('2027-11-15', installment_due_on('2026-11-15', 'annual', 1));
     }
 
     public function testMonthTotalSumsActiveAmounts(): void
@@ -268,10 +272,77 @@ final class DeadlineTest extends DatabaseTestCase
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('Modalità di pagamento', $html);
         $this->assertStringContainsString('Rate', $html);
+        $this->assertStringContainsString('Destinatario', $html);
+        $this->assertStringContainsString('name="recipient"', $html);
         $this->assertStringContainsString('name="payment_method"', $html);
         $this->assertStringContainsString('data-deadline-installments', $html);
-        $this->assertStringContainsString('name="installment_number"', $html);
         $this->assertStringContainsString('name="installment_total"', $html);
+        $this->assertStringContainsString('name="installment_cadence"', $html);
+        $this->assertStringNotContainsString('name="installment_number"', $html);
+        $this->assertStringContainsString('rata 1', $html);
+    }
+
+    public function testRecipientFilterAndInstallmentSeriesDates(): void
+    {
+        [$ada] = $this->family();
+        $ids = Household::memberIds($ada);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Luce',
+            'due_on' => '2026-11-10',
+            'amount' => 50,
+            'is_active' => 1,
+            'recipient' => 'Enel Energia',
+            'payment_method' => 'transfer',
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Gas',
+            'due_on' => '2026-11-12',
+            'amount' => 40,
+            'is_active' => 1,
+            'recipient' => 'Italgas',
+        ]);
+        $enel = Deadline::listed($ids, $ada, true, ['recipient' => 'enel']);
+        $this->assertCount(1, $enel);
+        $this->assertSame('Luce', $enel[0]['title']);
+
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Mutuo',
+            'due_on' => '2026-11-15',
+            'amount' => 100,
+            'is_active' => 1,
+            'payment_method' => 'installments',
+            'installment_number' => 1,
+            'installment_total' => 3,
+            'recipient' => 'Banca',
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Mutuo',
+            'due_on' => installment_due_on('2026-11-15', 'monthly', 1),
+            'amount' => 100,
+            'is_active' => 1,
+            'payment_method' => 'installments',
+            'installment_number' => 2,
+            'installment_total' => 3,
+            'recipient' => 'Banca',
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Mutuo',
+            'due_on' => installment_due_on('2026-11-15', 'monthly', 2),
+            'amount' => 100,
+            'is_active' => 1,
+            'payment_method' => 'installments',
+            'installment_number' => 3,
+            'installment_total' => 3,
+            'recipient' => 'Banca',
+        ]);
+        $banca = Deadline::listed($ids, $ada, true, ['recipient' => 'Banca']);
+        $this->assertCount(3, $banca);
+        $this->assertSame(['2026-11-15', '2026-12-15', '2027-01-15'], array_column($banca, 'due_on'));
     }
 
     public function testDeadlinesPageAndSidebarLabel(): void
@@ -293,6 +364,7 @@ final class DeadlineTest extends DatabaseTestCase
             'payment_method' => 'installments',
             'installment_number' => 3,
             'installment_total' => 12,
+            'recipient' => 'Dealer Auto',
             'owner_name' => 'Giuseppe',
         ]];
         $alerts = $items;
@@ -303,6 +375,11 @@ final class DeadlineTest extends DatabaseTestCase
         $month = '2026-11';
         $monthTotal = ['total' => 120.0, 'count' => 1, 'with_amount' => 1];
         $monthOptions = [['value' => '2026-11', 'label' => 'novembre 2026']];
+        $recipientFilter = '';
+        $perPage = 25;
+        $page = 1;
+        $totalRows = 1;
+        $totalPages = 1;
         ob_start();
         require dirname(__DIR__) . '/views/app/deadlines.php';
         $html = (string) ob_get_clean();
@@ -310,10 +387,17 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Passata', $html);
         $this->assertStringContainsString('scaduta da 6 giorni', $html);
         $this->assertStringContainsString('Rata 3/12', $html);
+        $this->assertStringContainsString('Dealer Auto', $html);
         $this->assertStringContainsString('Totale mese', $html);
         $this->assertStringContainsString('Debiti da pagare', $html);
+        $this->assertStringContainsString('Destinatario', $html);
+        $this->assertStringContainsString('Per pagina', $html);
+        $this->assertStringContainsString('Somma', $html);
+        $this->assertStringContainsString('Annulla', $html);
+        $this->assertStringContainsString('Duplica', $html);
         $this->assertStringContainsString('is-ringing', $html);
         $this->assertStringContainsString('Disattiva', $html);
+        $this->assertStringContainsString('recipient', (string) file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
     }
 
     /** @return array{0:int,1:int} */

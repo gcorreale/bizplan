@@ -12,29 +12,42 @@ final class Deadline extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'title', 'description', 'due_on', 'amount', 'color',
         'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
-        'payment_method', 'installment_number', 'installment_total',
+        'payment_method', 'installment_number', 'installment_total', 'recipient',
     ];
 
     /**
      * @param list<int> $userIds
+     * @param array{recipient?:string,month?:string,include_inactive?:bool} $filters
      * @return list<array<string, mixed>>
      */
-    public static function listed(array $userIds, int $viewerId, bool $includeInactive = true): array
+    public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
     {
         if ($userIds === []) {
             return [];
         }
-        $active = $includeInactive ? '' : ' AND d.is_active = 1';
-
-        return Database::fetchAll(
-            'SELECT d.*, u.name AS owner_name
+        $active = ($filters['include_inactive'] ?? $includeInactive) ? '' : ' AND d.is_active = 1';
+        $sql = 'SELECT d.*, u.name AS owner_name
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
              WHERE d.user_id IN (' . self::inClause($userIds) . ')
-               AND (d.user_id = ? OR d.shared_with_family = 1)' . $active . '
-             ORDER BY d.is_active DESC, d.due_on ASC, d.id ASC',
-            [...$userIds, $viewerId]
-        );
+               AND (d.user_id = ? OR d.shared_with_family = 1)' . $active;
+        $params = [...$userIds, $viewerId];
+        $recipient = trim((string) ($filters['recipient'] ?? ''));
+        if ($recipient !== '') {
+            $sql .= ' AND LOWER(COALESCE(d.recipient, \'\')) LIKE ?';
+            $params[] = '%' . mb_strtolower($recipient) . '%';
+        }
+        $month = (string) ($filters['month'] ?? '');
+        if (preg_match('/^\d{4}-\d{2}$/', $month) === 1) {
+            $from = $month . '-01';
+            $to = (new \DateTimeImmutable($from))->modify('last day of this month')->format('Y-m-d');
+            $sql .= ' AND d.due_on >= ? AND d.due_on <= ?';
+            $params[] = $from;
+            $params[] = $to;
+        }
+        $sql .= ' ORDER BY d.is_active DESC, d.due_on ASC, d.id ASC';
+
+        return Database::fetchAll($sql, $params);
     }
 
     /**

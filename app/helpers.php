@@ -163,6 +163,41 @@ function deadline_payment_label(array $row): string
     return $label !== '' ? $label : 'Rate';
 }
 
+/** @return array<string, string> */
+function installment_cadences(): array
+{
+    return [
+        'monthly' => 'Mensile',
+        'quarterly' => 'Trimestrale',
+        'semiannual' => 'Semestrale',
+        'annual' => 'Annuale',
+    ];
+}
+
+function installment_cadence_months(string $cadence): int
+{
+    return match ($cadence) {
+        'monthly' => 1,
+        'quarterly' => 3,
+        'semiannual' => 6,
+        'annual' => 12,
+        default => 0,
+    };
+}
+
+/** Data della rata successiva (step 1 = prima dopo la base). */
+function installment_due_on(string $baseDueOn, string $cadence, int $step): string
+{
+    $months = installment_cadence_months($cadence) * max(0, $step);
+    if ($months === 0) {
+        return $baseDueOn;
+    }
+    $base = \DateTimeImmutable::createFromFormat('Y-m-d', $baseDueOn)
+        ?: new \DateTimeImmutable($baseDueOn);
+
+    return $base->modify('+' . $months . ' months')->format('Y-m-d');
+}
+
 /** Giorni dalla data di oggi alla scadenza (negativi = già passata). */
 function deadline_days_left(string $dueOn, ?string $today = null): int
 {
@@ -265,6 +300,7 @@ function icon(string $name, string $class = 'nav-icon'): string
         'cart' => '<path d="M5 7h15l-1.6 8.2a2 2 0 0 1-2 1.6H9.2a2 2 0 0 1-2-1.5L5 7z"/><path d="M5 7 4 4H2"/><circle cx="9" cy="19.5" r="1.3" fill="currentColor"/><circle cx="17" cy="19.5" r="1.3" fill="currentColor"/>',
         'piggy' => '<path d="M8 14.2c0-3 2.2-5.2 5.2-5.2 1.8 0 3.2.7 4.1 1.8l2.4-.7v2.8l-2.1.7c-.2 2.2-2 3.9-4.4 3.9-2.9 0-5.2-1.5-5.2-3.3z"/><path d="M10.2 8.4 11 6h3.4"/><circle cx="14.6" cy="13" r=".7" fill="currentColor"/><path d="M16.4 14.2h2"/><path d="M9.2 17.6 8.4 20M14.6 17.8l.8 2.2"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'copy' => '<rect x="9" y="9" width="10" height="10" rx="2"/><path d="M7 15V7a2 2 0 0 1 2-2h8"/>',
         'check' => '<path d="m5 12 5 5L20 7"/>',
         'clock' => '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
         'undo' => '<path d="M8 8H4v4"/><path d="M4.5 12a8 8 0 1 0 2-5.5L4 8"/>',

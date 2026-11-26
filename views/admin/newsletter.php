@@ -54,8 +54,17 @@ $when = static function (string $value): string {
         <label for="newsletter-subject">Oggetto</label>
         <input id="newsletter-subject" name="subject" required maxlength="160" value="<?= e($subject) ?>" data-page-title>
       </div>
-      <p class="muted">Il + aggiunge un blocco. La barra formatta grassetto, corsivo, sottolineato, barrato, link e allineamento.</p>
+      <div class="editor-mode-switch" data-editor-modes role="tablist" aria-label="Modalità editor">
+        <button class="btn btn-ghost btn-sm is-on" type="button" data-editor-mode="blocks" role="tab" aria-selected="true">Blocchi</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-editor-mode="code" role="tab" aria-selected="false">Codice</button>
+      </div>
+      <p class="muted" data-editor-hint-blocks>Il + aggiunge un blocco. La barra formatta grassetto, corsivo, sottolineato, barrato, link e allineamento.</p>
+      <p class="muted" data-editor-hint-code hidden>Incolla HTML libero. L’anteprima a destra si aggiorna mentre scrivi.</p>
       <div class="wp-canvas" data-page-blocks></div>
+      <label class="field editor-code-field" data-editor-code-wrap hidden>
+        <span>HTML</span>
+        <textarea class="tpl-code editor-code" data-page-code rows="18" spellcheck="false" placeholder="&lt;p&gt;Incolla qui il codice HTML…&lt;/p&gt;"><?= e($content) ?></textarea>
+      </label>
       <textarea name="content" hidden data-page-content><?= e($content) ?></textarea>
       <button class="btn btn-primary" type="submit"><?= icon('mail', 'btn-icon') ?> Invia agli iscritti</button>
     </div>

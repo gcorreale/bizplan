@@ -365,12 +365,18 @@ if (pageEditor) {
   const slugField = pageEditor.querySelector('[data-page-slug]');
   const excerptField = pageEditor.querySelector('[data-page-excerpt]');
   const templateField = pageEditor.querySelector('[data-page-template]');
+  const modeSwitch = pageEditor.querySelector('[data-editor-modes]');
+  const codeField = pageEditor.querySelector('[data-page-code]');
+  const codeWrap = pageEditor.querySelector('[data-editor-code-wrap]');
+  const hintBlocks = pageEditor.querySelector('[data-editor-hint-blocks]');
+  const hintCode = pageEditor.querySelector('[data-editor-hint-code]');
   const templateNode = document.getElementById('fp-page-templates');
   const templates = templateNode ? JSON.parse(templateNode.textContent || '[]') : [];
   let slugTouched = !slugField || slugField.value.trim() !== '';
   let selected = 0;
   let openInsert = null;
   let dragFrom = null;
+  let mode = 'blocks';
 
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -608,12 +614,24 @@ if (pageEditor) {
     return '<p' + alignAttr(block.align) + '>' + inline(block.text) + '</p>';
   }).join('\n');
 
+  const currentHtml = () => {
+    if (mode === 'code' && codeField) return codeField.value;
+    return renderHtml();
+  };
   const publish = () => {
-    contentField.value = renderHtml();
+    contentField.value = currentHtml();
     paintPreview();
   };
   const paintPreview = () => {
     if (!preview) return;
+    if (mode === 'code') {
+      const html = String(codeField ? codeField.value : contentField.value || '')
+        .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '');
+      preview.innerHTML = html.trim() !== ''
+        ? html
+        : '<p class="muted">Incolla HTML per vedere l’anteprima.</p>';
+      return;
+    }
     const templateValue = templateField ? templateField.value : '';
     const selectedTpl = templates.find((tpl) => String(tpl.id) === String(templateValue)) || templates[0] || { html: '<article class="page-simple"><div class="wrap"><h1>{{title}}</h1><p class="lede">{{excerpt}}</p>{{content}}</div></article>', css: '' };
     const samples = {
@@ -631,6 +649,29 @@ if (pageEditor) {
     const css = String(selectedTpl.css || '').replace(/<\/style/gi, '');
     preview.innerHTML = (css ? '<style>' + css + '</style>' : '') + body;
     bindSliders(preview);
+  };
+  const setMode = (next) => {
+    if (!modeSwitch || (next !== 'blocks' && next !== 'code') || next === mode) return;
+    if (next === 'code') {
+      if (codeField) codeField.value = contentField.value || renderHtml();
+      mode = 'code';
+      publish();
+    } else {
+      mode = 'blocks';
+      blocks = parseBlocks((codeField && codeField.value.trim() !== '' ? codeField.value : contentField.value) || '');
+      selected = 0;
+      openInsert = null;
+      draw();
+    }
+    if (blockList) blockList.hidden = mode === 'code';
+    if (codeWrap) codeWrap.hidden = mode !== 'code';
+    if (hintBlocks) hintBlocks.hidden = mode === 'code';
+    if (hintCode) hintCode.hidden = mode !== 'code';
+    modeSwitch.querySelectorAll('[data-editor-mode]').forEach((button) => {
+      const on = button.dataset.editorMode === mode;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
   };
 
   const ico = (name, attrs, label) => '<button class="wp-ico" type="button" ' + attrs + ' aria-label="' + label + '" title="' + label + '">' + icons[name] + '</button>';
@@ -1017,6 +1058,21 @@ if (pageEditor) {
   if (slugField) slugField.addEventListener('input', () => { slugTouched = true; });
   if (excerptField) excerptField.addEventListener('input', paintPreview);
   if (templateField) templateField.addEventListener('change', paintPreview);
+  if (codeField) {
+    codeField.addEventListener('input', () => {
+      if (mode !== 'code') return;
+      contentField.value = codeField.value;
+      paintPreview();
+    });
+  }
+  if (modeSwitch) {
+    modeSwitch.querySelectorAll('[data-editor-mode]').forEach((button) => {
+      button.addEventListener('click', () => setMode(button.dataset.editorMode || 'blocks'));
+    });
+  }
+  pageEditor.addEventListener('submit', () => {
+    contentField.value = currentHtml();
+  });
   if (preview) preview.addEventListener('click', (event) => {
     if (event.target.closest('a')) event.preventDefault();
   });
@@ -1024,10 +1080,13 @@ if (pageEditor) {
     if (!openInsert && !event.target.closest('.wp-pick')) return;
     if (!event.target.closest('.wp-insert')) {
       openInsert = null;
-      draw();
+      if (mode === 'blocks') draw();
     }
   });
   draw();
+  if (modeSwitch && contentField.value.trim() !== '' && /<(?:html|body|table|style)\b/i.test(contentField.value)) {
+    setMode('code');
+  }
 }
 
 function bindSliders(root) {

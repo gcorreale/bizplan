@@ -992,6 +992,17 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   input[type="color"] { min-height: 44px; }
 }
 
+.editor-mode-switch {
+  display: inline-flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 2px;
+}
+.editor-mode-switch .btn.is-on {
+  background: var(--pine); color: #fff; border-color: var(--pine);
+}
+.editor-code-field { margin-top: 8px; }
+.editor-code {
+  min-height: 320px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86rem; line-height: 1.45; white-space: pre; tab-size: 2;
+}
 .tpl-editor { display: grid; grid-template-columns: minmax(320px, 560px) 1fr; gap: 18px; align-items: start; }
 .tpl-controls, .tpl-preview-wrap { display: grid; gap: 14px; align-content: start; }
 .tpl-preview-wrap { position: sticky; top: 16px; }

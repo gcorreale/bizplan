@@ -51,8 +51,22 @@ $sortHead = static function (string $column, string $label) use ($sort, $dir, $s
         . e($label)
         . '<span class="sort-arrows" aria-hidden="true"><span class="sort-up">▲</span><span class="sort-down">▼</span></span></a>';
 };
+$exportQuery = [
+    'type' => $filters['type'] ?? '',
+    'from' => $filters['from'] ?? '',
+    'to' => $filters['to'] ?? '',
+    'user_id' => (string) (int) ($filters['user_id'] ?? 0),
+    'q' => $filters['q'] ?? '',
+    'when' => $filters['when'] ?? '',
+    'categoria' => $filters['category'] ?? '',
+    'sort' => $sort,
+    'dir' => $dir,
+];
+$exportQuery = array_filter($exportQuery, static fn ($value) => $value !== '');
+$exportHref = '/app/movimenti/export' . ($exportQuery !== [] ? '?' . http_build_query($exportQuery) : '');
 ?>
 <div class="page-action">
+  <a class="btn btn-ghost" href="<?= e($exportHref) ?>"><?= icon('download', 'btn-icon') ?> Esporta Excel</a>
   <a class="btn btn-ghost" href="/app/movimenti/nuovo?prevista=1"><?= icon('clock', 'btn-icon') ?> Spesa futura</a>
   <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
 </div>

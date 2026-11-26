@@ -73,4 +73,17 @@ final class Response
         echo $body;
         exit;
     }
+
+    public static function download(string $body, string $filename, string $contentType, int $status = 200): never
+    {
+        $safe = preg_replace('/[\r\n"\\\\]/', '_', $filename) ?: 'download.bin';
+        http_response_code($status);
+        header('Content-Type: ' . $contentType);
+        header('Content-Disposition: attachment; filename="' . $safe . '"');
+        header('Content-Length: ' . (string) strlen($body));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store');
+        echo $body;
+        exit;
+    }
 }

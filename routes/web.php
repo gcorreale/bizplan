@@ -81,6 +81,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/conti/{id}/elimina', [AccountController::class, 'destroy']);
     $router->get('/salvadanaio', [TransactionController::class, 'piggy']);
     $router->get('/movimenti', [TransactionController::class, 'index']);
+    $router->get('/movimenti/export', [TransactionController::class, 'export']);
     $router->get('/movimenti/nuovo', [TransactionController::class, 'create']);
     $router->post('/movimenti', [TransactionController::class, 'store']);
     $router->get('/movimenti/{id}', [TransactionController::class, 'edit']);

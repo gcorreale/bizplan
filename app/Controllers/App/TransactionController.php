@@ -11,6 +11,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Core\View;
+use App\Core\Xlsx;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Household;
@@ -23,35 +24,8 @@ final class TransactionController
     {
         $uid = Auth::userId();
         $ids = Household::memberIds($uid);
-        $when = $request->string('when');
-        if (!in_array($when, ['avvenuti', 'previsti'], true)) {
-            $when = '';
-        }
-        $memberRaw = $request->string('user_id');
-        if ($memberRaw === '' ) {
-            $member = $uid;
-        } elseif ($memberRaw === '0') {
-            $member = 0;
-        } else {
-            $member = (int) $memberRaw;
-            if (!in_array($member, $ids, true)) {
-                $member = $uid;
-            }
-        }
         $categoryNames = Category::namesForUsers($ids);
-        $category = Category::pickName($categoryNames, $request->string('categoria'));
-        $filters = [
-            'type' => $request->string('type'),
-            'from' => $request->string('from'),
-            'to' => $request->string('to'),
-            'user_id' => $member,
-            'q' => $request->string('q'),
-            'sort' => $request->string('sort', 'occurred_on'),
-            'dir' => $request->string('dir', 'desc'),
-            'when' => $when,
-            'today' => date('Y-m-d'),
-            'category' => $category,
-        ];
+        $filters = $this->listFilters($request, $uid, $ids, $categoryNames);
         View::render('app.transactions', [
             'title' => 'Spese e movimenti',
             'items' => Transaction::filtered($ids, $filters, 300, $uid),
@@ -59,9 +33,43 @@ final class TransactionController
             'filters' => $filters,
             'categoryNames' => $categoryNames,
             'piggyEnabled' => $this->piggyEnabled($uid),
-            'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $category),
-            'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $category),
+            'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $filters['category']),
+            'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $filters['category']),
         ], 'app');
+    }
+
+    public function export(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ids = Household::memberIds($uid);
+        $categoryNames = Category::namesForUsers($ids);
+        $filters = $this->listFilters($request, $uid, $ids, $categoryNames);
+        $items = Transaction::filtered($ids, $filters, 5000, $uid);
+        $headers = ['Data', 'Tipo', 'Descrizione', 'Categoria', 'Chi', 'Conto', 'Modalità di pagamento', 'Importo', 'Nascosto', 'Previsto'];
+        $today = date('Y-m-d');
+        $rows = [];
+        foreach ($items as $tx) {
+            $type = (string) ($tx['type'] ?? '');
+            $rows[] = [
+                (string) ($tx['occurred_on'] ?? ''),
+                movement_label($type),
+                (string) ($tx['description'] ?? ''),
+                (string) ($tx['category_name'] ?? ''),
+                (string) ($tx['owner_name'] ?? ''),
+                movement_place($tx),
+                payment_method_label((string) ($tx['payment_method'] ?? '')),
+                (float) ($tx['amount'] ?? 0),
+                (int) ($tx['hide_from_family'] ?? 0) === 1 ? 'Sì' : 'No',
+                (($tx['occurred_on'] ?? '') > $today) ? 'Sì' : 'No',
+            ];
+        }
+        $binary = Xlsx::build($headers, $rows, 'Movimenti');
+        $filename = 'movimenti-' . date('Y-m-d') . '.xlsx';
+        Response::download(
+            $binary,
+            $filename,
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
     }
 
     public function create(Request $request): void
@@ -267,6 +275,43 @@ final class TransactionController
         Category::deleteOwned($id, $uid);
         Session::flash('success', 'Categoria eliminata.');
         Response::redirect('/app/categorie');
+    }
+
+    /**
+     * @param list<int> $ids
+     * @param list<string> $categoryNames
+     * @return array{type:string,from:string,to:string,user_id:int,q:string,sort:string,dir:string,when:string,today:string,category:string}
+     */
+    private function listFilters(Request $request, int $uid, array $ids, array $categoryNames): array
+    {
+        $when = $request->string('when');
+        if (!in_array($when, ['avvenuti', 'previsti'], true)) {
+            $when = '';
+        }
+        $memberRaw = $request->string('user_id');
+        if ($memberRaw === '') {
+            $member = $uid;
+        } elseif ($memberRaw === '0') {
+            $member = 0;
+        } else {
+            $member = (int) $memberRaw;
+            if (!in_array($member, $ids, true)) {
+                $member = $uid;
+            }
+        }
+
+        return [
+            'type' => $request->string('type'),
+            'from' => $request->string('from'),
+            'to' => $request->string('to'),
+            'user_id' => $member,
+            'q' => $request->string('q'),
+            'sort' => $request->string('sort', 'occurred_on'),
+            'dir' => $request->string('dir', 'desc'),
+            'when' => $when,
+            'today' => date('Y-m-d'),
+            'category' => Category::pickName($categoryNames, $request->string('categoria')),
+        ];
     }
 
     /** @return array{peers:list<array<string,mixed>>,peerAccounts:list<array<string,mixed>>} */

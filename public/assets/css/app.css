@@ -399,15 +399,21 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   justify-content: center; margin-top: 16px;
 }
 .deadline-pager-goto {
-  display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0;
+  display: inline-flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 0;
 }
 .deadline-pager-label {
-  margin: 0; font-size: 0.85rem; color: var(--muted); font-weight: 650;
+  margin: 0; font-size: 0.78rem; color: var(--muted); font-weight: 600;
+}
+.deadline-pager-goto .muted { font-size: 0.78rem; }
+.deadline-pager-goto .btn {
+  min-height: 32px; padding: 4px 10px; font-size: 0.78rem;
 }
 .deadline-pager-input {
-  width: 4.2rem; min-height: 38px; padding: 6px 8px; text-align: center;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--card);
-  color: var(--ink); font-weight: 650;
+  width: 3.2rem !important; min-width: 3.2rem; max-width: 3.2rem;
+  min-height: 32px !important; height: 32px; padding: 2px 6px !important;
+  text-align: center; font-size: 0.82rem; font-weight: 600; line-height: 1.2;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+  color: var(--ink); box-sizing: border-box;
 }
 .switch {
   display: inline-flex; align-items: center; gap: 10px; cursor: pointer;

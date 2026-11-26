@@ -220,7 +220,9 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $statusFilter !== 't
             Seleziona tutte
           </label>
           <button class="btn btn-ghost btn-sm" type="button" data-deadline-sum><?= icon('wallet', 'btn-icon') ?> Somma</button>
+          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="completa" data-confirm="Segnare come completate le scadenze selezionate?"><?= icon('check', 'btn-icon') ?> Completa</button>
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="annulla" data-confirm="Disattivare le scadenze selezionate?"><?= icon('close', 'btn-icon') ?> Annulla</button>
+          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
           <span class="deadline-bulk-sum muted" data-deadline-sum-out hidden></span>
         </div>
       <?php endif; ?>

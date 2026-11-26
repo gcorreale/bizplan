@@ -49,35 +49,35 @@ $amountMode = (string) $current('amount_mode', 'repeat');
   <?php if ($editing && $isCompleted): ?>
     <p class="chip" style="display:inline-flex;margin-bottom:12px">Completata</p>
   <?php endif; ?>
-  <form class="form" method="post" action="<?= $editing ? '/app/scadenze/' . (int) $deadline['id'] : '/app/scadenze' ?>">
+  <form class="form deadline-form" method="post" action="<?= $editing ? '/app/scadenze/' . (int) $deadline['id'] : '/app/scadenze' ?>">
     <?= csrf_field() ?>
     <input type="hidden" name="is_active_present" value="1">
-    <div class="grid-2">
+    <div class="grid-2 deadline-form-grid">
       <div class="field">
-        <label>Titolo</label>
-        <input name="title" required maxlength="120" value="<?= e($current('title')) ?>">
+        <label for="deadline-title">Titolo</label>
+        <input id="deadline-title" name="title" required maxlength="120" value="<?= e($current('title')) ?>">
         <?php if (!empty($errors['title'])): ?><span class="field-error"><?= e($errors['title']) ?></span><?php endif; ?>
       </div>
       <div class="field">
-        <label>Data scadenza<?= $editing ? '' : ' (prima rata)' ?></label>
-        <input type="date" name="due_on" required value="<?= e($current('due_on', date('Y-m-d'))) ?>">
+        <label for="deadline-due-on">Data scadenza<?= $editing ? '' : ' (prima rata)' ?></label>
+        <input id="deadline-due-on" type="date" name="due_on" required value="<?= e($current('due_on', date('Y-m-d'))) ?>">
         <?php if (!empty($errors['due_on'])): ?><span class="field-error"><?= e($errors['due_on']) ?></span><?php endif; ?>
       </div>
       <div class="field">
-        <label>Importo<?= $editing ? ' (facoltativo)' : '' ?></label>
-        <input type="number" step="0.01" min="0" name="amount" value="<?= e($current('amount')) ?>">
-        <?php if (!$editing): ?>
-          <p class="muted" style="margin:6px 0 0">Con le rate puoi ripetere o dividere questo importo.</p>
-        <?php endif; ?>
+        <label for="deadline-amount">Importo<?= $editing ? ' (facoltativo)' : '' ?></label>
+        <input id="deadline-amount" type="number" step="0.01" min="0" name="amount" value="<?= e($current('amount')) ?>">
         <?php if (!empty($errors['amount'])): ?><span class="field-error"><?= e($errors['amount']) ?></span><?php endif; ?>
       </div>
       <div class="field">
-        <label>Destinatario</label>
-        <input name="recipient" maxlength="160" value="<?= e($current('recipient')) ?>" placeholder="Es. Enel, condominio, banca…">
+        <label for="deadline-recipient">Destinatario</label>
+        <input id="deadline-recipient" name="recipient" maxlength="160" value="<?= e($current('recipient')) ?>" placeholder="Es. Enel, condominio, banca…">
       </div>
+      <?php if (!$editing): ?>
+        <p class="muted field-span field-hint">Con le rate puoi ripetere o dividere questo importo.</p>
+      <?php endif; ?>
       <div class="field">
-        <label>Chi paga</label>
-        <select name="payer_choice" data-deadline-payer>
+        <label for="deadline-payer">Chi paga</label>
+        <select id="deadline-payer" name="payer_choice" data-deadline-payer>
           <option value="self" <?= $payerChoice === 'self' ? 'selected' : '' ?>>Io</option>
           <?php foreach ($people as $person):
             if ((int) $person['id'] === $currentUserId) {
@@ -91,14 +91,9 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         </select>
         <?php if (!empty($errors['payer_choice'])): ?><span class="field-error"><?= e($errors['payer_choice']) ?></span><?php endif; ?>
       </div>
-      <div class="field deadline-payer-other<?= $payerChoice === 'other' ? '' : ' is-hidden' ?>" data-deadline-payer-other>
-        <label>Nome chi paga</label>
-        <input name="payer_other" maxlength="160" value="<?= e($payerOther) ?>" placeholder="Es. nonno, amico…">
-        <?php if (!empty($errors['payer_other'])): ?><span class="field-error"><?= e($errors['payer_other']) ?></span><?php endif; ?>
-      </div>
       <div class="field">
-        <label>Modalità di pagamento</label>
-        <select name="payment_method" data-deadline-payment>
+        <label for="deadline-payment">Modalità di pagamento</label>
+        <select id="deadline-payment" name="payment_method" data-deadline-payment>
           <option value="">—</option>
           <?php foreach (payment_methods() as $value => $label): ?>
             <option value="<?= e($value) ?>" <?= $paymentMethod === $value ? 'selected' : '' ?>><?= e($label) ?></option>
@@ -106,34 +101,39 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         </select>
         <?php if (!empty($errors['payment_method'])): ?><span class="field-error"><?= e($errors['payment_method']) ?></span><?php endif; ?>
       </div>
+      <div class="field field-span deadline-payer-other<?= $payerChoice === 'other' ? '' : ' is-hidden' ?>" data-deadline-payer-other>
+        <label for="deadline-payer-other">Nome chi paga</label>
+        <input id="deadline-payer-other" name="payer_other" maxlength="160" value="<?= e($payerOther) ?>" placeholder="Es. nonno, amico…">
+        <?php if (!empty($errors['payer_other'])): ?><span class="field-error"><?= e($errors['payer_other']) ?></span><?php endif; ?>
+      </div>
       <div class="field field-span deadline-installments<?= $paymentMethod === 'installments' ? '' : ' is-hidden' ?>" data-deadline-installments>
-        <div class="grid-2">
+        <div class="grid-2 deadline-form-grid">
           <?php if ($editing): ?>
             <div class="field" style="margin:0">
-              <label>Numero rata</label>
-              <input type="number" min="1" step="1" name="installment_number" value="<?= e($current('installment_number', 1)) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+              <label for="deadline-installment-number">Numero rata</label>
+              <input id="deadline-installment-number" type="number" min="1" step="1" name="installment_number" value="<?= e($current('installment_number', 1)) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
               <?php if (!empty($errors['installment_number'])): ?><span class="field-error"><?= e($errors['installment_number']) ?></span><?php endif; ?>
             </div>
             <div class="field" style="margin:0">
-              <label>Rate totali</label>
-              <input type="number" min="1" max="120" step="1" name="installment_total" value="<?= e($current('installment_total')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+              <label for="deadline-installment-total">Rate totali</label>
+              <input id="deadline-installment-total" type="number" min="1" max="120" step="1" name="installment_total" value="<?= e($current('installment_total')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
               <?php if (!empty($errors['installment_total'])): ?><span class="field-error"><?= e($errors['installment_total']) ?></span><?php endif; ?>
             </div>
           <?php else: ?>
             <div class="field" style="margin:0">
-              <label>Rate totali</label>
-              <input type="number" min="1" max="120" step="1" name="installment_total" value="<?= e($current('installment_total', 1)) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
-              <p class="muted" style="margin:6px 0 0">Questa scadenza sarà salvata come <strong>rata 1</strong>.</p>
+              <label for="deadline-installment-total">Rate totali</label>
+              <input id="deadline-installment-total" type="number" min="1" max="120" step="1" name="installment_total" value="<?= e($current('installment_total', 1)) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+              <p class="muted field-hint">Questa scadenza sarà salvata come <strong>rata 1</strong>.</p>
               <?php if (!empty($errors['installment_total'])): ?><span class="field-error"><?= e($errors['installment_total']) ?></span><?php endif; ?>
             </div>
             <div class="field" style="margin:0">
-              <label>Cadenza rate</label>
-              <select name="installment_cadence">
+              <label for="deadline-installment-cadence">Cadenza rate</label>
+              <select id="deadline-installment-cadence" name="installment_cadence">
                 <?php foreach (installment_cadences() as $value => $label): ?>
                   <option value="<?= e($value) ?>" <?= $cadence === $value ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
               </select>
-              <p class="muted" style="margin:6px 0 0">Le altre rate vengono create automaticamente.</p>
+              <p class="muted field-hint">Le altre rate vengono create automaticamente.</p>
               <?php if (!empty($errors['installment_cadence'])): ?><span class="field-error"><?= e($errors['installment_cadence']) ?></span><?php endif; ?>
             </div>
             <div class="field field-span" style="margin:0" data-deadline-amount-mode>
@@ -154,12 +154,13 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         </div>
       </div>
       <div class="field">
-        <label>Colore</label>
-        <input type="color" name="color" value="<?= e($current('color', '#C45C26')) ?>">
+        <label for="deadline-color">Colore</label>
+        <input id="deadline-color" type="color" name="color" value="<?= e($current('color', '#C45C26')) ?>">
       </div>
+      <div class="field field-empty" aria-hidden="true"></div>
       <div class="field field-span">
-        <label>Note</label>
-        <textarea name="description"><?= e($current('description')) ?></textarea>
+        <label for="deadline-description">Note</label>
+        <textarea id="deadline-description" name="description"><?= e($current('description')) ?></textarea>
       </div>
       <?php
         $remindValue = $current('remind_before_minutes', 0);
@@ -167,19 +168,21 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         require __DIR__ . '/../partials/remind-before.php';
       ?>
     </div>
-    <label class="switch">
-      <input type="checkbox" name="is_active" value="1" <?= $isActive ? 'checked' : '' ?>>
-      <span class="switch-ui" aria-hidden="true"></span>
-      <span class="switch-label">Attiva</span>
-    </label>
-    <label class="check">
-      <input type="checkbox" name="shared_with_family" value="1" <?= (string) $current('shared_with_family', '0') === '1' ? 'checked' : '' ?>>
-      Condividi con la famiglia
-    </label>
-    <label class="check">
-      <input type="checkbox" name="alert_muted" value="1" <?= (string) $current('alert_muted', '0') === '1' ? 'checked' : '' ?>>
-      Allarme disattivato
-    </label>
+    <div class="deadline-form-flags">
+      <label class="switch">
+        <input type="checkbox" name="is_active" value="1" <?= $isActive ? 'checked' : '' ?>>
+        <span class="switch-ui" aria-hidden="true"></span>
+        <span class="switch-label">Attiva</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="shared_with_family" value="1" <?= (string) $current('shared_with_family', '0') === '1' ? 'checked' : '' ?>>
+        Condividi con la famiglia
+      </label>
+      <label class="check">
+        <input type="checkbox" name="alert_muted" value="1" <?= (string) $current('alert_muted', '0') === '1' ? 'checked' : '' ?>>
+        Allarme disattivato
+      </label>
+    </div>
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Crea' ?></button>
   </form>
 </section>

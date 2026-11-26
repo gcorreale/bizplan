@@ -216,7 +216,7 @@ final class DeadlineController
             }
         }
         $ids = array_values(array_unique($ids));
-        if ($ids === [] || $azione !== 'annulla') {
+        if ($ids === [] || !in_array($azione, ['annulla', 'completa', 'elimina'], true)) {
             Session::flash('error', 'Seleziona almeno una scadenza.');
             Response::redirect('/app/scadenze');
         }
@@ -226,13 +226,31 @@ final class DeadlineController
             if ($row === null) {
                 continue;
             }
+            if ($azione === 'elimina') {
+                Deadline::deleteOwned($id, $uid);
+                $done++;
+                continue;
+            }
+            if ($azione === 'completa') {
+                Deadline::updateById($id, [
+                    'is_completed' => 1,
+                    'alert_muted' => 1,
+                ]);
+                $done++;
+                continue;
+            }
             Deadline::updateById($id, [
                 'is_active' => 0,
                 'alert_muted' => 1,
             ]);
             $done++;
         }
-        Session::flash('success', $done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.');
+        $msg = match ($azione) {
+            'completa' => $done === 1 ? '1 scadenza completata.' : $done . ' scadenze completate.',
+            'elimina' => $done === 1 ? '1 scadenza eliminata.' : $done . ' scadenze eliminate.',
+            default => $done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.',
+        };
+        Session::flash('success', $msg);
         Response::redirect('/app/scadenze');
     }
 

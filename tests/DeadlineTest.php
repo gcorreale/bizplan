@@ -476,7 +476,11 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Tutti tranne me', $html);
         $this->assertStringContainsString('Ada', $html);
         $this->assertStringContainsString('Somma', $html);
+        $this->assertStringContainsString('Completa', $html);
         $this->assertStringContainsString('Annulla', $html);
+        $this->assertStringContainsString('Elimina', $html);
+        $this->assertStringContainsString('value="completa"', $html);
+        $this->assertStringContainsString('value="elimina"', $html);
         $this->assertStringContainsString('Duplica', $html);
         $this->assertStringContainsString('is-ringing', $html);
         $this->assertStringContainsString('data-deadline-active-toggle', $html);

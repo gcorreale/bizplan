@@ -330,6 +330,51 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   display: grid; gap: 8px; margin-top: 4px;
 }
 .deadline-amount-mode .check { margin: 0; }
+.deadline-form { gap: 18px; }
+.deadline-form-grid {
+  align-items: start;
+  column-gap: 20px;
+  row-gap: 14px;
+}
+.deadline-form-grid > .field {
+  margin: 0;
+  align-content: start;
+}
+.deadline-form-grid > .field > label {
+  min-height: 1.2em;
+  line-height: 1.2;
+  display: flex;
+  align-items: flex-end;
+}
+.deadline-form-grid > .field > input,
+.deadline-form-grid > .field > select,
+.deadline-form-grid > .field > textarea {
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+.deadline-form-grid > .field > textarea { min-height: 96px; }
+.deadline-form-grid > .field-empty {
+  display: block;
+  min-height: 0;
+  pointer-events: none;
+}
+.deadline-form .field-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+.deadline-form-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  align-items: center;
+}
+.deadline-form-flags .switch,
+.deadline-form-flags .check { margin: 0; }
+@media (max-width: 720px) {
+  .deadline-form-grid > .field-empty { display: none; }
+}
 .deadline-month-total {
   display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px;
   background: color-mix(in srgb, var(--pine) 8%, var(--card));

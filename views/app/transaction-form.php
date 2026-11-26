@@ -105,6 +105,15 @@ $accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($sel
           <?php endforeach; ?>
         </select>
       </div>
+      <div class="field" data-payment-method <?= in_array($selectedType, ['transfer', 'savings', 'withdrawal'], true) ? 'hidden' : '' ?>>
+        <label>Modalità di pagamento</label>
+        <select name="payment_method">
+          <option value="">—</option>
+          <?php foreach (payment_methods() as $value => $label): ?>
+            <option value="<?= e($value) ?>" <?= (string) $current('payment_method') === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
       <div class="field"><label>Data</label><input type="date" name="occurred_on" required value="<?= e($current('occurred_on', $planned ? ($plannedDate ?? date('Y-m-d')) : date('Y-m-d'))) ?>"></div>
       <div class="field"><label>Descrizione</label><input name="description" value="<?= e($current('description')) ?>"></div>
     </div>

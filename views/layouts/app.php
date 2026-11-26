@@ -5,6 +5,8 @@ $links = [
     'app.dashboard' => ['/app', 'Panoramica', 'home'],
     'app.events' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.event-form' => ['/app/avvenimenti', 'Calendario', 'calendar'],
+    'app.deadlines' => ['/app/scadenze', 'Scadenze', 'bell'],
+    'app.deadline-form' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.transactions' => ['/app/movimenti', 'Movimenti', 'wallet'],
     'app.transaction-form' => ['/app/movimenti', 'Movimenti', 'wallet'],
 ];
@@ -45,15 +47,38 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=57">
+    <link rel="stylesheet" href="/assets/css/app.css?v=58">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
+<?php
+$deadlineAlerts = [];
+if (!empty($authUser['id'])) {
+    $deadlineAlerts = \App\Models\Deadline::alerting(
+        \App\Models\Household::memberIds((int) $authUser['id']),
+        (int) $authUser['id'],
+        date('Y-m-d')
+    );
+}
+$alertCount = count($deadlineAlerts);
+?>
 <div class="app-shell">
   <header class="mobile-bar">
     <button class="icon-btn" type="button" data-menu-open aria-label="Apri menu"><?= icon('menu') ?></button>
     <?= brand_html('/app') ?>
-    <a class="icon-btn" href="/app/profilo" aria-label="Profilo"><?= icon('user') ?></a>
+    <div class="mobile-bar-actions">
+      <?php if ($alertCount > 0): ?>
+        <form method="post" action="/app/scadenze/silenzia" class="alert-bell-form">
+          <?= csrf_field() ?>
+          <input type="hidden" name="to" value="<?= e($_SERVER['REQUEST_URI'] ?? '/app') ?>">
+          <button class="icon-btn alert-bell is-ringing" type="submit" title="Disattiva allarmi scadenze" aria-label="Disattiva allarmi scadenze (<?= (int) $alertCount ?>)">
+            <?= icon('bell') ?>
+            <span class="alert-count"><?= (int) $alertCount ?></span>
+          </button>
+        </form>
+      <?php endif; ?>
+      <a class="icon-btn" href="/app/profilo" aria-label="Profilo"><?= icon('user') ?></a>
+    </div>
   </header>
 
   <div class="sidebar-backdrop" data-menu-close hidden></div>
@@ -95,7 +120,19 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
         <p class="eyebrow"><?= e($authUser['name'] ?? '') ?></p>
         <h1><?= e($title ?? '') ?></h1>
       </div>
-      <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
+      <div class="topbar-actions">
+        <?php if ($alertCount > 0): ?>
+          <form method="post" action="/app/scadenze/silenzia" class="alert-bell-form">
+            <?= csrf_field() ?>
+            <input type="hidden" name="to" value="<?= e($_SERVER['REQUEST_URI'] ?? '/app') ?>">
+            <button class="alert-bell is-ringing" type="submit" title="Disattiva allarmi scadenze" aria-label="Disattiva allarmi scadenze (<?= (int) $alertCount ?>)">
+              <?= icon('bell', 'nav-icon') ?>
+              <span class="alert-count"><?= (int) $alertCount ?></span>
+            </button>
+          </form>
+        <?php endif; ?>
+        <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
+      </div>
     </div>
     <?php banner_slot('app_top'); ?>
     <?php
@@ -141,7 +178,7 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
     </button>
   </nav>
 </div>
-<script src="/assets/js/app.js?v=33"></script>
+<script src="/assets/js/app.js?v=34"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

@@ -1133,6 +1133,9 @@ document.querySelectorAll('[data-transfer-form]').forEach((form) => {
     const cash = withdrawal && cashField && cashField.value === '1';
     form.querySelectorAll('[data-transfer-only]').forEach((node) => { node.hidden = !transfer; });
     form.querySelectorAll('[data-not-transfer]').forEach((node) => { node.hidden = transfer || withdrawal; });
+    form.querySelectorAll('[data-payment-method]').forEach((node) => {
+      node.hidden = transfer || withdrawal || type === 'savings';
+    });
     form.querySelectorAll('[data-withdrawal-only]').forEach((node) => { node.hidden = !withdrawal; });
     form.querySelectorAll('[data-account-field]').forEach((node) => { node.hidden = cash; });
     if (sourceAccount) {

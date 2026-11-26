@@ -2,8 +2,32 @@
 $byDay = [];
 foreach ($events as $event) {
     $day = (int) date('j', strtotime((string) $event['start_at']) ?: time());
+    $event['_kind'] = 'event';
     $byDay[$day][] = $event;
 }
+$deadlines = $deadlines ?? [];
+$deadlinesByDay = [];
+foreach ($deadlines as $deadline) {
+    $day = (int) date('j', strtotime((string) $deadline['due_on']) ?: time());
+    $deadline['_kind'] = 'deadline';
+    $deadlinesByDay[$day][] = $deadline;
+    $byDay[$day][] = $deadline;
+}
+$todayIso = date('Y-m-d');
+$soonIso = (new DateTimeImmutable($todayIso))->modify('+7 days')->format('Y-m-d');
+$deadlineTone = static function (string $due) use ($todayIso, $soonIso): string {
+    if ($due < $todayIso) {
+        return 'past';
+    }
+    if ($due === $todayIso) {
+        return 'today';
+    }
+    if ($due <= $soonIso) {
+        return 'soon';
+    }
+
+    return 'ok';
+};
 $week = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 $monthNames = [1 => 'gennaio', 2 => 'febbraio', 3 => 'marzo', 4 => 'aprile', 5 => 'maggio', 6 => 'giugno', 7 => 'luglio', 8 => 'agosto', 9 => 'settembre', 10 => 'ottobre', 11 => 'novembre', 12 => 'dicembre'];
 $monthLabel = ($monthNames[(int) $month] ?? '') . ' ' . (int) $year;
@@ -82,17 +106,22 @@ if ($nextMonth > 12) {
         class="cal-cell<?= $d === $selectedDay ? ' is-selected' : '' ?><?= $d === $todayDay ? ' is-today' : '' ?>"
         data-day="<?= $d ?>"
         data-date="<?= e($iso) ?>"
-        aria-label="<?= $d ?> <?= e($monthLabel) ?><?= $count ? ', ' . $count . ' avvenimenti' : '' ?>"
+        aria-label="<?= $d ?> <?= e($monthLabel) ?><?= $count ? ', ' . $count . ' voci' : '' ?>"
       >
         <strong><?= $d ?></strong>
         <?php if ($count): ?><span class="cal-count"><?= $count ?></span><?php endif; ?>
         <?php foreach (array_slice($byDay[$d] ?? [], 0, 3) as $event):
           $mine = (int) $event['user_id'] === $currentUserId;
           $owner = (string) ($event['owner_name'] ?? '');
+          $isDeadline = ($event['_kind'] ?? '') === 'deadline';
+          $tone = $isDeadline ? $deadlineTone((string) $event['due_on']) : '';
         ?>
-          <span class="chip cal-chip<?= $mine ? '' : ' is-other' ?>" data-day="<?= $d ?>" tabindex="0" style="background: <?= e($event['color']) ?>">
+          <span class="chip cal-chip<?= $mine ? '' : ' is-other' ?><?= $isDeadline ? ' is-deadline is-' . e($tone) : '' ?>" data-day="<?= $d ?>" tabindex="0" style="background: <?= e($event['color']) ?>">
+            <?php if ($isDeadline && in_array($tone, ['past', 'today', 'soon'], true) && (int) ($event['alert_muted'] ?? 0) === 0): ?>
+              <span class="cal-bell" aria-hidden="true"><?= icon('bell', 'nav-icon') ?></span>
+            <?php endif; ?>
             <?= e($event['title']) ?>
-            <?php if ($owner !== ''): ?><span class="cal-who"><?= $mine ? 'Tuo' : e($owner) ?></span><?php endif; ?>
+            <?php if ($owner !== ''): ?><span class="cal-who"><?= $isDeadline ? 'Scadenza · ' : '' ?><?= $mine ? 'Tua' : e($owner) ?></span><?php endif; ?>
           </span>
         <?php endforeach; ?>
       </button>
@@ -118,51 +147,82 @@ if ($nextMonth > 12) {
   ?>
     <div class="day-detail" data-day="<?= $d ?>" data-date="<?= e($iso) ?>" data-label="<?= $d ?> <?= e($monthLabel) ?>" <?= $d === $selectedDay ? '' : 'hidden' ?>>
       <?php if ($dayEvents === []): ?>
-        <p class="muted">Nessun avvenimento in questo giorno.</p>
+        <p class="muted">Nessun avvenimento o scadenza in questo giorno.</p>
       <?php else: ?>
         <ul class="day-events">
-          <?php foreach ($dayEvents as $event): ?>
+          <?php foreach ($dayEvents as $event):
+            $isDeadline = ($event['_kind'] ?? '') === 'deadline';
+            $tone = $isDeadline ? $deadlineTone((string) $event['due_on']) : '';
+          ?>
             <li>
-              <span class="chip" style="background: <?= e($event['color']) ?>"><?= e($event['title']) ?><?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?></span>
+              <span class="chip<?= $isDeadline ? ' is-deadline is-' . e($tone) : '' ?>" style="background: <?= e($event['color']) ?>"><?= $isDeadline ? 'Scadenza' : e($event['title']) ?><?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?></span>
               <div>
                 <strong><?= e($event['title']) ?></strong>
                 <p class="muted">
-                  <?php if ((int) $event['all_day'] === 1): ?>
-                    Tutto il giorno
+                  <?php if ($isDeadline): ?>
+                    Scadenza
+                    <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
+                    <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
+                    <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
+                      · Condivisa con la famiglia
+                    <?php endif; ?>
                   <?php else: ?>
-                    <?= e(date('H:i', strtotime((string) $event['start_at']) ?: time())) ?>
-                    <?php if (!empty($event['end_at'])): ?> – <?= e(date('H:i', strtotime((string) $event['end_at']) ?: time())) ?><?php endif; ?>
-                  <?php endif; ?>
-                  <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
-                  <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
-                  <?php
-                    $interestedId = (int) ($event['interested_user_id'] ?? 0);
-                    if ($interestedId > 0 && $interestedId !== (int) $event['user_id']):
-                      $interestedLabel = $interestedId === $currentUserId ? 'te' : (string) ($event['interested_name'] ?? '');
-                      if ($interestedLabel !== ''):
-                  ?>
-                    · Per <?= e($interestedLabel) ?>
-                  <?php endif; endif; ?>
-                  <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
-                    · Condiviso con la famiglia
+                    <?php if ((int) $event['all_day'] === 1): ?>
+                      Tutto il giorno
+                    <?php else: ?>
+                      <?= e(date('H:i', strtotime((string) $event['start_at']) ?: time())) ?>
+                      <?php if (!empty($event['end_at'])): ?> – <?= e(date('H:i', strtotime((string) $event['end_at']) ?: time())) ?><?php endif; ?>
+                    <?php endif; ?>
+                    <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
+                    <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
+                    <?php
+                      $interestedId = (int) ($event['interested_user_id'] ?? 0);
+                      if ($interestedId > 0 && $interestedId !== (int) $event['user_id']):
+                        $interestedLabel = $interestedId === $currentUserId ? 'te' : (string) ($event['interested_name'] ?? '');
+                        if ($interestedLabel !== ''):
+                    ?>
+                      · Per <?= e($interestedLabel) ?>
+                    <?php endif; endif; ?>
+                    <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
+                      · Condiviso con la famiglia
+                    <?php endif; ?>
                   <?php endif; ?>
                 </p>
                 <?php if (!empty($event['description'])): ?><p><?= e($event['description']) ?></p><?php endif; ?>
               </div>
               <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
               <div class="row-actions">
-                <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
-                  <?= csrf_field() ?>
-                  <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
-                </form>
+                <?php if ($isDeadline): ?>
+                  <?php if (in_array($tone, ['past', 'today', 'soon'], true) && (int) ($event['alert_muted'] ?? 0) === 0): ?>
+                    <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/silenzia">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="to" value="calendario">
+                      <button class="alert-bell is-ringing" type="submit" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
+                    </form>
+                  <?php endif; ?>
+                  <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                  <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/attiva">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="to" value="calendario">
+                    <button class="btn btn-ghost btn-sm" type="submit"><?= icon('close', 'btn-icon') ?> Disattiva</button>
+                  </form>
+                <?php else: ?>
+                  <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                  <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
+                    <?= csrf_field() ?>
+                    <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                  </form>
+                <?php endif; ?>
               </div>
               <?php endif; ?>
             </li>
           <?php endforeach; ?>
         </ul>
       <?php endif; ?>
-      <button class="btn btn-accent" type="button" data-show-form data-date="<?= e($iso) ?>"><?= icon('plus', 'btn-icon') ?> Nuovo appuntamento</button>
+      <div class="row-actions">
+        <button class="btn btn-accent" type="button" data-show-form data-date="<?= e($iso) ?>"><?= icon('plus', 'btn-icon') ?> Nuovo appuntamento</button>
+        <a class="btn btn-ghost" href="/app/scadenze/nuova"><?= icon('bell', 'btn-icon') ?> Nuova scadenza</a>
+      </div>
     </div>
   <?php endfor; ?>
 

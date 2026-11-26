@@ -10,8 +10,8 @@ final class Transaction extends UserScopedModel
 {
     protected static string $table = 'transactions';
     protected static array $fillable = [
-        'user_id', 'account_id', 'category_id', 'member_id', 'type', 'amount', 'description', 'occurred_on',
-        'transfer_to_user_id', 'transfer_to_account_id', 'hide_from_family', 'to_cash',
+        'user_id', 'account_id', 'category_id', 'member_id', 'type', 'amount', 'description', 'payment_method',
+        'occurred_on', 'transfer_to_user_id', 'transfer_to_account_id', 'hide_from_family', 'to_cash',
     ];
 
     /** @return list<array<string, mixed>> */

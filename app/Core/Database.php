@@ -125,6 +125,10 @@ final class Database
                 self::ensureColumn('events', 'interested_user_id', 'INTEGER');
                 self::ensureColumn('events', 'shared_with_family', $flag);
             },
+            13 => static function (): void {
+                self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
+                self::execSchemaFile();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {

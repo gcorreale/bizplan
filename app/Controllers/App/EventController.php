@@ -10,6 +10,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Core\View;
+use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\Household;
 
@@ -30,9 +31,12 @@ final class EventController
         if ($selectedDay < 1 || $selectedDay > $days) {
             $selectedDay = 0;
         }
+        $monthStart = sprintf('%04d-%02d-01', $year, $month);
+        $monthEnd = date('Y-m-t', strtotime($start) ?: time());
         View::render('app.events', [
             'title' => 'Calendario',
             'events' => Event::inRange($scopeIds, $start, $end, $uid),
+            'deadlines' => Deadline::inRange($scopeIds, $monthStart, $monthEnd, $uid),
             'people' => $shared,
             'shared' => $shared,
             'chi' => $chi,

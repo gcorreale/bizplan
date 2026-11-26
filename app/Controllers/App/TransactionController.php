@@ -380,6 +380,11 @@ final class TransactionController
         if ($this->isPiggyType($type) && $amount <= 0) {
             Validator::fail($request, ['amount' => 'Indica un importo maggiore di zero.']);
         }
+        $paymentMethod = $request->string('payment_method');
+        if (!array_key_exists($paymentMethod, payment_methods())) {
+            $paymentMethod = '';
+        }
+
         return [
             'account_id' => $accountId,
             'category_id' => $categoryId > 0 ? $categoryId : null,
@@ -390,6 +395,7 @@ final class TransactionController
             'to_cash' => $type === 'withdrawal' && $toCash ? 1 : 0,
             'amount' => $amount,
             'description' => $request->string('description'),
+            'payment_method' => $paymentMethod,
             'occurred_on' => $request->string('occurred_on'),
             'hide_from_family' => $request->bool('hide_from_family') ? 1 : 0,
         ];

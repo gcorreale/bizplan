@@ -124,6 +124,24 @@ function movement_place(array $tx): string
     return (string) ($tx['account_name'] ?? '');
 }
 
+/** @return array<string, string> */
+function payment_methods(): array
+{
+    return [
+        'cash' => 'Contanti',
+        'debit' => 'Bancomat',
+        'credit' => 'Carta di credito',
+        'transfer' => 'Bonifico',
+        'giro' => 'Giroconto',
+        'other' => 'Altro',
+    ];
+}
+
+function payment_method_label(string $value): string
+{
+    return payment_methods()[$value] ?? '';
+}
+
 function icon(string $name, string $class = 'nav-icon'): string
 {
     $paths = [
@@ -165,6 +183,8 @@ function icon(string $name, string $class = 'nav-icon'): string
         'check' => '<path d="m5 12 5 5L20 7"/>',
         'clock' => '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
         'undo' => '<path d="M8 8H4v4"/><path d="M4.5 12a8 8 0 1 0 2-5.5L4 8"/>',
+        'bell' => '<path d="M6.5 16.5h11"/><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5"/><path d="M10.2 19a1.8 1.8 0 0 0 3.6 0"/><path d="M12 3.5V5"/>',
+        'bell-off' => '<path d="M6.5 16.5h11"/><path d="M7 16.5V11a5 5 0 0 1 8.2-3.8"/><path d="M17 12.2V16.5"/><path d="M10.2 19a1.8 1.8 0 0 0 3.6 0"/><path d="m4 4 16 16"/>',
     ];
     $body = $paths[$name] ?? $paths['spark'];
     return '<svg class="' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';

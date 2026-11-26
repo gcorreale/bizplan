@@ -13,6 +13,7 @@ final class Deadline extends UserScopedModel
         'user_id', 'title', 'description', 'due_on', 'amount', 'color',
         'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
         'payment_method', 'installment_number', 'installment_total', 'recipient',
+        'payer_mode', 'payer_user_id', 'payer_other',
     ];
 
     /**

@@ -24,6 +24,9 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertContains('installment_number', $deadlineCols);
         $this->assertContains('installment_total', $deadlineCols);
         $this->assertContains('recipient', $deadlineCols);
+        $this->assertContains('payer_mode', $deadlineCols);
+        $this->assertContains('payer_user_id', $deadlineCols);
+        $this->assertContains('payer_other', $deadlineCols);
     }
 
     public function testListedAndCalendarHideInactiveAndPrivateOfOthers(): void
@@ -274,6 +277,9 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Rate', $html);
         $this->assertStringContainsString('Destinatario', $html);
         $this->assertStringContainsString('name="recipient"', $html);
+        $this->assertStringContainsString('Chi paga', $html);
+        $this->assertStringContainsString('name="payer_choice"', $html);
+        $this->assertStringContainsString('class="switch"', $html);
         $this->assertStringContainsString('name="payment_method"', $html);
         $this->assertStringContainsString('data-deadline-installments', $html);
         $this->assertStringContainsString('name="installment_total"', $html);
@@ -404,8 +410,16 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Annulla', $html);
         $this->assertStringContainsString('Duplica', $html);
         $this->assertStringContainsString('is-ringing', $html);
-        $this->assertStringContainsString('Disattiva', $html);
+        $this->assertStringContainsString('data-deadline-active-toggle', $html);
+        $this->assertStringContainsString('class="switch', $html);
         $this->assertStringContainsString('recipient', (string) file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
+        $this->assertSame('Io', deadline_payer_label(['payer_mode' => 'self'], 7, []));
+        $this->assertSame('Nonno', deadline_payer_label(['payer_mode' => 'other', 'payer_other' => 'Nonno'], 7, []));
+        $this->assertSame('Ada', deadline_payer_label(
+            ['payer_mode' => 'member', 'payer_user_id' => 8],
+            7,
+            [['id' => 8, 'name' => 'Ada']]
+        ));
     }
 
     /** @return array{0:int,1:int} */

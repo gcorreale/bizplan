@@ -169,6 +169,10 @@ if ($nextMonth > 12) {
                     <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
                     <?php if ($payLabel !== ''): ?> · <?= e($payLabel) ?><?php endif; ?>
                     <?php if (trim((string) ($event['recipient'] ?? '')) !== ''): ?> · <?= e((string) $event['recipient']) ?><?php endif; ?>
+                    <?php
+                      $payerLabel = deadline_payer_label($event, $currentUserId, $shared);
+                      if ($payerLabel !== ''):
+                    ?> · Paga: <?= e($payerLabel) ?><?php endif; ?>
                     <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
                     <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
                       · Condivisa con la famiglia
@@ -210,10 +214,14 @@ if ($nextMonth > 12) {
                   <?php endif; ?>
                   <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
                   <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario"><?= icon('copy', 'btn-icon') ?> Duplica</a>
-                  <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/attiva">
+                  <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/attiva" class="switch-form">
                     <?= csrf_field() ?>
                     <input type="hidden" name="to" value="calendario">
-                    <button class="btn btn-ghost btn-sm" type="submit"><?= icon('close', 'btn-icon') ?> Disattiva</button>
+                    <label class="switch switch-sm" title="Disattiva">
+                      <input type="checkbox" checked data-auto-submit-toggle aria-label="Disattiva scadenza">
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="switch-label">Attiva</span>
+                    </label>
                   </form>
                 <?php else: ?>
                   <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>

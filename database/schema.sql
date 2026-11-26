@@ -200,6 +200,9 @@ CREATE TABLE IF NOT EXISTS deadlines (
     installment_number INTEGER,
     installment_total INTEGER,
     recipient TEXT NOT NULL DEFAULT '',
+    payer_mode TEXT NOT NULL DEFAULT 'self',
+    payer_user_id INTEGER,
+    payer_other TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

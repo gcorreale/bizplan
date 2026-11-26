@@ -148,6 +148,10 @@ final class Database
                 self::ensureDeadlinePaymentColumns();
                 self::ensureColumn('deadlines', 'recipient', "TEXT NOT NULL DEFAULT ''");
             },
+            18 => static function (): void {
+                self::ensureDeadlinesTable();
+                self::ensureDeadlinePayerColumns();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -163,6 +167,7 @@ final class Database
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
             self::ensureColumn('deadlines', 'recipient', "TEXT NOT NULL DEFAULT ''");
+            self::ensureDeadlinePayerColumns();
         }
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -175,6 +180,13 @@ final class Database
         self::ensureColumn('deadlines', 'payment_method', "TEXT NOT NULL DEFAULT ''");
         self::ensureColumn('deadlines', 'installment_number', 'INTEGER');
         self::ensureColumn('deadlines', 'installment_total', 'INTEGER');
+    }
+
+    private static function ensureDeadlinePayerColumns(): void
+    {
+        self::ensureColumn('deadlines', 'payer_mode', "TEXT NOT NULL DEFAULT 'self'");
+        self::ensureColumn('deadlines', 'payer_user_id', 'INTEGER');
+        self::ensureColumn('deadlines', 'payer_other', "TEXT NOT NULL DEFAULT ''");
     }
 
     private static function ensureDeadlinesTable(): void
@@ -200,6 +212,9 @@ final class Database
                     installment_number INT NULL,
                     installment_total INT NULL,
                     recipient VARCHAR(160) NOT NULL DEFAULT \'\',
+                    payer_mode VARCHAR(16) NOT NULL DEFAULT \'self\',
+                    payer_user_id INT NULL,
+                    payer_other VARCHAR(160) NOT NULL DEFAULT \'\',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )'
@@ -225,6 +240,9 @@ final class Database
                 installment_number INTEGER,
                 installment_total INTEGER,
                 recipient TEXT NOT NULL DEFAULT \'\',
+                payer_mode TEXT NOT NULL DEFAULT \'self\',
+                payer_user_id INTEGER,
+                payer_other TEXT NOT NULL DEFAULT \'\',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )'

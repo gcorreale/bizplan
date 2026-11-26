@@ -332,6 +332,40 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
   justify-content: center; margin-top: 16px;
 }
+.switch {
+  display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+  user-select: none; margin: 8px 0;
+}
+.switch input {
+  position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none;
+}
+.switch-ui {
+  position: relative; width: 44px; height: 26px; flex: 0 0 auto;
+  border-radius: 999px; background: color-mix(in srgb, var(--muted) 35%, var(--sand));
+  border: 1px solid var(--line); transition: background .18s ease, border-color .18s ease;
+}
+.switch-ui::after {
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.18); transition: transform .18s ease;
+}
+.switch input:checked + .switch-ui {
+  background: color-mix(in srgb, var(--pine) 78%, #fff);
+  border-color: color-mix(in srgb, var(--pine) 55%, var(--line));
+}
+.switch input:checked + .switch-ui::after { transform: translateX(18px); }
+.switch input:focus-visible + .switch-ui {
+  outline: 2px solid color-mix(in srgb, var(--pine) 45%, transparent);
+  outline-offset: 2px;
+}
+.switch-label { font-size: 0.92rem; font-weight: 650; color: var(--ink); }
+.switch-sm { margin: 0; gap: 8px; }
+.switch-sm .switch-ui { width: 38px; height: 22px; }
+.switch-sm .switch-ui::after { width: 16px; height: 16px; top: 2px; left: 2px; }
+.switch-sm input:checked + .switch-ui::after { transform: translateX(16px); }
+.switch-sm .switch-label { font-size: 0.82rem; color: var(--muted); }
+.switch-form { display: inline-flex; margin: 0; }
+.deadline-payer-other.is-hidden { display: none; }
 .cal-chip.is-deadline { display: flex; align-items: center; gap: 4px; }
 .cal-chip.is-deadline.is-past, .cal-chip.is-deadline.is-today, .cal-chip.is-deadline.is-soon {
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.55);

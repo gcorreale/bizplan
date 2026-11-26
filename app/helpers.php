@@ -198,6 +198,37 @@ function installment_due_on(string $baseDueOn, string $cadence, int $step): stri
     return $base->modify('+' . $months . ' months')->format('Y-m-d');
 }
 
+/**
+ * Chi paga la scadenza.
+ *
+ * @param array<string, mixed> $row
+ * @param list<array<string, mixed>> $people
+ */
+function deadline_payer_label(array $row, int $viewerId = 0, array $people = []): string
+{
+    $mode = (string) ($row['payer_mode'] ?? 'self');
+    if ($mode === 'other') {
+        $other = trim((string) ($row['payer_other'] ?? ''));
+
+        return $other !== '' ? $other : 'Altro';
+    }
+    if ($mode === 'member') {
+        $pid = (int) ($row['payer_user_id'] ?? 0);
+        foreach ($people as $person) {
+            if ((int) ($person['id'] ?? 0) === $pid) {
+                return (string) $person['name'];
+            }
+        }
+        if ($pid > 0 && $pid === $viewerId) {
+            return 'Io';
+        }
+
+        return $pid > 0 ? 'Familiare' : '';
+    }
+
+    return 'Io';
+}
+
 /** Giorni dalla data di oggi alla scadenza (negativi = già passata). */
 function deadline_days_left(string $dueOn, ?string $today = null): int
 {

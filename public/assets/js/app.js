@@ -1228,6 +1228,45 @@ document.querySelectorAll('[data-deadline-totale]').forEach((input) => {
   });
 });
 
+document.querySelectorAll('[data-deadline-payer]').forEach((select) => {
+  const sync = () => {
+    if (!(select instanceof HTMLSelectElement)) return;
+    const box = document.querySelector('[data-deadline-payer-other]');
+    if (!(box instanceof HTMLElement)) return;
+    const on = select.value === 'other';
+    box.classList.toggle('is-hidden', !on);
+    const field = box.querySelector('input[name="payer_other"]');
+    if (field instanceof HTMLInputElement) {
+      field.required = on;
+      if (!on) field.value = '';
+    }
+  };
+  select.addEventListener('change', sync);
+  sync();
+});
+
+document.querySelectorAll('[data-deadline-active-toggle]').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (!(input instanceof HTMLInputElement) || !input.form) return;
+    const action = input.getAttribute('formaction');
+    if (!action) return;
+    const btn = document.createElement('button');
+    btn.type = 'submit';
+    btn.hidden = true;
+    btn.setAttribute('formaction', action);
+    btn.setAttribute('formmethod', 'post');
+    input.form.appendChild(btn);
+    input.form.requestSubmit(btn);
+  });
+});
+
+document.querySelectorAll('[data-auto-submit-toggle]').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (!(input instanceof HTMLInputElement) || !input.form) return;
+    input.form.requestSubmit();
+  });
+});
+
 document.querySelectorAll('[data-deadline-payment]').forEach((select) => {
   const sync = () => {
     if (!(select instanceof HTMLSelectElement)) return;

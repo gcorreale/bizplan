@@ -71,16 +71,19 @@ final class DeadlineController
 
     public function create(Request $request): void
     {
+        $uid = Auth::userId();
         View::render('app.deadline-form', [
             'title' => 'Nuova scadenza',
             'deadline' => null,
+            'people' => Household::members($uid),
+            'currentUserId' => $uid,
         ], 'app');
     }
 
     public function store(Request $request): void
     {
         $uid = Auth::userId();
-        [$payload, $cadence] = $this->payload($request, true);
+        [$payload, $cadence] = $this->payload($request, true, $uid);
         $created = $this->createInstallmentSeries($uid, $payload, $cadence);
         Session::flash(
             'success',
@@ -98,6 +101,8 @@ final class DeadlineController
         View::render('app.deadline-form', [
             'title' => 'Modifica scadenza',
             'deadline' => $deadline,
+            'people' => Household::members($uid),
+            'currentUserId' => $uid,
         ], 'app');
     }
 
@@ -105,7 +110,7 @@ final class DeadlineController
     {
         $uid = Auth::userId();
         $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
-        [$payload] = $this->payload($request, false);
+        [$payload] = $this->payload($request, false, $uid);
         Deadline::updateById((int) $deadline['id'], $payload);
         Session::flash('success', 'Scadenza aggiornata.');
         Response::redirect('/app/scadenze');
@@ -224,6 +229,9 @@ final class DeadlineController
             'installment_number' => $source['installment_number'] ?? null,
             'installment_total' => $source['installment_total'] ?? null,
             'recipient' => (string) ($source['recipient'] ?? ''),
+            'payer_mode' => (string) ($source['payer_mode'] ?? 'self'),
+            'payer_user_id' => $source['payer_user_id'] ?? null,
+            'payer_other' => (string) ($source['payer_other'] ?? ''),
         ];
         Deadline::create($copy);
         Session::flash('success', 'Scadenza duplicata.');
@@ -233,7 +241,7 @@ final class DeadlineController
     /**
      * @return array{0:array<string, mixed>,1:string}
      */
-    private function payload(Request $request, bool $creating): array
+    private function payload(Request $request, bool $creating, int $uid): array
     {
         $errors = Validator::validate($request->all(), [
             'title' => 'required|max:120',
@@ -291,6 +299,31 @@ final class DeadlineController
             }
         }
 
+        $payerChoice = $request->string('payer_choice', 'self');
+        $payerMode = 'self';
+        $payerUserId = $uid;
+        $payerOther = '';
+        $memberIds = Household::memberIds($uid);
+        if ($payerChoice === 'self') {
+            $payerMode = 'self';
+            $payerUserId = $uid;
+        } elseif ($payerChoice === 'other') {
+            $payerMode = 'other';
+            $payerUserId = null;
+            $payerOther = mb_substr($request->string('payer_other'), 0, 160);
+            if ($payerOther === '') {
+                Validator::fail($request, ['payer_other' => 'Indica chi paga.']);
+            }
+        } elseif (preg_match('/^member:(\d+)$/', $payerChoice, $m) === 1) {
+            $payerUserId = (int) $m[1];
+            if (!in_array($payerUserId, $memberIds, true)) {
+                Validator::fail($request, ['payer_choice' => 'Scegli un componente della famiglia.']);
+            }
+            $payerMode = $payerUserId === $uid ? 'self' : 'member';
+        } else {
+            Validator::fail($request, ['payer_choice' => 'Scegli chi paga.']);
+        }
+
         return [[
             'title' => $request->string('title'),
             'description' => $request->string('description'),
@@ -305,6 +338,9 @@ final class DeadlineController
             'installment_number' => $installmentNumber,
             'installment_total' => $installmentTotal,
             'recipient' => mb_substr($request->string('recipient'), 0, 160),
+            'payer_mode' => $payerMode,
+            'payer_user_id' => $payerUserId,
+            'payer_other' => $payerOther,
         ], $cadence];
     }
 

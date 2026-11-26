@@ -2,6 +2,8 @@
 $deadline = $deadline ?? null;
 $editing = $deadline !== null;
 $old = is_array($old ?? null) ? $old : [];
+$people = is_array($people ?? null) ? $people : [];
+$currentUserId = (int) ($currentUserId ?? 0);
 $current = static function (string $key, mixed $fallback = '') use ($old, $deadline) {
     if (array_key_exists($key, $old)) {
         return $old[$key];
@@ -13,6 +15,19 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $deadl
 };
 $paymentMethod = (string) $current('payment_method', '');
 $cadence = (string) $current('installment_cadence', 'monthly');
+$payerMode = (string) $current('payer_mode', 'self');
+$payerUserId = (int) $current('payer_user_id', $currentUserId);
+$payerOther = (string) $current('payer_other', '');
+if (array_key_exists('payer_choice', $old)) {
+    $payerChoice = (string) $old['payer_choice'];
+} elseif ($payerMode === 'other') {
+    $payerChoice = 'other';
+} elseif ($payerMode === 'member' && $payerUserId > 0) {
+    $payerChoice = 'member:' . $payerUserId;
+} else {
+    $payerChoice = 'self';
+}
+$isActive = (string) $current('is_active', '1') === '1';
 ?>
 <section class="card">
   <p><a href="/app/scadenze">← Tutte le scadenze</a></p>
@@ -40,6 +55,27 @@ $cadence = (string) $current('installment_cadence', 'monthly');
       <div class="field">
         <label>Destinatario</label>
         <input name="recipient" maxlength="160" value="<?= e($current('recipient')) ?>" placeholder="Es. Enel, condominio, banca…">
+      </div>
+      <div class="field">
+        <label>Chi paga</label>
+        <select name="payer_choice" data-deadline-payer>
+          <option value="self" <?= $payerChoice === 'self' ? 'selected' : '' ?>>Io</option>
+          <?php foreach ($people as $person):
+            if ((int) $person['id'] === $currentUserId) {
+                continue;
+            }
+            $value = 'member:' . (int) $person['id'];
+          ?>
+            <option value="<?= e($value) ?>" <?= $payerChoice === $value ? 'selected' : '' ?>><?= e((string) $person['name']) ?></option>
+          <?php endforeach; ?>
+          <option value="other" <?= $payerChoice === 'other' ? 'selected' : '' ?>>Altro</option>
+        </select>
+        <?php if (!empty($errors['payer_choice'])): ?><span class="field-error"><?= e($errors['payer_choice']) ?></span><?php endif; ?>
+      </div>
+      <div class="field deadline-payer-other<?= $payerChoice === 'other' ? '' : ' is-hidden' ?>" data-deadline-payer-other>
+        <label>Nome chi paga</label>
+        <input name="payer_other" maxlength="160" value="<?= e($payerOther) ?>" placeholder="Es. nonno, amico…">
+        <?php if (!empty($errors['payer_other'])): ?><span class="field-error"><?= e($errors['payer_other']) ?></span><?php endif; ?>
       </div>
       <div class="field">
         <label>Modalità di pagamento</label>
@@ -98,9 +134,10 @@ $cadence = (string) $current('installment_cadence', 'monthly');
         require __DIR__ . '/../partials/remind-before.php';
       ?>
     </div>
-    <label class="check">
-      <input type="checkbox" name="is_active" value="1" <?= (string) $current('is_active', '1') === '1' ? 'checked' : '' ?>>
-      Attiva
+    <label class="switch">
+      <input type="checkbox" name="is_active" value="1" <?= $isActive ? 'checked' : '' ?>>
+      <span class="switch-ui" aria-hidden="true"></span>
+      <span class="switch-label">Attiva</span>
     </label>
     <label class="check">
       <input type="checkbox" name="shared_with_family" value="1" <?= (string) $current('shared_with_family', '0') === '1' ? 'checked' : '' ?>>

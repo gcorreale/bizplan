@@ -204,6 +204,8 @@ $pageHref = static function (int $target) use ($queryBase): string {
           $pay = deadline_payment_label($row);
           $amountVal = ($row['amount'] !== null && $row['amount'] !== '') ? (float) $row['amount'] : null;
           $recipient = trim((string) ($row['recipient'] ?? ''));
+          $active = (int) ($row['is_active'] ?? 0) === 1;
+          $payerLabel = deadline_payer_label($row, $currentUserId, $shared);
         ?>
           <li class="deadline-row is-<?= e($status) ?>">
             <?php if ($mine): ?>
@@ -224,24 +226,26 @@ $pageHref = static function (int $target) use ($queryBase): string {
                 <?php if ($amountVal !== null): ?> · <?= e(money($amountVal)) ?><?php endif; ?>
                 <?php if ($pay !== ''): ?> · <?= e($pay) ?><?php endif; ?>
                 <?php if ($recipient !== ''): ?> · <?= e($recipient) ?><?php endif; ?>
+                <?php if ($payerLabel !== ''): ?> · Paga: <?= e($payerLabel) ?><?php endif; ?>
                 <?php if (!empty($row['owner_name']) && (int) $row['user_id'] !== $currentUserId): ?> · <?= e($row['owner_name']) ?><?php endif; ?>
                 <?php if ((int) ($row['shared_with_family'] ?? 0) === 1 && $mine): ?> · Condivisa<?php endif; ?>
               </p>
               <?php if (!empty($row['description'])): ?><p><?= e($row['description']) ?></p><?php endif; ?>
             </div>
-            <?php if ($mine && (int) ($row['is_active'] ?? 0) === 1 && (int) ($row['alert_muted'] ?? 0) === 0 && in_array($status, ['past', 'today', 'soon'], true)): ?>
+            <?php if ($mine && $active && (int) ($row['alert_muted'] ?? 0) === 0 && in_array($status, ['past', 'today', 'soon'], true)): ?>
               <button class="alert-bell is-ringing" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/silenzia" formmethod="post" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
-            <?php elseif ($mine && (int) ($row['alert_muted'] ?? 0) === 1 && (int) ($row['is_active'] ?? 0) === 1): ?>
+            <?php elseif ($mine && (int) ($row['alert_muted'] ?? 0) === 1 && $active): ?>
               <span class="alert-bell is-muted" title="Allarme disattivato" aria-hidden="true"><?= icon('bell-off', 'nav-icon') ?></span>
             <?php endif; ?>
             <?php if ($mine): ?>
               <div class="row-actions">
                 <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
                 <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
-                <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/attiva" formmethod="post">
-                  <?= icon((int) ($row['is_active'] ?? 0) === 1 ? 'close' : 'check', 'btn-icon') ?>
-                  <?= (int) ($row['is_active'] ?? 0) === 1 ? 'Disattiva' : 'Riattiva' ?>
-                </button>
+                <label class="switch switch-sm" title="<?= $active ? 'Disattiva' : 'Riattiva' ?>">
+                  <input type="checkbox" <?= $active ? 'checked' : '' ?> data-deadline-active-toggle formaction="/app/scadenze/<?= (int) $row['id'] ?>/attiva" aria-label="<?= $active ? 'Disattiva scadenza' : 'Riattiva scadenza' ?>">
+                  <span class="switch-ui" aria-hidden="true"></span>
+                  <span class="switch-label"><?= $active ? 'Attiva' : 'Off' ?></span>
+                </label>
                 <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
               </div>
             <?php endif; ?>

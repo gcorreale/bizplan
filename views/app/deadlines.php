@@ -12,6 +12,9 @@ $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
 $totalRows = (int) ($totalRows ?? count($items));
 $totalPages = max(1, (int) ($totalPages ?? 1));
+$chi = (string) ($chi ?? 'famiglia');
+$scopeLabel = (string) ($scopeLabel ?? 'Tutta la famiglia');
+$shared = is_array($shared ?? null) ? $shared : [];
 $soon = (new DateTimeImmutable($today))->modify('+7 days')->format('Y-m-d');
 $statusOf = static function (array $row) use ($today, $soon): string {
     if ((int) ($row['is_active'] ?? 0) !== 1) {
@@ -45,6 +48,7 @@ $queryBase = array_filter([
     'mese' => $showMonthTotal ? $month : null,
     'destinatario' => $recipientFilter !== '' ? $recipientFilter : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
+    'chi' => $chi !== 'famiglia' ? $chi : null,
 ], static fn ($v) => $v !== null && $v !== '');
 $pageHref = static function (int $target) use ($queryBase): string {
     $query = $queryBase;
@@ -76,6 +80,21 @@ $pageHref = static function (int $target) use ($queryBase): string {
       </div>
     <?php endif; ?>
     <div class="field" style="margin:0;min-width:180px">
+      <label for="deadline-chi">Chi</label>
+      <select id="deadline-chi" name="chi" data-auto-submit>
+        <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
+        <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+        <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
+        <?php foreach ($shared as $person):
+          if ((int) $person['id'] === $currentUserId) {
+              continue;
+          }
+        ?>
+          <option value="<?= (int) $person['id'] ?>" <?= $chi === (string) (int) $person['id'] ? 'selected' : '' ?>><?= e((string) $person['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <div class="field" style="margin:0;min-width:180px">
       <label for="deadline-destinatario">Destinatario</label>
       <input id="deadline-destinatario" name="destinatario" value="<?= e($recipientFilter) ?>" placeholder="Cerca destinatario">
     </div>
@@ -89,6 +108,7 @@ $pageHref = static function (int $target) use ($queryBase): string {
     </div>
     <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
   </form>
+  <p class="muted" style="margin:8px 0 0"><?= e($scopeLabel) ?>.</p>
   <?php if ($showMonthTotal): ?>
     <div class="deadline-month-total">
       <span class="muted">Debiti da pagare · <?= e($monthLabel) ?></span>

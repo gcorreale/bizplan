@@ -380,6 +380,9 @@ final class DeadlineTest extends DatabaseTestCase
         $page = 1;
         $totalRows = 1;
         $totalPages = 1;
+        $chi = 'famiglia';
+        $scopeLabel = 'Tutta la famiglia';
+        $shared = [['id' => 7, 'name' => 'Giuseppe'], ['id' => 8, 'name' => 'Ada']];
         ob_start();
         require dirname(__DIR__) . '/views/app/deadlines.php';
         $html = (string) ob_get_clean();
@@ -392,6 +395,11 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Debiti da pagare', $html);
         $this->assertStringContainsString('Destinatario', $html);
         $this->assertStringContainsString('Per pagina', $html);
+        $this->assertStringContainsString('name="chi"', $html);
+        $this->assertStringContainsString('Solo io', $html);
+        $this->assertStringContainsString('Tutta la famiglia', $html);
+        $this->assertStringContainsString('Tutti tranne me', $html);
+        $this->assertStringContainsString('Ada', $html);
         $this->assertStringContainsString('Somma', $html);
         $this->assertStringContainsString('Annulla', $html);
         $this->assertStringContainsString('Duplica', $html);

@@ -18,7 +18,9 @@ final class DeadlineController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        $ids = Household::memberIds($uid);
+        $shared = Household::members($uid);
+        $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
+        [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $today = date('Y-m-d');
         $showMonthTotal = $request->string('totale') === '1' || $request->has('mese');
         $month = $request->string('mese');
@@ -35,7 +37,7 @@ final class DeadlineController
         if ($showMonthTotal) {
             $listFilters['month'] = $month;
         }
-        $filtered = Deadline::listed($ids, $uid, true, $listFilters);
+        $filtered = Deadline::listed($scopeIds, $uid, true, $listFilters);
         $totalRows = count($filtered);
         $totalPages = max(1, (int) ceil($totalRows / $perPage));
         if ($page > $totalPages) {
@@ -43,9 +45,9 @@ final class DeadlineController
         }
         $items = array_slice($filtered, ($page - 1) * $perPage, $perPage);
         $monthTotal = $showMonthTotal
-            ? Deadline::monthTotal($ids, $uid, $month)
+            ? Deadline::monthTotal($scopeIds, $uid, $month)
             : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
-        $allForMonths = Deadline::listed($ids, $uid, true);
+        $allForMonths = Deadline::listed($scopeIds, $uid, true);
         View::render('app.deadlines', [
             'title' => 'Scadenze',
             'items' => $items,
@@ -61,6 +63,9 @@ final class DeadlineController
             'page' => $page,
             'totalRows' => $totalRows,
             'totalPages' => $totalPages,
+            'chi' => $chi,
+            'scopeLabel' => $scopeLabel,
+            'shared' => $shared,
         ], 'app');
     }
 
@@ -330,6 +335,43 @@ final class DeadlineController
         }
 
         return $created;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $shared
+     * @param list<int> $ids
+     * @return array{0:list<int>,1:string,2:string}
+     */
+    private function scope(string $chi, int $uid, array $shared, array $ids): array
+    {
+        if ($chi === '' || $chi === 'famiglia') {
+            return [$ids, 'famiglia', 'Tutta la famiglia'];
+        }
+        if ($chi === 'io') {
+            return [[$uid], 'io', 'Solo tu'];
+        }
+        if ($chi === 'altri') {
+            $others = array_values(array_filter($ids, static fn (int $id): bool => $id !== $uid));
+
+            return [$others, 'altri', 'Tutti tranne te'];
+        }
+        $picked = (int) $chi;
+        if ($picked > 0 && in_array($picked, $ids, true)) {
+            if ($picked === $uid) {
+                return [[$uid], 'io', 'Solo tu'];
+            }
+            $name = 'Questo familiare';
+            foreach ($shared as $member) {
+                if ((int) $member['id'] === $picked) {
+                    $name = (string) $member['name'];
+                    break;
+                }
+            }
+
+            return [[$picked], (string) $picked, 'Scadenze di ' . $name];
+        }
+
+        return [$ids, 'famiglia', 'Tutta la famiglia'];
     }
 
     /**

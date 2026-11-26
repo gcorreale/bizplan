@@ -152,6 +152,10 @@ final class Database
                 self::ensureDeadlinesTable();
                 self::ensureDeadlinePayerColumns();
             },
+            19 => static function (): void {
+                self::ensureDeadlinesTable();
+                self::ensureDeadlineCompletedColumns();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -168,6 +172,7 @@ final class Database
             self::ensureDeadlinePaymentColumns();
             self::ensureColumn('deadlines', 'recipient', "TEXT NOT NULL DEFAULT ''");
             self::ensureDeadlinePayerColumns();
+            self::ensureDeadlineCompletedColumns();
         }
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -187,6 +192,12 @@ final class Database
         self::ensureColumn('deadlines', 'payer_mode', "TEXT NOT NULL DEFAULT 'self'");
         self::ensureColumn('deadlines', 'payer_user_id', 'INTEGER');
         self::ensureColumn('deadlines', 'payer_other', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static function ensureDeadlineCompletedColumns(): void
+    {
+        self::ensureColumn('deadlines', 'is_completed', 'INTEGER NOT NULL DEFAULT 0');
+        self::ensureColumn('deadlines', 'prevent_auto_complete', 'INTEGER NOT NULL DEFAULT 0');
     }
 
     private static function ensureDeadlinesTable(): void
@@ -215,6 +226,8 @@ final class Database
                     payer_mode VARCHAR(16) NOT NULL DEFAULT \'self\',
                     payer_user_id INT NULL,
                     payer_other VARCHAR(160) NOT NULL DEFAULT \'\',
+                    is_completed TINYINT NOT NULL DEFAULT 0,
+                    prevent_auto_complete TINYINT NOT NULL DEFAULT 0,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )'
@@ -243,6 +256,8 @@ final class Database
                 payer_mode TEXT NOT NULL DEFAULT \'self\',
                 payer_user_id INTEGER,
                 payer_other TEXT NOT NULL DEFAULT \'\',
+                is_completed INTEGER NOT NULL DEFAULT 0,
+                prevent_auto_complete INTEGER NOT NULL DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )'

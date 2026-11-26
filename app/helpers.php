@@ -199,6 +199,31 @@ function installment_due_on(string $baseDueOn, string $cadence, int $step): stri
 }
 
 /**
+ * Importi per ciascuna rata: ripeti lo stesso oppure dividi il totale.
+ *
+ * @return list<float|null>
+ */
+function installment_amounts(?float $totalAmount, int $count, string $mode = 'repeat'): array
+{
+    $count = max(0, $count);
+    if ($count === 0) {
+        return [];
+    }
+    if ($totalAmount === null || $mode !== 'divide') {
+        return array_fill(0, $count, $totalAmount);
+    }
+    $cents = (int) round(abs($totalAmount) * 100);
+    $base = intdiv($cents, $count);
+    $remainder = $cents % $count;
+    $out = [];
+    for ($i = 0; $i < $count; $i++) {
+        $out[] = ($base + ($i < $remainder ? 1 : 0)) / 100;
+    }
+
+    return $out;
+}
+
+/**
  * Chi paga la scadenza.
  *
  * @param array<string, mixed> $row

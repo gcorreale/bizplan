@@ -14,11 +14,12 @@ final class Deadline extends UserScopedModel
         'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
         'payment_method', 'installment_number', 'installment_total', 'recipient',
         'payer_mode', 'payer_user_id', 'payer_other',
+        'is_completed', 'prevent_auto_complete',
     ];
 
     /**
      * @param list<int> $userIds
-     * @param array{recipient?:string,month?:string,include_inactive?:bool} $filters
+     * @param array{recipient?:string,month?:string,include_inactive?:bool,status?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
@@ -46,9 +47,40 @@ final class Deadline extends UserScopedModel
             $params[] = $from;
             $params[] = $to;
         }
-        $sql .= ' ORDER BY d.is_active DESC, d.due_on ASC, d.id ASC';
+        $status = (string) ($filters['status'] ?? '');
+        if ($status === 'open') {
+            $sql .= ' AND d.is_completed = 0 AND d.is_active = 1';
+        } elseif ($status === 'completed') {
+            $sql .= ' AND d.is_completed = 1';
+        } elseif ($status === 'inactive') {
+            $sql .= ' AND d.is_active = 0';
+        }
+        $sql .= ' ORDER BY d.is_completed ASC, d.is_active DESC, d.due_on ASC, d.id ASC';
 
         return Database::fetchAll($sql, $params);
+    }
+
+    /**
+     * Il giorno dopo la scadenza, marca come completata (se non riaperta a mano).
+     *
+     * @param list<int> $userIds
+     */
+    public static function autoCompletePast(array $userIds, string $today): int
+    {
+        if ($userIds === []) {
+            return 0;
+        }
+
+        return Database::execute(
+            'UPDATE deadlines
+             SET is_completed = 1, alert_muted = 1, updated_at = ?
+             WHERE user_id IN (' . self::inClause($userIds) . ')
+               AND is_completed = 0
+               AND prevent_auto_complete = 0
+               AND is_active = 1
+               AND due_on < ?',
+            [date('Y-m-d H:i:s'), ...$userIds, $today]
+        );
     }
 
     /**
@@ -68,6 +100,7 @@ final class Deadline extends UserScopedModel
              WHERE d.user_id IN (' . self::inClause($userIds) . ')
                AND (d.user_id = ? OR d.shared_with_family = 1)
                AND d.is_active = 1
+               AND d.is_completed = 0
                AND d.due_on >= ? AND d.due_on <= ?
              ORDER BY d.due_on ASC, d.id ASC',
             [...$userIds, $viewerId, $from, $to]
@@ -93,6 +126,7 @@ final class Deadline extends UserScopedModel
              WHERE d.user_id IN (' . self::inClause($userIds) . ')
                AND (d.user_id = ? OR d.shared_with_family = 1)
                AND d.is_active = 1
+               AND d.is_completed = 0
                AND d.alert_muted = 0
                AND d.due_on <= ?
              ORDER BY d.due_on ASC, d.id ASC',

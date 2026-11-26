@@ -8,6 +8,7 @@ $month = (string) ($month ?? date('Y-m'));
 $monthTotal = is_array($monthTotal ?? null) ? $monthTotal : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
 $monthOptions = is_array($monthOptions ?? null) ? $monthOptions : [];
 $recipientFilter = (string) ($recipientFilter ?? '');
+$statusFilter = (string) ($statusFilter ?? 'tutte');
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
 $totalRows = (int) ($totalRows ?? count($items));
@@ -17,6 +18,9 @@ $scopeLabel = (string) ($scopeLabel ?? 'Tutta la famiglia');
 $shared = is_array($shared ?? null) ? $shared : [];
 $soon = (new DateTimeImmutable($today))->modify('+7 days')->format('Y-m-d');
 $statusOf = static function (array $row) use ($today, $soon): string {
+    if ((int) ($row['is_completed'] ?? 0) === 1) {
+        return 'done';
+    }
     if ((int) ($row['is_active'] ?? 0) !== 1) {
         return 'off';
     }
@@ -33,7 +37,14 @@ $statusOf = static function (array $row) use ($today, $soon): string {
 
     return 'ok';
 };
-$labels = ['past' => 'Passata', 'today' => 'Oggi', 'soon' => 'Vicina', 'ok' => 'In programma', 'off' => 'Disattivata'];
+$labels = [
+    'past' => 'Passata',
+    'today' => 'Oggi',
+    'soon' => 'Vicina',
+    'ok' => 'In programma',
+    'off' => 'Disattivata',
+    'done' => 'Completata',
+];
 $monthNames = month_names_it();
 [$my, $mm] = array_map('intval', explode('-', $month . '-01'));
 $monthLabel = ($monthNames[$mm] ?? $month) . ' ' . $my;
@@ -47,6 +58,7 @@ $queryBase = array_filter([
     'totale' => $showMonthTotal ? '1' : null,
     'mese' => $showMonthTotal ? $month : null,
     'destinatario' => $recipientFilter !== '' ? $recipientFilter : null,
+    'stato' => $statusFilter !== 'tutte' ? $statusFilter : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
     'chi' => $chi !== 'famiglia' ? $chi : null,
 ], static fn ($v) => $v !== null && $v !== '');
@@ -58,55 +70,72 @@ $pageHref = static function (int $target) use ($queryBase): string {
 
     return '/app/scadenze' . ($query !== [] ? '?' . http_build_query($query) : '');
 };
+$hasFilters = $showMonthTotal || $recipientFilter !== '' || $statusFilter !== 'tutte' || $chi !== 'famiglia';
 ?>
 <div class="page-action">
   <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
 </div>
 
 <section class="card">
-  <form class="filters deadline-month-filter" method="get" action="/app/scadenze">
-    <label class="check">
-      <input type="checkbox" name="totale" value="1" <?= $showMonthTotal ? 'checked' : '' ?> data-deadline-totale>
-      Totale mese
-    </label>
-    <?php if ($showMonthTotal): ?>
-      <div class="field" style="margin:0;min-width:180px">
-        <label for="deadline-mese">Mese</label>
-        <select id="deadline-mese" name="mese" data-auto-submit>
-          <?php foreach ($monthOptions as $opt): ?>
-            <option value="<?= e($opt['value']) ?>" <?= $opt['value'] === $month ? 'selected' : '' ?>><?= e($opt['label']) ?></option>
+  <form class="filters deadline-search" method="get" action="/app/scadenze">
+    <div class="deadline-search-grid">
+      <label class="check deadline-search-totale">
+        <input type="checkbox" name="totale" value="1" <?= $showMonthTotal ? 'checked' : '' ?> data-deadline-totale>
+        Totale mese
+      </label>
+      <?php if ($showMonthTotal): ?>
+        <div class="field" style="margin:0">
+          <label for="deadline-mese">Mese</label>
+          <select id="deadline-mese" name="mese" data-auto-submit>
+            <?php foreach ($monthOptions as $opt): ?>
+              <option value="<?= e($opt['value']) ?>" <?= $opt['value'] === $month ? 'selected' : '' ?>><?= e($opt['label']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      <?php endif; ?>
+      <div class="field" style="margin:0">
+        <label for="deadline-chi">Chi</label>
+        <select id="deadline-chi" name="chi">
+          <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
+          <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+          <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
+          <?php foreach ($shared as $person):
+            if ((int) $person['id'] === $currentUserId) {
+                continue;
+            }
+          ?>
+            <option value="<?= (int) $person['id'] ?>" <?= $chi === (string) (int) $person['id'] ? 'selected' : '' ?>><?= e((string) $person['name']) ?></option>
           <?php endforeach; ?>
         </select>
       </div>
-    <?php endif; ?>
-    <div class="field" style="margin:0;min-width:180px">
-      <label for="deadline-chi">Chi</label>
-      <select id="deadline-chi" name="chi" data-auto-submit>
-        <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
-        <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
-        <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
-        <?php foreach ($shared as $person):
-          if ((int) $person['id'] === $currentUserId) {
-              continue;
-          }
-        ?>
-          <option value="<?= (int) $person['id'] ?>" <?= $chi === (string) (int) $person['id'] ? 'selected' : '' ?>><?= e((string) $person['name']) ?></option>
-        <?php endforeach; ?>
-      </select>
+      <div class="field" style="margin:0">
+        <label for="deadline-stato">Stato</label>
+        <select id="deadline-stato" name="stato">
+          <option value="tutte" <?= $statusFilter === 'tutte' ? 'selected' : '' ?>>Tutte</option>
+          <option value="aperte" <?= $statusFilter === 'aperte' ? 'selected' : '' ?>>Da fare</option>
+          <option value="completate" <?= $statusFilter === 'completate' ? 'selected' : '' ?>>Completate</option>
+          <option value="disattivate" <?= $statusFilter === 'disattivate' ? 'selected' : '' ?>>Disattivate</option>
+        </select>
+      </div>
+      <div class="field" style="margin:0">
+        <label for="deadline-destinatario">Destinatario</label>
+        <input id="deadline-destinatario" name="destinatario" value="<?= e($recipientFilter) ?>" placeholder="Cerca destinatario" autocomplete="off">
+      </div>
+      <div class="field" style="margin:0">
+        <label for="deadline-per-page">Per pagina</label>
+        <select id="deadline-per-page" name="per_page">
+          <?php foreach ([10, 25, 50, 100] as $n): ?>
+            <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="deadline-search-actions">
+        <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
+        <?php if ($hasFilters): ?>
+          <a class="btn btn-ghost btn-sm" href="/app/scadenze">Azzera</a>
+        <?php endif; ?>
+      </div>
     </div>
-    <div class="field" style="margin:0;min-width:180px">
-      <label for="deadline-destinatario">Destinatario</label>
-      <input id="deadline-destinatario" name="destinatario" value="<?= e($recipientFilter) ?>" placeholder="Cerca destinatario">
-    </div>
-    <div class="field" style="margin:0;min-width:140px">
-      <label for="deadline-per-page">Per pagina</label>
-      <select id="deadline-per-page" name="per_page" data-auto-submit>
-        <?php foreach ([10, 25, 50, 100] as $n): ?>
-          <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
-        <?php endforeach; ?>
-      </select>
-    </div>
-    <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
   </form>
   <p class="muted" style="margin:8px 0 0"><?= e($scopeLabel) ?>.</p>
   <?php if ($showMonthTotal): ?>
@@ -180,7 +209,7 @@ $pageHref = static function (int $target) use ($queryBase): string {
     </p>
   </div>
   <?php if ($items === []): ?>
-    <p class="muted"><?= $showMonthTotal || $recipientFilter !== '' ? 'Nessuna scadenza con questi filtri.' : 'Nessuna scadenza.' ?> <a href="/app/scadenze/nuova">Aggiungine una</a>.</p>
+    <p class="muted"><?= $hasFilters ? 'Nessuna scadenza con questi filtri.' : 'Nessuna scadenza.' ?> <a href="/app/scadenze/nuova">Aggiungine una</a>.</p>
   <?php else: ?>
     <form method="post" action="/app/scadenze/massive" data-deadline-bulk>
       <?= csrf_field() ?>
@@ -205,6 +234,7 @@ $pageHref = static function (int $target) use ($queryBase): string {
           $amountVal = ($row['amount'] !== null && $row['amount'] !== '') ? (float) $row['amount'] : null;
           $recipient = trim((string) ($row['recipient'] ?? ''));
           $active = (int) ($row['is_active'] ?? 0) === 1;
+          $completed = (int) ($row['is_completed'] ?? 0) === 1;
           $payerLabel = deadline_payer_label($row, $currentUserId, $shared);
         ?>
           <li class="deadline-row is-<?= e($status) ?>">
@@ -220,7 +250,9 @@ $pageHref = static function (int $target) use ($queryBase): string {
               <strong><?= e($row['title']) ?></strong>
               <p class="muted">
                 <?= e($dueLabel) ?>
-                <span class="deadline-eta is-<?= e($status) ?>"><?= e(deadline_days_label($days)) ?></span>
+                <?php if (!$completed): ?>
+                  <span class="deadline-eta is-<?= e($status) ?>"><?= e(deadline_days_label($days)) ?></span>
+                <?php endif; ?>
                 · <?= e($labels[$status] ?? '') ?>
                 · Ricorda <?= e(remind_before_label($row['remind_before_minutes'] ?? 0)) ?>
                 <?php if ($amountVal !== null): ?> · <?= e(money($amountVal)) ?><?php endif; ?>
@@ -232,13 +264,16 @@ $pageHref = static function (int $target) use ($queryBase): string {
               </p>
               <?php if (!empty($row['description'])): ?><p><?= e($row['description']) ?></p><?php endif; ?>
             </div>
-            <?php if ($mine && $active && (int) ($row['alert_muted'] ?? 0) === 0 && in_array($status, ['past', 'today', 'soon'], true)): ?>
+            <?php if ($mine && $active && !$completed && (int) ($row['alert_muted'] ?? 0) === 0 && in_array($status, ['past', 'today', 'soon'], true)): ?>
               <button class="alert-bell is-ringing" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/silenzia" formmethod="post" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
-            <?php elseif ($mine && (int) ($row['alert_muted'] ?? 0) === 1 && $active): ?>
+            <?php elseif ($mine && (int) ($row['alert_muted'] ?? 0) === 1 && $active && !$completed): ?>
               <span class="alert-bell is-muted" title="Allarme disattivato" aria-hidden="true"><?= icon('bell-off', 'nav-icon') ?></span>
             <?php endif; ?>
             <?php if ($mine): ?>
               <div class="row-actions">
+                <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scadenza' : 'Segna come completata' ?>">
+                  <?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?>
+                </button>
                 <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
                 <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
                 <label class="switch switch-sm" title="<?= $active ? 'Disattiva' : 'Riattiva' ?>">

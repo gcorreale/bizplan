@@ -22,18 +22,31 @@ final class DeadlineController
         $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
         [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $today = date('Y-m-d');
+        Deadline::autoCompletePast($ids, $today);
         $showMonthTotal = $request->string('totale') === '1' || $request->has('mese');
         $month = $request->string('mese');
         if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
             $month = date('Y-m');
         }
         $recipient = mb_substr($request->string('destinatario'), 0, 120);
+        $status = $request->string('stato', 'tutte');
+        if (!in_array($status, ['tutte', 'aperte', 'completate', 'disattivate'], true)) {
+            $status = 'tutte';
+        }
         $perPage = $request->int('per_page', 25);
         if (!in_array($perPage, [10, 25, 50, 100], true)) {
             $perPage = 25;
         }
         $page = max(1, $request->int('page', 1));
-        $listFilters = ['recipient' => $recipient];
+        $listFilters = [
+            'recipient' => $recipient,
+            'status' => match ($status) {
+                'aperte' => 'open',
+                'completate' => 'completed',
+                'disattivate' => 'inactive',
+                default => '',
+            },
+        ];
         if ($showMonthTotal) {
             $listFilters['month'] = $month;
         }
@@ -59,6 +72,7 @@ final class DeadlineController
             'monthTotal' => $monthTotal,
             'monthOptions' => $this->monthOptions($allForMonths, $today),
             'recipientFilter' => $recipient,
+            'statusFilter' => $status,
             'perPage' => $perPage,
             'page' => $page,
             'totalRows' => $totalRows,
@@ -83,8 +97,8 @@ final class DeadlineController
     public function store(Request $request): void
     {
         $uid = Auth::userId();
-        [$payload, $cadence] = $this->payload($request, true, $uid);
-        $created = $this->createInstallmentSeries($uid, $payload, $cadence);
+        [$payload, $cadence, $amountMode] = $this->payload($request, true, $uid);
+        $created = $this->createInstallmentSeries($uid, $payload, $cadence, $amountMode);
         Session::flash(
             'success',
             $created > 1
@@ -111,6 +125,10 @@ final class DeadlineController
         $uid = Auth::userId();
         $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
         [$payload] = $this->payload($request, false, $uid);
+        $today = date('Y-m-d');
+        if ((string) ($payload['due_on'] ?? '') >= $today) {
+            $payload['prevent_auto_complete'] = 0;
+        }
         Deadline::updateById((int) $deadline['id'], $payload);
         Session::flash('success', 'Scadenza aggiornata.');
         Response::redirect('/app/scadenze');
@@ -126,6 +144,29 @@ final class DeadlineController
             'alert_muted' => $active === 1 ? 0 : 1,
         ]);
         Session::flash('success', $active === 1 ? 'Scadenza riattivata.' : 'Scadenza disattivata.');
+        Response::redirect($this->backTo($request, '/app/scadenze'));
+    }
+
+    public function complete(Request $request): void
+    {
+        $uid = Auth::userId();
+        $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
+        $done = (int) ($deadline['is_completed'] ?? 0) === 1;
+        if ($done) {
+            $due = (string) ($deadline['due_on'] ?? '');
+            Deadline::updateById((int) $deadline['id'], [
+                'is_completed' => 0,
+                'prevent_auto_complete' => $due < date('Y-m-d') ? 1 : 0,
+                'alert_muted' => 0,
+            ]);
+            Session::flash('success', 'Scadenza riaperta.');
+        } else {
+            Deadline::updateById((int) $deadline['id'], [
+                'is_completed' => 1,
+                'alert_muted' => 1,
+            ]);
+            Session::flash('success', 'Scadenza completata.');
+        }
         Response::redirect($this->backTo($request, '/app/scadenze'));
     }
 
@@ -232,6 +273,8 @@ final class DeadlineController
             'payer_mode' => (string) ($source['payer_mode'] ?? 'self'),
             'payer_user_id' => $source['payer_user_id'] ?? null,
             'payer_other' => (string) ($source['payer_other'] ?? ''),
+            'is_completed' => 0,
+            'prevent_auto_complete' => 0,
         ];
         Deadline::create($copy);
         Session::flash('success', 'Scadenza duplicata.');
@@ -239,7 +282,7 @@ final class DeadlineController
     }
 
     /**
-     * @return array{0:array<string, mixed>,1:string}
+     * @return array{0:array<string, mixed>,1:string,2:string}
      */
     private function payload(Request $request, bool $creating, int $uid): array
     {
@@ -272,6 +315,7 @@ final class DeadlineController
         $installmentNumber = null;
         $installmentTotal = null;
         $cadence = '';
+        $amountMode = 'repeat';
         if ($paymentMethod === 'installments') {
             $totRaw = trim((string) $request->input('installment_total', ''));
             if ($totRaw === '' || !ctype_digit($totRaw) || (int) $totRaw < 1 || (int) $totRaw > 120) {
@@ -286,6 +330,10 @@ final class DeadlineController
                 }
                 if ($installmentTotal === 1) {
                     $cadence = '';
+                }
+                $amountMode = $request->string('amount_mode', 'repeat');
+                if (!in_array($amountMode, ['repeat', 'divide'], true)) {
+                    Validator::fail($request, ['amount_mode' => 'Scegli se ripetere o dividere l’importo.']);
                 }
             } else {
                 $numRaw = trim((string) $request->input('installment_number', ''));
@@ -341,21 +389,28 @@ final class DeadlineController
             'payer_mode' => $payerMode,
             'payer_user_id' => $payerUserId,
             'payer_other' => $payerOther,
-        ], $cadence];
+        ], $cadence, $amountMode];
     }
 
     /** @param array<string, mixed> $payload */
-    private function createInstallmentSeries(int $uid, array $payload, string $cadence): int
+    private function createInstallmentSeries(int $uid, array $payload, string $cadence, string $amountMode = 'repeat'): int
     {
         $total = (int) ($payload['installment_total'] ?? 0);
         $method = (string) ($payload['payment_method'] ?? '');
         $baseDue = (string) $payload['due_on'];
+        $baseAmount = array_key_exists('amount', $payload) && $payload['amount'] !== null
+            ? (float) $payload['amount']
+            : null;
+        $payload['is_completed'] = 0;
+        $payload['prevent_auto_complete'] = 0;
         if ($method !== 'installments' || $total < 1) {
             Deadline::create(['user_id' => $uid, ...$payload]);
 
             return 1;
         }
+        $amounts = installment_amounts($baseAmount, $total, $amountMode);
         $payload['installment_number'] = 1;
+        $payload['amount'] = $amounts[0] ?? $baseAmount;
         Deadline::create(['user_id' => $uid, ...$payload]);
         $created = 1;
         if ($total === 1 || $cadence === '' || installment_cadence_months($cadence) < 1) {
@@ -365,7 +420,10 @@ final class DeadlineController
             $row = $payload;
             $row['installment_number'] = $n;
             $row['due_on'] = installment_due_on($baseDue, $cadence, $n - 1);
+            $row['amount'] = $amounts[$n - 1] ?? $baseAmount;
             $row['alert_muted'] = 0;
+            $row['is_completed'] = 0;
+            $row['prevent_auto_complete'] = 0;
             Deadline::create(['user_id' => $uid, ...$row]);
             $created++;
         }

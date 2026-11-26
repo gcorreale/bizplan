@@ -123,6 +123,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->get('/scadenze/{id}', [DeadlineController::class, 'edit']);
     $router->post('/scadenze/{id}', [DeadlineController::class, 'update']);
     $router->post('/scadenze/{id}/attiva', [DeadlineController::class, 'toggle']);
+    $router->post('/scadenze/{id}/completa', [DeadlineController::class, 'complete']);
     $router->post('/scadenze/{id}/silenzia', [DeadlineController::class, 'mute']);
     $router->post('/scadenze/{id}/elimina', [DeadlineController::class, 'destroy']);
     $router->get('/famiglia', [MemberController::class, 'index']);

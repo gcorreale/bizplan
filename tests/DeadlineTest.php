@@ -27,6 +27,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertContains('payer_mode', $deadlineCols);
         $this->assertContains('payer_user_id', $deadlineCols);
         $this->assertContains('payer_other', $deadlineCols);
+        $this->assertContains('is_completed', $deadlineCols);
+        $this->assertContains('prevent_auto_complete', $deadlineCols);
     }
 
     public function testListedAndCalendarHideInactiveAndPrivateOfOthers(): void
@@ -284,8 +286,68 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('data-deadline-installments', $html);
         $this->assertStringContainsString('name="installment_total"', $html);
         $this->assertStringContainsString('name="installment_cadence"', $html);
+        $this->assertStringContainsString('name="amount_mode"', $html);
+        $this->assertStringContainsString('Ripeti l’importo', $html);
+        $this->assertStringContainsString('Dividi l’importo', $html);
         $this->assertStringNotContainsString('name="installment_number"', $html);
         $this->assertStringContainsString('rata 1', $html);
+    }
+
+    public function testInstallmentAmountsRepeatAndDivide(): void
+    {
+        $this->assertSame([100.0, 100.0, 100.0], installment_amounts(100.0, 3, 'repeat'));
+        $this->assertSame([33.34, 33.33, 33.33], installment_amounts(100.0, 3, 'divide'));
+        $this->assertSame([null, null], installment_amounts(null, 2, 'divide'));
+    }
+
+    public function testAutoCompletePastAndPreventReopenLoop(): void
+    {
+        $uid = $this->user('Giuseppe', 'giuseppe-complete@example.test');
+        Household::ensure($uid);
+        $past = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Passata auto',
+            'due_on' => '2026-11-20',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'prevent_auto_complete' => 0,
+            'alert_muted' => 0,
+        ]);
+        $future = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Futura',
+            'due_on' => '2026-12-01',
+            'is_active' => 1,
+            'is_completed' => 0,
+        ]);
+        $reopened = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Riaperta',
+            'due_on' => '2026-11-18',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'prevent_auto_complete' => 1,
+        ]);
+
+        $n = Deadline::autoCompletePast([$uid], '2026-11-26');
+        $this->assertSame(1, $n);
+        $pastRow = Deadline::find($past);
+        $this->assertSame(1, (int) $pastRow['is_completed']);
+        $this->assertSame(1, (int) $pastRow['alert_muted']);
+        $this->assertSame(0, (int) Deadline::find($future)['is_completed']);
+        $this->assertSame(0, (int) Deadline::find($reopened)['is_completed']);
+
+        $ids = Household::memberIds($uid);
+        $this->assertSame(
+            ['Riaperta', 'Futura'],
+            array_column(Deadline::listed($ids, $uid, true, ['status' => 'open']), 'title')
+        );
+        $this->assertSame(
+            ['Passata auto'],
+            array_column(Deadline::listed($ids, $uid, true, ['status' => 'completed']), 'title')
+        );
+        $alerts = Deadline::alerting([$uid], $uid, '2026-11-26');
+        $this->assertSame(['Riaperta'], array_column($alerts, 'title'));
     }
 
     public function testRecipientFilterAndInstallmentSeriesDates(): void
@@ -371,6 +433,7 @@ final class DeadlineTest extends DatabaseTestCase
             'installment_number' => 3,
             'installment_total' => 12,
             'recipient' => 'Dealer Auto',
+            'is_completed' => 0,
             'owner_name' => 'Giuseppe',
         ]];
         $alerts = $items;
@@ -382,6 +445,7 @@ final class DeadlineTest extends DatabaseTestCase
         $monthTotal = ['total' => 120.0, 'count' => 1, 'with_amount' => 1];
         $monthOptions = [['value' => '2026-11', 'label' => 'novembre 2026']];
         $recipientFilter = '';
+        $statusFilter = 'tutte';
         $perPage = 25;
         $page = 1;
         $totalRows = 1;
@@ -402,6 +466,11 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Destinatario', $html);
         $this->assertStringContainsString('Per pagina', $html);
         $this->assertStringContainsString('name="chi"', $html);
+        $this->assertStringContainsString('name="stato"', $html);
+        $this->assertStringContainsString('> Cerca</button>', $html);
+        $this->assertStringNotContainsString('> Filtra</button>', $html);
+        $this->assertStringContainsString('Completata', $html);
+        $this->assertStringContainsString('/completa', $html);
         $this->assertStringContainsString('Solo io', $html);
         $this->assertStringContainsString('Tutta la famiglia', $html);
         $this->assertStringContainsString('Tutti tranne me', $html);
@@ -413,6 +482,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('data-deadline-active-toggle', $html);
         $this->assertStringContainsString('class="switch', $html);
         $this->assertStringContainsString('recipient', (string) file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
+        $this->assertStringContainsString('is_completed', (string) file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
         $this->assertSame('Io', deadline_payer_label(['payer_mode' => 'self'], 7, []));
         $this->assertSame('Nonno', deadline_payer_label(['payer_mode' => 'other', 'payer_other' => 'Nonno'], 7, []));
         $this->assertSame('Ada', deadline_payer_label(

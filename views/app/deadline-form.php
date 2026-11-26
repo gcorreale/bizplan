@@ -28,11 +28,27 @@ if (array_key_exists('payer_choice', $old)) {
     $payerChoice = 'self';
 }
 $isActive = (string) $current('is_active', '1') === '1';
+$isCompleted = (string) $current('is_completed', '0') === '1';
+$amountMode = (string) $current('amount_mode', 'repeat');
 ?>
 <section class="card">
   <p><a href="/app/scadenze">← Tutte le scadenze</a></p>
-  <h2><?= $editing ? 'Modifica scadenza' : 'Nuova scadenza' ?></h2>
-  <p class="muted">La scadenza compare nell’elenco e nel calendario. Puoi disattivarla senza eliminarla e silenziare il campanellino di allarme.</p>
+  <div class="section-head">
+    <h2><?= $editing ? 'Modifica scadenza' : 'Nuova scadenza' ?></h2>
+    <?php if ($editing): ?>
+      <form method="post" action="/app/scadenze/<?= (int) $deadline['id'] ?>/completa">
+        <?= csrf_field() ?>
+        <input type="hidden" name="to" value="/app/scadenze/<?= (int) $deadline['id'] ?>">
+        <button class="btn btn-ghost btn-sm" type="submit">
+          <?= icon('check', 'btn-icon') ?> <?= $isCompleted ? 'Riapri' : 'Completata' ?>
+        </button>
+      </form>
+    <?php endif; ?>
+  </div>
+  <p class="muted">La scadenza compare nell’elenco e nel calendario. Puoi disattivarla senza eliminarla e silenziare il campanellino di allarme. Il giorno dopo la data viene segnata come completata in automatico (puoi riaprirla).</p>
+  <?php if ($editing && $isCompleted): ?>
+    <p class="chip" style="display:inline-flex;margin-bottom:12px">Completata</p>
+  <?php endif; ?>
   <form class="form" method="post" action="<?= $editing ? '/app/scadenze/' . (int) $deadline['id'] : '/app/scadenze' ?>">
     <?= csrf_field() ?>
     <input type="hidden" name="is_active_present" value="1">
@@ -48,8 +64,11 @@ $isActive = (string) $current('is_active', '1') === '1';
         <?php if (!empty($errors['due_on'])): ?><span class="field-error"><?= e($errors['due_on']) ?></span><?php endif; ?>
       </div>
       <div class="field">
-        <label>Importo (facoltativo)</label>
+        <label>Importo<?= $editing ? ' (facoltativo)' : '' ?></label>
         <input type="number" step="0.01" min="0" name="amount" value="<?= e($current('amount')) ?>">
+        <?php if (!$editing): ?>
+          <p class="muted" style="margin:6px 0 0">Con le rate puoi ripetere o dividere questo importo.</p>
+        <?php endif; ?>
         <?php if (!empty($errors['amount'])): ?><span class="field-error"><?= e($errors['amount']) ?></span><?php endif; ?>
       </div>
       <div class="field">
@@ -116,6 +135,20 @@ $isActive = (string) $current('is_active', '1') === '1';
               </select>
               <p class="muted" style="margin:6px 0 0">Le altre rate vengono create automaticamente.</p>
               <?php if (!empty($errors['installment_cadence'])): ?><span class="field-error"><?= e($errors['installment_cadence']) ?></span><?php endif; ?>
+            </div>
+            <div class="field field-span" style="margin:0" data-deadline-amount-mode>
+              <label>Importo sulle rate</label>
+              <div class="deadline-amount-mode">
+                <label class="check">
+                  <input type="radio" name="amount_mode" value="repeat" <?= $amountMode !== 'divide' ? 'checked' : '' ?>>
+                  Ripeti l’importo su ogni rata
+                </label>
+                <label class="check">
+                  <input type="radio" name="amount_mode" value="divide" <?= $amountMode === 'divide' ? 'checked' : '' ?>>
+                  Dividi l’importo per il numero di rate
+                </label>
+              </div>
+              <?php if (!empty($errors['amount_mode'])): ?><span class="field-error"><?= e($errors['amount_mode']) ?></span><?php endif; ?>
             </div>
           <?php endif; ?>
         </div>

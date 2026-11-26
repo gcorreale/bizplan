@@ -203,6 +203,8 @@ CREATE TABLE IF NOT EXISTS deadlines (
     payer_mode TEXT NOT NULL DEFAULT 'self',
     payer_user_id INTEGER,
     payer_other TEXT NOT NULL DEFAULT '',
+    is_completed INTEGER NOT NULL DEFAULT 0,
+    prevent_auto_complete INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

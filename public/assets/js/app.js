@@ -208,7 +208,7 @@ document.querySelector('[data-new-event]')?.addEventListener('click', () => {
   }
   document.querySelectorAll('.day-detail').forEach((detail) => { detail.hidden = true; });
   const title = document.getElementById('day-sheet-title');
-  if (title) title.textContent = 'Nuovo avvenimento';
+  if (title) title.textContent = 'Nuovo evento';
   const now = new Date();
   const iso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
   showEventForm(iso);

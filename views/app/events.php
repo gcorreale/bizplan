@@ -62,7 +62,7 @@ if ($nextMonth > 12) {
 <section class="card calendar-toolbar">
   <div class="section-head">
     <h2><?= e(ucfirst($monthLabel)) ?></h2>
-    <button class="btn btn-primary" type="button" data-new-event><?= icon('plus', 'btn-icon') ?> Nuovo avvenimento</button>
+    <button class="btn btn-primary" type="button" data-new-event><?= icon('plus', 'btn-icon') ?> Nuovo evento</button>
   </div>
   <form class="filters cal-filters" method="get" action="/app/avvenimenti">
     <input type="hidden" name="year" value="<?= (int) $year ?>">
@@ -230,7 +230,7 @@ if ($nextMonth > 12) {
 
   <form class="form" id="event-form" hidden method="post" action="/app/avvenimenti">
     <?= csrf_field() ?>
-    <h3>Nuovo avvenimento</h3>
+    <h3>Nuovo evento</h3>
     <div class="grid-2">
       <div class="field"><label>Titolo</label><input name="title" required></div>
       <div class="field"><label>Luogo</label><input name="location"></div>

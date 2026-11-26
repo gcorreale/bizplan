@@ -486,8 +486,8 @@ final class DeadlineTest extends DatabaseTestCase
         $statusFilter = 'tutte';
         $perPage = 25;
         $page = 1;
-        $totalRows = 1;
-        $totalPages = 1;
+        $totalRows = 40;
+        $totalPages = 2;
         $chi = 'famiglia';
         $scopeLabel = 'Tutta la famiglia';
         $shared = [['id' => 7, 'name' => 'Giuseppe'], ['id' => 8, 'name' => 'Ada']];
@@ -509,6 +509,10 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('> Cerca</button>', $html);
         $this->assertStringNotContainsString('> Filtra</button>', $html);
         $this->assertStringContainsString('page-action-mobile-sticky', $html);
+        $this->assertStringContainsString('deadline-pager-goto', $html);
+        $this->assertStringContainsString('id="deadline-page-goto"', $html);
+        $this->assertStringContainsString('name="page"', $html);
+        $this->assertStringContainsString('>Vai</button>', $html);
         $this->assertStringContainsString('Completata', $html);
         $this->assertStringContainsString('/completa', $html);
         $this->assertStringContainsString('Solo io', $html);

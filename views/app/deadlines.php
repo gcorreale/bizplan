@@ -308,7 +308,15 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
         <?php if ($page > 1): ?>
           <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page - 1)) ?>">Precedente</a>
         <?php endif; ?>
-        <span class="muted">Pagina <?= $page ?> di <?= $totalPages ?></span>
+        <form class="deadline-pager-goto" method="get" action="/app/scadenze">
+          <?php foreach ($queryBase as $key => $value): ?>
+            <input type="hidden" name="<?= e((string) $key) ?>" value="<?= e((string) $value) ?>">
+          <?php endforeach; ?>
+          <label class="deadline-pager-label" for="deadline-page-goto">Pagina</label>
+          <input id="deadline-page-goto" class="deadline-pager-input" type="number" name="page" min="1" max="<?= $totalPages ?>" step="1" value="<?= $page ?>" inputmode="numeric" aria-label="Vai alla pagina">
+          <span class="muted">di <?= $totalPages ?></span>
+          <button class="btn btn-ghost btn-sm" type="submit">Vai</button>
+        </form>
         <?php if ($page < $totalPages): ?>
           <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page + 1)) ?>">Successiva</a>
         <?php endif; ?>

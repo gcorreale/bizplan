@@ -398,6 +398,17 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
   justify-content: center; margin-top: 16px;
 }
+.deadline-pager-goto {
+  display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0;
+}
+.deadline-pager-label {
+  margin: 0; font-size: 0.85rem; color: var(--muted); font-weight: 650;
+}
+.deadline-pager-input {
+  width: 4.2rem; min-height: 38px; padding: 6px 8px; text-align: center;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  color: var(--ink); font-weight: 650;
+}
 .switch {
   display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
   user-select: none; margin: 8px 0;

@@ -63,9 +63,14 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         <input id="deadline-due-on" type="date" name="due_on" required value="<?= e($current('due_on', date('Y-m-d'))) ?>">
         <?php if (!empty($errors['due_on'])): ?><span class="field-error"><?= e($errors['due_on']) ?></span><?php endif; ?>
       </div>
+      <?php
+        $amountRaw = $current('amount');
+        $amountParsed = ($amountRaw === '' || $amountRaw === null) ? null : parse_amount_it($amountRaw);
+        $amountDisplay = $amountParsed !== null ? format_amount_it($amountParsed) : (string) ($amountRaw ?? '');
+      ?>
       <div class="field">
         <label for="deadline-amount">Importo<?= $editing ? ' (facoltativo)' : '' ?></label>
-        <input id="deadline-amount" type="number" step="0.01" min="0" name="amount" value="<?= e($current('amount')) ?>">
+        <input id="deadline-amount" type="text" inputmode="decimal" name="amount" data-amount-it value="<?= e($amountDisplay) ?>" placeholder="Es. 1.234,56" autocomplete="off">
         <?php if (!empty($errors['amount'])): ?><span class="field-error"><?= e($errors['amount']) ?></span><?php endif; ?>
       </div>
       <div class="field">
@@ -116,13 +121,13 @@ $amountMode = (string) $current('amount_mode', 'repeat');
             </div>
             <div class="field" style="margin:0">
               <label for="deadline-installment-total">Rate totali</label>
-              <input id="deadline-installment-total" type="number" min="1" max="120" step="1" name="installment_total" value="<?= e($current('installment_total')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+              <input id="deadline-installment-total" type="number" min="1" max="200" step="1" name="installment_total" value="<?= e($current('installment_total')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
               <?php if (!empty($errors['installment_total'])): ?><span class="field-error"><?= e($errors['installment_total']) ?></span><?php endif; ?>
             </div>
           <?php else: ?>
             <div class="field" style="margin:0">
               <label for="deadline-installment-total">Rate totali</label>
-              <input id="deadline-installment-total" type="number" min="1" max="120" step="1" name="installment_total" value="<?= e($current('installment_total', 1)) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+              <input id="deadline-installment-total" type="number" min="1" max="200" step="1" name="installment_total" value="<?= e($current('installment_total', 1)) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
               <p class="muted field-hint">Questa scadenza sarà salvata come <strong>rata 1</strong>.</p>
               <?php if (!empty($errors['installment_total'])): ?><span class="field-error"><?= e($errors['installment_total']) ?></span><?php endif; ?>
             </div>

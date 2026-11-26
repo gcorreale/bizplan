@@ -28,6 +28,64 @@ function money(float $amount, string $currency = 'EUR'): string
     return $currency === 'EUR' ? $formatted . ' €' : $formatted . ' ' . $currency;
 }
 
+/** Formatta un importo per i campi input (migliaia `.`, decimali `,`). */
+function format_amount_it(float|int|string|null $amount, bool $forceDecimals = true): string
+{
+    if ($amount === null || $amount === '') {
+        return '';
+    }
+    if (!is_numeric($amount)) {
+        return '';
+    }
+    $n = (float) $amount;
+    if (!$forceDecimals && abs($n - round($n)) < 0.0000001) {
+        return number_format($n, 0, ',', '.');
+    }
+
+    return number_format($n, 2, ',', '.');
+}
+
+/**
+ * Interpreta un importo in formato italiano o numerico semplice.
+ * Accetta es. 100000 | 100.000 | 100.000,50 | 100000,5 | 1000.5
+ */
+function parse_amount_it(mixed $raw): ?float
+{
+    if ($raw === null) {
+        return null;
+    }
+    $value = trim((string) $raw);
+    if ($value === '') {
+        return null;
+    }
+    $value = str_replace(["\u{00A0}", ' '], '', $value);
+    $value = str_replace('€', '', $value);
+    $value = trim($value);
+    if ($value === '' || $value === '-' || $value === ',') {
+        return null;
+    }
+    if (preg_match('/^-?\d+$/', $value) === 1) {
+        return abs((float) $value);
+    }
+    if (str_contains($value, ',')) {
+        $normalized = str_replace('.', '', $value);
+        $normalized = str_replace(',', '.', $normalized);
+        if (!is_numeric($normalized)) {
+            return null;
+        }
+
+        return abs((float) $normalized);
+    }
+    if (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $value) === 1) {
+        return abs((float) str_replace('.', '', $value));
+    }
+    if (is_numeric($value)) {
+        return abs((float) $value);
+    }
+
+    return null;
+}
+
 /** @return array{0:string,1:string} Lunedì e domenica della settimana che contiene il giorno. */
 function week_containing(string $day): array
 {

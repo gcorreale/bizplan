@@ -1284,12 +1284,49 @@ document.querySelectorAll('[data-deadline-payment]').forEach((select) => {
   sync();
 });
 
+const parseAmountIt = (raw) => {
+  let value = String(raw ?? '').trim().replace(/\u00a0/g, '').replace(/\s/g, '').replace('€', '');
+  if (value === '') return null;
+  if (/^-?\d+$/.test(value)) return Math.abs(Number(value));
+  if (value.includes(',')) {
+    const normalized = value.replace(/\./g, '').replace(',', '.');
+    if (Number.isNaN(Number(normalized))) return null;
+    return Math.abs(Number(normalized));
+  }
+  if (/^-?\d{1,3}(\.\d{3})+$/.test(value)) {
+    return Math.abs(Number(value.replace(/\./g, '')));
+  }
+  if (!Number.isNaN(Number(value))) return Math.abs(Number(value));
+  return null;
+};
+
+const formatAmountIt = (value, withEuro = false) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '';
+  const fixed = Math.abs(n).toFixed(2);
+  const [intPart, dec] = fixed.split('.');
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const out = grouped + ',' + dec;
+  return withEuro ? out + ' €' : out;
+};
+
+document.querySelectorAll('[data-amount-it]').forEach((input) => {
+  if (!(input instanceof HTMLInputElement)) return;
+  const sync = () => {
+    const parsed = parseAmountIt(input.value);
+    if (parsed === null) return;
+    input.value = formatAmountIt(parsed);
+  };
+  input.addEventListener('blur', sync);
+  input.addEventListener('change', sync);
+  if (input.value.trim() !== '') sync();
+});
+
 document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   if (!(form instanceof HTMLFormElement)) return;
   const picks = () => Array.from(form.querySelectorAll('[data-deadline-pick]')).filter((el) => el instanceof HTMLInputElement);
   const selectAll = form.querySelector('[data-deadline-select-all]');
   const sumOut = form.querySelector('[data-deadline-sum-out]');
-  const moneyIt = (value) => value.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   selectAll?.addEventListener('change', () => {
     if (!(selectAll instanceof HTMLInputElement)) return;
     picks().forEach((pick) => { pick.checked = selectAll.checked; });
@@ -1314,7 +1351,7 @@ document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
       return;
     }
     sumOut.hidden = false;
-    sumOut.textContent = 'Somma selezionate: ' + moneyIt(total)
+    sumOut.textContent = 'Somma selezionate: ' + formatAmountIt(total, true)
       + ' (' + count + (count === 1 ? ' voce' : ' voci')
       + (withAmount !== count ? ', ' + withAmount + ' con importo' : '') + ')';
   });

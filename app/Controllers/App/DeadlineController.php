@@ -318,10 +318,10 @@ final class DeadlineController
         $amountRaw = trim((string) $request->input('amount', ''));
         $amount = null;
         if ($amountRaw !== '') {
-            if (!is_numeric($amountRaw)) {
-                Validator::fail($request, ['amount' => 'Indica un importo valido.']);
+            $amount = parse_amount_it($amountRaw);
+            if ($amount === null) {
+                Validator::fail($request, ['amount' => 'Indica un importo valido (es. 1.234,56).']);
             }
-            $amount = abs((float) $amountRaw);
         }
 
         $active = $request->has('is_active_present')
@@ -339,8 +339,8 @@ final class DeadlineController
         $amountMode = 'repeat';
         if ($paymentMethod === 'installments') {
             $totRaw = trim((string) $request->input('installment_total', ''));
-            if ($totRaw === '' || !ctype_digit($totRaw) || (int) $totRaw < 1 || (int) $totRaw > 120) {
-                Validator::fail($request, ['installment_total' => 'Indica quante rate sono in totale (1–120).']);
+            if ($totRaw === '' || !ctype_digit($totRaw) || (int) $totRaw < 1 || (int) $totRaw > 200) {
+                Validator::fail($request, ['installment_total' => 'Indica quante rate sono in totale (1–200).']);
             }
             $installmentTotal = (int) $totRaw;
             if ($creating) {

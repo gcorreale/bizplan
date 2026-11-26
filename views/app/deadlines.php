@@ -74,7 +74,7 @@ $pageHref = static function (int $target) use ($queryBase): string {
 };
 $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' || $statusFilter !== 'tutte' || $chi !== 'famiglia';
 ?>
-<div class="page-action">
+<div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
 </div>
 

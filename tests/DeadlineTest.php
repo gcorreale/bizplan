@@ -287,10 +287,25 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('name="installment_total"', $html);
         $this->assertStringContainsString('name="installment_cadence"', $html);
         $this->assertStringContainsString('name="amount_mode"', $html);
+        $this->assertStringContainsString('data-amount-it', $html);
+        $this->assertStringContainsString('max="200"', $html);
         $this->assertStringContainsString('Ripeti l’importo', $html);
         $this->assertStringContainsString('Dividi l’importo', $html);
         $this->assertStringNotContainsString('name="installment_number"', $html);
         $this->assertStringContainsString('rata 1', $html);
+    }
+
+    public function testAmountItParseAndFormat(): void
+    {
+        $this->assertSame(5660.91, parse_amount_it('5.660,91'));
+        $this->assertSame(100000.0, parse_amount_it('100.000'));
+        $this->assertSame(100000.0, parse_amount_it('100000'));
+        $this->assertSame(1234.5, parse_amount_it('1.234,5'));
+        $this->assertSame(1000.5, parse_amount_it('1000.5'));
+        $this->assertNull(parse_amount_it(''));
+        $this->assertSame('5.660,91', format_amount_it(5660.91));
+        $this->assertSame('100.000,00', format_amount_it(100000));
+        $this->assertSame('5.660,91 €', money(5660.91));
     }
 
     public function testInstallmentAmountsRepeatAndDivide(): void
@@ -493,6 +508,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('name="stato"', $html);
         $this->assertStringContainsString('> Cerca</button>', $html);
         $this->assertStringNotContainsString('> Filtra</button>', $html);
+        $this->assertStringContainsString('page-action-mobile-sticky', $html);
         $this->assertStringContainsString('Completata', $html);
         $this->assertStringContainsString('/completa', $html);
         $this->assertStringContainsString('Solo io', $html);

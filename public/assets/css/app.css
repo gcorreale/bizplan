@@ -297,6 +297,27 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .deadline-dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 6px; flex: 0 0 auto; }
 .deadline-main { flex: 1 1 auto; min-width: 0; }
 .deadline-main .row-actions, .deadline-row .row-actions { flex-wrap: wrap; }
+.deadline-eta {
+  display: inline-block; margin-left: 6px; font-size: 0.78rem; font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.deadline-eta.is-past { color: #b42318; }
+.deadline-eta.is-today { color: var(--clay); }
+.deadline-eta.is-soon { color: #b54708; }
+.deadline-eta.is-ok { color: color-mix(in srgb, var(--pine) 75%, var(--muted)); }
+.deadline-eta.is-off { color: var(--muted); }
+.deadline-month-filter {
+  display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: end; margin-bottom: 12px;
+}
+.deadline-month-total {
+  display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px;
+  background: color-mix(in srgb, var(--pine) 8%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--pine) 22%, var(--line));
+}
+.deadline-month-total strong {
+  font-family: var(--font-serif); font-size: 1.55rem; font-weight: 650;
+}
+.deadline-installments.is-hidden { display: none; }
 .cal-chip.is-deadline { display: flex; align-items: center; gap: 4px; }
 .cal-chip.is-deadline.is-past, .cal-chip.is-deadline.is-today, .cal-chip.is-deadline.is-soon {
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.55);

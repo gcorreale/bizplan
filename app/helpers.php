@@ -133,6 +133,7 @@ function payment_methods(): array
         'credit' => 'Carta di credito',
         'transfer' => 'Bonifico',
         'giro' => 'Giroconto',
+        'installments' => 'Rate',
         'other' => 'Altro',
     ];
 }
@@ -140,6 +141,64 @@ function payment_methods(): array
 function payment_method_label(string $value): string
 {
     return payment_methods()[$value] ?? '';
+}
+
+/** Etichetta modalità + eventuale “Rata n/tot” per le scadenze. */
+function deadline_payment_label(array $row): string
+{
+    $method = (string) ($row['payment_method'] ?? '');
+    $label = payment_method_label($method);
+    if ($method !== 'installments') {
+        return $label;
+    }
+    $num = (int) ($row['installment_number'] ?? 0);
+    $tot = (int) ($row['installment_total'] ?? 0);
+    if ($num > 0 && $tot > 0) {
+        return 'Rata ' . $num . '/' . $tot;
+    }
+    if ($num > 0) {
+        return 'Rata ' . $num;
+    }
+
+    return $label !== '' ? $label : 'Rate';
+}
+
+/** Giorni dalla data di oggi alla scadenza (negativi = già passata). */
+function deadline_days_left(string $dueOn, ?string $today = null): int
+{
+    $today = $today ?? date('Y-m-d');
+    $due = strtotime($dueOn . ' 00:00:00') ?: 0;
+    $base = strtotime($today . ' 00:00:00') ?: 0;
+
+    return (int) round(($due - $base) / 86400);
+}
+
+function deadline_days_label(int $days): string
+{
+    if ($days === 0) {
+        return 'oggi';
+    }
+    if ($days === 1) {
+        return 'tra 1 giorno';
+    }
+    if ($days > 1) {
+        return 'tra ' . $days . ' giorni';
+    }
+    if ($days === -1) {
+        return 'scaduta ieri';
+    }
+
+    return 'scaduta da ' . abs($days) . ' giorni';
+}
+
+/** @return array<int, string> */
+function month_names_it(): array
+{
+    return [
+        1 => 'gennaio', 2 => 'febbraio', 3 => 'marzo', 4 => 'aprile',
+        5 => 'maggio', 6 => 'giugno', 7 => 'luglio', 8 => 'agosto',
+        9 => 'settembre', 10 => 'ottobre', 11 => 'novembre', 12 => 'dicembre',
+    ];
 }
 
 /** @return array<int, string> */

@@ -1213,6 +1213,35 @@ document.querySelectorAll('form.filters select[data-auto-submit], #cal-chi').for
   });
 });
 
+document.querySelectorAll('[data-deadline-totale]').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (!(input instanceof HTMLInputElement) || !input.form) return;
+    if (!input.checked) {
+      const mese = input.form.querySelector('select[name="mese"]');
+      if (mese) mese.removeAttribute('name');
+    }
+    input.form.requestSubmit();
+  });
+});
+
+document.querySelectorAll('[data-deadline-payment]').forEach((select) => {
+  const sync = () => {
+    if (!(select instanceof HTMLSelectElement)) return;
+    const box = document.querySelector('[data-deadline-installments]');
+    if (!(box instanceof HTMLElement)) return;
+    const on = select.value === 'installments';
+    box.classList.toggle('is-hidden', !on);
+    box.querySelectorAll('input').forEach((field) => {
+      if (field instanceof HTMLInputElement) {
+        field.required = on;
+        if (!on) field.value = '';
+      }
+    });
+  };
+  select.addEventListener('change', sync);
+  sync();
+});
+
 document.querySelectorAll('form.visit-filters').forEach((form) => {
   form.querySelectorAll('input[name="periodo"], select').forEach((input) => {
     input.addEventListener('change', () => {

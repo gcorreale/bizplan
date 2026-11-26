@@ -139,6 +139,10 @@ final class Database
                 self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
                 self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             },
+            16 => static function (): void {
+                self::ensureDeadlinesTable();
+                self::ensureDeadlinePaymentColumns();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -152,11 +156,19 @@ final class Database
         self::ensureDeadlinesTable();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
+            self::ensureDeadlinePaymentColumns();
         }
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
         }
         Seeder::run();
+    }
+
+    private static function ensureDeadlinePaymentColumns(): void
+    {
+        self::ensureColumn('deadlines', 'payment_method', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('deadlines', 'installment_number', 'INTEGER');
+        self::ensureColumn('deadlines', 'installment_total', 'INTEGER');
     }
 
     private static function ensureDeadlinesTable(): void
@@ -178,6 +190,9 @@ final class Database
                     alert_muted TINYINT NOT NULL DEFAULT 0,
                     shared_with_family TINYINT NOT NULL DEFAULT 0,
                     remind_before_minutes INT NOT NULL DEFAULT 0,
+                    payment_method VARCHAR(32) NOT NULL DEFAULT \'\',
+                    installment_number INT NULL,
+                    installment_total INT NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )'
@@ -199,6 +214,9 @@ final class Database
                 alert_muted INTEGER NOT NULL DEFAULT 0,
                 shared_with_family INTEGER NOT NULL DEFAULT 0,
                 remind_before_minutes INTEGER NOT NULL DEFAULT 0,
+                payment_method TEXT NOT NULL DEFAULT \'\',
+                installment_number INTEGER,
+                installment_total INTEGER,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )'

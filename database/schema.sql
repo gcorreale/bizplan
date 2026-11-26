@@ -196,6 +196,9 @@ CREATE TABLE IF NOT EXISTS deadlines (
     alert_muted INTEGER NOT NULL DEFAULT 0,
     shared_with_family INTEGER NOT NULL DEFAULT 0,
     remind_before_minutes INTEGER NOT NULL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT '',
+    installment_number INTEGER,
+    installment_total INTEGER,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

@@ -159,10 +159,15 @@ if ($nextMonth > 12) {
               <div>
                 <strong><?= e($event['title']) ?></strong>
                 <p class="muted">
-                  <?php if ($isDeadline): ?>
+                  <?php if ($isDeadline):
+                    $daysLeft = deadline_days_left((string) $event['due_on'], $todayIso);
+                    $payLabel = deadline_payment_label($event);
+                  ?>
                     Scadenza
+                    <span class="deadline-eta is-<?= e($tone) ?>"><?= e(deadline_days_label($daysLeft)) ?></span>
                     · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0)) ?>
                     <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
+                    <?php if ($payLabel !== ''): ?> · <?= e($payLabel) ?><?php endif; ?>
                     <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
                     <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
                       · Condivisa con la famiglia

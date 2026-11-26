@@ -11,6 +11,7 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $deadl
     }
     return $fallback;
 };
+$paymentMethod = (string) $current('payment_method', '');
 ?>
 <section class="card">
   <p><a href="/app/scadenze">← Tutte le scadenze</a></p>
@@ -34,6 +35,30 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $deadl
         <label>Importo (facoltativo)</label>
         <input type="number" step="0.01" min="0" name="amount" value="<?= e($current('amount')) ?>">
         <?php if (!empty($errors['amount'])): ?><span class="field-error"><?= e($errors['amount']) ?></span><?php endif; ?>
+      </div>
+      <div class="field">
+        <label>Modalità di pagamento</label>
+        <select name="payment_method" data-deadline-payment>
+          <option value="">—</option>
+          <?php foreach (payment_methods() as $value => $label): ?>
+            <option value="<?= e($value) ?>" <?= $paymentMethod === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <?php if (!empty($errors['payment_method'])): ?><span class="field-error"><?= e($errors['payment_method']) ?></span><?php endif; ?>
+      </div>
+      <div class="field field-span deadline-installments<?= $paymentMethod === 'installments' ? '' : ' is-hidden' ?>" data-deadline-installments>
+        <div class="grid-2">
+          <div class="field" style="margin:0">
+            <label>Numero rata</label>
+            <input type="number" min="1" step="1" name="installment_number" value="<?= e($current('installment_number')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+            <?php if (!empty($errors['installment_number'])): ?><span class="field-error"><?= e($errors['installment_number']) ?></span><?php endif; ?>
+          </div>
+          <div class="field" style="margin:0">
+            <label>Rate totali</label>
+            <input type="number" min="1" step="1" name="installment_total" value="<?= e($current('installment_total')) ?>" <?= $paymentMethod === 'installments' ? 'required' : '' ?>>
+            <?php if (!empty($errors['installment_total'])): ?><span class="field-error"><?= e($errors['installment_total']) ?></span><?php endif; ?>
+          </div>
+        </div>
       </div>
       <div class="field">
         <label>Colore</label>

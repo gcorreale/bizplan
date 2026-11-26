@@ -12,6 +12,7 @@ final class Deadline extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'title', 'description', 'due_on', 'amount', 'color',
         'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
+        'payment_method', 'installment_number', 'installment_total',
     ];
 
     /**
@@ -94,6 +95,37 @@ final class Deadline extends UserScopedModel
         }
 
         return $out;
+    }
+
+    /**
+     * Somma importi delle scadenze attive nel mese (YYYY-MM).
+     *
+     * @param list<int> $userIds
+     * @return array{total:float,count:int,with_amount:int}
+     */
+    public static function monthTotal(array $userIds, int $viewerId, string $month): array
+    {
+        if ($userIds === [] || !preg_match('/^\d{4}-\d{2}$/', $month)) {
+            return ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
+        }
+        $from = $month . '-01';
+        $to = (new \DateTimeImmutable($from))->modify('last day of this month')->format('Y-m-d');
+        $rows = self::inRange($userIds, $from, $to, $viewerId);
+        $total = 0.0;
+        $withAmount = 0;
+        foreach ($rows as $row) {
+            if ($row['amount'] === null || $row['amount'] === '') {
+                continue;
+            }
+            $total += (float) $row['amount'];
+            $withAmount++;
+        }
+
+        return [
+            'total' => $total,
+            'count' => count($rows),
+            'with_amount' => $withAmount,
+        ];
     }
 
     /** @param list<int> $ids */

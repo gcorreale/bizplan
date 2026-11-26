@@ -20,6 +20,9 @@ final class DeadlineTest extends DatabaseTestCase
         $deadlineCols = array_column(Database::fetchAll('PRAGMA table_info(deadlines)'), 'name');
         $this->assertContains('alert_muted', $deadlineCols);
         $this->assertContains('is_active', $deadlineCols);
+        $this->assertContains('payment_method', $deadlineCols);
+        $this->assertContains('installment_number', $deadlineCols);
+        $this->assertContains('installment_total', $deadlineCols);
     }
 
     public function testListedAndCalendarHideInactiveAndPrivateOfOthers(): void
@@ -158,9 +161,75 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame('Carta di credito', $methods['credit']);
         $this->assertSame('Bonifico', $methods['transfer']);
         $this->assertSame('Giroconto', $methods['giro']);
+        $this->assertSame('Rate', $methods['installments']);
         $this->assertSame('Altro', $methods['other']);
         $this->assertSame('Bancomat', payment_method_label('debit'));
         $this->assertSame('', payment_method_label('unknown'));
+        $this->assertSame('Rata 3/12', deadline_payment_label([
+            'payment_method' => 'installments',
+            'installment_number' => 3,
+            'installment_total' => 12,
+        ]));
+        $this->assertSame(5, deadline_days_left('2026-12-01', '2026-11-26'));
+        $this->assertSame('tra 5 giorni', deadline_days_label(5));
+        $this->assertSame('oggi', deadline_days_label(0));
+        $this->assertSame('scaduta da 2 giorni', deadline_days_label(-2));
+    }
+
+    public function testMonthTotalSumsActiveAmounts(): void
+    {
+        [$ada] = $this->family();
+        $ids = Household::memberIds($ada);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Bolletta',
+            'due_on' => '2026-11-28',
+            'amount' => 40.5,
+            'is_active' => 1,
+            'shared_with_family' => 0,
+            'payment_method' => 'transfer',
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Rata auto',
+            'due_on' => '2026-11-30',
+            'amount' => 120,
+            'is_active' => 1,
+            'shared_with_family' => 0,
+            'payment_method' => 'installments',
+            'installment_number' => 4,
+            'installment_total' => 24,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Dicembre',
+            'due_on' => '2026-12-05',
+            'amount' => 99,
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Senza importo',
+            'due_on' => '2026-11-15',
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Disattiva',
+            'due_on' => '2026-11-10',
+            'amount' => 500,
+            'is_active' => 0,
+            'shared_with_family' => 0,
+        ]);
+
+        $nov = Deadline::monthTotal($ids, $ada, '2026-11');
+        $this->assertSame(2, $nov['with_amount']);
+        $this->assertSame(3, $nov['count']);
+        $this->assertEqualsWithDelta(160.5, $nov['total'], 0.001);
+        $dec = Deadline::monthTotal($ids, $ada, '2026-12');
+        $this->assertEqualsWithDelta(99.0, $dec['total'], 0.001);
     }
 
     public function testTransactionFormShowsPaymentMethodSelect(): void
@@ -184,8 +253,25 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Carta di credito', $html);
         $this->assertStringContainsString('Bonifico', $html);
         $this->assertStringContainsString('Giroconto', $html);
+        $this->assertStringContainsString('Rate', $html);
         $this->assertStringContainsString('Altro', $html);
         $this->assertStringContainsString('name="payment_method"', $html);
+    }
+
+    public function testDeadlineFormShowsPaymentAndInstallments(): void
+    {
+        $deadline = null;
+        $old = [];
+        $errors = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadline-form.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Modalità di pagamento', $html);
+        $this->assertStringContainsString('Rate', $html);
+        $this->assertStringContainsString('name="payment_method"', $html);
+        $this->assertStringContainsString('data-deadline-installments', $html);
+        $this->assertStringContainsString('name="installment_number"', $html);
+        $this->assertStringContainsString('name="installment_total"', $html);
     }
 
     public function testDeadlinesPageAndSidebarLabel(): void
@@ -204,17 +290,28 @@ final class DeadlineTest extends DatabaseTestCase
             'is_active' => 1,
             'alert_muted' => 0,
             'shared_with_family' => 0,
+            'payment_method' => 'installments',
+            'installment_number' => 3,
+            'installment_total' => 12,
             'owner_name' => 'Giuseppe',
         ]];
         $alerts = $items;
         $today = '2026-11-26';
         $currentUserId = 7;
         $authUser = ['id' => 7];
+        $showMonthTotal = true;
+        $month = '2026-11';
+        $monthTotal = ['total' => 120.0, 'count' => 1, 'with_amount' => 1];
+        $monthOptions = [['value' => '2026-11', 'label' => 'novembre 2026']];
         ob_start();
         require dirname(__DIR__) . '/views/app/deadlines.php';
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('Rata auto', $html);
         $this->assertStringContainsString('Passata', $html);
+        $this->assertStringContainsString('scaduta da 6 giorni', $html);
+        $this->assertStringContainsString('Rata 3/12', $html);
+        $this->assertStringContainsString('Totale mese', $html);
+        $this->assertStringContainsString('Debiti da pagare', $html);
         $this->assertStringContainsString('is-ringing', $html);
         $this->assertStringContainsString('Disattiva', $html);
     }

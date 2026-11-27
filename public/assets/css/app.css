@@ -1349,6 +1349,12 @@ a.contact-abc-item:hover {
   font-weight: 650;
 }
 .contact-map-block { margin-top: 18px; display: grid; gap: 10px; }
+.contact-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
 .contact-map {
   height: 260px;
   border-radius: 16px;

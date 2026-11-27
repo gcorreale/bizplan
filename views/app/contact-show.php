@@ -18,8 +18,24 @@ $ownerNote = trim((string) ($contact['notes'] ?? ''));
 $lat = $contact['latitude'] ?? null;
 $lng = $contact['longitude'] ?? null;
 $hasPos = $lat !== null && $lat !== '' && $lng !== null && $lng !== '';
+$latStr = $hasPos ? (string) $lat : '';
+$lngStr = $hasPos ? (string) $lng : '';
+$coordQuery = $hasPos ? rawurlencode($latStr . ',' . $lngStr) : '';
+$placeLabel = rawurlencode($label !== '' ? $label : 'Destinazione');
 $mapUrl = $hasPos
-    ? 'https://www.openstreetmap.org/?mlat=' . rawurlencode((string) $lat) . '&mlon=' . rawurlencode((string) $lng) . '#map=16/' . rawurlencode((string) $lat) . '/' . rawurlencode((string) $lng)
+    ? 'https://www.openstreetmap.org/?mlat=' . rawurlencode($latStr) . '&mlon=' . rawurlencode($lngStr) . '#map=16/' . rawurlencode($latStr) . '/' . rawurlencode($lngStr)
+    : '';
+$googleNavUrl = $hasPos
+    ? 'https://www.google.com/maps/dir/?api=1&destination=' . $coordQuery . '&travelmode=driving'
+    : '';
+$appleNavUrl = $hasPos
+    ? 'https://maps.apple.com/?daddr=' . $coordQuery . '&q=' . $placeLabel . '&dirflg=d'
+    : '';
+$wazeNavUrl = $hasPos
+    ? 'https://waze.com/ul?ll=' . rawurlencode($latStr) . '%2C' . rawurlencode($lngStr) . '&navigate=yes'
+    : '';
+$geoNavUrl = $hasPos
+    ? 'geo:' . $latStr . ',' . $lngStr . '?q=' . $coordQuery . '(' . $placeLabel . ')'
     : '';
 $hasThread = $ownerNote !== '' || $notes !== [];
 ?>
@@ -148,13 +164,19 @@ $hasThread = $ownerNote !== '' || $notes !== [];
     <div class="contact-map-block">
       <div class="section-head">
         <h3><?= icon('map-pin', 'btn-icon') ?> Posizione</h3>
-        <a class="btn btn-ghost btn-sm" href="<?= e($mapUrl) ?>" target="_blank" rel="noopener">Apri in OpenStreetMap</a>
+      </div>
+      <div class="contact-nav-actions">
+        <a class="btn btn-primary btn-sm" href="<?= e($googleNavUrl) ?>" target="_blank" rel="noopener"><?= icon('map-pin', 'btn-icon') ?> Naviga</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($appleNavUrl) ?>" target="_blank" rel="noopener">Apple Maps</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($wazeNavUrl) ?>" target="_blank" rel="noopener">Waze</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($geoNavUrl) ?>" rel="noopener">App mappe</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($mapUrl) ?>" target="_blank" rel="noopener">OpenStreetMap</a>
       </div>
       <div
         class="contact-map"
         data-contact-map-view
-        data-lat="<?= e((string) $lat) ?>"
-        data-lng="<?= e((string) $lng) ?>"
+        data-lat="<?= e($latStr) ?>"
+        data-lng="<?= e($lngStr) ?>"
       ></div>
     </div>
   <?php endif; ?>

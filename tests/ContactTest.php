@@ -20,6 +20,7 @@ final class ContactTest extends DatabaseTestCase
         $this->assertContains('latitude', $names);
         $this->assertContains('phone_other', $names);
         $this->assertContains('pec', $names);
+        $this->assertContains('linked_user_id', $names);
     }
 
     public function testFamilySeesOnlySharedContacts(): void
@@ -49,15 +50,19 @@ final class ContactTest extends DatabaseTestCase
         ]);
 
         $ids = Household::memberIds($ada);
+        // Include le schede collega auto-generate (Ada, Bea) oltre ai contatti manuali.
         $this->assertEqualsCanonicalizing(
-            ['Lucia Verdi', 'Mario Rossi'],
+            ['Ada', 'Bea', 'Lucia Verdi', 'Mario Rossi'],
             array_column(Contact::listed($ids, $ada), 'display_as')
         );
         $this->assertEqualsCanonicalizing(
-            ['Bea Studio', 'Lucia Verdi'],
+            ['Ada', 'Bea', 'Bea Studio', 'Lucia Verdi'],
             array_column(Contact::listed($ids, $bea), 'display_as')
         );
-        $this->assertSame(['Lucia Verdi'], array_column(Contact::listed([$ada], $bea), 'display_as'));
+        $this->assertEqualsCanonicalizing(
+            ['Ada', 'Bea', 'Lucia Verdi'],
+            array_column(Contact::listed([$ada], $bea), 'display_as')
+        );
     }
 
     public function testSearchAndVisibilityHelpers(): void
@@ -123,10 +128,13 @@ final class ContactTest extends DatabaseTestCase
         $this->assertTrue($letters['#']);
         $this->assertSame('A', Contact::letterOf('Álvaro'));
         $this->assertEqualsCanonicalizing(
-            ['Álvaro', 'Anna'],
+            ['Ada', 'Álvaro', 'Anna'],
             array_column(Contact::listed([$ada], $ada, '', 'A'), 'display_as')
         );
-        $this->assertSame(['Bruno'], array_column(Contact::listed([$ada], $ada, '', 'B'), 'display_as'));
+        $this->assertEqualsCanonicalizing(
+            ['Bea', 'Bruno'],
+            array_column(Contact::listed([$ada], $ada, '', 'B'), 'display_as')
+        );
         $this->assertSame(['123 Service'], array_column(Contact::listed([$ada], $ada, '', '#'), 'display_as'));
     }
 

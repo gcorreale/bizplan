@@ -224,6 +224,7 @@ CREATE TABLE IF NOT EXISTS household_users (
     household_id INTEGER NOT NULL,
     user_id INTEGER NOT NULL UNIQUE,
     role TEXT NOT NULL DEFAULT 'member',
+    job_role TEXT NOT NULL DEFAULT 'collaboratore',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -358,6 +359,7 @@ CREATE INDEX IF NOT EXISTS idx_shopping_items_list ON shopping_items (list_id, i
 CREATE TABLE IF NOT EXISTS contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
+    linked_user_id INTEGER,
     first_name TEXT NOT NULL DEFAULT '',
     last_name TEXT NOT NULL DEFAULT '',
     company TEXT NOT NULL DEFAULT '',
@@ -426,3 +428,28 @@ CREATE TABLE IF NOT EXISTS work_reports (
 );
 
 CREATE INDEX IF NOT EXISTS idx_work_reports_user ON work_reports (user_id, report_date);
+
+CREATE TABLE IF NOT EXISTS company_assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    household_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    original_name TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    share_mode TEXT NOT NULL DEFAULT 'private',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_company_assets_house ON company_assets (household_id, kind, id);
+
+CREATE TABLE IF NOT EXISTS company_asset_shares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (asset_id, user_id)
+);

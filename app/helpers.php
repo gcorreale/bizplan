@@ -438,6 +438,7 @@ function icon(string $name, string $class = 'nav-icon'): string
         'book' => '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v16H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 5.5V21.5"/><path d="M9 7h6M9 11h6"/>',
         'phone' => '<path d="M7.5 4.5h3L12 8l-2 1.5a10 10 0 0 0 4.5 4.5L16 12l3.5 1.5v3A2 2 0 0 1 17.5 19 13.5 13.5 0 0 1 5 6.5 2 2 0 0 1 7.5 4.5z"/>',
         'map-pin' => '<path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11z"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/>',
+        'folder' => '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2h6.5A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/>',
     ];
     $body = $paths[$name] ?? $paths['spark'];
     return '<svg class="' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';

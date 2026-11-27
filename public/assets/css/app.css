@@ -1501,3 +1501,66 @@ a.contact-abc-item:hover {
   .biz-tiles { grid-template-columns: 1fr 1fr; }
   .material-row { grid-template-columns: 1fr; }
 }
+
+/* Ruoli azienda + upload assets */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+.role-form { margin-top: 8px; }
+.role-form select {
+  max-width: 220px; border-radius: 10px; border: 1px solid var(--line);
+  padding: 6px 10px; background: var(--card);
+}
+.family-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.contact-card.is-colleague { border-color: color-mix(in srgb, var(--pine) 28%, var(--line)); }
+
+.upload-hero { overflow: hidden; }
+.upload-dropzone { display: grid; gap: 16px; margin-top: 8px; }
+.upload-input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.upload-panel {
+  display: grid; place-items: center; gap: 8px; text-align: center;
+  min-height: 168px; padding: 28px 20px; border-radius: 20px; cursor: pointer;
+  border: 2px dashed color-mix(in srgb, var(--pine) 35%, var(--line));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--pine) 6%, transparent), transparent),
+    color-mix(in srgb, var(--paper) 70%, #fff);
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.upload-panel:hover, .upload-panel.is-drag {
+  border-color: var(--pine);
+  background: color-mix(in srgb, var(--pine) 10%, #fff);
+  transform: translateY(-1px);
+}
+.upload-icon {
+  width: 52px; height: 52px; border-radius: 16px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--pine) 14%, #fff); color: var(--pine);
+}
+.upload-fields { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+.share-picks { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 80%, #fff); }
+.share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 8px; }
+
+.asset-list { display: grid; gap: 12px; }
+.asset-card {
+  display: grid; gap: 10px; padding: 14px; border-radius: 16px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 65%, #fff);
+}
+.asset-main { display: flex; gap: 12px; align-items: center; color: inherit; min-width: 0; }
+.asset-icon {
+  flex: 0 0 auto; min-width: 48px; height: 48px; padding: 0 8px; border-radius: 14px;
+  display: grid; place-items: center; font-size: .72rem; font-weight: 700; letter-spacing: .04em;
+  background: #e8f1ff; color: #2f6fed;
+}
+.asset-copy { display: grid; gap: 2px; min-width: 0; }
+.asset-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-share summary {
+  cursor: pointer; color: var(--pine); font-weight: 600; list-style: none;
+}
+.asset-share summary::-webkit-details-marker { display: none; }
+.asset-share[open] { padding-top: 8px; border-top: 1px solid var(--line); }
+
+@media (max-width: 720px) {
+  .upload-fields { grid-template-columns: 1fr; }
+  .family-card { align-items: start; }
+}

@@ -1747,3 +1747,52 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     });
   });
 })();
+
+(() => {
+  document.querySelectorAll('[data-share-mode]').forEach((select) => {
+    const root = select.closest('form') || select.parentElement;
+    const picks = root?.querySelector('[data-share-picks]');
+    if (!picks) return;
+    const sync = () => {
+      picks.hidden = select.value !== 'selected';
+    };
+    select.addEventListener('change', sync);
+    sync();
+  });
+
+  document.querySelectorAll('[data-upload-form]').forEach((form) => {
+    const input = form.querySelector('[data-upload-input]');
+    const panel = form.querySelector('[data-upload-panel]');
+    const hint = form.querySelector('[data-upload-hint]');
+    if (!(input instanceof HTMLInputElement) || !(panel instanceof HTMLElement)) return;
+
+    const setName = () => {
+      const file = input.files && input.files[0];
+      if (hint instanceof HTMLElement) {
+        hint.textContent = file
+          ? file.name + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB'
+          : 'PDF, Office, immagini, testo o ZIP · max 20 MB';
+      }
+      panel.classList.toggle('is-drag', !!file);
+    };
+    input.addEventListener('change', setName);
+
+    ['dragenter', 'dragover'].forEach((type) => {
+      panel.addEventListener(type, (event) => {
+        event.preventDefault();
+        panel.classList.add('is-drag');
+      });
+    });
+    ['dragleave', 'drop'].forEach((type) => {
+      panel.addEventListener(type, (event) => {
+        event.preventDefault();
+        if (type === 'drop' && event instanceof DragEvent && event.dataTransfer?.files?.length) {
+          input.files = event.dataTransfer.files;
+          setName();
+        } else if (!input.files?.length) {
+          panel.classList.remove('is-drag');
+        }
+      });
+    });
+  });
+})();

@@ -21,7 +21,11 @@ $sharedOn = (string) $current('shared_with_family', '0') === '1';
   <div class="section-head">
     <h2><?= $editing ? 'Modifica contatto' : 'Nuovo contatto' ?></h2>
   </div>
-  <p class="muted">«Memorizza come» si compila da solo con nome e cognome; puoi cambiarlo. La posizione sulla mappa è facoltativa.</p>
+  <?php if (!empty($isColleague)): ?>
+    <p class="muted">Scheda collega dell'azienda: puoi aggiornare tutti i campi della Rubrica. Resta condivisa con i componenti.</p>
+  <?php else: ?>
+    <p class="muted">«Memorizza come» si compila da solo con nome e cognome; puoi cambiarlo. La posizione sulla mappa è facoltativa.</p>
+  <?php endif; ?>
 
   <form class="form contact-form" method="post" action="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>" data-contact-form>
     <?= csrf_field() ?>
@@ -92,10 +96,15 @@ $sharedOn = (string) $current('shared_with_family', '0') === '1';
         <?php if (!empty($errors['latitude'])): ?><span class="field-error"><?= e($errors['latitude']) ?></span><?php endif; ?>
         <p class="muted field-hint">Tocca la mappa per fissare il punto. © OpenStreetMap</p>
       </div>
-      <label class="check field-span">
-        <input type="checkbox" name="shared_with_family" value="1" <?= $sharedOn ? 'checked' : '' ?>>
-        Condividi con l'azienda
-      </label>
+      <?php if (empty($isColleague)): ?>
+        <label class="check field-span">
+          <input type="checkbox" name="shared_with_family" value="1" <?= $sharedOn ? 'checked' : '' ?>>
+          Condividi con l'azienda
+        </label>
+      <?php else: ?>
+        <input type="hidden" name="shared_with_family" value="1">
+        <p class="muted field-span">Questa scheda collega resta sempre condivisa con l'azienda.</p>
+      <?php endif; ?>
     </div>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit"><?= $editing ? 'Salva modifiche' : 'Salva contatto' ?></button>

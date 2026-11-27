@@ -24,6 +24,7 @@ use App\Controllers\App\MemberController;
 use App\Controllers\App\ProfileController;
 use App\Controllers\App\SurveyController as AppSurveys;
 use App\Controllers\App\TransactionController;
+use App\Controllers\App\AssetController;
 use App\Controllers\App\WorkReportController;
 use App\Controllers\BannerController;
 use App\Controllers\AuthController;
@@ -132,6 +133,14 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->get('/rubrica/{id}', [ContactController::class, 'show']);
     $router->post('/rubrica/{id}', [ContactController::class, 'update']);
     $router->post('/rubrica/{id}/elimina', [ContactController::class, 'destroy']);
+    $router->get('/documenti', [AssetController::class, 'documents']);
+    $router->post('/documenti', [AssetController::class, 'storeDocument']);
+    $router->post('/documenti/{id}/condividi', [AssetController::class, 'updateDocument']);
+    $router->post('/documenti/{id}/elimina', [AssetController::class, 'destroyDocument']);
+    $router->get('/file', [AssetController::class, 'files']);
+    $router->post('/file', [AssetController::class, 'storeFile']);
+    $router->post('/file/{id}/condividi', [AssetController::class, 'updateFile']);
+    $router->post('/file/{id}/elimina', [AssetController::class, 'destroyFile']);
     $router->get('/azienda', [MemberController::class, 'index']);
     $router->get('/azienda/nuovo', [MemberController::class, 'create']);
     $router->get('/azienda/invito', [MemberController::class, 'showInvite']);
@@ -139,6 +148,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/azienda/invito/rifiuta', [MemberController::class, 'decline']);
     $router->post('/azienda', [MemberController::class, 'store']);
     $router->post('/azienda/inviti/{id}/annulla', [MemberController::class, 'cancel']);
+    $router->post('/azienda/{id}/ruolo', [MemberController::class, 'setRole']);
     $router->post('/azienda/{id}/elimina', [MemberController::class, 'destroy']);
     // Alias legacy /famiglia → /azienda
     $router->get('/famiglia', [MemberController::class, 'index']);
@@ -148,6 +158,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/famiglia/invito/rifiuta', [MemberController::class, 'decline']);
     $router->post('/famiglia', [MemberController::class, 'store']);
     $router->post('/famiglia/inviti/{id}/annulla', [MemberController::class, 'cancel']);
+    $router->post('/famiglia/{id}/ruolo', [MemberController::class, 'setRole']);
     $router->post('/famiglia/{id}/elimina', [MemberController::class, 'destroy']);
     $router->get('/about', [ProfileController::class, 'about']);
     $router->get('/profilo', [ProfileController::class, 'show']);

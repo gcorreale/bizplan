@@ -2,6 +2,7 @@
 $contact = is_array($contact ?? null) ? $contact : [];
 $notes = is_array($notes ?? null) ? $notes : [];
 $canEdit = !empty($canEdit);
+$isColleague = !empty($isColleague);
 $canWriteNotes = !empty($canWriteNotes);
 $currentUserId = (int) ($currentUserId ?? 0);
 $errors = is_array($errors ?? null) ? $errors : [];
@@ -44,7 +45,9 @@ $hasThread = $ownerNote !== '' || $notes !== [];
   <div class="section-head">
     <div>
       <h2><?= e($label !== '' ? $label : 'Contatto') ?></h2>
-      <?php if ((int) ($contact['shared_with_family'] ?? 0) === 1): ?>
+      <?php if ($isColleague): ?>
+        <p class="muted">Collega dell'azienda · scheda Rubrica condivisa</p>
+      <?php elseif ((int) ($contact['shared_with_family'] ?? 0) === 1): ?>
         <p class="muted">Condiviso con l'azienda<?= !$canEdit ? ' · Rubrica di ' . e($ownerName) : '' ?></p>
       <?php elseif (!$canEdit): ?>
         <p class="muted">Rubrica di <?= e($ownerName) ?></p>
@@ -53,10 +56,12 @@ $hasThread = $ownerNote !== '' || $notes !== [];
     <?php if ($canEdit): ?>
       <div class="row-actions">
         <a class="btn btn-primary btn-sm" href="/app/rubrica/<?= (int) $contact['id'] ?>/modifica"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-        <form method="post" action="/app/rubrica/<?= (int) $contact['id'] ?>/elimina" data-confirm="Eliminare questo contatto?">
-          <?= csrf_field() ?>
-          <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
-        </form>
+        <?php if (!$isColleague): ?>
+          <form method="post" action="/app/rubrica/<?= (int) $contact['id'] ?>/elimina" data-confirm="Eliminare questo contatto?">
+            <?= csrf_field() ?>
+            <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+          </form>
+        <?php endif; ?>
       </div>
     <?php endif; ?>
   </div>

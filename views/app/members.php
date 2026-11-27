@@ -8,6 +8,7 @@ $initialsOf = static function (string $name): string {
     return $initials !== '' ? $initials : '?';
 };
 $count = count($members);
+$jobRoles = is_array($jobRoles ?? null) ? $jobRoles : \App\Models\Household::jobRoleOptions();
 ?>
 <section class="card">
   <?php if (!empty($incoming)): ?>
@@ -49,7 +50,7 @@ $count = count($members);
       <a class="btn btn-primary" href="/app/azienda/nuovo"><?= icon('mail', 'btn-icon') ?> Invita utente</a>
     <?php endif; ?>
   </div>
-  <p class="muted">Calendario, spese e budget si sommano solo dopo che l'altra persona accetta l'invito. I conti restano di chi li ha creati.</p>
+  <p class="muted">Assegna un ruolo ai colleghi. Ogni collega appare anche in Rubrica, con tutti i campi contatto modificabili.</p>
 
   <?php if ($members === []): ?>
     <p class="muted">Nessun componente.</p>
@@ -58,6 +59,11 @@ $count = count($members);
       <?php foreach ($members as $person):
         $isMe = (int) $person['id'] === (int) ($authUser['id'] ?? 0);
         $isReferente = $person['role'] === 'owner';
+        $roleLabel = \App\Models\Household::jobRoleLabel(
+            isset($person['job_role']) ? (string) $person['job_role'] : null,
+            (string) $person['role']
+        );
+        $jobRole = (string) ($person['job_role'] ?? 'collaboratore');
       ?>
         <article class="family-card<?= $isMe ? ' is-me' : '' ?><?= $isReferente ? ' is-owner' : '' ?>">
           <span class="avatar" aria-hidden="true"><?= e($initialsOf((string) $person['name'])) ?></span>
@@ -65,19 +71,34 @@ $count = count($members);
             <div class="family-title">
               <strong><?= e($person['name']) ?></strong>
               <?php if ($isMe): ?><span class="family-you">Tu</span><?php endif; ?>
-              <span class="family-role<?= $isReferente ? ' is-owner' : '' ?>"><?= $isReferente ? 'Referente' : 'Componente' ?></span>
+              <span class="family-role<?= $isReferente ? ' is-owner' : '' ?>"><?= e($roleLabel) ?></span>
             </div>
             <p class="muted"><?= e($person['email']) ?></p>
+            <?php if (!empty($isOwner) && !$isReferente): ?>
+              <form class="role-form" method="post" action="/app/azienda/<?= (int) $person['id'] ?>/ruolo">
+                <?= csrf_field() ?>
+                <label class="sr-only" for="role-<?= (int) $person['id'] ?>">Ruolo</label>
+                <select id="role-<?= (int) $person['id'] ?>" name="job_role" onchange="this.form.requestSubmit()">
+                  <?php foreach ($jobRoles as $value => $label): ?>
+                    <option value="<?= e($value) ?>" <?= $jobRole === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+                  <?php endforeach; ?>
+                </select>
+                <noscript><button class="btn btn-ghost btn-sm" type="submit">Salva ruolo</button></noscript>
+              </form>
+            <?php endif; ?>
           </div>
-          <?php if (count($members) > 1 && $isMe): ?>
-            <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['id'] ?>/elimina" data-confirm="Uscire dall'azienda condivisa?">
-              <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('logout', 'btn-icon') ?> Esci</button>
-            </form>
-          <?php elseif (!empty($isOwner) && count($members) > 1 && !$isMe): ?>
-            <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['id'] ?>/elimina" data-confirm="Interrompere la condivisione con questo utente?">
-              <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Rimuovi</button>
-            </form>
-          <?php endif; ?>
+          <div class="family-actions">
+            <a class="btn btn-ghost btn-sm" href="/app/rubrica?q=<?= e(rawurlencode((string) $person['email'])) ?>"><?= icon('book', 'btn-icon') ?> Rubrica</a>
+            <?php if (count($members) > 1 && $isMe): ?>
+              <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['id'] ?>/elimina" data-confirm="Uscire dall'azienda condivisa?">
+                <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('logout', 'btn-icon') ?> Esci</button>
+              </form>
+            <?php elseif (!empty($isOwner) && count($members) > 1 && !$isMe): ?>
+              <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['id'] ?>/elimina" data-confirm="Interrompere la condivisione con questo utente?">
+                <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Rimuovi</button>
+              </form>
+            <?php endif; ?>
+          </div>
         </article>
       <?php endforeach; ?>
     </div>

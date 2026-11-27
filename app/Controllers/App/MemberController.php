@@ -16,13 +16,27 @@ final class MemberController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
+        \App\Models\Contact::syncHouseholdColleagues($uid);
         View::render('app.members', [
             'title' => 'Azienda',
             'members' => Household::members($uid),
             'isOwner' => Household::isOwner($uid),
             'outgoing' => Household::outgoing($uid),
             'incoming' => Household::incoming($uid),
+            'jobRoles' => Household::jobRoleOptions(),
         ], 'app');
+    }
+
+    public function setRole(Request $request): void
+    {
+        try {
+            Household::setJobRole(Auth::userId(), (int) $request->param('id'), $request->string('job_role'));
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda');
+        }
+        Session::flash('success', 'Ruolo aggiornato.');
+        Response::redirect('/app/azienda');
     }
 
     public function create(Request $request): void
@@ -85,6 +99,7 @@ final class MemberController
             Response::redirect('/app/azienda');
         }
         Session::forget('invite_token');
+        \App\Models\Contact::syncHouseholdColleagues(Auth::userId());
         Session::flash('success', 'Invito accettato. Calendario, spese e budget ora sono in comune.');
         Response::redirect('/app/azienda');
     }

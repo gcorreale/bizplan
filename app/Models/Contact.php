@@ -10,7 +10,7 @@ final class Contact extends UserScopedModel
 {
     protected static string $table = 'contacts';
     protected static array $fillable = [
-        'user_id', 'first_name', 'last_name', 'company', 'display_as', 'job_title',
+        'user_id', 'linked_user_id', 'first_name', 'last_name', 'company', 'display_as', 'job_title',
         'address', 'phone', 'phone_other', 'email', 'pec', 'notes',
         'latitude', 'longitude', 'shared_with_family',
     ];
@@ -232,6 +232,112 @@ final class Contact extends UserScopedModel
         }
 
         return in_array((int) $contact['user_id'], Household::memberIds($viewerId), true);
+    }
+
+    public static function mayEdit(array $contact, int $viewerId): bool
+    {
+        if ((int) ($contact['user_id'] ?? 0) === $viewerId) {
+            return true;
+        }
+        $linked = (int) ($contact['linked_user_id'] ?? 0);
+        if ($linked < 1) {
+            return false;
+        }
+        if ((int) ($contact['shared_with_family'] ?? 0) !== 1) {
+            return false;
+        }
+        $members = Household::memberIds($viewerId);
+
+        return in_array((int) $contact['user_id'], $members, true)
+            && in_array($linked, $members, true);
+    }
+
+    public static function isColleagueCard(array $contact): bool
+    {
+        return (int) ($contact['linked_user_id'] ?? 0) > 0;
+    }
+
+    /** Crea/aggiorna le schede Rubrica per tutti i colleghi dell'azienda. */
+    public static function syncHouseholdColleagues(int $viewerId): void
+    {
+        $members = Household::members($viewerId);
+        foreach ($members as $member) {
+            self::ensureColleagueCard($viewerId, $member);
+        }
+    }
+
+    public static function syncColleagueFromUser(int $actorId, int $targetUserId): void
+    {
+        foreach (Household::members($actorId) as $member) {
+            if ((int) $member['id'] === $targetUserId) {
+                self::ensureColleagueCard($actorId, $member);
+                return;
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $member */
+    public static function ensureColleagueCard(int $viewerId, array $member): void
+    {
+        $linkedId = (int) ($member['id'] ?? 0);
+        if ($linkedId < 1) {
+            return;
+        }
+        $ownerId = $viewerId;
+        foreach (Household::members($viewerId) as $person) {
+            if (($person['role'] ?? '') === 'owner') {
+                $ownerId = (int) $person['id'];
+                break;
+            }
+        }
+        $existing = Database::fetch(
+            'SELECT * FROM contacts WHERE linked_user_id = ? AND user_id = ? LIMIT 1',
+            [$linkedId, $ownerId]
+        );
+        $name = trim((string) ($member['name'] ?? ''));
+        $parts = preg_split('/\s+/', $name, 2) ?: ['', ''];
+        $first = (string) ($parts[0] ?? '');
+        $last = (string) ($parts[1] ?? '');
+        $job = Household::jobRoleLabel(
+            isset($member['job_role']) ? (string) $member['job_role'] : null,
+            (string) ($member['role'] ?? 'member')
+        );
+        $email = (string) ($member['email'] ?? '');
+        if ($existing === null) {
+            self::create([
+                'user_id' => $ownerId,
+                'linked_user_id' => $linkedId,
+                'first_name' => $first,
+                'last_name' => $last,
+                'company' => '',
+                'display_as' => $name !== '' ? $name : $email,
+                'job_title' => $job,
+                'address' => '',
+                'phone' => '',
+                'phone_other' => '',
+                'email' => $email,
+                'pec' => '',
+                'notes' => '',
+                'latitude' => null,
+                'longitude' => null,
+                'shared_with_family' => 1,
+            ]);
+            return;
+        }
+        // Aggiorna solo i campi “anagrafici” di base se ancora vuoti o allineati al collega.
+        $patch = [
+            'shared_with_family' => 1,
+            'job_title' => $job,
+        ];
+        if (trim((string) ($existing['email'] ?? '')) === '' || (string) $existing['email'] === $email) {
+            $patch['email'] = $email;
+        }
+        if (trim((string) ($existing['display_as'] ?? '')) === '' || (string) $existing['display_as'] === $name) {
+            $patch['display_as'] = $name !== '' ? $name : $email;
+            $patch['first_name'] = $first;
+            $patch['last_name'] = $last;
+        }
+        self::updateById((int) $existing['id'], $patch);
     }
 
     /** @param list<int> $ids */

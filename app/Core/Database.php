@@ -166,6 +166,11 @@ final class Database
             22 => static function (): void {
                 self::ensureWorkReportsTable();
             },
+            23 => static function (): void {
+                self::ensureColumn('household_users', 'job_role', "TEXT NOT NULL DEFAULT 'collaboratore'");
+                self::ensureColumn('contacts', 'linked_user_id', 'INTEGER');
+                self::ensureCompanyAssetsTables();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -190,7 +195,77 @@ final class Database
         self::ensureContactsTable();
         self::ensureContactNotesTable();
         self::ensureWorkReportsTable();
+        self::ensureColumn('household_users', 'job_role', "TEXT NOT NULL DEFAULT 'collaboratore'");
+        self::ensureColumn('contacts', 'linked_user_id', 'INTEGER');
+        self::ensureCompanyAssetsTables();
         Seeder::run();
+    }
+
+    private static function ensureCompanyAssetsTables(): void
+    {
+        if (!self::tableExists('company_assets')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS company_assets (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        user_id INT NOT NULL,
+                        household_id INT NOT NULL,
+                        kind VARCHAR(20) NOT NULL,
+                        title VARCHAR(200) NOT NULL DEFAULT \'\',
+                        original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                        path VARCHAR(255) NOT NULL,
+                        mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                        size_bytes INT NOT NULL DEFAULT 0,
+                        share_mode VARCHAR(20) NOT NULL DEFAULT \'private\',
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX idx_company_assets_house ON company_assets (household_id, kind, id)');
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS company_assets (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER NOT NULL,
+                        household_id INTEGER NOT NULL,
+                        kind TEXT NOT NULL,
+                        title TEXT NOT NULL DEFAULT \'\',
+                        original_name TEXT NOT NULL DEFAULT \'\',
+                        path TEXT NOT NULL,
+                        mime TEXT NOT NULL DEFAULT \'\',
+                        size_bytes INTEGER NOT NULL DEFAULT 0,
+                        share_mode TEXT NOT NULL DEFAULT \'private\',
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_company_assets_house ON company_assets (household_id, kind, id)');
+            }
+        }
+        if (self::tableExists('company_asset_shares')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS company_asset_shares (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    asset_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uniq_asset_user (asset_id, user_id)
+                )'
+            );
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS company_asset_shares (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                asset_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (asset_id, user_id)
+            )'
+        );
     }
 
     private static function ensureWorkReportsTable(): void

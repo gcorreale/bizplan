@@ -42,12 +42,64 @@ final class Household
         return ($row['role'] ?? '') === 'owner';
     }
 
+    /** @return array<string, string> */
+    public static function jobRoleOptions(): array
+    {
+        return [
+            'amministratore' => 'Amministratore',
+            'tecnico' => 'Tecnico',
+            'operaio' => 'Operaio',
+            'contabile' => 'Contabile',
+            'commerciale' => 'Commerciale',
+            'magazziniere' => 'Magazziniere',
+            'collaboratore' => 'Collaboratore',
+        ];
+    }
+
+    public static function jobRoleLabel(?string $jobRole, string $role = 'member'): string
+    {
+        if ($role === 'owner') {
+            return 'Referente';
+        }
+        $options = self::jobRoleOptions();
+        $key = (string) $jobRole;
+
+        return $options[$key] ?? ($key !== '' ? $key : 'Collaboratore');
+    }
+
+    public static function setJobRole(int $actorId, int $targetId, string $jobRole): void
+    {
+        if (!self::isOwner($actorId)) {
+            throw new RuntimeException('Solo il referente può assegnare i ruoli.');
+        }
+        $hid = self::ensure($actorId);
+        $member = Database::fetch(
+            'SELECT user_id, role FROM household_users WHERE household_id = ? AND user_id = ? LIMIT 1',
+            [$hid, $targetId]
+        );
+        if ($member === null) {
+            throw new RuntimeException('Utente non trovato in azienda.');
+        }
+        if (($member['role'] ?? '') === 'owner') {
+            throw new RuntimeException('Il referente mantiene il ruolo di Referente.');
+        }
+        $options = self::jobRoleOptions();
+        if (!isset($options[$jobRole])) {
+            throw new RuntimeException('Ruolo non valido.');
+        }
+        Database::execute(
+            'UPDATE household_users SET job_role = ?, updated_at = ? WHERE household_id = ? AND user_id = ?',
+            [$jobRole, date('Y-m-d H:i:s'), $hid, $targetId]
+        );
+        Contact::syncColleagueFromUser($actorId, $targetId);
+    }
+
     /** @return list<array<string, mixed>> */
     public static function members(int $userId): array
     {
         $hid = self::ensure($userId);
         return Database::fetchAll(
-            'SELECT u.id, u.name, u.email, u.share_balance, hu.role
+            'SELECT u.id, u.name, u.email, u.share_balance, hu.role, hu.job_role
              FROM household_users hu
              JOIN users u ON u.id = hu.user_id
              WHERE hu.household_id = ?
@@ -309,9 +361,10 @@ final class Household
             self::ensureOwner($current);
         }
         Database::insert(
-            'INSERT INTO household_users (household_id, user_id, role) VALUES (?, ?, ?)',
-            [$targetHouse, $userId, 'member']
+            'INSERT INTO household_users (household_id, user_id, role, job_role) VALUES (?, ?, ?, ?)',
+            [$targetHouse, $userId, 'member', 'collaboratore']
         );
+        Contact::syncHouseholdColleagues($userId);
     }
 
     private static function leaveHousehold(int $userId, int $houseId): void

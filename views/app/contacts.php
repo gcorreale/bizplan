@@ -54,7 +54,7 @@ $initialsOf = static function (string $name): string {
   <div class="section-head">
     <div>
       <h2>Rubrica</h2>
-      <p class="muted"><?= e($scopeLabel) ?>. I numeri sono cliccabili per chiamare. Solo tu puoi modificare i tuoi contatti; quelli condivisi sono visibili all'azienda.</p>
+      <p class="muted"><?= e($scopeLabel) ?>. I colleghi dell'azienda compaiono in Rubrica e si possono modificare. I numeri sono cliccabili per chiamare.</p>
     </div>
   </div>
 
@@ -128,25 +128,29 @@ $initialsOf = static function (string $name): string {
     <div class="contact-list">
       <?php foreach ($items as $row):
         $mine = (int) ($row['user_id'] ?? 0) === $currentUserId;
+        $isColleague = \App\Models\Contact::isColleagueCard($row);
+        $canEdit = \App\Models\Contact::mayEdit($row, $currentUserId);
         $label = \App\Models\Contact::sortLabel($row);
         $phone = (string) ($row['phone'] ?? '');
         $phoneHref = $phone !== '' ? phone_href($phone) : '';
         $job = trim((string) ($row['job_title'] ?? ''));
         $company = trim((string) ($row['company'] ?? ''));
       ?>
-        <article class="contact-card">
+        <article class="contact-card<?= $isColleague ? ' is-colleague' : '' ?>">
           <a class="contact-main" href="/app/rubrica/<?= (int) $row['id'] ?>">
             <span class="avatar" aria-hidden="true"><?= e($initialsOf($label !== '' ? $label : '?')) ?></span>
             <div>
-              <strong><?= e($label !== '' ? $label : 'Senza nome') ?></strong>
+              <strong><?= e($label !== '' ? $label : 'Senza nome') ?><?php if ($isColleague): ?> <span class="family-role">Collega</span><?php endif; ?></strong>
               <?php if ($company !== '' && $company !== $label): ?>
                 <p class="muted"><?= e($company) ?><?= $job !== '' ? ' · ' . e($job) : '' ?></p>
               <?php elseif ($job !== ''): ?>
                 <p class="muted"><?= e($job) ?></p>
               <?php endif; ?>
               <p class="muted contact-meta">
-                <?php if (!$mine): ?>Rubrica di <?= e((string) ($row['owner_name'] ?? 'Familiare')) ?><?php else: ?>Tuo<?php endif; ?>
-                <?php if ((int) ($row['shared_with_family'] ?? 0) === 1 && $mine): ?> · Condiviso<?php endif; ?>
+                <?php if ($isColleague): ?>Scheda azienda
+                <?php elseif (!$mine): ?>Rubrica di <?= e((string) ($row['owner_name'] ?? 'Collega')) ?>
+                <?php else: ?>Tuo<?php endif; ?>
+                <?php if ((int) ($row['shared_with_family'] ?? 0) === 1 && $mine && !$isColleague): ?> · Condiviso<?php endif; ?>
               </p>
             </div>
           </a>
@@ -154,8 +158,10 @@ $initialsOf = static function (string $name): string {
             <?php if ($phoneHref !== ''): ?>
               <a class="icon-action" href="<?= e($phoneHref) ?>" aria-label="Chiama <?= e($label) ?>" title="Chiama"><?= icon('phone') ?></a>
             <?php endif; ?>
-            <?php if ($mine): ?>
+            <?php if ($canEdit): ?>
               <a class="icon-action" href="/app/rubrica/<?= (int) $row['id'] ?>/modifica" aria-label="Modifica <?= e($label) ?>" title="Modifica"><?= icon('pencil') ?></a>
+            <?php endif; ?>
+            <?php if ($mine && !$isColleague): ?>
               <form method="post" action="/app/rubrica/<?= (int) $row['id'] ?>/elimina" data-confirm="Eliminare questo contatto?">
                 <?= csrf_field() ?>
                 <button class="icon-action icon-action-danger" type="submit" aria-label="Elimina <?= e($label) ?>" title="Elimina"><?= icon('trash') ?></button>

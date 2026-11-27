@@ -3,13 +3,15 @@ use App\Core\Settings;
 $current = $view ?? '';
 $links = [
     'app.dashboard' => ['/app', 'Dashboard', 'home'],
-    'app.contacts' => ['/app/rubrica', 'Clienti', 'book'],
-    'app.contact-form' => ['/app/rubrica', 'Clienti', 'book'],
-    'app.contact-show' => ['/app/rubrica', 'Clienti', 'book'],
+    'app.contacts' => ['/app/rubrica', 'Rubrica', 'book'],
+    'app.contact-form' => ['/app/rubrica', 'Rubrica', 'book'],
+    'app.contact-show' => ['/app/rubrica', 'Rubrica', 'book'],
     'app.events' => ['/app/avvenimenti', 'Appuntamenti', 'calendar'],
     'app.event-form' => ['/app/avvenimenti', 'Appuntamenti', 'calendar'],
     'app.work-reports' => ['/app/rapportini', 'Rapportini', 'clipboard'],
     'app.work-report-form' => ['/app/rapportini', 'Rapportini', 'clipboard'],
+    'app.documents' => ['/app/documenti', 'Documenti', 'page'],
+    'app.files' => ['/app/file', 'File', 'folder'],
     'app.deadlines' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.deadline-form' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.transactions' => ['/app/movimenti', 'Movimenti', 'wallet'],
@@ -37,11 +39,11 @@ $links += [
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
-$bottom = ['app.dashboard', 'app.contacts', 'app.events', 'app.work-reports'];
+$bottom = ['app.dashboard', 'app.contacts', 'app.documents', 'app.files'];
 $bottomLabel = [
-    'app.contacts' => 'Clienti',
-    'app.events' => 'Agenda',
-    'app.work-reports' => 'Rapportini',
+    'app.contacts' => 'Rubrica',
+    'app.documents' => 'Documenti',
+    'app.files' => 'File',
 ];
 ?>
 <!doctype html>
@@ -54,7 +56,7 @@ $bottomLabel = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=71">
+    <link rel="stylesheet" href="/assets/css/app.css?v=72">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -217,7 +219,7 @@ $alertPayload = array_map(static function (array $row): array {
   </nav>
 </div>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=42"></script>
+<script src="/assets/js/app.js?v=43"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

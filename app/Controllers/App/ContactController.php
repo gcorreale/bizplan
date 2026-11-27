@@ -18,6 +18,7 @@ final class ContactController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
+        Contact::syncHouseholdColleagues($uid);
         $shared = Household::members($uid);
         $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
         [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
@@ -89,7 +90,8 @@ final class ContactController
             'contact' => $contact,
             'notes' => Contact::notesFor((int) $contact['id']),
             'currentUserId' => $uid,
-            'canEdit' => (int) $contact['user_id'] === $uid,
+            'canEdit' => Contact::mayEdit($contact, $uid),
+            'isColleague' => Contact::isColleagueCard($contact),
             'canWriteNotes' => Contact::mayWriteNotes($contact, $uid),
         ], 'app');
     }
@@ -133,19 +135,32 @@ final class ContactController
     public function edit(Request $request): void
     {
         $uid = Auth::userId();
-        $contact = Contact::findOwned((int) $request->param('id'), $uid);
+        $contact = Contact::visibleTo((int) $request->param('id'), $uid);
+        if ($contact === null || !Contact::mayEdit($contact, $uid)) {
+            Response::abort(404, 'Contatto non trovato.');
+        }
         View::render('app.contact-form', [
-            'title' => 'Modifica contatto',
+            'title' => Contact::isColleagueCard($contact) ? 'Modifica collega' : 'Modifica contatto',
             'contact' => $contact,
             'currentUserId' => $uid,
+            'isColleague' => Contact::isColleagueCard($contact),
         ], 'app');
     }
 
     public function update(Request $request): void
     {
         $uid = Auth::userId();
-        $contact = Contact::findOwned((int) $request->param('id'), $uid);
-        Contact::updateById((int) $contact['id'], $this->payload($request));
+        $contact = Contact::visibleTo((int) $request->param('id'), $uid);
+        if ($contact === null || !Contact::mayEdit($contact, $uid)) {
+            Response::abort(404, 'Contatto non trovato.');
+        }
+        $payload = $this->payload($request);
+        // Le schede collega restano condivise e collegate all'utente azienda.
+        if (Contact::isColleagueCard($contact)) {
+            $payload['shared_with_family'] = 1;
+            $payload['linked_user_id'] = (int) $contact['linked_user_id'];
+        }
+        Contact::updateById((int) $contact['id'], $payload);
         Session::flash('success', 'Contatto aggiornato.');
         Response::redirect('/app/rubrica/' . (int) $contact['id']);
     }
@@ -154,6 +169,10 @@ final class ContactController
     {
         $uid = Auth::userId();
         $contact = Contact::findOwned((int) $request->param('id'), $uid);
+        if (Contact::isColleagueCard($contact)) {
+            Session::flash('error', 'La scheda di un collega non si elimina dalla Rubrica. Rimuovilo da Azienda.');
+            Response::redirect('/app/rubrica/' . (int) $contact['id']);
+        }
         Contact::deleteNotesForContact((int) $contact['id']);
         Contact::deleteOwned((int) $contact['id'], $uid);
         Session::flash('success', 'Contatto eliminato.');

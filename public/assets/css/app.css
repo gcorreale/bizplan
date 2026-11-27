@@ -1217,3 +1217,93 @@ html[data-theme="dark"] .site-footer a {
     color: color-mix(in srgb, var(--pine) 36%, #e8f7ef);
   }
 }
+
+/* Rubrica */
+.contact-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin: 0 0 18px;
+}
+.contact-toolbar .field { margin: 0; min-width: 140px; }
+.contact-toolbar .contact-search { flex: 1; min-width: 180px; }
+.contact-list { display: grid; gap: 10px; }
+.contact-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card) 92%, var(--pine) 8%);
+}
+.contact-main {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+}
+.contact-main strong { display: block; }
+.contact-main .muted { margin: 2px 0 0; }
+.contact-meta { font-size: 0.85rem; }
+.contact-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.contact-actions form { margin: 0; }
+.contact-details {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+}
+.contact-details > div {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.contact-details dt {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.contact-details dd { margin: 0; }
+.contact-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+.contact-map-block { margin-top: 18px; display: grid; gap: 10px; }
+.contact-map {
+  height: 260px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--paper) 88%, var(--pine) 12%);
+  z-index: 0;
+}
+.contact-map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+@media (max-width: 720px) {
+  .contact-card { align-items: flex-start; }
+  .contact-actions { padding-top: 4px; }
+}

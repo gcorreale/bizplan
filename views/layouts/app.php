@@ -26,6 +26,9 @@ $links += [
     'app.account-form' => ['/app/conti', 'Conti', 'bank'],
     'app.shopping' => ['/app/lista', 'Lista della spesa', 'cart'],
     'app.shopping-archive' => ['/app/lista', 'Lista della spesa', 'cart'],
+    'app.contacts' => ['/app/rubrica', 'Rubrica', 'book'],
+    'app.contact-form' => ['/app/rubrica', 'Rubrica', 'book'],
+    'app.contact-show' => ['/app/rubrica', 'Rubrica', 'book'],
     'app.categories' => ['/app/categorie', 'Categorie', 'tags'],
     'app.category-form' => ['/app/categorie', 'Categorie', 'tags'],
     'app.members' => ['/app/famiglia', 'Famiglia', 'family'],
@@ -47,7 +50,7 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=66">
+    <link rel="stylesheet" href="/assets/css/app.css?v=67">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -210,7 +213,7 @@ $alertPayload = array_map(static function (array $row): array {
   </nav>
 </div>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=40"></script>
+<script src="/assets/js/app.js?v=41"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

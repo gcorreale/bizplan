@@ -156,6 +156,9 @@ final class Database
                 self::ensureDeadlinesTable();
                 self::ensureDeadlineCompletedColumns();
             },
+            20 => static function (): void {
+                self::ensureContactsTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -177,7 +180,66 @@ final class Database
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
         }
+        self::ensureContactsTable();
         Seeder::run();
+    }
+
+    private static function ensureContactsTable(): void
+    {
+        if (self::tableExists('contacts')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS contacts (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    user_id INT NOT NULL,
+                    first_name VARCHAR(120) NOT NULL DEFAULT \'\',
+                    last_name VARCHAR(120) NOT NULL DEFAULT \'\',
+                    company VARCHAR(160) NOT NULL DEFAULT \'\',
+                    display_as VARCHAR(200) NOT NULL DEFAULT \'\',
+                    job_title VARCHAR(160) NOT NULL DEFAULT \'\',
+                    address TEXT NOT NULL,
+                    phone VARCHAR(60) NOT NULL DEFAULT \'\',
+                    phone_other VARCHAR(60) NOT NULL DEFAULT \'\',
+                    email VARCHAR(190) NOT NULL DEFAULT \'\',
+                    pec VARCHAR(190) NOT NULL DEFAULT \'\',
+                    notes TEXT NOT NULL,
+                    latitude DOUBLE NULL,
+                    longitude DOUBLE NULL,
+                    shared_with_family TINYINT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec('CREATE INDEX idx_contacts_user ON contacts (user_id)');
+            self::pdo()->exec('CREATE INDEX idx_contacts_display ON contacts (user_id, display_as)');
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS contacts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                first_name TEXT NOT NULL DEFAULT \'\',
+                last_name TEXT NOT NULL DEFAULT \'\',
+                company TEXT NOT NULL DEFAULT \'\',
+                display_as TEXT NOT NULL DEFAULT \'\',
+                job_title TEXT NOT NULL DEFAULT \'\',
+                address TEXT NOT NULL DEFAULT \'\',
+                phone TEXT NOT NULL DEFAULT \'\',
+                phone_other TEXT NOT NULL DEFAULT \'\',
+                email TEXT NOT NULL DEFAULT \'\',
+                pec TEXT NOT NULL DEFAULT \'\',
+                notes TEXT NOT NULL DEFAULT \'\',
+                latitude REAL,
+                longitude REAL,
+                shared_with_family INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_contacts_user ON contacts (user_id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_contacts_display ON contacts (user_id, display_as)');
     }
 
     private static function ensureDeadlinePaymentColumns(): void

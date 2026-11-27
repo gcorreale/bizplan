@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Core\Database;
+use App\Models\Contact;
+use App\Models\Household;
+use App\Models\User;
+
+final class ContactTest extends DatabaseTestCase
+{
+    public function testMigrationCreatesContactsTable(): void
+    {
+        $names = array_column(Database::fetchAll('PRAGMA table_info(contacts)'), 'name');
+
+        $this->assertContains('display_as', $names);
+        $this->assertContains('shared_with_family', $names);
+        $this->assertContains('latitude', $names);
+        $this->assertContains('phone_other', $names);
+        $this->assertContains('pec', $names);
+    }
+
+    public function testFamilySeesOnlySharedContacts(): void
+    {
+        [$ada, $bea] = $this->family();
+        Contact::create([
+            'user_id' => $ada,
+            'first_name' => 'Mario',
+            'last_name' => 'Rossi',
+            'display_as' => 'Mario Rossi',
+            'phone' => '3331112222',
+            'shared_with_family' => 0,
+        ]);
+        Contact::create([
+            'user_id' => $ada,
+            'first_name' => 'Lucia',
+            'last_name' => 'Verdi',
+            'display_as' => 'Lucia Verdi',
+            'phone' => '3334445555',
+            'shared_with_family' => 1,
+        ]);
+        Contact::create([
+            'user_id' => $bea,
+            'company' => 'Bea Studio',
+            'display_as' => 'Bea Studio',
+            'shared_with_family' => 0,
+        ]);
+
+        $ids = Household::memberIds($ada);
+        $this->assertEqualsCanonicalizing(
+            ['Lucia Verdi', 'Mario Rossi'],
+            array_column(Contact::listed($ids, $ada), 'display_as')
+        );
+        $this->assertEqualsCanonicalizing(
+            ['Bea Studio', 'Lucia Verdi'],
+            array_column(Contact::listed($ids, $bea), 'display_as')
+        );
+        $this->assertSame(['Lucia Verdi'], array_column(Contact::listed([$ada], $bea), 'display_as'));
+    }
+
+    public function testSearchAndVisibilityHelpers(): void
+    {
+        [$ada, $bea] = $this->family();
+        $privateId = Contact::create([
+            'user_id' => $ada,
+            'display_as' => 'Privato',
+            'email' => 'privato@example.test',
+            'shared_with_family' => 0,
+        ]);
+        $sharedId = Contact::create([
+            'user_id' => $ada,
+            'display_as' => 'Pediatra',
+            'phone' => '061234567',
+            'shared_with_family' => 1,
+        ]);
+
+        $found = Contact::listed([$ada], $ada, 'pedia');
+        $this->assertSame(['Pediatra'], array_column($found, 'display_as'));
+        $this->assertNotNull(Contact::visibleTo($sharedId, $bea));
+        $this->assertNull(Contact::visibleTo($privateId, $bea));
+        $this->assertNotNull(Contact::visibleTo($privateId, $ada));
+        $this->assertSame('Mario Rossi', Contact::defaultDisplayAs('Mario', 'Rossi'));
+        $this->assertSame('Acme Srl', Contact::defaultDisplayAs('', '', 'Acme Srl'));
+    }
+
+    public function testPhoneHrefKeepsDigitsForDialer(): void
+    {
+        $this->assertSame('tel:+393331112222', phone_href('+39 333 111 2222'));
+        $this->assertSame('tel:061234567', phone_href('06/123.4567'));
+        $this->assertSame('', phone_href('abc'));
+    }
+
+    /** @return array{0:int,1:int} */
+    private function family(): array
+    {
+        $ada = User::create([
+            'name' => 'Ada',
+            'email' => 'ada-contact@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        $bea = User::create([
+            'name' => 'Bea',
+            'email' => 'bea-contact@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        Household::ensure($ada);
+        $invite = Household::invite($ada, 'bea-contact@example.test');
+        Household::acceptToken($bea, $invite['token']);
+
+        return [$ada, $bea];
+    }
+}

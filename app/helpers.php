@@ -28,6 +28,20 @@ function money(float $amount, string $currency = 'EUR'): string
     return $currency === 'EUR' ? $formatted . ' €' : $formatted . ' ' . $currency;
 }
 
+/** Href tel: sicuro a partire da un numero scritto liberamente. */
+function phone_href(string $phone): string
+{
+    $digits = preg_replace('/[^\d+]/', '', trim($phone)) ?? '';
+    if ($digits === '' || $digits === '+') {
+        return '';
+    }
+    if (str_starts_with($digits, '00')) {
+        $digits = '+' . substr($digits, 2);
+    }
+
+    return 'tel:' . $digits;
+}
+
 /** Formatta un importo per i campi input (migliaia `.`, decimali `,`). */
 function format_amount_it(float|int|string|null $amount, bool $forceDecimals = true): string
 {
@@ -421,6 +435,9 @@ function icon(string $name, string $class = 'nav-icon'): string
         'bell' => '<path d="M6.5 16.5h11"/><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5"/><path d="M10.2 19a1.8 1.8 0 0 0 3.6 0"/><path d="M12 3.5V5"/>',
         'bell-off' => '<path d="M6.5 16.5h11"/><path d="M7 16.5V11a5 5 0 0 1 8.2-3.8"/><path d="M17 12.2V16.5"/><path d="M10.2 19a1.8 1.8 0 0 0 3.6 0"/><path d="m4 4 16 16"/>',
         'download' => '<path d="M12 4v11"/><path d="m8 11 4 4 4-4"/><path d="M5 19h14"/>',
+        'book' => '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v16H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 5.5V21.5"/><path d="M9 7h6M9 11h6"/>',
+        'phone' => '<path d="M7.5 4.5h3L12 8l-2 1.5a10 10 0 0 0 4.5 4.5L16 12l3.5 1.5v3A2 2 0 0 1 17.5 19 13.5 13.5 0 0 1 5 6.5 2 2 0 0 1 7.5 4.5z"/>',
+        'map-pin' => '<path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11z"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/>',
     ];
     $body = $paths[$name] ?? $paths['spark'];
     return '<svg class="' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';

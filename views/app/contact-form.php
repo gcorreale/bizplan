@@ -1,0 +1,106 @@
+<?php
+$contact = $contact ?? null;
+$editing = $contact !== null;
+$old = is_array($old ?? null) ? $old : [];
+$errors = is_array($errors ?? null) ? $errors : [];
+$current = static function (string $key, mixed $fallback = '') use ($old, $contact) {
+    if (array_key_exists($key, $old)) {
+        return $old[$key];
+    }
+    if ($contact !== null && array_key_exists($key, $contact) && $contact[$key] !== null) {
+        return $contact[$key];
+    }
+    return $fallback;
+};
+$lat = (string) $current('latitude', '');
+$lng = (string) $current('longitude', '');
+$sharedOn = (string) $current('shared_with_family', '0') === '1';
+?>
+<section class="card">
+  <p><a href="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>">← Indietro</a></p>
+  <div class="section-head">
+    <h2><?= $editing ? 'Modifica contatto' : 'Nuovo contatto' ?></h2>
+  </div>
+  <p class="muted">«Memorizza come» si compila da solo con nome e cognome; puoi cambiarlo. La posizione sulla mappa è facoltativa.</p>
+
+  <form class="form contact-form" method="post" action="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>" data-contact-form>
+    <?= csrf_field() ?>
+    <div class="grid-2 deadline-form-grid">
+      <div class="field">
+        <label for="contact-first">Nome</label>
+        <input id="contact-first" name="first_name" maxlength="120" value="<?= e($current('first_name')) ?>" data-contact-first autocomplete="given-name">
+      </div>
+      <div class="field">
+        <label for="contact-last">Cognome</label>
+        <input id="contact-last" name="last_name" maxlength="120" value="<?= e($current('last_name')) ?>" data-contact-last autocomplete="family-name">
+      </div>
+      <div class="field field-span">
+        <label for="contact-company">Ragione sociale</label>
+        <input id="contact-company" name="company" maxlength="160" value="<?= e($current('company')) ?>" data-contact-company autocomplete="organization">
+      </div>
+      <div class="field field-span">
+        <label for="contact-display">Memorizza come</label>
+        <input id="contact-display" name="display_as" maxlength="200" value="<?= e($current('display_as')) ?>" data-contact-display autocomplete="nickname">
+        <?php if (!empty($errors['display_as'])): ?><span class="field-error"><?= e($errors['display_as']) ?></span><?php endif; ?>
+      </div>
+      <div class="field field-span">
+        <label for="contact-job">Lavoro</label>
+        <input id="contact-job" name="job_title" maxlength="160" value="<?= e($current('job_title')) ?>" autocomplete="organization-title">
+      </div>
+      <div class="field field-span">
+        <label for="contact-address">Indirizzo</label>
+        <textarea id="contact-address" name="address" rows="2" maxlength="500" data-contact-address><?= e($current('address')) ?></textarea>
+      </div>
+      <div class="field">
+        <label for="contact-phone">Telefono</label>
+        <input id="contact-phone" name="phone" maxlength="60" value="<?= e($current('phone')) ?>" inputmode="tel" autocomplete="tel">
+      </div>
+      <div class="field">
+        <label for="contact-phone-other">Altro telefono</label>
+        <input id="contact-phone-other" name="phone_other" maxlength="60" value="<?= e($current('phone_other')) ?>" inputmode="tel" autocomplete="tel">
+      </div>
+      <div class="field">
+        <label for="contact-email">Email</label>
+        <input id="contact-email" type="email" name="email" maxlength="190" value="<?= e($current('email')) ?>" autocomplete="email">
+        <?php if (!empty($errors['email'])): ?><span class="field-error"><?= e($errors['email']) ?></span><?php endif; ?>
+      </div>
+      <div class="field">
+        <label for="contact-pec">PEC</label>
+        <input id="contact-pec" type="email" name="pec" maxlength="190" value="<?= e($current('pec')) ?>">
+        <?php if (!empty($errors['pec'])): ?><span class="field-error"><?= e($errors['pec']) ?></span><?php endif; ?>
+      </div>
+      <div class="field field-span">
+        <label for="contact-notes">Note</label>
+        <textarea id="contact-notes" name="notes" rows="3" maxlength="2000"><?= e($current('notes')) ?></textarea>
+      </div>
+      <div class="field field-span">
+        <label>Posizione <span class="muted">(facoltativa)</span></label>
+        <div class="contact-map-tools">
+          <button class="btn btn-ghost btn-sm" type="button" data-contact-locate><?= icon('map-pin', 'btn-icon') ?> Usa posizione attuale</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-contact-clear-map>Rimuovi</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-contact-geocode>Cerca dall’indirizzo</button>
+        </div>
+        <div
+          class="contact-map"
+          data-contact-map
+          data-lat="<?= e($lat) ?>"
+          data-lng="<?= e($lng) ?>"
+        ></div>
+        <input type="hidden" name="latitude" value="<?= e($lat) ?>" data-contact-lat>
+        <input type="hidden" name="longitude" value="<?= e($lng) ?>" data-contact-lng>
+        <?php if (!empty($errors['latitude'])): ?><span class="field-error"><?= e($errors['latitude']) ?></span><?php endif; ?>
+        <p class="muted field-hint">Tocca la mappa per fissare il punto. © OpenStreetMap</p>
+      </div>
+      <label class="check field-span">
+        <input type="checkbox" name="shared_with_family" value="1" <?= $sharedOn ? 'checked' : '' ?>>
+        Condividi con la famiglia
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><?= $editing ? 'Salva modifiche' : 'Salva contatto' ?></button>
+      <a class="btn btn-ghost" href="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>">Annulla</a>
+    </div>
+  </form>
+</section>
+<link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css">
+<script src="/assets/vendor/leaflet/leaflet.js"></script>

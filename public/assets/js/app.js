@@ -1611,3 +1611,125 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     if (timer) window.clearInterval(timer);
   });
 })();
+
+(() => {
+  const form = document.querySelector('[data-contact-form]');
+  if (form) {
+    const first = form.querySelector('[data-contact-first]');
+    const last = form.querySelector('[data-contact-last]');
+    const company = form.querySelector('[data-contact-company]');
+    const display = form.querySelector('[data-contact-display]');
+    let displayTouched = display instanceof HTMLInputElement && display.value.trim() !== '';
+    display?.addEventListener('input', () => {
+      displayTouched = true;
+    });
+    const syncDisplay = () => {
+      if (!(display instanceof HTMLInputElement) || displayTouched) return;
+      const name = [first?.value, last?.value].map((v) => (v || '').trim()).filter(Boolean).join(' ');
+      display.value = name || (company?.value || '').trim();
+    };
+    [first, last, company].forEach((el) => el?.addEventListener('input', syncDisplay));
+  }
+
+  const setupIcons = () => {
+    if (!window.L) return;
+    const base = '/assets/vendor/leaflet/images/';
+    window.L.Icon.Default.mergeOptions({
+      iconUrl: base + 'marker-icon.png',
+      iconRetinaUrl: base + 'marker-icon-2x.png',
+      shadowUrl: base + 'marker-shadow.png',
+    });
+  };
+
+  const viewMap = document.querySelector('[data-contact-map-view]');
+  if (viewMap && window.L) {
+    setupIcons();
+    const lat = parseFloat(viewMap.getAttribute('data-lat') || '');
+    const lng = parseFloat(viewMap.getAttribute('data-lng') || '');
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+      const map = window.L.map(viewMap).setView([lat, lng], 16);
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap',
+      }).addTo(map);
+      window.L.marker([lat, lng]).addTo(map);
+      setTimeout(() => map.invalidateSize(), 80);
+    }
+  }
+
+  const picker = document.querySelector('[data-contact-map]');
+  if (!(picker && window.L && form)) return;
+  setupIcons();
+  const latInput = form.querySelector('[data-contact-lat]');
+  const lngInput = form.querySelector('[data-contact-lng]');
+  const address = form.querySelector('[data-contact-address]');
+  let startLat = parseFloat(picker.getAttribute('data-lat') || '');
+  let startLng = parseFloat(picker.getAttribute('data-lng') || '');
+  const hasStart = !Number.isNaN(startLat) && !Number.isNaN(startLng);
+  if (!hasStart) {
+    startLat = 41.9028;
+    startLng = 12.4964;
+  }
+  const map = window.L.map(picker).setView([startLat, startLng], hasStart ? 16 : 6);
+  window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap',
+  }).addTo(map);
+  let marker = null;
+  const setPoint = (lat, lng, zoom) => {
+    if (marker) {
+      marker.setLatLng([lat, lng]);
+    } else {
+      marker = window.L.marker([lat, lng]).addTo(map);
+    }
+    if (latInput instanceof HTMLInputElement) latInput.value = String(lat);
+    if (lngInput instanceof HTMLInputElement) lngInput.value = String(lng);
+    if (zoom) map.setView([lat, lng], zoom);
+  };
+  if (hasStart) setPoint(startLat, startLng);
+  map.on('click', (event) => {
+    setPoint(event.latlng.lat, event.latlng.lng);
+  });
+  setTimeout(() => map.invalidateSize(), 80);
+
+  form.querySelector('[data-contact-clear-map]')?.addEventListener('click', () => {
+    if (marker) {
+      map.removeLayer(marker);
+      marker = null;
+    }
+    if (latInput instanceof HTMLInputElement) latInput.value = '';
+    if (lngInput instanceof HTMLInputElement) lngInput.value = '';
+  });
+
+  form.querySelector('[data-contact-locate]')?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      window.alert('Geolocalizzazione non disponibile su questo dispositivo.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setPoint(pos.coords.latitude, pos.coords.longitude, 16),
+      () => window.alert('Impossibile ottenere la posizione attuale.')
+    );
+  });
+
+  form.querySelector('[data-contact-geocode]')?.addEventListener('click', async () => {
+    const q = (address instanceof HTMLTextAreaElement ? address.value : '').trim();
+    if (q === '') {
+      window.alert('Scrivi prima un indirizzo.');
+      return;
+    }
+    try {
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q);
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('lookup failed');
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length < 1) {
+        window.alert('Indirizzo non trovato.');
+        return;
+      }
+      setPoint(parseFloat(rows[0].lat), parseFloat(rows[0].lon), 16);
+    } catch {
+      window.alert('Ricerca indirizzo non riuscita. Prova a toccare la mappa.');
+    }
+  });
+})();

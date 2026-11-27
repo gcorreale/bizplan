@@ -355,6 +355,30 @@ CREATE TABLE IF NOT EXISTS shopping_items (
 
 CREATE INDEX IF NOT EXISTS idx_shopping_items_list ON shopping_items (list_id, is_done, id);
 
+CREATE TABLE IF NOT EXISTS contacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    first_name TEXT NOT NULL DEFAULT '',
+    last_name TEXT NOT NULL DEFAULT '',
+    company TEXT NOT NULL DEFAULT '',
+    display_as TEXT NOT NULL DEFAULT '',
+    job_title TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    phone_other TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    pec TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    latitude REAL,
+    longitude REAL,
+    shared_with_family INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_contacts_user ON contacts (user_id);
+CREATE INDEX IF NOT EXISTS idx_contacts_display ON contacts (user_id, display_as);
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     applied_at DATETIME DEFAULT CURRENT_TIMESTAMP

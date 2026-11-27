@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\App;
+
+use App\Core\Auth;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\Validator;
+use App\Core\View;
+use App\Models\Contact;
+use App\Models\Household;
+
+final class ContactController
+{
+    public function index(Request $request): void
+    {
+        $uid = Auth::userId();
+        $shared = Household::members($uid);
+        $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
+        [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
+        $q = mb_substr($request->string('q'), 0, 120);
+        View::render('app.contacts', [
+            'title' => 'Rubrica',
+            'items' => Contact::listed($scopeIds, $uid, $q),
+            'query' => $q,
+            'currentUserId' => $uid,
+            'chi' => $chi,
+            'scopeLabel' => $scopeLabel,
+            'shared' => $shared,
+        ], 'app');
+    }
+
+    public function create(Request $request): void
+    {
+        View::render('app.contact-form', [
+            'title' => 'Nuovo contatto',
+            'contact' => null,
+            'currentUserId' => Auth::userId(),
+        ], 'app');
+    }
+
+    public function store(Request $request): void
+    {
+        $uid = Auth::userId();
+        $payload = $this->payload($request);
+        Contact::create(['user_id' => $uid, ...$payload]);
+        Session::flash('success', 'Contatto salvato.');
+        Response::redirect('/app/rubrica');
+    }
+
+    public function show(Request $request): void
+    {
+        $uid = Auth::userId();
+        $contact = Contact::visibleTo((int) $request->param('id'), $uid);
+        if ($contact === null) {
+            Response::abort(404, 'Contatto non trovato.');
+        }
+        View::render('app.contact-show', [
+            'title' => (string) ($contact['display_as'] !== '' ? $contact['display_as'] : 'Contatto'),
+            'contact' => $contact,
+            'currentUserId' => $uid,
+            'canEdit' => (int) $contact['user_id'] === $uid,
+        ], 'app');
+    }
+
+    public function edit(Request $request): void
+    {
+        $uid = Auth::userId();
+        $contact = Contact::findOwned((int) $request->param('id'), $uid);
+        View::render('app.contact-form', [
+            'title' => 'Modifica contatto',
+            'contact' => $contact,
+            'currentUserId' => $uid,
+        ], 'app');
+    }
+
+    public function update(Request $request): void
+    {
+        $uid = Auth::userId();
+        $contact = Contact::findOwned((int) $request->param('id'), $uid);
+        Contact::updateById((int) $contact['id'], $this->payload($request));
+        Session::flash('success', 'Contatto aggiornato.');
+        Response::redirect('/app/rubrica/' . (int) $contact['id']);
+    }
+
+    public function destroy(Request $request): void
+    {
+        $uid = Auth::userId();
+        $contact = Contact::findOwned((int) $request->param('id'), $uid);
+        Contact::deleteOwned((int) $contact['id'], $uid);
+        Session::flash('success', 'Contatto eliminato.');
+        Response::redirect('/app/rubrica');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $shared
+     * @param list<int> $ids
+     * @return array{0:list<int>,1:string,2:string}
+     */
+    private function scope(string $chi, int $uid, array $shared, array $ids): array
+    {
+        if ($chi === 'famiglia') {
+            return [$ids, 'famiglia', 'Tutta la famiglia'];
+        }
+        if ($chi === 'altri') {
+            $others = array_values(array_filter($ids, static fn (int $id): bool => $id !== $uid));
+
+            return [$others, 'altri', 'Contatti condivisi dagli altri'];
+        }
+        $picked = (int) $chi;
+        if ($picked > 0 && in_array($picked, $ids, true) && $picked !== $uid) {
+            $name = 'Questo familiare';
+            foreach ($shared as $member) {
+                if ((int) $member['id'] === $picked) {
+                    $name = (string) $member['name'];
+                    break;
+                }
+            }
+
+            return [[$picked], (string) $picked, 'Contatti di ' . $name];
+        }
+
+        return [[$uid], 'io', 'Solo i tuoi contatti'];
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(Request $request): array
+    {
+        $first = mb_substr(trim($request->string('first_name')), 0, 120);
+        $last = mb_substr(trim($request->string('last_name')), 0, 120);
+        $company = mb_substr(trim($request->string('company')), 0, 160);
+        $display = mb_substr(trim($request->string('display_as')), 0, 200);
+        if ($display === '') {
+            $display = Contact::defaultDisplayAs($first, $last, $company);
+        }
+        $errors = [];
+        if ($display === '' && $first === '' && $last === '' && $company === '') {
+            $errors['display_as'] = 'Indica almeno nome, cognome, ragione sociale o come memorizzarlo.';
+        }
+        $email = mb_substr(trim($request->string('email')), 0, 190);
+        $pec = mb_substr(trim($request->string('pec')), 0, 190);
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Indirizzo email non valido.';
+        }
+        if ($pec !== '' && !filter_var($pec, FILTER_VALIDATE_EMAIL)) {
+            $errors['pec'] = 'Indirizzo PEC non valido.';
+        }
+        $latRaw = trim($request->string('latitude'));
+        $lngRaw = trim($request->string('longitude'));
+        $latitude = null;
+        $longitude = null;
+        if ($latRaw !== '' || $lngRaw !== '') {
+            if (!is_numeric($latRaw) || !is_numeric($lngRaw)) {
+                $errors['latitude'] = 'Seleziona un punto sulla mappa o lascia vuoto.';
+            } else {
+                $latitude = (float) $latRaw;
+                $longitude = (float) $lngRaw;
+                if ($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) {
+                    $errors['latitude'] = 'Coordinate non valide.';
+                }
+            }
+        }
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+
+        return [
+            'first_name' => $first,
+            'last_name' => $last,
+            'company' => $company,
+            'display_as' => $display,
+            'job_title' => mb_substr(trim($request->string('job_title')), 0, 160),
+            'address' => mb_substr(trim($request->string('address')), 0, 500),
+            'phone' => mb_substr(trim($request->string('phone')), 0, 60),
+            'phone_other' => mb_substr(trim($request->string('phone_other')), 0, 60),
+            'email' => $email,
+            'pec' => $pec,
+            'notes' => mb_substr(trim($request->string('notes')), 0, 2000),
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            'shared_with_family' => $request->bool('shared_with_family') ? 1 : 0,
+        ];
+    }
+}

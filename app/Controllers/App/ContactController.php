@@ -22,14 +22,40 @@ final class ContactController
         $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
         [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $q = mb_substr($request->string('q'), 0, 120);
+        $letter = Contact::normalizeLetter($request->string('lettera'));
+        $perPage = $request->int('per_page', 25);
+        if (!in_array($perPage, [10, 25, 50, 100], true)) {
+            $perPage = 25;
+        }
+        $page = max(1, $request->int('page', 1));
+        $scoped = Contact::listed($scopeIds, $uid, $q);
+        $letters = Contact::lettersPresent($scoped);
+        $filtered = $letter === ''
+            ? $scoped
+            : array_values(array_filter(
+                $scoped,
+                static fn (array $row): bool => Contact::letterOf(Contact::sortLabel($row)) === $letter
+            ));
+        $totalRows = count($filtered);
+        $totalPages = max(1, (int) ceil($totalRows / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $items = array_slice($filtered, ($page - 1) * $perPage, $perPage);
         View::render('app.contacts', [
             'title' => 'Rubrica',
-            'items' => Contact::listed($scopeIds, $uid, $q),
+            'items' => $items,
             'query' => $q,
+            'letter' => $letter,
+            'letters' => $letters,
             'currentUserId' => $uid,
             'chi' => $chi,
             'scopeLabel' => $scopeLabel,
             'shared' => $shared,
+            'perPage' => $perPage,
+            'page' => $page,
+            'totalRows' => $totalRows,
+            'totalPages' => $totalPages,
         ], 'app');
     }
 

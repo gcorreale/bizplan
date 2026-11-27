@@ -1,10 +1,42 @@
 <?php
 $items = is_array($items ?? null) ? $items : [];
 $query = (string) ($query ?? '');
+$letter = (string) ($letter ?? '');
+$letters = is_array($letters ?? null) ? $letters : [];
 $currentUserId = (int) ($currentUserId ?? 0);
 $chi = (string) ($chi ?? 'famiglia');
 $scopeLabel = (string) ($scopeLabel ?? 'Tutta la famiglia');
 $shared = is_array($shared ?? null) ? $shared : [];
+$perPage = (int) ($perPage ?? 25);
+$page = max(1, (int) ($page ?? 1));
+$totalRows = (int) ($totalRows ?? count($items));
+$totalPages = max(1, (int) ($totalPages ?? 1));
+$alphabet = array_merge(range('A', 'Z'), ['#']);
+$queryBase = array_filter([
+    'chi' => $chi !== 'famiglia' ? $chi : null,
+    'q' => $query !== '' ? $query : null,
+    'lettera' => $letter !== '' ? $letter : null,
+    'per_page' => $perPage !== 25 ? (string) $perPage : null,
+], static fn ($v) => $v !== null && $v !== '');
+$pageHref = static function (int $target) use ($queryBase): string {
+    $query = $queryBase;
+    if ($target > 1) {
+        $query['page'] = (string) $target;
+    }
+
+    return '/app/rubrica' . ($query !== [] ? '?' . http_build_query($query) : '');
+};
+$letterHref = static function (string $target) use ($chi, $query, $perPage): string {
+    $params = array_filter([
+        'chi' => $chi !== 'famiglia' ? $chi : null,
+        'q' => $query !== '' ? $query : null,
+        'lettera' => $target !== '' ? $target : null,
+        'per_page' => $perPage !== 25 ? (string) $perPage : null,
+    ], static fn ($v) => $v !== null && $v !== '');
+
+    return '/app/rubrica' . ($params !== [] ? '?' . http_build_query($params) : '');
+};
+$hasFilters = $query !== '' || $letter !== '' || $chi !== 'famiglia' || $perPage !== 25;
 $initialsOf = static function (string $name): string {
     $parts = preg_split('/\s+/', trim($name)) ?: [''];
     $first = mb_substr((string) $parts[0], 0, 1);
@@ -27,9 +59,12 @@ $initialsOf = static function (string $name): string {
   </div>
 
   <form class="contact-toolbar" method="get" action="/app/rubrica">
+    <?php if ($letter !== ''): ?>
+      <input type="hidden" name="lettera" value="<?= e($letter) ?>">
+    <?php endif; ?>
     <div class="field">
       <label for="contact-chi">Chi</label>
-      <select id="contact-chi" name="chi" onchange="this.form.submit()">
+      <select id="contact-chi" name="chi">
         <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo miei</option>
         <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
         <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Solo degli altri</option>
@@ -47,16 +82,53 @@ $initialsOf = static function (string $name): string {
       <label for="contact-q">Cerca</label>
       <input id="contact-q" type="search" name="q" value="<?= e($query) ?>" placeholder="Nome, telefono, email…" autocomplete="off">
     </div>
-    <button class="btn btn-ghost" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
+    <div class="field">
+      <label for="contact-per-page">Per pagina</label>
+      <select id="contact-per-page" name="per_page">
+        <?php foreach ([10, 25, 50, 100] as $n): ?>
+          <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <div class="contact-toolbar-actions">
+      <button class="btn btn-ghost" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
+      <?php if ($hasFilters): ?>
+        <a class="btn btn-ghost" href="/app/rubrica">Azzera</a>
+      <?php endif; ?>
+    </div>
   </form>
 
+  <nav class="contact-abc" aria-label="Indice alfabetico">
+    <a class="contact-abc-item<?= $letter === '' ? ' is-active' : '' ?>" href="<?= e($letterHref('')) ?>">Tutte</a>
+    <?php foreach ($alphabet as $ch):
+      $has = !empty($letters[$ch]);
+      $active = $letter === $ch;
+    ?>
+      <?php if ($has): ?>
+        <a class="contact-abc-item<?= $active ? ' is-active' : '' ?>" href="<?= e($letterHref($ch)) ?>"><?= e($ch) ?></a>
+      <?php else: ?>
+        <span class="contact-abc-item is-empty" aria-disabled="true"><?= e($ch) ?></span>
+      <?php endif; ?>
+    <?php endforeach; ?>
+  </nav>
+
+  <p class="muted contact-result-meta">
+    <?php if ($totalRows > 0): ?>
+      <?= $totalRows ?> risultat<?= $totalRows === 1 ? 'o' : 'i' ?>
+      <?php if ($letter !== ''): ?> · lettera <?= e($letter) ?><?php endif; ?>
+      <?php if ($totalPages > 1): ?> · pagina <?= $page ?>/<?= $totalPages ?><?php endif; ?>
+    <?php else: ?>
+      Nessun contatto<?= $hasFilters ? ' con questi filtri' : '' ?>.
+    <?php endif; ?>
+  </p>
+
   <?php if ($items === []): ?>
-    <p class="muted">Nessun contatto<?= $query !== '' ? ' per questa ricerca' : '' ?>.</p>
+    <p class="muted"><?= $hasFilters ? 'Prova a cambiare lettera, ricerca o filtri.' : 'Aggiungi il primo contatto.' ?></p>
   <?php else: ?>
     <div class="contact-list">
       <?php foreach ($items as $row):
         $mine = (int) ($row['user_id'] ?? 0) === $currentUserId;
-        $label = (string) ($row['display_as'] !== '' ? $row['display_as'] : ($row['company'] ?: trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''))));
+        $label = \App\Models\Contact::sortLabel($row);
         $phone = (string) ($row['phone'] ?? '');
         $phoneHref = $phone !== '' ? phone_href($phone) : '';
         $job = trim((string) ($row['job_title'] ?? ''));
@@ -93,5 +165,24 @@ $initialsOf = static function (string $name): string {
         </article>
       <?php endforeach; ?>
     </div>
+    <?php if ($totalPages > 1): ?>
+      <nav class="deadline-pager" aria-label="Paginazione rubrica">
+        <?php if ($page > 1): ?>
+          <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page - 1)) ?>">Precedente</a>
+        <?php endif; ?>
+        <form class="deadline-pager-goto" method="get" action="/app/rubrica">
+          <?php foreach ($queryBase as $key => $value): ?>
+            <input type="hidden" name="<?= e((string) $key) ?>" value="<?= e((string) $value) ?>">
+          <?php endforeach; ?>
+          <label class="deadline-pager-label" for="contact-page-goto">Pagina</label>
+          <input id="contact-page-goto" class="deadline-pager-input" type="number" name="page" min="1" max="<?= $totalPages ?>" step="1" value="<?= $page ?>" inputmode="numeric" aria-label="Vai alla pagina">
+          <span class="muted">di <?= $totalPages ?></span>
+          <button class="btn btn-ghost btn-sm" type="submit">Vai</button>
+        </form>
+        <?php if ($page < $totalPages): ?>
+          <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page + 1)) ?>">Successiva</a>
+        <?php endif; ?>
+      </nav>
+    <?php endif; ?>
   <?php endif; ?>
 </section>

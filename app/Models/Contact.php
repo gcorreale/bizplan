@@ -19,7 +19,7 @@ final class Contact extends UserScopedModel
      * @param list<int> $userIds
      * @return list<array<string, mixed>>
      */
-    public static function listed(array $userIds, int $viewerId, string $query = ''): array
+    public static function listed(array $userIds, int $viewerId, string $query = '', string $letter = ''): array
     {
         if ($userIds === []) {
             return [];
@@ -49,7 +49,80 @@ final class Contact extends UserScopedModel
         }
         $sql .= ' ORDER BY LOWER(COALESCE(NULLIF(c.display_as, \'\'), c.company, c.last_name, c.first_name, \'\')) ASC, c.id ASC';
 
-        return Database::fetchAll($sql, $params);
+        $rows = Database::fetchAll($sql, $params);
+        $letter = self::normalizeLetter($letter);
+        if ($letter === '') {
+            return $rows;
+        }
+
+        return array_values(array_filter(
+            $rows,
+            static fn (array $row): bool => self::letterOf(self::sortLabel($row)) === $letter
+        ));
+    }
+
+    public static function sortLabel(array $row): string
+    {
+        $display = trim((string) ($row['display_as'] ?? ''));
+        if ($display !== '') {
+            return $display;
+        }
+        $company = trim((string) ($row['company'] ?? ''));
+        if ($company !== '') {
+            return $company;
+        }
+
+        return trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
+    }
+
+    public static function normalizeLetter(string $letter): string
+    {
+        $letter = mb_strtoupper(trim($letter), 'UTF-8');
+        if ($letter === '#' || $letter === '0-9') {
+            return '#';
+        }
+        if (preg_match('/^[A-Z]$/', $letter) === 1) {
+            return $letter;
+        }
+
+        return '';
+    }
+
+    public static function letterOf(string $label): string
+    {
+        $label = trim($label);
+        if ($label === '') {
+            return '#';
+        }
+        $first = mb_strtoupper(mb_substr($label, 0, 1), 'UTF-8');
+        $map = [
+            'À' => 'A', 'Á' => 'A', 'Â' => 'A', 'Ä' => 'A', 'Ã' => 'A',
+            'È' => 'E', 'É' => 'E', 'Ê' => 'E', 'Ë' => 'E',
+            'Ì' => 'I', 'Í' => 'I', 'Î' => 'I', 'Ï' => 'I',
+            'Ò' => 'O', 'Ó' => 'O', 'Ô' => 'O', 'Ö' => 'O', 'Õ' => 'O',
+            'Ù' => 'U', 'Ú' => 'U', 'Û' => 'U', 'Ü' => 'U',
+            'Ý' => 'Y', 'Ÿ' => 'Y', 'Ñ' => 'N', 'Ç' => 'C',
+        ];
+        $first = $map[$first] ?? $first;
+        if (preg_match('/^[A-Z]$/', $first) === 1) {
+            return $first;
+        }
+
+        return '#';
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return array<string, true>
+     */
+    public static function lettersPresent(array $rows): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            $out[self::letterOf(self::sortLabel($row))] = true;
+        }
+
+        return $out;
     }
 
     /** @return array<string, mixed>|null */

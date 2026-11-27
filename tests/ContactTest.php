@@ -92,6 +92,44 @@ final class ContactTest extends DatabaseTestCase
         $this->assertSame('', phone_href('abc'));
     }
 
+    public function testLetterFilterAndSortHelpers(): void
+    {
+        [$ada] = $this->family();
+        Contact::create([
+            'user_id' => $ada,
+            'display_as' => 'Anna',
+            'shared_with_family' => 0,
+        ]);
+        Contact::create([
+            'user_id' => $ada,
+            'display_as' => 'Bruno',
+            'shared_with_family' => 0,
+        ]);
+        Contact::create([
+            'user_id' => $ada,
+            'display_as' => 'Álvaro',
+            'shared_with_family' => 0,
+        ]);
+        Contact::create([
+            'user_id' => $ada,
+            'display_as' => '123 Service',
+            'shared_with_family' => 0,
+        ]);
+
+        $all = Contact::listed([$ada], $ada);
+        $letters = Contact::lettersPresent($all);
+        $this->assertTrue($letters['A']);
+        $this->assertTrue($letters['B']);
+        $this->assertTrue($letters['#']);
+        $this->assertSame('A', Contact::letterOf('Álvaro'));
+        $this->assertEqualsCanonicalizing(
+            ['Álvaro', 'Anna'],
+            array_column(Contact::listed([$ada], $ada, '', 'A'), 'display_as')
+        );
+        $this->assertSame(['Bruno'], array_column(Contact::listed([$ada], $ada, '', 'B'), 'display_as'));
+        $this->assertSame(['123 Service'], array_column(Contact::listed([$ada], $ada, '', '#'), 'display_as'));
+    }
+
     public function testFamilyCanAddAttributedNotesOnSharedContacts(): void
     {
         [$ada, $bea] = $this->family();

@@ -3,7 +3,7 @@ use App\Core\Settings;
 use App\Models\Page;
 $pages = Page::published();
 $primary = Settings::get('color_primary', '#1F5C45');
-$titleFull = ($title ?? Settings::get('site_name')) . ' — ' . Settings::get('seo_title_suffix', 'FamilyPlan');
+$titleFull = ($title ?? Settings::get('site_name')) . ' — ' . Settings::get('seo_title_suffix', 'BizPlan');
 $desc = $metaDescription ?? Settings::get('seo_default_description');
 $keys = $metaKeywords ?? Settings::get('seo_default_keywords');
 $robots = Settings::get('seo_robots', 'index,follow');
@@ -44,7 +44,7 @@ $robots = Settings::get('seo_robots', 'index,follow');
         <a href="/<?= e($navPage['slug']) ?>"><?= e($navPage['title']) ?></a>
       <?php endforeach; ?>
       <?php if ($authUser): ?>
-        <a class="btn btn-primary btn-sm" href="/app"><?= icon('family', 'nav-icon nav-icon-sm') ?> La mia famiglia</a>
+        <a class="btn btn-primary btn-sm" href="/app"><?= icon('users', 'nav-icon nav-icon-sm') ?> La mia azienda</a>
       <?php else: ?>
         <a href="/login"><?= icon('login', 'nav-icon nav-icon-sm') ?> Accedi</a>
         <a class="btn btn-primary btn-sm" href="/register">Registrati</a>
@@ -62,7 +62,7 @@ $robots = Settings::get('seo_robots', 'index,follow');
 <footer>
   <div class="wrap site-footer">
     <?php require __DIR__ . '/../partials/install-app.php'; ?>
-    <span>© <?= date('Y') ?> <?= e(Settings::get('site_name', 'FamilyPlan')) ?></span>
+    <span>© <?= date('Y') ?> <?= e(Settings::get('site_name', 'BizPlan')) ?></span>
     <span><a href="/cookie">Cookie</a></span>
   </div>
 </footer>

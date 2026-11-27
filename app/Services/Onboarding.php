@@ -33,6 +33,6 @@ final class Onboarding
                 'color' => $cat['color'],
             ]);
         }
-        Household::ensure($userId, 'Famiglia');
+        Household::ensure($userId, 'Azienda');
     }
 }

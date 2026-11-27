@@ -47,7 +47,7 @@ final class ProfileController
             Response::redirect('/app/profilo');
         }
         Session::flash('success', $message);
-        Response::redirect('/app/famiglia');
+        Response::redirect('/app/azienda');
     }
 
     public function removeMember(Request $request): void
@@ -109,10 +109,10 @@ final class ProfileController
             $payload['must_change_password'] = 0;
         }
         User::updateById((int) $user['id'], $payload);
-        Session::flash('success', $mustChange ? 'Password aggiornata. Ora puoi usare FamilyPlan.' : 'Profilo aggiornato.');
+        Session::flash('success', $mustChange ? 'Password aggiornata. Ora puoi usare BizPlan.' : 'Profilo aggiornato.');
         $token = (string) Session::get('invite_token', '');
         if ($mustChange && $token !== '') {
-            Response::redirect('/app/famiglia/invito?token=' . rawurlencode($token));
+            Response::redirect('/app/azienda/invito?token=' . rawurlencode($token));
         }
         Response::redirect('/app/profilo');
     }

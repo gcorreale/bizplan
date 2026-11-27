@@ -22,7 +22,7 @@ foreach ($shared as $person) {
       </label>
       <label class="check">
         <input type="checkbox" name="share_balance" value="1" <?= (int) ($authUser['share_balance'] ?? 0) === 1 ? 'checked' : '' ?>>
-        Mostra il mio saldo agli altri componenti della famiglia
+        Mostra il mio saldo agli altri componenti dell'azienda
       </label>
       <p class="muted">Se è attivo, in panoramica gli altri vedono il saldo dei tuoi conti quando il filtro include te.</p>
       <label class="check">
@@ -40,9 +40,9 @@ foreach ($shared as $person) {
     <p class="muted" style="margin-top:14px"><a href="/cookie">Gestisci i cookie</a></p>
   </section>
   <section class="card">
-    <h2>Famiglia condivisa</h2>
-    <p class="muted">Gli inviti si gestiscono da Famiglia. Chi viene invitato deve accettare: solo allora calendario, spese e budget si sommano. Solo il referente può invitare o rimuovere qualcuno.</p>
-    <p><a class="btn btn-accent" href="/app/famiglia">Apri famiglia</a></p>
+    <h2>Azienda condivisa</h2>
+    <p class="muted">Gli inviti si gestiscono da Azienda. Chi viene invitato deve accettare: solo allora calendario, spese e budget si sommano. Solo il referente può invitare o rimuovere qualcuno.</p>
+    <p><a class="btn btn-accent" href="/app/azienda">Apri azienda</a></p>
     <div class="people" style="margin-top:18px">
       <?php foreach ($shared as $person):
         $parts = preg_split('/\s+/', (string) $person['name']) ?: [''];
@@ -55,7 +55,7 @@ foreach ($shared as $person) {
             <p class="muted"><?= e($person['email']) ?><?= $person['role'] === 'owner' ? ' · referente' : '' ?></p>
           </div>
           <?php if (count($shared) > 1 && (int) $person['id'] === (int) ($authUser['id'] ?? 0)): ?>
-            <form method="post" action="/app/profilo/condividi/<?= (int) $person['id'] ?>/rimuovi" data-confirm="Uscire dalla famiglia condivisa?">
+            <form method="post" action="/app/profilo/condividi/<?= (int) $person['id'] ?>/rimuovi" data-confirm="Uscire dall'azienda condivisa?">
               <?= csrf_field() ?>
               <button class="btn btn-ghost btn-sm" type="submit">Esci</button>
             </form>

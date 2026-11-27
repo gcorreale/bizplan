@@ -1,7 +1,7 @@
 <div class="auth-shell">
   <div class="auth-visual">
     <div>
-      <p class="eyebrow">FamilyPlan</p>
+      <p class="eyebrow">BizPlan</p>
       <h1>Crea lo spazio della tua famiglia.</h1>
     </div>
     <p>Registrazione gratuita. Potrai attivare l'autenticazione a due fattori dal primo accesso.</p>

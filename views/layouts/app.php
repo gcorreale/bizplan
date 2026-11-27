@@ -3,8 +3,13 @@ use App\Core\Settings;
 $current = $view ?? '';
 $links = [
     'app.dashboard' => ['/app', 'Dashboard', 'home'],
-    'app.events' => ['/app/avvenimenti', 'Calendario', 'calendar'],
-    'app.event-form' => ['/app/avvenimenti', 'Calendario', 'calendar'],
+    'app.contacts' => ['/app/rubrica', 'Clienti', 'book'],
+    'app.contact-form' => ['/app/rubrica', 'Clienti', 'book'],
+    'app.contact-show' => ['/app/rubrica', 'Clienti', 'book'],
+    'app.events' => ['/app/avvenimenti', 'Appuntamenti', 'calendar'],
+    'app.event-form' => ['/app/avvenimenti', 'Appuntamenti', 'calendar'],
+    'app.work-reports' => ['/app/rapportini', 'Rapportini', 'clipboard'],
+    'app.work-report-form' => ['/app/rapportini', 'Rapportini', 'clipboard'],
     'app.deadlines' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.deadline-form' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.transactions' => ['/app/movimenti', 'Movimenti', 'wallet'],
@@ -24,21 +29,20 @@ $links += [
     'app.budgets' => ['/app/budget', 'Budget', 'budget'],
     'app.accounts' => ['/app/conti', 'Conti', 'bank'],
     'app.account-form' => ['/app/conti', 'Conti', 'bank'],
-    'app.shopping' => ['/app/lista', 'Lista della spesa', 'cart'],
-    'app.shopping-archive' => ['/app/lista', 'Lista della spesa', 'cart'],
-    'app.contacts' => ['/app/rubrica', 'Rubrica', 'book'],
-    'app.contact-form' => ['/app/rubrica', 'Rubrica', 'book'],
-    'app.contact-show' => ['/app/rubrica', 'Rubrica', 'book'],
     'app.categories' => ['/app/categorie', 'Categorie', 'tags'],
     'app.category-form' => ['/app/categorie', 'Categorie', 'tags'],
-    'app.members' => ['/app/famiglia', 'Famiglia', 'family'],
-    'app.member-form' => ['/app/famiglia', 'Famiglia', 'family'],
-    'app.invite' => ['/app/famiglia', 'Famiglia', 'family'],
+    'app.members' => ['/app/azienda', 'Azienda', 'users'],
+    'app.member-form' => ['/app/azienda', 'Azienda', 'users'],
+    'app.invite' => ['/app/azienda', 'Azienda', 'users'],
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
-$bottom = ['app.dashboard', 'app.transactions', 'app.shopping', 'app.events'];
-$bottomLabel = ['app.shopping' => 'Spesa'];
+$bottom = ['app.dashboard', 'app.contacts', 'app.events', 'app.work-reports'];
+$bottomLabel = [
+    'app.contacts' => 'Clienti',
+    'app.events' => 'Agenda',
+    'app.work-reports' => 'Rapportini',
+];
 ?>
 <!doctype html>
 <html lang="it"<?= theme_choice() !== '' ? ' data-theme="' . e(theme_choice()) . '"' : '' ?>>
@@ -48,9 +52,9 @@ $bottomLabel = ['app.shopping' => 'Spesa'];
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="<?= e(Settings::get('color_primary', '#1F5C45')) ?>">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <title><?= e($title ?? 'Area personale') ?> — FamilyPlan</title>
+    <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=70">
+    <link rel="stylesheet" href="/assets/css/app.css?v=71">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -213,7 +217,7 @@ $alertPayload = array_map(static function (array $row): array {
   </nav>
 </div>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=41"></script>
+<script src="/assets/js/app.js?v=42"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

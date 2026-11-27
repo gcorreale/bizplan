@@ -35,7 +35,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="<?= e(setting('color_primary', '#1F5C45')) ?>">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <title>Admin — <?= e($title ?? 'FamilyPlan') ?></title>
+    <title>Admin — <?= e($title ?? 'BizPlan') ?></title>
     <?php head_icons(); ?>
     <link rel="stylesheet" href="/assets/css/app.css?v=51">
     <?php require __DIR__ . '/../partials/theme.php'; ?>

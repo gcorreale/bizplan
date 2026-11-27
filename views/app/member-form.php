@@ -1,8 +1,8 @@
 <section class="card">
-  <p><a href="/app/famiglia">← Famiglia</a></p>
+  <p><a href="/app/azienda">← Azienda</a></p>
   <h2>Invita utente</h2>
-  <p class="lede">L'utente deve essere già registrato. Riceve un invito via email e lo vede anche in Famiglia. Calendario, spese e budget si condividono solo dopo l'accettazione. I conti restano personali.</p>
-  <form class="form" method="post" action="/app/famiglia">
+  <p class="lede">L'utente deve essere già registrato. Riceve un invito via email e lo vede anche in Azienda. Calendario, spese e budget si condividono solo dopo l'accettazione. I conti restano personali.</p>
+  <form class="form" method="post" action="/app/azienda">
     <?= csrf_field() ?>
     <div class="field">
       <label for="member-email">Email dell'utente</label>

@@ -18,18 +18,18 @@ $count = count($members);
           <span class="avatar" aria-hidden="true"><?= e($initialsOf((string) ($invite['inviter_name'] ?? 'F'))) ?></span>
           <div class="family-main">
             <div class="family-title">
-              <strong><?= e($invite['inviter_name'] ?? 'Un familiare') ?></strong>
+              <strong><?= e($invite['inviter_name'] ?? 'Un collega') ?></strong>
               <span class="family-role is-owner">Invito</span>
             </div>
             <p class="muted">Vuole condividere con te calendario, spese e budget. Scade il <?= e((string) $invite['expires_at']) ?>.</p>
           </div>
           <div class="family-actions">
-            <form method="post" action="/app/famiglia/invito/accetta">
+            <form method="post" action="/app/azienda/invito/accetta">
               <?= csrf_field() ?>
               <input type="hidden" name="invite_id" value="<?= (int) $invite['id'] ?>">
               <button class="btn btn-primary btn-sm" type="submit"><?= icon('check', 'btn-icon') ?> Accetta</button>
             </form>
-            <form method="post" action="/app/famiglia/invito/rifiuta">
+            <form method="post" action="/app/azienda/invito/rifiuta">
               <?= csrf_field() ?>
               <input type="hidden" name="invite_id" value="<?= (int) $invite['id'] ?>">
               <button class="btn btn-ghost btn-sm" type="submit"><?= icon('close', 'btn-icon') ?> Rifiuta</button>
@@ -46,7 +46,7 @@ $count = count($members);
       <span class="family-count"><?= (int) $count ?></span>
     </div>
     <?php if (!empty($isOwner)): ?>
-      <a class="btn btn-primary" href="/app/famiglia/nuovo"><?= icon('mail', 'btn-icon') ?> Invita utente</a>
+      <a class="btn btn-primary" href="/app/azienda/nuovo"><?= icon('mail', 'btn-icon') ?> Invita utente</a>
     <?php endif; ?>
   </div>
   <p class="muted">Calendario, spese e budget si sommano solo dopo che l'altra persona accetta l'invito. I conti restano di chi li ha creati.</p>
@@ -70,11 +70,11 @@ $count = count($members);
             <p class="muted"><?= e($person['email']) ?></p>
           </div>
           <?php if (count($members) > 1 && $isMe): ?>
-            <form class="family-action" method="post" action="/app/famiglia/<?= (int) $person['id'] ?>/elimina" data-confirm="Uscire dalla famiglia condivisa?">
+            <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['id'] ?>/elimina" data-confirm="Uscire dall'azienda condivisa?">
               <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('logout', 'btn-icon') ?> Esci</button>
             </form>
           <?php elseif (!empty($isOwner) && count($members) > 1 && !$isMe): ?>
-            <form class="family-action" method="post" action="/app/famiglia/<?= (int) $person['id'] ?>/elimina" data-confirm="Interrompere la condivisione con questo utente?">
+            <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['id'] ?>/elimina" data-confirm="Interrompere la condivisione con questo utente?">
               <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Rimuovi</button>
             </form>
           <?php endif; ?>
@@ -96,7 +96,7 @@ $count = count($members);
             </div>
             <p class="muted">Scade il <?= e((string) $invite['expires_at']) ?></p>
           </div>
-          <form class="family-action" method="post" action="/app/famiglia/inviti/<?= (int) $invite['id'] ?>/annulla">
+          <form class="family-action" method="post" action="/app/azienda/inviti/<?= (int) $invite['id'] ?>/annulla">
             <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('close', 'btn-icon') ?> Annulla</button>
           </form>
         </article>

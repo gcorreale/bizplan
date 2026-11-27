@@ -1,7 +1,7 @@
 <div class="auth-shell">
   <div class="auth-visual">
     <div>
-      <p class="eyebrow">FamilyPlan</p>
+      <p class="eyebrow">BizPlan</p>
       <h1>Scegli una password nuova.</h1>
     </div>
     <p>Almeno 10 caratteri. Il link usato qui non funziona una seconda volta.</p>

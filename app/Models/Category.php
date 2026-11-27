@@ -23,7 +23,7 @@ final class Category extends UserScopedModel
     }
 
     /**
-     * Nomi distinti delle categorie della famiglia, in ordine alfabetico.
+     * Nomi distinti delle categorie dell'azienda, in ordine alfabetico.
      * «Senza categoria» chiude l'elenco se esiste un movimento senza categoria.
      *
      * @param list<int> $ids

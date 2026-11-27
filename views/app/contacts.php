@@ -5,7 +5,7 @@ $letter = (string) ($letter ?? '');
 $letters = is_array($letters ?? null) ? $letters : [];
 $currentUserId = (int) ($currentUserId ?? 0);
 $chi = (string) ($chi ?? 'famiglia');
-$scopeLabel = (string) ($scopeLabel ?? 'Tutta la famiglia');
+$scopeLabel = (string) ($scopeLabel ?? 'Tutta l\'azienda');
 $shared = is_array($shared ?? null) ? $shared : [];
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
@@ -54,7 +54,7 @@ $initialsOf = static function (string $name): string {
   <div class="section-head">
     <div>
       <h2>Rubrica</h2>
-      <p class="muted"><?= e($scopeLabel) ?>. I numeri sono cliccabili per chiamare. Solo tu puoi modificare i tuoi contatti; quelli condivisi sono visibili alla famiglia.</p>
+      <p class="muted"><?= e($scopeLabel) ?>. I numeri sono cliccabili per chiamare. Solo tu puoi modificare i tuoi contatti; quelli condivisi sono visibili all'azienda.</p>
     </div>
   </div>
 
@@ -66,7 +66,7 @@ $initialsOf = static function (string $name): string {
       <label for="contact-chi">Chi</label>
       <select id="contact-chi" name="chi">
         <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo miei</option>
-        <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+        <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta l'azienda</option>
         <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Solo degli altri</option>
         <?php foreach ($shared as $person):
           if ((int) $person['id'] === $currentUserId) {

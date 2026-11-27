@@ -45,7 +45,7 @@ $hasThread = $ownerNote !== '' || $notes !== [];
     <div>
       <h2><?= e($label !== '' ? $label : 'Contatto') ?></h2>
       <?php if ((int) ($contact['shared_with_family'] ?? 0) === 1): ?>
-        <p class="muted">Condiviso con la famiglia<?= !$canEdit ? ' · Rubrica di ' . e($ownerName) : '' ?></p>
+        <p class="muted">Condiviso con l'azienda<?= !$canEdit ? ' · Rubrica di ' . e($ownerName) : '' ?></p>
       <?php elseif (!$canEdit): ?>
         <p class="muted">Rubrica di <?= e($ownerName) ?></p>
       <?php endif; ?>

@@ -101,7 +101,7 @@ final class EventTest extends DatabaseTestCase
         ], 7, false);
 
         $this->assertStringContainsString('Persona interessata', $html);
-        $this->assertStringContainsString('Condividi avvenimento con la famiglia', $html);
+        $this->assertStringContainsString('Condividi avvenimento con l\'azienda', $html);
         $this->assertStringNotContainsString('Persona collegata', $html);
         $this->assertStringNotContainsString('>Nessuna<', $html);
         $this->assertStringContainsString('value="7" selected>Io', $html);
@@ -163,7 +163,7 @@ final class EventTest extends DatabaseTestCase
         $year = 2026;
         $month = 11;
         $selectedDay = 0;
-        $scopeLabel = 'Tutta la famiglia';
+        $scopeLabel = 'Tutta l\'azienda';
         $currentUserId = 1;
         $shared = [['id' => 1, 'name' => 'Ada'], ['id' => 2, 'name' => 'Bea']];
         $events = [];

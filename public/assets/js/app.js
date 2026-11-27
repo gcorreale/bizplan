@@ -1733,3 +1733,17 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     }
   });
 })();
+
+(() => {
+  const form = document.querySelector('[data-report-form]');
+  if (!form) return;
+  form.querySelectorAll('[data-add-row]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const kind = button.getAttribute('data-add-row');
+      const host = form.querySelector('[data-rows="' + kind + '"]');
+      const tpl = document.getElementById('tpl-' + kind);
+      if (!host || !(tpl instanceof HTMLTemplateElement)) return;
+      host.appendChild(tpl.content.cloneNode(true));
+    });
+  });
+})();

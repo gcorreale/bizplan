@@ -85,14 +85,14 @@ HTML,
             $landingId = (int) Database::fetch('SELECT id FROM page_templates WHERE slug = ?', ['landing'])['id'];
             $simpleId = (int) Database::fetch('SELECT id FROM page_templates WHERE slug = ?', ['simple'])['id'];
             Page::create([
-                'title' => 'La vita familiare, in un solo posto',
+                'title' => 'Il gestionale per la tua azienda',
                 'slug' => 'home',
                 'template_id' => $landingId,
-                'excerpt' => 'Eventi, spese, budget e conti. Ogni membro della famiglia ha il proprio spazio, protetto e sempre sotto controllo.',
+                'excerpt' => 'Eventi, spese, budget e conti. Ogni membro dell\'azienda ha il proprio spazio, protetto e sempre sotto controllo.',
                 'content' => '<ul class="feature-list"><li><strong>Calendario condiviso</strong> per ricorrenze, scadenze e impegni.</li><li><strong>Spese e budget</strong> con categorie, conti e andamento mensile.</li><li><strong>Sicurezza vera</strong>: 2FA, isolamento dei dati, protezioni anti-abuso.</li></ul>',
-                'meta_title' => 'FamilyPlan — gestisci la famiglia',
-                'meta_description' => 'Pianifica eventi, tieni i conti e proteggi i dati della tua famiglia.',
-                'meta_keywords' => 'famiglia, budget, calendario',
+                'meta_title' => 'BizPlan — gestisci l\'azienda',
+                'meta_description' => 'Pianifica appuntamenti, rapportini e conti della tua azienda.',
+                'meta_keywords' => 'azienda, budget, clienti, rapportini',
                 'is_published' => 1,
                 'is_home' => 1,
             ]);

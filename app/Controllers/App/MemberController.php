@@ -17,7 +17,7 @@ final class MemberController
     {
         $uid = Auth::userId();
         View::render('app.members', [
-            'title' => 'Famiglia',
+            'title' => 'Azienda',
             'members' => Household::members($uid),
             'isOwner' => Household::isOwner($uid),
             'outgoing' => Household::outgoing($uid),
@@ -29,7 +29,7 @@ final class MemberController
     {
         if (!Household::isOwner(Auth::userId())) {
             Session::flash('error', 'Solo il referente può invitare un componente.');
-            Response::redirect('/app/famiglia');
+            Response::redirect('/app/azienda');
         }
         View::render('app.member-form', [
             'title' => 'Invita utente',
@@ -41,16 +41,16 @@ final class MemberController
         $email = strtolower($request->string('email'));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             Session::flash('error', 'Inserisci l\'email di un utente già registrato sulla piattaforma.');
-            Response::redirect('/app/famiglia/nuovo');
+            Response::redirect('/app/azienda/nuovo');
         }
         try {
             $message = Household::inviteAndNotify(Auth::userId(), $email);
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
-            Response::redirect('/app/famiglia/nuovo');
+            Response::redirect('/app/azienda/nuovo');
         }
         Session::flash('success', $message);
-        Response::redirect('/app/famiglia');
+        Response::redirect('/app/azienda');
     }
 
     public function showInvite(Request $request): void
@@ -61,7 +61,7 @@ final class MemberController
         if ($token !== '' && $invite === null) {
             Session::forget('invite_token');
             Session::flash('error', 'Invito non valido oppure scaduto.');
-            Response::redirect('/app/famiglia');
+            Response::redirect('/app/azienda');
         }
         View::render('app.invite', [
             'title' => 'Invito',
@@ -82,11 +82,11 @@ final class MemberController
             }
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
-            Response::redirect('/app/famiglia');
+            Response::redirect('/app/azienda');
         }
         Session::forget('invite_token');
         Session::flash('success', 'Invito accettato. Calendario, spese e budget ora sono in comune.');
-        Response::redirect('/app/famiglia');
+        Response::redirect('/app/azienda');
     }
 
     public function decline(Request $request): void
@@ -100,11 +100,11 @@ final class MemberController
             }
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
-            Response::redirect('/app/famiglia');
+            Response::redirect('/app/azienda');
         }
         Session::forget('invite_token');
         Session::flash('success', 'Invito rifiutato. Non è stato condiviso nulla.');
-        Response::redirect('/app/famiglia');
+        Response::redirect('/app/azienda');
     }
 
     public function cancel(Request $request): void
@@ -113,10 +113,10 @@ final class MemberController
             Household::cancel(Auth::userId(), (int) $request->param('id'));
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
-            Response::redirect('/app/famiglia');
+            Response::redirect('/app/azienda');
         }
         Session::flash('success', 'Invito annullato.');
-        Response::redirect('/app/famiglia');
+        Response::redirect('/app/azienda');
     }
 
     public function destroy(Request $request): void
@@ -125,9 +125,9 @@ final class MemberController
             Household::detach(Auth::userId(), (int) $request->param('id'));
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
-            Response::redirect('/app/famiglia');
+            Response::redirect('/app/azienda');
         }
         Session::flash('success', 'Condivisione interrotta. I dati restano di ciascun account.');
-        Response::redirect('/app/famiglia');
+        Response::redirect('/app/azienda');
     }
 }

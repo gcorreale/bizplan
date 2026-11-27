@@ -1,7 +1,7 @@
 <div class="auth-shell">
   <div class="auth-visual">
     <div>
-      <p class="eyebrow">FamilyPlan</p>
+      <p class="eyebrow">BizPlan</p>
       <h1>Bentornato nella tua casa digitale.</h1>
     </div>
     <p>Ogni dato resta visibile solo a te. Attiva la 2FA per un livello in più.</p>

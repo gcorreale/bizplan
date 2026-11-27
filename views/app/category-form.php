@@ -11,7 +11,7 @@ $similarFor = (string) ($similarFor ?? '');
   <h2><?= $editing ? 'Modifica categoria' : 'Nuova categoria' ?></h2>
   <?php if ($similar !== []): ?>
     <div class="flash flash-warn">
-      <p>Un componente della famiglia ha già una categoria con un nome simile. Puoi modificare il nome, oppure salvare comunque.</p>
+      <p>Un componente dell'azienda ha già una categoria con un nome simile. Puoi modificare il nome, oppure salvare comunque.</p>
       <ul>
         <?php foreach ($similar as $match): ?>
           <li><strong><?= e($match['owner_name']) ?></strong> ha «<?= e($match['name']) ?>» (<?= ($match['type'] ?? '') === 'income' ? 'entrata' : 'spesa' ?>)</li>

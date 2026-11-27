@@ -39,7 +39,7 @@ final class Transaction extends UserScopedModel
     }
 
     /**
-     * Spese della famiglia nella stessa categoria, anche se ogni account ha il proprio elenco.
+     * Spese dell'azienda nella stessa categoria, anche se ogni account ha il proprio elenco.
      *
      * @param list<int> $ids
      */

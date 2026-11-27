@@ -1,9 +1,9 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="eyebrow"><?= e(setting('site_name', 'FamilyPlan')) ?></p>
-      <h1><?= e(setting('site_tagline', 'La vita familiare, in un solo posto')) ?></h1>
-      <p class="lede">Eventi, spese, budget e conti. Ogni famiglia ha il proprio spazio, protetto e sempre sotto controllo.</p>
+      <p class="eyebrow"><?= e(setting('site_name', 'BizPlan')) ?></p>
+      <h1><?= e(setting('site_tagline', 'La vita collega, in un solo posto')) ?></h1>
+      <p class="lede">Eventi, spese, budget e conti. Ogni azienda ha il proprio spazio, protetto e sempre sotto controllo.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="/register">Inizia gratis</a>
         <a class="btn btn-ghost" href="/login">Ho già un account</a>

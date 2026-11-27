@@ -57,8 +57,8 @@ final class Settings
     public static function defaults(): array
     {
         return [
-            'site_name' => 'FamilyPlan',
-            'site_tagline' => 'La vita familiare, in un solo posto',
+            'site_name' => 'BizPlan',
+            'site_tagline' => 'Il gestionale per la tua azienda',
             'contact_email' => 'hello@familyplan.local',
             'logo_path' => '',
             'logo_height' => '32',
@@ -73,9 +73,9 @@ final class Settings
             'font_heading' => 'Plus Jakarta Sans',
             'font_body' => 'Plus Jakarta Sans',
             'timezone' => 'Europe/Rome',
-            'seo_title_suffix' => 'FamilyPlan',
-            'seo_default_description' => 'Gestisci eventi, spese, budget e conti della tua famiglia in un unico spazio sicuro.',
-            'seo_default_keywords' => 'famiglia, budget, spese, calendario, conti',
+            'seo_title_suffix' => 'BizPlan',
+            'seo_default_description' => 'Gestisci clienti, appuntamenti, rapportini e conti della tua azienda in un unico spazio sicuro.',
+            'seo_default_keywords' => 'azienda, budget, clienti, calendario, rapportini',
             'seo_robots' => 'index,follow',
             'seo_og_image' => '',
             'smtp_host' => '',
@@ -84,17 +84,17 @@ final class Settings
             'smtp_pass' => '',
             'smtp_encryption' => 'tls',
             'smtp_from_email' => 'noreply@familyplan.local',
-            'smtp_from_name' => 'FamilyPlan',
+            'smtp_from_name' => 'BizPlan',
             'maintenance' => '0',
             'registration_open' => '1',
             'force_2fa' => '0',
             'analytics_enabled' => '1',
-            'cookie_title' => 'Cookie di FamilyPlan',
+            'cookie_title' => 'Cookie di BizPlan',
             'cookie_text' => 'Usiamo cookie tecnici per l\'accesso. Statistiche e profilazione partono solo se li accetti.',
             'cookie_analytics_text' => 'Conteggio anonimo delle pagine pubbliche, senza nome e senza IP in chiaro.',
-            'cookie_profiling_text' => 'Permette i sondaggi brevi nell\'area personale, per capire come usi FamilyPlan.',
+            'cookie_profiling_text' => 'Permette i sondaggi brevi nell\'area personale, per capire come usi BizPlan.',
             'app_version' => 'V. 1.0',
-            'about_text' => '<p>FamilyPlan riunisce calendario, spese, budget e conti della famiglia in un unico spazio.</p><p>Ogni persona ha il proprio account. Il referente invita gli altri: calendario, spese e budget si condividono solo dopo che l\'invito viene accettato. I conti restano di chi li ha creati.</p>',
+            'about_text' => '<p>BizPlan riunisce clienti, appuntamenti, rapportini, spese e budget dell\'azienda in un unico spazio.</p><p>Ogni persona ha il proprio account. Il referente invita gli altri: calendario, spese e budget si condividono solo dopo che l\'invito viene accettato. I conti restano di chi li ha creati.</p>',
         ];
     }
 }

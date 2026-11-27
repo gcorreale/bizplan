@@ -27,12 +27,12 @@ if ($selectedPerson < 1) {
     <?php endforeach; ?>
   </select>
   <?php if ($others === []): ?>
-    <p class="muted">Gli altri componenti comparono qui dopo che accettano l'invito in Famiglia.</p>
+    <p class="muted">Gli altri componenti comparono qui dopo che accettano l'invito in Azienda.</p>
   <?php endif; ?>
 </div>
 <div class="field">
   <label class="check" for="<?= e($shareFieldId) ?>">
     <input id="<?= e($shareFieldId) ?>" type="checkbox" name="shared_with_family" value="1" <?= $sharedOn ? 'checked' : '' ?>>
-    Condividi avvenimento con la famiglia
+    Condividi avvenimento con l'azienda
   </label>
 </div>

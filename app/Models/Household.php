@@ -12,7 +12,7 @@ use RuntimeException;
 
 final class Household
 {
-    public static function ensure(int $userId, string $name = 'Famiglia'): int
+    public static function ensure(int $userId, string $name = 'Azienda'): int
     {
         $row = Database::fetch('SELECT household_id FROM household_users WHERE user_id = ?', [$userId]);
         if ($row) {
@@ -30,7 +30,7 @@ final class Household
     {
         $users = Database::fetchAll('SELECT id, name FROM users');
         foreach ($users as $user) {
-            self::ensure((int) $user['id'], 'Famiglia di ' . $user['name']);
+            self::ensure((int) $user['id'], 'Azienda di ' . $user['name']);
         }
     }
 
@@ -63,7 +63,7 @@ final class Household
     }
 
     /**
-     * Crea un invito. La famiglia non cambia finché l'altra persona non accetta.
+     * Crea un invito. L'azienda non cambia finché l'altra persona non accetta.
      *
      * @return array{token:string,email:string}
      */
@@ -84,7 +84,7 @@ final class Household
         $actorHouse = self::ensure($actorId);
         $targetHouse = self::ensure($targetId);
         if ($actorHouse === $targetHouse) {
-            throw new RuntimeException('Questo utente fa già parte della famiglia condivisa.');
+            throw new RuntimeException('Questo utente fa già parte dell\'azienda condivisa.');
         }
         $now = date('Y-m-d H:i:s');
         $pending = Database::fetch(
@@ -110,7 +110,7 @@ final class Household
         }
         $invite = self::invite($actorId, $email);
         if (!self::notify($invite['email'], $invite['token'])) {
-            return 'L\'invito è pronto, ma l\'email non è partita. La persona lo vede entrando in Famiglia.';
+            return 'L\'invito è pronto, ma l\'email non è partita. La persona lo vede entrando in Azienda.';
         }
 
         return 'Invito inviato. La condivisione parte solo quando l\'altra persona accetta.';
@@ -123,8 +123,8 @@ final class Household
 
         return Mailer::send(
             $email,
-            'Invito a una famiglia su FamilyPlan',
-            '<p>Qualcuno ti ha invitato a condividere calendario, spese e budget su FamilyPlan.</p>'
+            'Invito a un\'azienda su BizPlan',
+            '<p>Qualcuno ti ha invitato a condividere calendario, spese e budget su BizPlan.</p>'
             . '<p><a href="' . $safe . '">Apri l\'invito</a></p>'
             . '<p>Non viene condiviso nulla finché non accetti. L\'invito scade tra 7 giorni. Se non ti aspettavi questo messaggio, puoi ignorarlo.</p>'
         );
@@ -323,7 +323,7 @@ final class Household
         $user = User::find($userId);
         $newId = Database::insert(
             'INSERT INTO households (name) VALUES (?)',
-            ['Famiglia di ' . ($user['name'] ?? 'utente')]
+            ['Azienda di ' . ($user['name'] ?? 'utente')]
         );
         Database::insert(
             'INSERT INTO household_users (household_id, user_id, role) VALUES (?, ?, ?)',

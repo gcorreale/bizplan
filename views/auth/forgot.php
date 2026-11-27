@@ -1,7 +1,7 @@
 <div class="auth-shell">
   <div class="auth-visual">
     <div>
-      <p class="eyebrow">FamilyPlan</p>
+      <p class="eyebrow">BizPlan</p>
       <h1>Recupera l'accesso.</h1>
     </div>
     <p>Ti inviamo un link valido per un'ora. Non indichiamo se l'email è registrata.</p>

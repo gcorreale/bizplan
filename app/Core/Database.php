@@ -163,6 +163,9 @@ final class Database
                 self::ensureContactsTable();
                 self::ensureContactNotesTable();
             },
+            22 => static function (): void {
+                self::ensureWorkReportsTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -186,7 +189,64 @@ final class Database
         }
         self::ensureContactsTable();
         self::ensureContactNotesTable();
+        self::ensureWorkReportsTable();
         Seeder::run();
+    }
+
+    private static function ensureWorkReportsTable(): void
+    {
+        if (self::tableExists('work_reports')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS work_reports (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    user_id INT NOT NULL,
+                    report_date TEXT NOT NULL,
+                    weather VARCHAR(80) NOT NULL DEFAULT \'\',
+                    job_number VARCHAR(80) NOT NULL DEFAULT \'\',
+                    site_description TEXT NOT NULL,
+                    client_name VARCHAR(160) NOT NULL DEFAULT \'\',
+                    supervisor_name VARCHAR(160) NOT NULL DEFAULT \'\',
+                    work_description TEXT NOT NULL,
+                    notes TEXT NOT NULL,
+                    duration_minutes INT NOT NULL DEFAULT 0,
+                    personnel_json LONGTEXT NOT NULL,
+                    equipment_json LONGTEXT NOT NULL,
+                    materials_json LONGTEXT NOT NULL,
+                    subcontractors_json LONGTEXT NOT NULL,
+                    shared_with_family TINYINT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec('CREATE INDEX idx_work_reports_user ON work_reports (user_id, report_date)');
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS work_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                report_date TEXT NOT NULL,
+                weather TEXT NOT NULL DEFAULT \'\',
+                job_number TEXT NOT NULL DEFAULT \'\',
+                site_description TEXT NOT NULL DEFAULT \'\',
+                client_name TEXT NOT NULL DEFAULT \'\',
+                supervisor_name TEXT NOT NULL DEFAULT \'\',
+                work_description TEXT NOT NULL DEFAULT \'\',
+                notes TEXT NOT NULL DEFAULT \'\',
+                duration_minutes INTEGER NOT NULL DEFAULT 0,
+                personnel_json TEXT NOT NULL DEFAULT \'[]\',
+                equipment_json TEXT NOT NULL DEFAULT \'[]\',
+                materials_json TEXT NOT NULL DEFAULT \'[]\',
+                subcontractors_json TEXT NOT NULL DEFAULT \'[]\',
+                shared_with_family INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_work_reports_user ON work_reports (user_id, report_date)');
     }
 
     private static function ensureContactNotesTable(): void

@@ -67,7 +67,7 @@ final class EventController
     private function scope(string $chi, int $uid, array $shared, array $ids): array
     {
         if ($chi === 'famiglia') {
-            return [$ids, 'famiglia', 'Tutta la famiglia'];
+            return [$ids, 'famiglia', 'Tutta l\'azienda'];
         }
         if ($chi === 'altri') {
             $others = array_values(array_filter($ids, static fn (int $id): bool => $id !== $uid));
@@ -76,7 +76,7 @@ final class EventController
         }
         $picked = (int) $chi;
         if ($picked > 0 && in_array($picked, $ids, true) && $picked !== $uid) {
-            $name = 'Questo familiare';
+            $name = 'Questo collega';
             foreach ($shared as $member) {
                 if ((int) $member['id'] === $picked) {
                     $name = (string) $member['name'];

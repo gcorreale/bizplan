@@ -31,7 +31,7 @@ $accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($sel
 <section class="card">
   <p><a href="<?= e($backHref) ?>"><?= e($backLabel) ?></a></p>
   <h2><?= e($heading) ?></h2>
-  <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti della famiglia e non entra in entrate, uscite o budget. Un versamento nel salvadanaio non è un’uscita: viene tolto dal saldo del conto scelto. Un prelievo lo rimette su un conto, oppure lo sposta in contanti senza farlo rientrare in nessun conto.</p>
+  <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti dell'azienda e non entra in entrate, uscite o budget. Un versamento nel salvadanaio non è un’uscita: viene tolto dal saldo del conto scelto. Un prelievo lo rimette su un conto, oppure lo sposta in contanti senza farlo rientrare in nessun conto.</p>
   <form class="form" method="post" action="<?= $editing ? '/app/movimenti/' . (int) $transaction['id'] : '/app/movimenti' ?>" data-transfer-form data-transfer-account-selected="<?= e((string) $current('transfer_to_account_id')) ?>">
     <?= csrf_field() ?>
     <div class="grid-2">
@@ -119,7 +119,7 @@ $accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($sel
     </div>
     <label class="check">
       <input type="checkbox" name="hide_from_family" value="1" <?= (string) $current('hide_from_family', '0') === '1' ? 'checked' : '' ?>>
-      Nascondi a famiglia
+      Nascondi all'azienda
     </label>
     <p class="muted">Se è attivo, questo movimento resta solo tuo: gli altri componenti non lo vedono negli elenchi né nei totali.</p>
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Registra' ?></button>

@@ -43,7 +43,7 @@ final class ContactController
         }
         $items = array_slice($filtered, ($page - 1) * $perPage, $perPage);
         View::render('app.contacts', [
-            'title' => 'Rubrica',
+            'title' => 'Clienti',
             'items' => $items,
             'query' => $q,
             'letter' => $letter,
@@ -168,7 +168,7 @@ final class ContactController
     private function scope(string $chi, int $uid, array $shared, array $ids): array
     {
         if ($chi === 'famiglia') {
-            return [$ids, 'famiglia', 'Tutta la famiglia'];
+            return [$ids, 'famiglia', 'Tutta l\'azienda'];
         }
         if ($chi === 'altri') {
             $others = array_values(array_filter($ids, static fn (int $id): bool => $id !== $uid));
@@ -177,7 +177,7 @@ final class ContactController
         }
         $picked = (int) $chi;
         if ($picked > 0 && in_array($picked, $ids, true) && $picked !== $uid) {
-            $name = 'Questo familiare';
+            $name = 'Questo collega';
             foreach ($shared as $member) {
                 if ((int) $member['id'] === $picked) {
                     $name = (string) $member['name'];

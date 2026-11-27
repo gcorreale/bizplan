@@ -15,7 +15,7 @@ $page = max(1, (int) ($page ?? 1));
 $totalRows = (int) ($totalRows ?? count($items));
 $totalPages = max(1, (int) ($totalPages ?? 1));
 $chi = (string) ($chi ?? 'famiglia');
-$scopeLabel = (string) ($scopeLabel ?? 'Tutta la famiglia');
+$scopeLabel = (string) ($scopeLabel ?? 'Tutta l\'azienda');
 $shared = is_array($shared ?? null) ? $shared : [];
 $soon = (new DateTimeImmutable($today))->modify('+7 days')->format('Y-m-d');
 $statusOf = static function (array $row) use ($today, $soon): string {
@@ -99,7 +99,7 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
         <label for="deadline-chi">Chi</label>
         <select id="deadline-chi" name="chi">
           <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
-          <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+          <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta l'azienda</option>
           <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
           <?php foreach ($shared as $person):
             if ((int) $person['id'] === $currentUserId) {

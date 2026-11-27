@@ -214,7 +214,7 @@ CREATE INDEX IF NOT EXISTS idx_deadlines_due ON deadlines (due_on);
 
 CREATE TABLE IF NOT EXISTS households (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL DEFAULT 'Famiglia',
+    name TEXT NOT NULL DEFAULT 'Azienda',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -403,3 +403,26 @@ CREATE TABLE IF NOT EXISTS newsletters (
     sent_count INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS work_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    report_date TEXT NOT NULL,
+    weather TEXT NOT NULL DEFAULT '',
+    job_number TEXT NOT NULL DEFAULT '',
+    site_description TEXT NOT NULL DEFAULT '',
+    client_name TEXT NOT NULL DEFAULT '',
+    supervisor_name TEXT NOT NULL DEFAULT '',
+    work_description TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    duration_minutes INTEGER NOT NULL DEFAULT 0,
+    personnel_json TEXT NOT NULL DEFAULT '[]',
+    equipment_json TEXT NOT NULL DEFAULT '[]',
+    materials_json TEXT NOT NULL DEFAULT '[]',
+    subcontractors_json TEXT NOT NULL DEFAULT '[]',
+    shared_with_family INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_work_reports_user ON work_reports (user_id, report_date);

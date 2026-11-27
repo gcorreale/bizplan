@@ -71,7 +71,7 @@ if ($nextMonth > 12) {
       <label for="cal-chi">Chi</label>
       <select id="cal-chi" name="chi" data-auto-submit>
         <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
-        <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+        <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta l'azienda</option>
         <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
         <?php foreach ($shared as $person):
           if ((int) $person['id'] === $currentUserId) {
@@ -84,7 +84,7 @@ if ($nextMonth > 12) {
     </div>
   </form>
   <?php if ($chi !== 'io'): ?>
-    <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con la famiglia” sì. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
+    <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con l'azienda” sì. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
   <?php endif; ?>
   <div class="row-actions">
     <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Mese precedente</a>
@@ -175,7 +175,7 @@ if ($nextMonth > 12) {
                     ?> · Paga: <?= e($payerLabel) ?><?php endif; ?>
                     <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
                     <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
-                      · Condivisa con la famiglia
+                      · Condivisa con l'azienda
                     <?php endif; ?>
                   <?php else: ?>
                     <?php if ((int) $event['all_day'] === 1): ?>
@@ -196,7 +196,7 @@ if ($nextMonth > 12) {
                       · Per <?= e($interestedLabel) ?>
                     <?php endif; endif; ?>
                     <?php if ((int) ($event['shared_with_family'] ?? 0) === 1 && (int) $event['user_id'] === $currentUserId): ?>
-                      · Condiviso con la famiglia
+                      · Condiviso con l'azienda
                     <?php endif; ?>
                   <?php endif; ?>
                 </p>

@@ -10,9 +10,12 @@ use App\Core\View;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
+use App\Models\Contact;
+use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\Transaction;
+use App\Models\WorkReport;
 
 final class DashboardController
 {
@@ -51,8 +54,15 @@ final class DashboardController
         $expense = Transaction::sumForUsers($scopeIds, 'expense', $from, $actualTo, $uid, $category);
         $trendStart = (new \DateTimeImmutable($today))->modify('first day of this month')->modify('-11 months')->format('Y-m-d');
         $trend12 = Transaction::seriesForUsers($scopeIds, $trendStart, $today, 'month', $uid, $category);
-        // Tutta la famiglia mostra ogni categoria, anche le spese segnate come nascoste.
+        // Tutta l'azienda mostra ogni categoria, anche le spese segnate come nascoste.
         $categoryViewer = $scope === 'famiglia' ? 0 : $uid;
+        $monthFrom = (new \DateTimeImmutable($today))->modify('first day of this month')->format('Y-m-d');
+        $monthTo = (new \DateTimeImmutable($today))->modify('last day of this month')->format('Y-m-d');
+        $todayStart = $today . ' 00:00:00';
+        $todayEnd = $today . ' 23:59:59';
+        $appointmentsToday = Event::inRange($ids, $todayStart, $todayEnd, $uid);
+        $monthIncome = Transaction::sumForUsers($scopeIds, 'income', $monthFrom, min($monthTo, $today), $uid, $category);
+        $reportsMonth = WorkReport::countForUsers($ids, $uid, $monthFrom, $monthTo);
         View::render('app.dashboard', [
             'title' => 'Dashboard',
             'total' => $total,
@@ -85,6 +95,15 @@ final class DashboardController
             'scopeLabel' => $scopeLabel,
             'selectedId' => in_array($scope, ['famiglia', 'altri'], true) ? 0 : (int) ($scopeIds[0] ?? 0),
             'currentUserId' => $uid,
+            'hub' => [
+                'appointmentsToday' => count($appointmentsToday),
+                'nextAppointment' => $appointmentsToday[0] ?? (Event::upcoming($ids, $uid, 1)[0] ?? null),
+                'activeJobs' => $reportsMonth,
+                'openDeadlines' => count(Deadline::alerting($ids, $uid, $today)),
+                'monthRevenue' => $monthIncome,
+                'clients' => Contact::countFor($uid),
+                'recentReports' => WorkReport::recent($ids, $uid, 4),
+            ],
         ], 'app');
     }
 
@@ -137,7 +156,7 @@ final class DashboardController
             return [[$uid], 'io', 'Solo i tuoi movimenti'];
         }
         if ($chi === 'famiglia') {
-            return [$ids, 'famiglia', 'Tutta la famiglia'];
+            return [$ids, 'famiglia', 'Tutta l\'azienda'];
         }
         if ($chi === 'altri') {
             $others = array_values(array_filter($ids, static fn (int $id): bool => $id !== $uid));
@@ -146,7 +165,7 @@ final class DashboardController
         }
         $picked = (int) $chi;
         if ($picked > 0 && in_array($picked, $ids, true) && $picked !== $uid) {
-            $name = 'Questo familiare';
+            $name = 'Questo collega';
             foreach ($shared as $member) {
                 if ((int) $member['id'] === $picked) {
                     $name = (string) $member['name'];
@@ -206,7 +225,7 @@ final class DashboardController
                 ? $hidden[0] . ' non condivide il saldo'
                 : 'Nessun componente condivide il saldo';
         } elseif ($hidden === [] && $scope === 'famiglia') {
-            $label = 'Conti della famiglia, aggiornato a oggi';
+            $label = 'Conti dell\'azienda, aggiornato a oggi';
         } elseif ($hidden === [] && $scope === 'altri') {
             $label = 'Conti degli altri componenti, aggiornato a oggi';
         } elseif ($hidden === [] && count($included) === 1) {

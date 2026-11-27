@@ -386,7 +386,7 @@ final class DeadlineController
         } elseif (preg_match('/^member:(\d+)$/', $payerChoice, $m) === 1) {
             $payerUserId = (int) $m[1];
             if (!in_array($payerUserId, $memberIds, true)) {
-                Validator::fail($request, ['payer_choice' => 'Scegli un componente della famiglia.']);
+                Validator::fail($request, ['payer_choice' => 'Scegli un componente dell\'azienda.']);
             }
             $payerMode = $payerUserId === $uid ? 'self' : 'member';
         } else {
@@ -460,7 +460,7 @@ final class DeadlineController
     private function scope(string $chi, int $uid, array $shared, array $ids): array
     {
         if ($chi === '' || $chi === 'famiglia') {
-            return [$ids, 'famiglia', 'Tutta la famiglia'];
+            return [$ids, 'famiglia', 'Tutta l\'azienda'];
         }
         if ($chi === 'io') {
             return [[$uid], 'io', 'Solo tu'];
@@ -475,7 +475,7 @@ final class DeadlineController
             if ($picked === $uid) {
                 return [[$uid], 'io', 'Solo tu'];
             }
-            $name = 'Questo familiare';
+            $name = 'Questo collega';
             foreach ($shared as $member) {
                 if ((int) $member['id'] === $picked) {
                     $name = (string) $member['name'];
@@ -486,7 +486,7 @@ final class DeadlineController
             return [[$picked], (string) $picked, 'Scadenze di ' . $name];
         }
 
-        return [$ids, 'famiglia', 'Tutta la famiglia'];
+        return [$ids, 'famiglia', 'Tutta l\'azienda'];
     }
 
     /**

@@ -400,7 +400,7 @@ final class TransactionController
             $toAccount = $request->int('transfer_to_account_id');
             $ids = Household::memberIds($uid);
             if ($toUser === $uid || !in_array($toUser, $ids, true)) {
-                Validator::fail($request, ['transfer_to_user_id' => 'Scegli un altro componente della famiglia.']);
+                Validator::fail($request, ['transfer_to_user_id' => 'Scegli un altro componente dell\'azienda.']);
             }
             Account::findOwned($accountId, $uid);
             $destination = Account::owned($toAccount, $toUser);

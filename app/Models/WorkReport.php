@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+
+final class WorkReport extends UserScopedModel
+{
+    protected static string $table = 'work_reports';
+    protected static array $fillable = [
+        'user_id', 'report_date', 'weather', 'job_number', 'site_description',
+        'client_name', 'supervisor_name', 'work_description', 'notes',
+        'duration_minutes', 'personnel_json', 'equipment_json', 'materials_json',
+        'subcontractors_json', 'shared_with_family',
+    ];
+
+    /**
+     * @param list<int> $userIds
+     * @return list<array<string, mixed>>
+     */
+    public static function recent(array $userIds, int $viewerId, int $limit = 8): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        return Database::fetchAll(
+            'SELECT w.*, u.name AS owner_name
+             FROM work_reports w
+             LEFT JOIN users u ON u.id = w.user_id
+             WHERE w.user_id IN (' . self::inClause($userIds) . ')
+               AND (w.user_id = ? OR w.shared_with_family = 1)
+             ORDER BY w.report_date DESC, w.id DESC
+             LIMIT ' . (int) $limit,
+            [...$userIds, $viewerId]
+        );
+    }
+
+    /**
+     * @param list<int> $userIds
+     * @return list<array<string, mixed>>
+     */
+    public static function listed(array $userIds, int $viewerId): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        return Database::fetchAll(
+            'SELECT w.*, u.name AS owner_name
+             FROM work_reports w
+             LEFT JOIN users u ON u.id = w.user_id
+             WHERE w.user_id IN (' . self::inClause($userIds) . ')
+               AND (w.user_id = ? OR w.shared_with_family = 1)
+             ORDER BY w.report_date DESC, w.id DESC',
+            [...$userIds, $viewerId]
+        );
+    }
+
+    public static function countForUsers(array $userIds, int $viewerId, ?string $from = null, ?string $to = null): int
+    {
+        if ($userIds === []) {
+            return 0;
+        }
+        $sql = 'SELECT COUNT(*) AS c FROM work_reports w
+             WHERE w.user_id IN (' . self::inClause($userIds) . ')
+               AND (w.user_id = ? OR w.shared_with_family = 1)';
+        $params = [...$userIds, $viewerId];
+        if ($from !== null && $from !== '') {
+            $sql .= ' AND w.report_date >= ?';
+            $params[] = $from;
+        }
+        if ($to !== null && $to !== '') {
+            $sql .= ' AND w.report_date <= ?';
+            $params[] = $to;
+        }
+        $row = Database::fetch($sql, $params);
+
+        return (int) ($row['c'] ?? 0);
+    }
+
+    /** @return array{personnel:list<array<string,mixed>>,equipment:list<array<string,mixed>>,materials:list<array<string,mixed>>,subcontractors:list<array<string,mixed>>} */
+    public static function decodeLines(array $report): array
+    {
+        return [
+            'personnel' => self::decodeJsonList($report['personnel_json'] ?? '[]'),
+            'equipment' => self::decodeJsonList($report['equipment_json'] ?? '[]'),
+            'materials' => self::decodeJsonList($report['materials_json'] ?? '[]'),
+            'subcontractors' => self::decodeJsonList($report['subcontractors_json'] ?? '[]'),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function decodeJsonList(mixed $raw): array
+    {
+        if (is_array($raw)) {
+            return array_values($raw);
+        }
+        $decoded = json_decode((string) $raw, true);
+
+        return is_array($decoded) ? array_values($decoded) : [];
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    public static function encodeJsonList(array $rows): string
+    {
+        return json_encode(array_values($rows), JSON_UNESCAPED_UNICODE) ?: '[]';
+    }
+
+    public static function formatDuration(?int $minutes): string
+    {
+        $minutes = (int) $minutes;
+        if ($minutes <= 0) {
+            return '';
+        }
+        $h = intdiv($minutes, 60);
+        $m = $minutes % 60;
+        if ($h > 0 && $m > 0) {
+            return $h . 'h ' . $m . 'm';
+        }
+        if ($h > 0) {
+            return $h . 'h';
+        }
+
+        return $m . 'm';
+    }
+
+    /** @param list<int> $ids */
+    private static function inClause(array $ids): string
+    {
+        return implode(',', array_fill(0, count($ids), '?'));
+    }
+}

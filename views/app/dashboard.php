@@ -51,8 +51,120 @@ $balanceNote = $balanceNote ?? '';
 $selectedId = (int) ($selectedId ?? 0);
 $currentUserId = (int) ($currentUserId ?? 0);
 $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
+$hub = is_array($hub ?? null) ? $hub : [];
+$hour = (int) date('G');
+$hello = $hour < 12 ? 'Buongiorno' : ($hour < 18 ? 'Buon pomeriggio' : 'Buonasera');
+$userName = (string) ($authUser['name'] ?? '');
+$appointmentsToday = (int) ($hub['appointmentsToday'] ?? 0);
+$activeJobs = (int) ($hub['activeJobs'] ?? 0);
+$openDeadlines = (int) ($hub['openDeadlines'] ?? 0);
+$monthRevenue = (float) ($hub['monthRevenue'] ?? 0);
+$nextAppointment = $hub['nextAppointment'] ?? null;
+$recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports'] : [];
 ?>
-<div class="page-action">
+<section class="biz-hero">
+  <div class="biz-hero-copy">
+    <p class="eyebrow">BizPlan</p>
+    <h2><?= e($hello) ?><?= $userName !== '' ? ' ' . e($userName) : '' ?></h2>
+    <p class="lede">Oggi hai <?= (int) $appointmentsToday ?> appuntament<?= $appointmentsToday === 1 ? 'o' : 'i' ?> e <?= (int) $activeJobs ?> rapportin<?= $activeJobs === 1 ? 'o' : 'i' ?> questo mese.</p>
+  </div>
+  <div class="biz-hero-actions">
+    <a class="btn btn-accent" href="/app/rapportini/nuovo"><?= icon('clipboard', 'btn-icon') ?> Nuovo rapportino</a>
+    <a class="btn btn-ghost" href="/app/avvenimenti"><?= icon('calendar', 'btn-icon') ?> Agenda</a>
+  </div>
+</section>
+
+<div class="biz-tiles">
+  <a class="biz-tile is-blue" href="/app/avvenimenti">
+    <span class="biz-tile-icon"><?= icon('calendar') ?></span>
+    <span class="muted">Appuntamenti oggi</span>
+    <b><?= (int) $appointmentsToday ?></b>
+  </a>
+  <a class="biz-tile is-green" href="/app/rapportini">
+    <span class="biz-tile-icon"><?= icon('clipboard') ?></span>
+    <span class="muted">Rapportini mese</span>
+    <b><?= (int) $activeJobs ?></b>
+  </a>
+  <a class="biz-tile is-orange" href="/app/scadenze">
+    <span class="biz-tile-icon"><?= icon('bell') ?></span>
+    <span class="muted">Scadenze aperte</span>
+    <b><?= (int) $openDeadlines ?></b>
+  </a>
+  <a class="biz-tile is-purple" href="/app/movimenti">
+    <span class="biz-tile-icon"><?= icon('wallet') ?></span>
+    <span class="muted">Fatturato mese</span>
+    <b><?= e(money($monthRevenue)) ?></b>
+  </a>
+</div>
+
+<div class="biz-panels">
+  <section class="card biz-panel">
+    <div class="section-head">
+      <h2>Prossimo appuntamento</h2>
+      <a class="btn btn-ghost btn-sm" href="/app/avvenimenti">Vedi agenda</a>
+    </div>
+    <?php if ($nextAppointment === null): ?>
+      <p class="muted">Nessun appuntamento in programma. <a href="/app/avvenimenti">Aggiungine uno</a>.</p>
+    <?php else:
+      $startAt = (string) ($nextAppointment['start_at'] ?? '');
+      $timeLabel = $startAt;
+      try {
+          $start = new DateTimeImmutable($startAt);
+          $timeLabel = $start->format('d/m/Y H:i');
+          if (!empty($nextAppointment['end_at'])) {
+              $end = new DateTimeImmutable((string) $nextAppointment['end_at']);
+              $timeLabel = $start->format('d/m/Y') . ' · ' . $start->format('H:i') . ' – ' . $end->format('H:i');
+          }
+      } catch (Throwable) {
+      }
+    ?>
+      <article class="biz-item">
+        <span class="biz-item-icon is-blue"><?= icon('calendar') ?></span>
+        <div>
+          <strong><?= e((string) ($nextAppointment['title'] ?? 'Appuntamento')) ?></strong>
+          <p class="muted"><?= e($timeLabel) ?></p>
+          <?php if (($nextAppointment['location'] ?? '') !== ''): ?>
+            <p class="muted"><?= e((string) $nextAppointment['location']) ?></p>
+          <?php endif; ?>
+        </div>
+      </article>
+    <?php endif; ?>
+  </section>
+
+  <section class="card biz-panel">
+    <div class="section-head">
+      <h2>Ultimi rapportini</h2>
+      <a class="btn btn-ghost btn-sm" href="/app/rapportini">Tutti</a>
+    </div>
+    <?php if ($recentReports === []): ?>
+      <p class="muted">Nessun rapportino ancora. <a href="/app/rapportini/nuovo">Crea il primo</a>.</p>
+    <?php else: ?>
+      <div class="report-list">
+        <?php foreach ($recentReports as $row):
+          $duration = \App\Models\WorkReport::formatDuration((int) ($row['duration_minutes'] ?? 0));
+          $dateLabel = (string) ($row['report_date'] ?? '');
+          try {
+              $dateLabel = (new DateTimeImmutable((string) $row['report_date']))->format('d/m/Y');
+          } catch (Throwable) {
+          }
+        ?>
+          <a class="report-card" href="/app/rapportini/<?= (int) $row['id'] ?>">
+            <span class="report-icon"><?= icon('clipboard') ?></span>
+            <span class="report-main">
+              <strong><?= e(($row['work_description'] !== '' ? mb_strimwidth((string) $row['work_description'], 0, 64, '…') : 'Rapportino ' . $dateLabel)) ?></strong>
+              <span class="muted">
+                <?= e($dateLabel) ?><?php if ($duration !== ''): ?> · <?= e($duration) ?><?php endif; ?>
+                <?php if (($row['client_name'] ?? '') !== ''): ?> · <?= e((string) $row['client_name']) ?><?php endif; ?>
+              </span>
+            </span>
+          </a>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </section>
+</div>
+
+<div class="page-action" style="margin-top:8px">
   <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
 </div>
 <section class="card">
@@ -72,7 +184,7 @@ $showOwner = in_array(($filters['chi'] ?? ''), ['famiglia', 'altri'], true);
         <label for="dash-chi">Chi</label>
         <select id="dash-chi" name="chi">
           <option value="io" <?= ($filters['chi'] ?? '') === 'io' ? 'selected' : '' ?>>Solo io</option>
-          <option value="famiglia" <?= ($filters['chi'] ?? '') === 'famiglia' ? 'selected' : '' ?>>Tutta la famiglia</option>
+          <option value="famiglia" <?= ($filters['chi'] ?? '') === 'famiglia' ? 'selected' : '' ?>>Tutta l'azienda</option>
           <option value="altri" <?= ($filters['chi'] ?? '') === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
           <?php foreach ($shared as $person):
             if ((int) $person['id'] === $currentUserId) {
@@ -449,7 +561,7 @@ $seriesAxisStep = max(1, (int) ceil(max(1, $seriesCount) / 6));
   <div class="section-head">
     <h2>Componenti</h2>
     <p class="muted"><?= e($filterSummary) ?></p>
-    <a class="btn btn-ghost btn-sm" href="/app/famiglia/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi utente</a>
+    <a class="btn btn-ghost btn-sm" href="/app/azienda/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi utente</a>
   </div>
   <div class="people">
     <?php foreach ($memberStats as $person):

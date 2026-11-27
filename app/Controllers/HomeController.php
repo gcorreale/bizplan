@@ -76,7 +76,7 @@ final class HomeController
             'id' => '/app',
             'name' => $name,
             'short_name' => $name,
-            'description' => Settings::get('site_tagline', 'Calendario e spese della famiglia'),
+            'description' => Settings::get('site_tagline', 'Calendario e spese dell\'azienda'),
             'start_url' => '/app',
             'scope' => '/',
             'display' => 'standalone',

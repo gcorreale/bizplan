@@ -159,6 +159,10 @@ final class Database
             20 => static function (): void {
                 self::ensureContactsTable();
             },
+            21 => static function (): void {
+                self::ensureContactsTable();
+                self::ensureContactNotesTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -181,7 +185,40 @@ final class Database
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
         }
         self::ensureContactsTable();
+        self::ensureContactNotesTable();
         Seeder::run();
+    }
+
+    private static function ensureContactNotesTable(): void
+    {
+        if (self::tableExists('contact_notes')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS contact_notes (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    contact_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    body TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec('CREATE INDEX idx_contact_notes_contact ON contact_notes (contact_id, id)');
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS contact_notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                contact_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                body TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_contact_notes_contact ON contact_notes (contact_id, id)');
     }
 
     private static function ensureContactsTable(): void

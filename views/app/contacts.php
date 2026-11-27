@@ -73,7 +73,7 @@ $initialsOf = static function (string $name): string {
                 <p class="muted"><?= e($job) ?></p>
               <?php endif; ?>
               <p class="muted contact-meta">
-                <?php if (!$mine): ?>di <?= e((string) ($row['owner_name'] ?? 'Familiare')) ?><?php else: ?>Tuo<?php endif; ?>
+                <?php if (!$mine): ?>Rubrica di <?= e((string) ($row['owner_name'] ?? 'Familiare')) ?><?php else: ?>Tuo<?php endif; ?>
                 <?php if ((int) ($row['shared_with_family'] ?? 0) === 1 && $mine): ?> · Condiviso<?php endif; ?>
               </p>
             </div>

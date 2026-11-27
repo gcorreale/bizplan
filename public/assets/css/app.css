@@ -1276,6 +1276,31 @@ html[data-theme="dark"] .site-footer a {
   color: var(--muted);
 }
 .contact-details dd { margin: 0; }
+.contact-notes {
+  margin-top: 22px;
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.contact-note-list { display: grid; gap: 10px; }
+.contact-note {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 94%, var(--pine) 6%);
+}
+.contact-note header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.contact-note p { margin: 0; }
+.contact-note form { margin-top: 10px; }
+.contact-note-form { margin-top: 4px; }
 .contact-call {
   display: inline-flex;
   align-items: center;

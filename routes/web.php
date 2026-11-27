@@ -131,6 +131,8 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->get('/rubrica/nuovo', [ContactController::class, 'create']);
     $router->post('/rubrica', [ContactController::class, 'store']);
     $router->get('/rubrica/{id}/modifica', [ContactController::class, 'edit']);
+    $router->post('/rubrica/{id}/note', [ContactController::class, 'storeNote']);
+    $router->post('/rubrica/{id}/note/{noteId}/elimina', [ContactController::class, 'destroyNote']);
     $router->get('/rubrica/{id}', [ContactController::class, 'show']);
     $router->post('/rubrica/{id}', [ContactController::class, 'update']);
     $router->post('/rubrica/{id}/elimina', [ContactController::class, 'destroy']);

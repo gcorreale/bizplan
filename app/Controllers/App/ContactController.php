@@ -61,9 +61,47 @@ final class ContactController
         View::render('app.contact-show', [
             'title' => (string) ($contact['display_as'] !== '' ? $contact['display_as'] : 'Contatto'),
             'contact' => $contact,
+            'notes' => Contact::notesFor((int) $contact['id']),
             'currentUserId' => $uid,
             'canEdit' => (int) $contact['user_id'] === $uid,
+            'canWriteNotes' => Contact::mayWriteNotes($contact, $uid),
         ], 'app');
+    }
+
+    public function storeNote(Request $request): void
+    {
+        $uid = Auth::userId();
+        $contact = Contact::visibleTo((int) $request->param('id'), $uid);
+        if ($contact === null || !Contact::mayWriteNotes($contact, $uid)) {
+            Response::abort(404, 'Contatto non trovato.');
+        }
+        $body = trim($request->string('body'));
+        if ($body === '') {
+            Validator::fail($request, ['body' => 'Scrivi una nota.']);
+        }
+        try {
+            Contact::addNote((int) $contact['id'], $uid, $body);
+        } catch (\InvalidArgumentException) {
+            Validator::fail($request, ['body' => 'Scrivi una nota.']);
+        }
+        Session::flash('success', 'Nota aggiunta.');
+        Response::redirect('/app/rubrica/' . (int) $contact['id'] . '#note');
+    }
+
+    public function destroyNote(Request $request): void
+    {
+        $uid = Auth::userId();
+        $contactId = (int) $request->param('id');
+        $noteId = (int) $request->param('noteId');
+        $contact = Contact::visibleTo($contactId, $uid);
+        if ($contact === null) {
+            Response::abort(404, 'Contatto non trovato.');
+        }
+        if (!Contact::deleteNote($noteId, $uid)) {
+            Response::abort(404, 'Nota non trovata.');
+        }
+        Session::flash('success', 'Nota eliminata.');
+        Response::redirect('/app/rubrica/' . $contactId . '#note');
     }
 
     public function edit(Request $request): void
@@ -90,6 +128,7 @@ final class ContactController
     {
         $uid = Auth::userId();
         $contact = Contact::findOwned((int) $request->param('id'), $uid);
+        Contact::deleteNotesForContact((int) $contact['id']);
         Contact::deleteOwned((int) $contact['id'], $uid);
         Session::flash('success', 'Contatto eliminato.');
         Response::redirect('/app/rubrica');

@@ -72,6 +72,7 @@ $sharedOn = (string) $current('shared_with_family', '0') === '1';
       <div class="field field-span">
         <label for="contact-notes">Note</label>
         <textarea id="contact-notes" name="notes" rows="3" maxlength="2000"><?= e($current('notes')) ?></textarea>
+        <p class="muted field-hint">Queste note restano firmate a tuo nome. Sulla scheda del contatto anche la famiglia può aggiungere altre note.</p>
       </div>
       <div class="field field-span">
         <label>Posizione <span class="muted">(facoltativa)</span></label>

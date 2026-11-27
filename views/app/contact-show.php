@@ -1,6 +1,11 @@
 <?php
 $contact = is_array($contact ?? null) ? $contact : [];
+$notes = is_array($notes ?? null) ? $notes : [];
 $canEdit = !empty($canEdit);
+$canWriteNotes = !empty($canWriteNotes);
+$currentUserId = (int) ($currentUserId ?? 0);
+$errors = is_array($errors ?? null) ? $errors : [];
+$old = is_array($old ?? null) ? $old : [];
 $label = (string) ($contact['display_as'] !== '' ? $contact['display_as'] : ($contact['company'] ?: trim(($contact['first_name'] ?? '') . ' ' . ($contact['last_name'] ?? ''))));
 $phone = (string) ($contact['phone'] ?? '');
 $phoneOther = (string) ($contact['phone_other'] ?? '');
@@ -8,12 +13,15 @@ $phoneHref = $phone !== '' ? phone_href($phone) : '';
 $phoneOtherHref = $phoneOther !== '' ? phone_href($phoneOther) : '';
 $email = (string) ($contact['email'] ?? '');
 $pec = (string) ($contact['pec'] ?? '');
+$ownerName = (string) ($contact['owner_name'] ?? 'Familiare');
+$ownerNote = trim((string) ($contact['notes'] ?? ''));
 $lat = $contact['latitude'] ?? null;
 $lng = $contact['longitude'] ?? null;
 $hasPos = $lat !== null && $lat !== '' && $lng !== null && $lng !== '';
 $mapUrl = $hasPos
     ? 'https://www.openstreetmap.org/?mlat=' . rawurlencode((string) $lat) . '&mlon=' . rawurlencode((string) $lng) . '#map=16/' . rawurlencode((string) $lat) . '/' . rawurlencode((string) $lng)
     : '';
+$hasThread = $ownerNote !== '' || $notes !== [];
 ?>
 <section class="card">
   <p><a href="/app/rubrica">← Rubrica</a></p>
@@ -21,9 +29,9 @@ $mapUrl = $hasPos
     <div>
       <h2><?= e($label !== '' ? $label : 'Contatto') ?></h2>
       <?php if ((int) ($contact['shared_with_family'] ?? 0) === 1): ?>
-        <p class="muted">Condiviso con la famiglia<?= !$canEdit ? ' · di ' . e((string) ($contact['owner_name'] ?? '')) : '' ?></p>
+        <p class="muted">Condiviso con la famiglia<?= !$canEdit ? ' · Rubrica di ' . e($ownerName) : '' ?></p>
       <?php elseif (!$canEdit): ?>
-        <p class="muted">di <?= e((string) ($contact['owner_name'] ?? 'Familiare')) ?></p>
+        <p class="muted">Rubrica di <?= e($ownerName) ?></p>
       <?php endif; ?>
     </div>
     <?php if ($canEdit): ?>
@@ -80,10 +88,61 @@ $mapUrl = $hasPos
     <?php if ($pec !== ''): ?>
       <div><dt>PEC</dt><dd><a href="mailto:<?= e($pec) ?>"><?= e($pec) ?></a></dd></div>
     <?php endif; ?>
-    <?php if (trim((string) ($contact['notes'] ?? '')) !== ''): ?>
-      <div><dt>Note</dt><dd><?= nl2br(e((string) $contact['notes'])) ?></dd></div>
-    <?php endif; ?>
   </dl>
+
+  <div class="contact-notes" id="note">
+    <div class="section-head">
+      <h3>Note</h3>
+    </div>
+    <p class="muted">Ogni nota mostra chi l’ha scritta. I familiari possono aggiungere note sui contatti condivisi.</p>
+
+    <?php if (!$hasThread): ?>
+      <p class="muted">Nessuna nota ancora.</p>
+    <?php else: ?>
+      <div class="contact-note-list">
+        <?php if ($ownerNote !== ''): ?>
+          <article class="contact-note">
+            <header>
+              <strong><?= e($ownerName) ?></strong>
+              <span class="muted">Nota del contatto</span>
+            </header>
+            <p><?= nl2br(e($ownerNote)) ?></p>
+          </article>
+        <?php endif; ?>
+        <?php foreach ($notes as $note):
+          $authorId = (int) ($note['user_id'] ?? 0);
+          $canDeleteNote = $authorId === $currentUserId || $canEdit;
+          $when = (string) ($note['created_at'] ?? '');
+        ?>
+          <article class="contact-note">
+            <header>
+              <strong><?= e((string) ($note['author_name'] ?? 'Familiare')) ?></strong>
+              <?php if ($when !== ''): ?><span class="muted"><?= e($when) ?></span><?php endif; ?>
+            </header>
+            <p><?= nl2br(e((string) ($note['body'] ?? ''))) ?></p>
+            <?php if ($canDeleteNote): ?>
+              <form method="post" action="/app/rubrica/<?= (int) $contact['id'] ?>/note/<?= (int) $note['id'] ?>/elimina" data-confirm="Eliminare questa nota?">
+                <?= csrf_field() ?>
+                <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+              </form>
+            <?php endif; ?>
+          </article>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($canWriteNotes): ?>
+      <form class="form contact-note-form" method="post" action="/app/rubrica/<?= (int) $contact['id'] ?>/note">
+        <?= csrf_field() ?>
+        <div class="field">
+          <label for="contact-note-body">Aggiungi una nota</label>
+          <textarea id="contact-note-body" name="body" rows="3" maxlength="2000" required placeholder="Scrivi qui…"><?= e((string) ($old['body'] ?? '')) ?></textarea>
+          <?php if (!empty($errors['body'])): ?><span class="field-error"><?= e($errors['body']) ?></span><?php endif; ?>
+        </div>
+        <button class="btn btn-primary" type="submit">Salva nota</button>
+      </form>
+    <?php endif; ?>
+  </div>
 
   <?php if ($hasPos): ?>
     <div class="contact-map-block">

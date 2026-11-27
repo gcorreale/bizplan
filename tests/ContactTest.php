@@ -92,6 +92,37 @@ final class ContactTest extends DatabaseTestCase
         $this->assertSame('', phone_href('abc'));
     }
 
+    public function testFamilyCanAddAttributedNotesOnSharedContacts(): void
+    {
+        [$ada, $bea] = $this->family();
+        $sharedId = Contact::create([
+            'user_id' => $ada,
+            'display_as' => 'Pediatra',
+            'notes' => 'Nota di Ada sul contatto',
+            'shared_with_family' => 1,
+        ]);
+        $privateId = Contact::create([
+            'user_id' => $ada,
+            'display_as' => 'Privato',
+            'shared_with_family' => 0,
+        ]);
+
+        $shared = Contact::visibleTo($sharedId, $bea);
+        $this->assertNotNull($shared);
+        $this->assertTrue(Contact::mayWriteNotes($shared, $bea));
+        $this->assertFalse(Contact::mayWriteNotes(Contact::visibleTo($privateId, $ada) ?? [], $bea));
+
+        $noteId = Contact::addNote($sharedId, $bea, 'Chiamare dopo le 18');
+        $notes = Contact::notesFor($sharedId);
+        $this->assertCount(1, $notes);
+        $this->assertSame('Chiamare dopo le 18', $notes[0]['body']);
+        $this->assertSame('Bea', $notes[0]['author_name']);
+        $this->assertSame($noteId, (int) $notes[0]['id']);
+
+        $this->assertTrue(Contact::deleteNote($noteId, $ada));
+        $this->assertSame([], Contact::notesFor($sharedId));
+    }
+
     /** @return array{0:int,1:int} */
     private function family(): array
     {

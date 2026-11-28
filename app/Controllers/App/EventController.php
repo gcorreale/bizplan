@@ -33,13 +33,25 @@ final class EventController
         }
         $monthStart = sprintf('%04d-%02d-01', $year, $month);
         $monthEnd = date('Y-m-t', strtotime($start) ?: time());
+        $tipo = $request->string('tipo', 'tutti');
+        if (!in_array($tipo, ['tutti', 'eventi', 'scadenze'], true)) {
+            $tipo = 'tutti';
+        }
+        $vista = $request->string('vista', 'griglia');
+        if (!in_array($vista, ['griglia', 'elenco'], true)) {
+            $vista = 'griglia';
+        }
+        $events = $tipo === 'scadenze' ? [] : Event::inRange($scopeIds, $start, $end, $uid);
+        $deadlines = $tipo === 'eventi' ? [] : Deadline::inRange($scopeIds, $monthStart, $monthEnd, $uid);
         View::render('app.events', [
             'title' => 'Calendario',
-            'events' => Event::inRange($scopeIds, $start, $end, $uid),
-            'deadlines' => Deadline::inRange($scopeIds, $monthStart, $monthEnd, $uid),
+            'events' => $events,
+            'deadlines' => $deadlines,
             'people' => $shared,
             'shared' => $shared,
             'chi' => $chi,
+            'tipo' => $tipo,
+            'vista' => $vista,
             'scopeLabel' => $scopeLabel,
             'currentUserId' => $uid,
             'year' => $year,

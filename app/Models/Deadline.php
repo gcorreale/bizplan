@@ -12,8 +12,8 @@ final class Deadline extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'title', 'description', 'due_on', 'amount', 'color',
         'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
-        'payment_method', 'installment_number', 'installment_total', 'recipient',
-        'payer_mode', 'payer_user_id', 'payer_other',
+        'payment_method', 'installment_number', 'installment_total', 'installment_group_id',
+        'recipient', 'payer_mode', 'payer_user_id', 'payer_other',
         'is_completed', 'prevent_auto_complete',
     ];
 
@@ -77,7 +77,64 @@ final class Deadline extends UserScopedModel
         }
         $sql .= ' ORDER BY d.is_completed ASC, d.is_active DESC, d.due_on ASC, d.id ASC';
 
-        return Database::fetchAll($sql, $params);
+        return self::withInstallmentProgress(Database::fetchAll($sql, $params));
+    }
+
+    /**
+     * Aggiunge a ogni rata i conteggi della serie: _series_paid, _series_open, _series_total.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    public static function withInstallmentProgress(array $rows): array
+    {
+        $groupIds = [];
+        foreach ($rows as $row) {
+            $gid = trim((string) ($row['installment_group_id'] ?? ''));
+            if ($gid !== '') {
+                $groupIds[$gid] = true;
+            }
+        }
+        if ($groupIds === []) {
+            return $rows;
+        }
+        $ids = array_keys($groupIds);
+        $stats = [];
+        $chunks = array_chunk($ids, 40);
+        foreach ($chunks as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $found = Database::fetchAll(
+                "SELECT installment_group_id AS gid,
+                        COUNT(*) AS total,
+                        SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END) AS paid
+                 FROM deadlines
+                 WHERE installment_group_id IN ($placeholders)
+                 GROUP BY installment_group_id",
+                $chunk
+            );
+            foreach ($found as $stat) {
+                $gid = (string) $stat['gid'];
+                $total = (int) $stat['total'];
+                $paid = (int) $stat['paid'];
+                $stats[$gid] = [
+                    'total' => $total,
+                    'paid' => $paid,
+                    'open' => max(0, $total - $paid),
+                ];
+            }
+        }
+        foreach ($rows as &$row) {
+            $gid = trim((string) ($row['installment_group_id'] ?? ''));
+            if ($gid === '' || !isset($stats[$gid])) {
+                continue;
+            }
+            $row['_series_total'] = $stats[$gid]['total'];
+            $row['_series_paid'] = $stats[$gid]['paid'];
+            $row['_series_open'] = $stats[$gid]['open'];
+        }
+        unset($row);
+
+        return $rows;
     }
 
     /**
@@ -113,7 +170,7 @@ final class Deadline extends UserScopedModel
             return [];
         }
 
-        return Database::fetchAll(
+        return self::withInstallmentProgress(Database::fetchAll(
             'SELECT d.*, u.name AS owner_name
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
@@ -124,7 +181,7 @@ final class Deadline extends UserScopedModel
                AND d.due_on >= ? AND d.due_on <= ?
              ORDER BY d.due_on ASC, d.id ASC',
             [...$userIds, $viewerId, $from, $to]
-        );
+        ));
     }
 
     /**

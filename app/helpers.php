@@ -235,6 +235,28 @@ function deadline_payment_label(array $row): string
     return $label !== '' ? $label : 'Rate';
 }
 
+/** Avanzamento della serie rateale: “2 pagate · 10 da pagare”. */
+function deadline_installment_progress(array $row): string
+{
+    $method = (string) ($row['payment_method'] ?? '');
+    if ($method !== 'installments') {
+        return '';
+    }
+    $total = (int) ($row['_series_total'] ?? $row['installment_total'] ?? 0);
+    if ($total < 1) {
+        return '';
+    }
+    if (isset($row['_series_paid'])) {
+        $paid = (int) $row['_series_paid'];
+        $open = (int) ($row['_series_open'] ?? max(0, $total - $paid));
+    } else {
+        return '';
+    }
+    $paidWord = $paid === 1 ? 'pagata' : 'pagate';
+
+    return $paid . ' ' . $paidWord . ' · ' . $open . ' da pagare';
+}
+
 /** @return array<string, string> */
 function installment_cadences(): array
 {

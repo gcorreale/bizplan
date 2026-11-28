@@ -219,7 +219,7 @@ final class DeadlineController
             }
         }
         $ids = array_values(array_unique($ids));
-        if ($ids === [] || !in_array($azione, ['annulla', 'completa', 'elimina'], true)) {
+        if ($ids === [] || !in_array($azione, ['annulla', 'completa', 'elimina', 'condividi', 'nascondi'], true)) {
             Session::flash('error', 'Seleziona almeno una scadenza.');
             Response::redirect('/app/scadenze');
         }
@@ -242,6 +242,16 @@ final class DeadlineController
                 $done++;
                 continue;
             }
+            if ($azione === 'condividi') {
+                Deadline::updateById($id, ['shared_with_family' => 1]);
+                $done++;
+                continue;
+            }
+            if ($azione === 'nascondi') {
+                Deadline::updateById($id, ['shared_with_family' => 0]);
+                $done++;
+                continue;
+            }
             Deadline::updateById($id, [
                 'is_active' => 0,
                 'alert_muted' => 1,
@@ -251,6 +261,8 @@ final class DeadlineController
         $msg = match ($azione) {
             'completa' => $done === 1 ? '1 scadenza completata.' : $done . ' scadenze completate.',
             'elimina' => $done === 1 ? '1 scadenza eliminata.' : $done . ' scadenze eliminate.',
+            'condividi' => $done === 1 ? '1 scadenza condivisa con l\'azienda.' : $done . ' scadenze condivise con l\'azienda.',
+            'nascondi' => $done === 1 ? '1 scadenza non più condivisa.' : $done . ' scadenze non più condivise.',
             default => $done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.',
         };
         Session::flash('success', $msg);
@@ -290,6 +302,7 @@ final class DeadlineController
             'payment_method' => (string) ($source['payment_method'] ?? ''),
             'installment_number' => $source['installment_number'] ?? null,
             'installment_total' => $source['installment_total'] ?? null,
+            'installment_group_id' => '',
             'recipient' => (string) ($source['recipient'] ?? ''),
             'payer_mode' => (string) ($source['payer_mode'] ?? 'self'),
             'payer_user_id' => $source['payer_user_id'] ?? null,
@@ -425,10 +438,13 @@ final class DeadlineController
         $payload['is_completed'] = 0;
         $payload['prevent_auto_complete'] = 0;
         if ($method !== 'installments' || $total < 1) {
+            $payload['installment_group_id'] = '';
             Deadline::create(['user_id' => $uid, ...$payload]);
 
             return 1;
         }
+        $groupId = bin2hex(random_bytes(8));
+        $payload['installment_group_id'] = $groupId;
         $amounts = installment_amounts($baseAmount, $total, $amountMode);
         $payload['installment_number'] = 1;
         $payload['amount'] = $amounts[0] ?? $baseAmount;
@@ -440,6 +456,7 @@ final class DeadlineController
         for ($n = 2; $n <= $total; $n++) {
             $row = $payload;
             $row['installment_number'] = $n;
+            $row['installment_group_id'] = $groupId;
             $row['due_on'] = installment_due_on($baseDue, $cadence, $n - 1);
             $row['amount'] = $amounts[$n - 1] ?? $baseAmount;
             $row['alert_muted'] = 0;

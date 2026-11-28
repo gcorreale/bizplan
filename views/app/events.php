@@ -35,11 +35,19 @@ $isCurrentMonth = (int) $year === (int) date('Y') && (int) $month === (int) date
 $todayDay = $isCurrentMonth ? (int) date('j') : 0;
 $selectedDay = (int) ($selectedDay ?? 0);
 $chi = $chi ?? 'io';
+$tipo = (string) ($tipo ?? 'tutti');
+$vista = (string) ($vista ?? 'griglia');
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
 $currentUserId = (int) ($currentUserId ?? 0);
 $shared = $shared ?? [];
-$monthQuery = static function (int $y, int $m, int $day = 0) use ($chi): string {
+$monthQuery = static function (int $y, int $m, int $day = 0) use ($chi, $tipo, $vista): string {
     $query = ['year' => $y, 'month' => $m, 'chi' => (string) $chi];
+    if ($tipo !== 'tutti') {
+        $query['tipo'] = $tipo;
+    }
+    if ($vista !== 'griglia') {
+        $query['vista'] = $vista;
+    }
     if ($day > 0) {
         $query['day'] = $day;
     }
@@ -58,6 +66,26 @@ if ($nextMonth > 12) {
     $nextMonth = 1;
     $nextYear++;
 }
+$listItems = [];
+for ($d = 1; $d <= $daysInMonth; $d++) {
+    foreach ($byDay[$d] ?? [] as $item) {
+        $listItems[] = $item;
+    }
+}
+usort($listItems, static function (array $a, array $b): int {
+    $aKey = ($a['_kind'] ?? '') === 'deadline'
+        ? ((string) ($a['due_on'] ?? '') . ' 00:00:00')
+        : (string) ($a['start_at'] ?? '');
+    $bKey = ($b['_kind'] ?? '') === 'deadline'
+        ? ((string) ($b['due_on'] ?? '') . ' 00:00:00')
+        : (string) ($b['start_at'] ?? '');
+    $cmp = strcmp($aKey, $bKey);
+    if ($cmp !== 0) {
+        return $cmp;
+    }
+
+    return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
+});
 ?>
 <section class="card calendar-toolbar">
   <div class="section-head">
@@ -82,6 +110,21 @@ if ($nextMonth > 12) {
         <?php endforeach; ?>
       </select>
     </div>
+    <div class="field">
+      <label for="cal-tipo">Tipo</label>
+      <select id="cal-tipo" name="tipo" data-auto-submit>
+        <option value="tutti" <?= $tipo === 'tutti' ? 'selected' : '' ?>>Eventi e scadenze</option>
+        <option value="eventi" <?= $tipo === 'eventi' ? 'selected' : '' ?>>Solo eventi</option>
+        <option value="scadenze" <?= $tipo === 'scadenze' ? 'selected' : '' ?>>Solo scadenze</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="cal-vista">Vista</label>
+      <select id="cal-vista" name="vista" data-auto-submit>
+        <option value="griglia" <?= $vista === 'griglia' ? 'selected' : '' ?>>Griglia</option>
+        <option value="elenco" <?= $vista === 'elenco' ? 'selected' : '' ?>>Elenco</option>
+      </select>
+    </div>
   </form>
   <?php if ($chi !== 'io'): ?>
     <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con l'azienda” sì. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
@@ -93,7 +136,108 @@ if ($nextMonth > 12) {
   </div>
 </section>
 
+<?php if ($vista === 'elenco'): ?>
 <section class="card" style="margin-top:18px">
+  <div class="section-head">
+    <h2>Elenco del mese</h2>
+    <p class="muted"><?= count($listItems) ?> voc<?= count($listItems) === 1 ? 'e' : 'i' ?></p>
+  </div>
+  <?php if ($listItems === []): ?>
+    <p class="muted">Nessun avvenimento o scadenza in questo mese con i filtri scelti.</p>
+  <?php else: ?>
+    <ul class="cal-list">
+      <?php foreach ($listItems as $event):
+        $isDeadline = ($event['_kind'] ?? '') === 'deadline';
+        $tone = $isDeadline ? $deadlineTone((string) $event['due_on']) : '';
+        $dayNum = $isDeadline
+          ? (int) date('j', strtotime((string) $event['due_on']) ?: time())
+          : (int) date('j', strtotime((string) $event['start_at']) ?: time());
+      ?>
+        <li class="cal-list-item">
+          <span class="cal-list-date"><?= $dayNum ?> <?= e(substr($monthNames[(int) $month] ?? '', 0, 3)) ?></span>
+          <span class="chip<?= $isDeadline ? ' is-deadline is-' . e($tone) : '' ?>" style="background: <?= e($event['color']) ?>"><?= $isDeadline ? 'Scadenza' : 'Evento' ?></span>
+          <div>
+            <strong><?= e($event['title']) ?></strong>
+            <p class="muted">
+              <?php if ($isDeadline):
+                $daysLeft = deadline_days_left((string) $event['due_on'], $todayIso);
+                $payLabel = deadline_payment_label($event);
+                $seriesProgress = deadline_installment_progress($event);
+              ?>
+                <?= e(date('d/m/Y', strtotime((string) $event['due_on']) ?: time())) ?>
+                <span class="deadline-eta is-<?= e($tone) ?>"><?= e(deadline_days_label($daysLeft)) ?></span>
+                <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
+                <?php if ($payLabel !== ''): ?> · <?= e($payLabel) ?><?php endif; ?>
+                <?php if ($seriesProgress !== ''): ?> · <?= e($seriesProgress) ?><?php endif; ?>
+                <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
+              <?php else: ?>
+                <?php if ((int) $event['all_day'] === 1): ?>
+                  Tutto il giorno
+                <?php else: ?>
+                  <?= e(date('d/m/Y H:i', strtotime((string) $event['start_at']) ?: time())) ?>
+                <?php endif; ?>
+                <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
+                <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
+              <?php endif; ?>
+            </p>
+          </div>
+          <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+            <div class="row-actions">
+              <?php if ($isDeadline): ?>
+                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+              <?php else: ?>
+                <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  <?php endif; ?>
+  <div class="row-actions" style="margin-top:14px">
+    <button class="btn btn-accent" type="button" data-show-form data-date="<?= e(sprintf('%04d-%02d-%02d', (int) $year, (int) $month, max(1, $todayDay ?: 1))) ?>"><?= icon('plus', 'btn-icon') ?> Nuovo appuntamento</button>
+    <a class="btn btn-ghost" href="/app/scadenze/nuova"><?= icon('bell', 'btn-icon') ?> Nuova scadenza</a>
+  </div>
+  <section class="card day-sheet" id="day-sheet" hidden data-today="<?= $todayDay ?>">
+    <div class="section-head">
+      <h2 id="day-sheet-title">Nuovo evento</h2>
+      <button class="btn btn-ghost btn-sm" type="button" data-close-day><?= icon('close', 'btn-icon') ?> Chiudi</button>
+    </div>
+    <form class="form" id="event-form" hidden method="post" action="/app/avvenimenti">
+      <?= csrf_field() ?>
+      <h3>Nuovo evento</h3>
+      <div class="grid-2">
+        <div class="field"><label>Titolo</label><input name="title" required></div>
+        <div class="field"><label>Luogo</label><input name="location"></div>
+        <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required></div>
+        <div class="field"><label>Fine</label><input type="datetime-local" name="end_at"></div>
+        <?php
+          $people = $people ?? [];
+          $hasOld = ($old ?? []) !== [];
+          $selectedPerson = (int) ($hasOld ? ($old['interested_user_id'] ?? 0) : 0);
+          if ($selectedPerson < 1) {
+              $selectedPerson = $currentUserId;
+          }
+          $sharedOn = $hasOld && !empty($old['shared_with_family']);
+          $personFieldId = 'list-interested';
+          $shareFieldId = 'list-share';
+          require __DIR__ . '/../partials/event-person.php';
+        ?>
+        <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
+        <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
+        <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
+        <?php
+          $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
+          $remindFieldId = 'list-remind';
+          require __DIR__ . '/../partials/remind-before.php';
+        ?>
+      </div>
+      <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Crea</button>
+    </form>
+  </section>
+</section>
+<?php else: ?>
+<section class="card calendar-wrap" style="margin-top:18px">
   <div class="calendar">
     <?php foreach ($week as $w): ?><div class="cal-head"><?= e($w) ?></div><?php endforeach; ?>
     <?php for ($i = 1; $i < $startWeekday; $i++): ?><div class="cal-pad"></div><?php endfor; ?>
@@ -162,12 +306,14 @@ if ($nextMonth > 12) {
                   <?php if ($isDeadline):
                     $daysLeft = deadline_days_left((string) $event['due_on'], $todayIso);
                     $payLabel = deadline_payment_label($event);
+                    $seriesProgress = deadline_installment_progress($event);
                   ?>
                     Scadenza
                     <span class="deadline-eta is-<?= e($tone) ?>"><?= e(deadline_days_label($daysLeft)) ?></span>
                     · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0)) ?>
                     <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
                     <?php if ($payLabel !== ''): ?> · <?= e($payLabel) ?><?php endif; ?>
+                    <?php if ($seriesProgress !== ''): ?> · <?= e($seriesProgress) ?><?php endif; ?>
                     <?php if (trim((string) ($event['recipient'] ?? '')) !== ''): ?> · <?= e((string) $event['recipient']) ?><?php endif; ?>
                     <?php
                       $payerLabel = deadline_payer_label($event, $currentUserId, $shared);
@@ -276,3 +422,4 @@ if ($nextMonth > 12) {
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Crea</button>
   </form>
 </section>
+<?php endif; ?>

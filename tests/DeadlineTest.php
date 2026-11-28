@@ -23,6 +23,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertContains('payment_method', $deadlineCols);
         $this->assertContains('installment_number', $deadlineCols);
         $this->assertContains('installment_total', $deadlineCols);
+        $this->assertContains('installment_group_id', $deadlineCols);
         $this->assertContains('recipient', $deadlineCols);
         $this->assertContains('payer_mode', $deadlineCols);
         $this->assertContains('payer_user_id', $deadlineCols);
@@ -411,6 +412,7 @@ final class DeadlineTest extends DatabaseTestCase
     {
         [$ada] = $this->family();
         $ids = Household::memberIds($ada);
+        $group = 'grp-mutuo-test';
 
         Deadline::create([
             'user_id' => $ada,
@@ -421,7 +423,9 @@ final class DeadlineTest extends DatabaseTestCase
             'payment_method' => 'installments',
             'installment_number' => 1,
             'installment_total' => 3,
+            'installment_group_id' => $group,
             'recipient' => 'Banca',
+            'is_completed' => 1,
         ]);
         Deadline::create([
             'user_id' => $ada,
@@ -432,6 +436,7 @@ final class DeadlineTest extends DatabaseTestCase
             'payment_method' => 'installments',
             'installment_number' => 2,
             'installment_total' => 3,
+            'installment_group_id' => $group,
             'recipient' => 'Banca',
         ]);
         Deadline::create([
@@ -443,11 +448,19 @@ final class DeadlineTest extends DatabaseTestCase
             'payment_method' => 'installments',
             'installment_number' => 3,
             'installment_total' => 3,
+            'installment_group_id' => $group,
             'recipient' => 'Banca',
         ]);
         $banca = Deadline::listed($ids, $ada, true, ['recipient' => 'Banca']);
         $this->assertCount(3, $banca);
-        $this->assertSame(['2026-11-15', '2026-12-15', '2027-01-15'], array_column($banca, 'due_on'));
+        // Aperte prima (is_completed ASC), poi la rata già pagata.
+        $this->assertSame(['2026-12-15', '2027-01-15', '2026-11-15'], array_column($banca, 'due_on'));
+        $this->assertSame($group, $banca[0]['installment_group_id']);
+        $this->assertSame($group, $banca[2]['installment_group_id']);
+        $this->assertSame(1, (int) $banca[0]['_series_paid']);
+        $this->assertSame(2, (int) $banca[0]['_series_open']);
+        $this->assertSame(3, (int) $banca[0]['_series_total']);
+        $this->assertSame('1 pagata · 2 da pagare', deadline_installment_progress($banca[0]));
     }
 
     public function testDeadlinesPageAndSidebarLabel(): void
@@ -521,9 +534,13 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Ada', $html);
         $this->assertStringContainsString('Somma', $html);
         $this->assertStringContainsString('Completa', $html);
+        $this->assertStringContainsString('Condividi con l\'azienda', $html);
+        $this->assertStringContainsString('Non condividere', $html);
         $this->assertStringContainsString('Annulla', $html);
         $this->assertStringContainsString('Elimina', $html);
         $this->assertStringContainsString('value="completa"', $html);
+        $this->assertStringContainsString('value="condividi"', $html);
+        $this->assertStringContainsString('value="nascondi"', $html);
         $this->assertStringContainsString('value="elimina"', $html);
         $this->assertStringContainsString('Duplica', $html);
         $this->assertStringContainsString('is-ringing', $html);

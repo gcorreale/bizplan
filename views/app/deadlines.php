@@ -234,6 +234,8 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
           </label>
           <button class="btn btn-ghost btn-sm" type="button" data-deadline-sum><?= icon('wallet', 'btn-icon') ?> Somma</button>
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="completa" data-confirm="Segnare come completate le scadenze selezionate?"><?= icon('check', 'btn-icon') ?> Completa</button>
+          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le scadenze selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
+          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle scadenze selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="annulla" data-confirm="Disattivare le scadenze selezionate?"><?= icon('close', 'btn-icon') ?> Annulla</button>
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
           <span class="deadline-bulk-sum muted" data-deadline-sum-out hidden></span>
@@ -272,6 +274,10 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
                 · Ricorda <?= e(remind_before_label($row['remind_before_minutes'] ?? 0)) ?>
                 <?php if ($amountVal !== null): ?> · <?= e(money($amountVal)) ?><?php endif; ?>
                 <?php if ($pay !== ''): ?> · <?= e($pay) ?><?php endif; ?>
+                <?php
+                  $seriesProgress = deadline_installment_progress($row);
+                  if ($seriesProgress !== ''):
+                ?> · <?= e($seriesProgress) ?><?php endif; ?>
                 <?php if ($recipient !== ''): ?> · <?= e($recipient) ?><?php endif; ?>
                 <?php if ($payerLabel !== ''): ?> · Paga: <?= e($payerLabel) ?><?php endif; ?>
                 <?php if (!empty($row['owner_name']) && (int) $row['user_id'] !== $currentUserId): ?> · <?= e($row['owner_name']) ?><?php endif; ?>

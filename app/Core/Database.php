@@ -171,6 +171,10 @@ final class Database
                 self::ensureColumn('contacts', 'linked_user_id', 'INTEGER');
                 self::ensureCompanyAssetsTables();
             },
+            24 => static function (): void {
+                self::ensureDeadlinesTable();
+                self::ensureDeadlineInstallmentGroupColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -188,6 +192,7 @@ final class Database
             self::ensureColumn('deadlines', 'recipient', "TEXT NOT NULL DEFAULT ''");
             self::ensureDeadlinePayerColumns();
             self::ensureDeadlineCompletedColumns();
+            self::ensureDeadlineInstallmentGroupColumn();
         }
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -421,6 +426,40 @@ final class Database
         self::ensureColumn('deadlines', 'installment_total', 'INTEGER');
     }
 
+    private static function ensureDeadlineInstallmentGroupColumn(): void
+    {
+        self::ensureColumn('deadlines', 'installment_group_id', "TEXT NOT NULL DEFAULT ''");
+        if (!self::tableExists('deadlines')) {
+            return;
+        }
+        $rows = self::fetchAll(
+            "SELECT id, user_id, title, installment_total, recipient, payer_mode,
+                    COALESCE(payer_user_id, 0) AS payer_user_id, payer_other
+             FROM deadlines
+             WHERE payment_method = 'installments'
+               AND COALESCE(installment_total, 0) > 1
+               AND COALESCE(installment_group_id, '') = ''
+             ORDER BY user_id ASC, title ASC, id ASC"
+        );
+        $groups = [];
+        foreach ($rows as $row) {
+            $key = (int) $row['user_id'] . "\0"
+                . (string) $row['title'] . "\0"
+                . (int) $row['installment_total'] . "\0"
+                . (string) $row['recipient'] . "\0"
+                . (string) $row['payer_mode'] . "\0"
+                . (int) $row['payer_user_id'] . "\0"
+                . (string) $row['payer_other'];
+            if (!isset($groups[$key])) {
+                $groups[$key] = bin2hex(random_bytes(8));
+            }
+            self::execute(
+                'UPDATE deadlines SET installment_group_id = ?, updated_at = ? WHERE id = ?',
+                [$groups[$key], date('Y-m-d H:i:s'), (int) $row['id']]
+            );
+        }
+    }
+
     private static function ensureDeadlinePayerColumns(): void
     {
         self::ensureColumn('deadlines', 'payer_mode', "TEXT NOT NULL DEFAULT 'self'");
@@ -456,6 +495,7 @@ final class Database
                     payment_method VARCHAR(32) NOT NULL DEFAULT \'\',
                     installment_number INT NULL,
                     installment_total INT NULL,
+                    installment_group_id VARCHAR(64) NOT NULL DEFAULT \'\',
                     recipient VARCHAR(160) NOT NULL DEFAULT \'\',
                     payer_mode VARCHAR(16) NOT NULL DEFAULT \'self\',
                     payer_user_id INT NULL,
@@ -486,6 +526,7 @@ final class Database
                 payment_method TEXT NOT NULL DEFAULT \'\',
                 installment_number INTEGER,
                 installment_total INTEGER,
+                installment_group_id TEXT NOT NULL DEFAULT \'\',
                 recipient TEXT NOT NULL DEFAULT \'\',
                 payer_mode TEXT NOT NULL DEFAULT \'self\',
                 payer_user_id INTEGER,

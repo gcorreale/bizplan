@@ -178,6 +178,12 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('year=2026&amp;month=12&amp;chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=famiglia', $html);
         $this->assertStringContainsString('data-auto-submit', $html);
+        $this->assertStringContainsString('id="cal-tipo"', $html);
+        $this->assertStringContainsString('id="cal-vista"', $html);
+        $this->assertStringContainsString('Solo eventi', $html);
+        $this->assertStringContainsString('Solo scadenze', $html);
+        $this->assertStringContainsString('Elenco', $html);
+        $this->assertStringContainsString('calendar-wrap', $html);
         $calendarPos = strpos($html, 'class="calendar"');
         $sheetPos = strpos($html, 'id="day-sheet"');
         $this->assertNotFalse($calendarPos);
@@ -191,6 +197,37 @@ final class EventTest extends DatabaseTestCase
         $soloHtml = (string) ob_get_clean();
         $this->assertStringContainsString('value="io" selected', $soloHtml);
         $this->assertStringNotContainsString('Vista attuale:', $soloHtml);
+
+        $vista = 'elenco';
+        $tipo = 'scadenze';
+        $events = [];
+        $deadlines = [[
+            'id' => 11,
+            'user_id' => 1,
+            'title' => 'Rata leasing',
+            'due_on' => '2026-11-12',
+            'amount' => 200,
+            'color' => '#C45C26',
+            'alert_muted' => 0,
+            'payment_method' => 'installments',
+            'installment_number' => 2,
+            'installment_total' => 4,
+            'installment_group_id' => 'g1',
+            '_series_paid' => 1,
+            '_series_open' => 3,
+            '_series_total' => 4,
+            'owner_name' => 'Ada',
+            'shared_with_family' => 0,
+        ]];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/events.php';
+        $listHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('Elenco del mese', $listHtml);
+        $this->assertStringContainsString('Rata leasing', $listHtml);
+        $this->assertStringContainsString('1 pagata · 3 da pagare', $listHtml);
+        $this->assertStringContainsString('vista=elenco', $listHtml);
+        $this->assertStringContainsString('tipo=scadenze', $listHtml);
+        $this->assertStringNotContainsString('class="calendar"', $listHtml);
     }
 
     /** @return array{0:int,1:int} */

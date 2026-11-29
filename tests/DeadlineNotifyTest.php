@@ -22,6 +22,7 @@ final class DeadlineNotifyTest extends TestCase
         $this->assertStringContainsString('5 * 60 * 1000', $js);
         $this->assertStringContainsString('new Notification', $js);
         $this->assertStringContainsString('AudioContext', $js);
-        $this->assertStringContainsString('familyplan-deadlines', $js);
+        $this->assertStringContainsString('bizplan-deadlines', $js);
+        $this->assertStringContainsString('/icon/192.png', $js);
     }
 }

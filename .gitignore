@@ -23,6 +23,8 @@ Thumbs.db
 !/storage/sessions/.gitkeep
 !/storage/ratelimit/.gitkeep
 !/storage/cache/.gitkeep
+!/storage/cache/icons/
+!/storage/cache/icons/.gitkeep
 !/storage/mail/.gitkeep
 !/storage/imports/.gitkeep
 !/public/uploads/logo/.gitkeep

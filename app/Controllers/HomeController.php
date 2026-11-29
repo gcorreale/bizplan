@@ -71,7 +71,7 @@ final class HomeController
 
     public function manifest(Request $request): void
     {
-        $name = Settings::get('site_name', 'FamilyPlan');
+        $name = Settings::get('site_name', 'BizPlan');
         $payload = [
             'id' => '/app',
             'name' => $name,
@@ -84,14 +84,31 @@ final class HomeController
             'background_color' => Settings::get('color_bg', '#FBF8F3'),
             'theme_color' => Settings::get('color_primary', '#1F5C45'),
             'icons' => [
-                ['src' => '/assets/img/icon-192.png?v=2', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => '/assets/img/icon-512.png?v=2', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => '/assets/img/icon-maskable-512.png?v=2', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => \App\Core\AppIcon::url('192'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => \App\Core\AppIcon::url('512'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => \App\Core\AppIcon::url('maskable'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
             ],
         ];
         Response::text(
             json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             'application/manifest+json; charset=UTF-8'
         );
+    }
+
+    public function icon(Request $request): void
+    {
+        $variant = (string) $request->param('variant', '192');
+        $variant = preg_replace('/\.png$/i', '', $variant) ?: '192';
+        if (!isset(\App\Core\AppIcon::VARIANTS[$variant])) {
+            Response::abort(404, 'Icona non trovata.');
+        }
+        $png = \App\Core\AppIcon::png($variant);
+        http_response_code(200);
+        header('Content-Type: image/png');
+        header('Content-Length: ' . (string) strlen($png));
+        header('Cache-Control: public, max-age=86400');
+        header('X-Content-Type-Options: nosniff');
+        echo $png;
+        exit;
     }
 }

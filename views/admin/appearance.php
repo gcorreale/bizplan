@@ -54,7 +54,7 @@ $icon = setting('favicon_path');
             </span>
             <input type="file" name="favicon" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon" data-preview="favicon">
           </div>
-          <p class="muted">Compare nella scheda del browser e quando il sito viene salvato sul telefono. PNG quadrato, circa 180 px.</p>
+          <p class="muted">Compare nella scheda del browser e come icona dell’app installata sul telefono (anche Android maskable). PNG o JPG quadrato, almeno 512 px. Dopo il cambio, togli la scorciatoia e reinstallala.</p>
           <?php if ($icon !== ''): ?><label class="check"><input type="checkbox" name="remove_favicon"> Ripristina icona predefinita</label><?php endif; ?>
         </div>
         <div class="field"><label>Colore primario</label><input type="color" name="color_primary" value="<?= e(setting('color_primary')) ?>"></div>

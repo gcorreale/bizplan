@@ -1519,10 +1519,10 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     try {
       const note = new Notification(title, {
         body,
-        tag: 'familyplan-deadlines',
+        tag: 'bizplan-deadlines',
         renotify: true,
-        icon: '/assets/img/icon-192.png',
-        badge: '/assets/img/icon-192.png',
+        icon: '/icon/192.png',
+        badge: '/icon/192.png',
       });
       note.onclick = () => {
         window.focus();

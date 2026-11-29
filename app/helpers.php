@@ -123,10 +123,10 @@ function head_icons(): void
     if ($icon === '') {
         $icon = '/assets/img/logo.svg';
     }
-    $name = setting('site_name', 'FamilyPlan');
+    $name = setting('site_name', 'BizPlan');
     echo '<link rel="icon" href="' . e($icon) . '">';
-    echo '<link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png?v=2">';
-    echo '<link rel="manifest" href="/manifest.webmanifest">';
+    echo '<link rel="apple-touch-icon" sizes="180x180" href="' . e(\App\Core\AppIcon::url('180')) . '">';
+    echo '<link rel="manifest" href="/manifest.webmanifest?v=' . e(\App\Core\AppIcon::version()) . '">';
     echo '<meta name="apple-mobile-web-app-title" content="' . e($name) . '">';
     echo '<meta name="mobile-web-app-capable" content="yes">';
 }

@@ -47,6 +47,7 @@ $router->get('/b/{id}', [BannerController::class, 'click']);
 $router->get('/invito', [InviteController::class, 'open']);
 $router->get('/robots.txt', [HomeController::class, 'robots']);
 $router->get('/manifest.webmanifest', [HomeController::class, 'manifest']);
+$router->get('/icon/{variant}', [HomeController::class, 'icon']);
 $router->get('/sitemap.xml', [HomeController::class, 'sitemap']);
 
 $router->group('', [GuestMiddleware::class], function (Router $router): void {

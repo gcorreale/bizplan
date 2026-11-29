@@ -89,6 +89,7 @@ final class SettingsController
         }
         if ($request->bool('remove_favicon')) {
             Settings::put('favicon_path', '');
+            \App\Core\AppIcon::clearCache();
         }
         $logo = $request->file('logo');
         if ($logo && ($logo['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
@@ -97,6 +98,7 @@ final class SettingsController
         $favicon = $request->file('favicon');
         if ($favicon && ($favicon['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
             Settings::put('favicon_path', Uploader::image($favicon, 'logo'));
+            \App\Core\AppIcon::clearCache();
         }
     }
 

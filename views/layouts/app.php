@@ -12,6 +12,8 @@ $links = [
     'app.work-report-form' => ['/app/rapportini', 'Rapportini', 'clipboard'],
     'app.documents' => ['/app/documenti', 'Documenti', 'page'],
     'app.files' => ['/app/file', 'File', 'folder'],
+    'app.warehouse' => ['/app/magazzino', 'Magazzino', 'boxes'],
+    'app.warehouse-product' => ['/app/magazzino', 'Magazzino', 'boxes'],
     'app.deadlines' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.deadline-form' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.transactions' => ['/app/movimenti', 'Movimenti', 'wallet'],
@@ -37,13 +39,35 @@ $links += [
     'app.member-form' => ['/app/azienda', 'Azienda', 'users'],
     'app.invite' => ['/app/azienda', 'Azienda', 'users'],
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
+    'app.data-portability' => ['/app/dati', 'I miei dati', 'download'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
-$bottom = ['app.dashboard', 'app.contacts', 'app.documents', 'app.files'];
+$bottom = ['app.dashboard', 'app.contacts', 'app.events', 'app.work-reports', 'app.documents'];
 $bottomLabel = [
+    'app.dashboard' => 'Dashboard',
     'app.contacts' => 'Rubrica',
+    'app.events' => 'Agenda',
+    'app.work-reports' => 'Rapporti',
     'app.documents' => 'Documenti',
-    'app.files' => 'File',
+];
+$navHints = [
+    '/app' => 'Riepilogo di oggi',
+    '/app/rubrica' => 'Contatti e note',
+    '/app/avvenimenti' => 'Calendario e promemoria',
+    '/app/rapportini' => 'Ore e attività',
+    '/app/documenti' => 'Documenti aziendali',
+    '/app/file' => 'Allegati condivisi',
+    '/app/magazzino' => 'Prodotti, carichi e giacenze',
+    '/app/scadenze' => 'Promemoria e rate',
+    '/app/movimenti' => 'Entrate e uscite',
+    '/app/salvadanaio' => 'Versamenti e prelievi',
+    '/app/budget' => 'Limiti di spesa',
+    '/app/conti' => 'Saldi e tipologie',
+    '/app/categorie' => 'Voci di entrata e uscita',
+    '/app/azienda' => 'Componenti e inviti',
+    '/app/profilo' => 'Nome e preferenze',
+    '/app/dati' => 'Esporta e importa',
+    '/app/sicurezza' => 'Password e verifica',
 ];
 ?>
 <!doctype html>
@@ -56,7 +80,7 @@ $bottomLabel = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=72">
+    <link rel="stylesheet" href="/assets/css/app.css?v=75">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -122,7 +146,10 @@ $alertPayload = array_map(static function (array $row): array {
       ?>
         <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
           <span class="nav-icon-wrap"><?= icon($iconName) ?></span>
-          <span><?= e($label) ?></span>
+          <span class="nav-copy">
+            <span class="nav-name"><?= e($label) ?></span>
+            <?php if (($navHints[$href] ?? '') !== ''): ?><span class="nav-hint"><?= e($navHints[$href]) ?></span><?php endif; ?>
+          </span>
         </a>
       <?php endforeach; ?>
     </nav>
@@ -219,7 +246,7 @@ $alertPayload = array_map(static function (array $row): array {
   </nav>
 </div>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=43"></script>
+<script src="/assets/js/app.js?v=45"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

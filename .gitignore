@@ -4,6 +4,7 @@
 /storage/ratelimit/*
 /storage/cache/*
 /storage/mail/*
+/storage/imports/*
 /public/uploads/logo/*
 /public/uploads/pages/*
 /database/*.sqlite
@@ -23,5 +24,6 @@ Thumbs.db
 !/storage/ratelimit/.gitkeep
 !/storage/cache/.gitkeep
 !/storage/mail/.gitkeep
+!/storage/imports/.gitkeep
 !/public/uploads/logo/.gitkeep
 !/public/uploads/pages/.gitkeep

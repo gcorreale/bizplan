@@ -461,6 +461,7 @@ function icon(string $name, string $class = 'nav-icon'): string
         'phone' => '<path d="M7.5 4.5h3L12 8l-2 1.5a10 10 0 0 0 4.5 4.5L16 12l3.5 1.5v3A2 2 0 0 1 17.5 19 13.5 13.5 0 0 1 5 6.5 2 2 0 0 1 7.5 4.5z"/>',
         'map-pin' => '<path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11z"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/>',
         'folder' => '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2h6.5A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/>',
+        'boxes' => '<path d="M3.5 8 12 4.5 20.5 8 12 11.5 3.5 8z"/><path d="M3.5 8v7.5L12 19l8.5-3.5V8"/><path d="M12 11.5V19"/><path d="M8 6.2v3.2M16 6.2v3.2"/>',
     ];
     $body = $paths[$name] ?? $paths['spark'];
     return '<svg class="' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';

@@ -126,7 +126,13 @@ function setMenu(open) {
 }
 
 document.querySelectorAll('[data-menu-open]').forEach((el) => {
-  el.addEventListener('click', () => setMenu(true));
+  el.addEventListener('click', () => {
+    if (el.classList.contains('bottom-more') && document.body.classList.contains('menu-open')) {
+      setMenu(false);
+      return;
+    }
+    setMenu(true);
+  });
 });
 document.querySelectorAll('[data-menu-close]').forEach((el) => {
   el.addEventListener('click', () => setMenu(false));
@@ -1796,3 +1802,22 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     });
   });
 })();
+
+document.querySelectorAll('[data-check-all]').forEach((master) => {
+  const form = master.closest('form');
+  if (!(form instanceof HTMLFormElement) || !(master instanceof HTMLInputElement)) return;
+  const boxes = () => [...form.querySelectorAll('input[type="checkbox"][name="sections[]"]')];
+  const sync = () => {
+    const all = boxes();
+    master.checked = all.length > 0 && all.every((box) => box.checked);
+    master.indeterminate = !master.checked && all.some((box) => box.checked);
+  };
+  master.addEventListener('change', () => {
+    boxes().forEach((box) => {
+      if (box instanceof HTMLInputElement) box.checked = master.checked;
+    });
+    master.indeterminate = false;
+  });
+  boxes().forEach((box) => box.addEventListener('change', sync));
+  sync();
+});

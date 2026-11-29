@@ -618,6 +618,10 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .media-preview img { max-width: 48px; max-height: 48px; object-fit: contain; }
 .media-preview-icon { width: 48px; height: 48px; border-radius: 12px; }
 .check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.data-picks { display: grid; gap: 12px; margin: 4px 0 16px; }
+.data-picks .check { align-items: flex-start; }
+.data-picks .pick-copy { display: grid; gap: 2px; }
+.data-picks .pick-copy .muted { font-weight: 450; }
 .shop-add { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 8px 0 18px; }
 .shop-add .field { flex: 1; min-width: 180px; margin: 0; }
 .shop-list, .shop-archive { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -943,6 +947,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .sidebar .install-app .btn, .admin-shell .install-app .btn { width: 100%; }
 .install-help { margin: 8px 0 0; font-size: 0.82rem; line-height: 1.4; }
 .sidebar .install-help { color: rgba(243, 247, 244, 0.88); }
+.nav-copy { min-width: 0; }
+.nav-hint { display: none; }
 .side-nav a {
   display: flex; align-items: center; gap: 12px;
   padding: 8px 10px; min-height: 48px;
@@ -1032,6 +1038,81 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   }
   .bottom-nav a.is-active .nav-icon, .bottom-more.is-open .nav-icon { color: var(--clay); }
   .bottom-nav .nav-icon { width: 22px; height: 22px; }
+  .app-shell .bottom-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    z-index: 50;
+  }
+  .app-shell .bottom-nav a span,
+  .app-shell .bottom-more span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.58rem;
+    line-height: 1.15;
+  }
+  .app-shell .sidebar {
+    width: 100%;
+    z-index: 42;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: none;
+    padding-bottom: 12px;
+  }
+  .app-shell .sidebar .brand-mark { background: var(--pine); color: #fff; }
+  .app-shell .sidebar .icon-btn { background: var(--sand); color: var(--ink); }
+  .app-shell .side-nav { gap: 8px; }
+  .app-shell .side-nav a {
+    gap: 14px;
+    padding: 10px 12px;
+    min-height: 68px;
+    border-radius: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    opacity: 1;
+    color: var(--ink);
+  }
+  .app-shell .side-nav a:hover,
+  .app-shell .side-nav a.is-active {
+    background: var(--card);
+    border-color: color-mix(in srgb, var(--pine) 42%, var(--line));
+    box-shadow: inset 3px 0 0 var(--pine);
+    opacity: 1;
+  }
+  .app-shell .nav-icon-wrap {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: var(--sand);
+    color: var(--ink);
+  }
+  .app-shell .side-nav a.is-active .nav-icon-wrap {
+    background: var(--sand);
+    color: var(--pine);
+  }
+  .app-shell .nav-name {
+    display: block;
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .app-shell .nav-hint {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .app-shell .sidebar-foot {
+    color: var(--muted);
+    border-top-color: var(--line);
+  }
+  .app-shell .sidebar-foot a.is-active { color: var(--pine); }
+  .app-shell .sidebar .install-help { color: var(--muted); }
+  .app-shell .nav-logout { color: var(--ink); }
   .calendar { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
   .cal-cell { min-height: 58px; min-width: 0; padding: 4px; border-radius: 10px; font-size: 0.7rem; overflow: hidden; }
   .cal-who { display: none !important; }
@@ -1531,6 +1612,23 @@ a.contact-abc-item:hover {
 }
 
 /* Ruoli azienda + upload assets */
+.wh-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.wh-tabs a {
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
+  background: var(--card); color: var(--ink); font-weight: 650; font-size: 0.9rem;
+}
+.wh-tabs a.is-on { background: var(--pine); color: #fff; border-color: var(--pine); }
+.wh-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wh-summary strong { font-family: var(--font-serif); font-size: 1.55rem; letter-spacing: -0.03em; }
+.stock-ok { color: var(--pine); font-weight: 700; }
+.stock-low { color: var(--clay); font-weight: 700; }
+.wh-named { padding-top: 12px; border-top: 1px solid var(--line); }
+.wh-named:first-child { border-top: 0; padding-top: 0; }
+.wh-named-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .wh-summary { grid-template-columns: 1fr; }
+}
+
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;

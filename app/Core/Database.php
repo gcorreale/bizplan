@@ -175,6 +175,9 @@ final class Database
                 self::ensureDeadlinesTable();
                 self::ensureDeadlineInstallmentGroupColumn();
             },
+            25 => static function (): void {
+                self::ensureWarehouseTables();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -203,7 +206,80 @@ final class Database
         self::ensureColumn('household_users', 'job_role', "TEXT NOT NULL DEFAULT 'collaboratore'");
         self::ensureColumn('contacts', 'linked_user_id', 'INTEGER');
         self::ensureCompanyAssetsTables();
+        self::ensureWarehouseTables();
         Seeder::run();
+    }
+
+    private static function ensureWarehouseTables(): void
+    {
+        if (self::tableExists('warehouse_movements')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS warehouse_brands (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    name VARCHAR(120) NOT NULL,
+                    notes TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS warehouse_categories (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    name VARCHAR(120) NOT NULL,
+                    notes TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS warehouse_products (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    brand_id INT NULL,
+                    category_id INT NULL,
+                    sku VARCHAR(40) NOT NULL DEFAULT \'\',
+                    name VARCHAR(160) NOT NULL,
+                    unit VARCHAR(16) NOT NULL DEFAULT \'pz\',
+                    min_qty DOUBLE NOT NULL DEFAULT 0,
+                    unit_cost DOUBLE NOT NULL DEFAULT 0,
+                    location VARCHAR(80) NOT NULL DEFAULT \'\',
+                    notes TEXT NOT NULL,
+                    is_active TINYINT NOT NULL DEFAULT 1,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS warehouse_movements (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    product_id INT NOT NULL,
+                    kind VARCHAR(12) NOT NULL,
+                    qty DOUBLE NOT NULL,
+                    unit_cost DOUBLE NULL,
+                    supplier VARCHAR(120) NOT NULL DEFAULT \'\',
+                    note VARCHAR(300) NOT NULL DEFAULT \'\',
+                    happened_on VARCHAR(10) NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec('CREATE INDEX idx_wh_brands_house ON warehouse_brands (household_id, name)');
+            self::pdo()->exec('CREATE INDEX idx_wh_categories_house ON warehouse_categories (household_id, name)');
+            self::pdo()->exec('CREATE INDEX idx_wh_products_house ON warehouse_products (household_id, name)');
+            self::pdo()->exec('CREATE INDEX idx_wh_moves_product ON warehouse_movements (product_id, happened_on, id)');
+            self::pdo()->exec('CREATE INDEX idx_wh_moves_house ON warehouse_movements (household_id, happened_on)');
+            return;
+        }
+        self::execSchemaFile();
     }
 
     private static function ensureCompanyAssetsTables(): void

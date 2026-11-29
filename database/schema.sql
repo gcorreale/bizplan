@@ -447,6 +447,67 @@ CREATE TABLE IF NOT EXISTS company_assets (
 
 CREATE INDEX IF NOT EXISTS idx_company_assets_house ON company_assets (household_id, kind, id);
 
+CREATE TABLE IF NOT EXISTS warehouse_brands (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_wh_brands_house ON warehouse_brands (household_id, name);
+
+CREATE TABLE IF NOT EXISTS warehouse_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_wh_categories_house ON warehouse_categories (household_id, name);
+
+CREATE TABLE IF NOT EXISTS warehouse_products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    brand_id INTEGER,
+    category_id INTEGER,
+    sku TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    unit TEXT NOT NULL DEFAULT 'pz',
+    min_qty REAL NOT NULL DEFAULT 0,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    location TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_wh_products_house ON warehouse_products (household_id, name);
+
+CREATE TABLE IF NOT EXISTS warehouse_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    qty REAL NOT NULL,
+    unit_cost REAL,
+    supplier TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    happened_on TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_wh_moves_product ON warehouse_movements (product_id, happened_on, id);
+CREATE INDEX IF NOT EXISTS idx_wh_moves_house ON warehouse_movements (household_id, happened_on);
+
 CREATE TABLE IF NOT EXISTS company_asset_shares (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     asset_id INTEGER NOT NULL,

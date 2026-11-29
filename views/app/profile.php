@@ -37,7 +37,7 @@ foreach ($shared as $person) {
       <p class="muted">Se è attivo, nel menu compare Salvadanaio. Un versamento non è una spesa e viene tolto dal saldo del conto. Un prelievo lo rimette su un conto oppure lo sposta in contanti.</p>
       <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva profilo</button>
     </form>
-    <p class="muted" style="margin-top:14px"><a href="/cookie">Gestisci i cookie</a></p>
+    <p class="muted" style="margin-top:14px"><a href="/app/dati">Esporta o importa i tuoi dati</a> · <a href="/cookie">Gestisci i cookie</a></p>
   </section>
   <section class="card">
     <h2>Azienda condivisa</h2>

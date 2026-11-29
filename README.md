@@ -204,6 +204,10 @@ Poi apri il sito una volta: le migrazioni partono da sole e aggiungono tabelle e
 
 Non sovrascrivere `.env`, `database/*.sqlite` né i file in `public/uploads` e `storage`.
 
+Dopo questo aggiornamento non servono comandi SQL. Al primo accesso partono le migrazioni e creano le tabelle del magazzino. Se la pagina resta vecchia, ricarica PHP. Le voci nuove sono **I miei dati** e **Magazzino**.
+
+Un backup di soli conti e movimenti sta sotto i 2 MB. Se nel file ci sono documenti o file, l’upload può essere più grande: nel virtual host già in uso alza il limite a 64 MB e, in PHP, `upload_max_filesize` e `post_max_size` a `64M`, poi ricarica PHP. I file di esempio in `deploy/apache.conf` e `deploy/nginx.conf` lo fanno solo per `/app/dati/anteprima`. Su aaPanel le impostazioni PHP si cambiano dal pannello, non sovrascrivendo `public/.user.ini` se il pannello lo protegge.
+
 Su un server già in produzione, dopo questo aggiornamento:
 
 - le famiglie già collegate restano com'erano
@@ -264,6 +268,8 @@ Poi ricarica PHP dal pannello. Non toccare `.user.ini` con `chown` se il pannell
 - Conti (corrente, risparmio, contanti, carta): elenco con icone per modificare ed eliminare. **Aggiungi conto** apre una pagina dedicata. Il saldo non include i movimenti futuri. Un conto con movimenti non si può eliminare
 - Famiglia: il referente invita un account già registrato. L'invito arriva via email e nella pagina Famiglia, e scade dopo 7 giorni. Solo chi accetta entra nella famiglia. Solo il referente può rimuovere un componente; ognuno può uscire da solo
 - Profilo, scelta della newsletter, condivisione del saldo con la famiglia e 2FA con codici di recupero. Dal profilo si attivano **Visualizza saldo** (il saldo di panoramica e conti, calcolato con entrate e uscite) e **Abilita Salvadanaio**
+- **I miei dati** (`/app/dati`, anche dal profilo): esporti e reimporti profilo e dati inseriti, scegliendo le sezioni. Il file è JSON. La password, la verifica in due passaggi e l’appartenenza all’azienda non ci entrano. In importazione si sceglie se aggiungere copie o sostituire le sezioni selezionate. Il magazzino entra solo con le voci che hai registrato tu
+- **Magazzino** (`/app/magazzino`): marchi, categorie, prodotti, carichi, scarichi, rettifiche e giacenze. È dell’azienda, quindi tutti i componenti vedono e aggiornano le stesse quantità. Un prodotto ha codice, unità, scorta minima, costo, ubicazione e fornitore sul carico. Lo scarico non supera la giacenza. La rettifica imposta la quantità contata. Sotto scorta compare quando la giacenza scende alla scorta minima. Il valore è giacenza per costo medio, aggiornato dai carichi che indicano un costo
 - In fondo al menu: la versione impostata nei parametri, il link About e il pulsante **Installa come webapp**. L'icona della scorciatoia è il logo del sito. Su Android, Windows, Chrome ed Edge il pulsante apre la finestra di installazione e crea la scorciatoia tra le app. Sul telefono, nel sito pubblico, il pulsante resta fisso in basso così non resta sotto i contenuti. Su iPhone e iPad il pulsante indica Condividi e poi Aggiungi a Home, perché Safari non consente l'installazione automatica. La scorciatoia apre l'area personale.
 
 Conti e record restano del singolo utente. Dopo l'accettazione di un invito, incassi, spese e avanzamento dei budget usano i membri della stessa famiglia. Un avvenimento entra nel calendario degli altri solo se è stato condiviso.

@@ -17,6 +17,7 @@ use App\Models\User;
 final class UserDataPortability
 {
     public const FORMAT = 'bizplan-user-data';
+    public const FAMILYPLAN_FORMAT = 'familyplan-userdata';
     public const VERSION = 1;
     public const MAX_UPLOAD_BYTES = 33554432;
     public const MAX_ROWS = 20000;
@@ -84,12 +85,22 @@ final class UserDataPortability
         ];
     }
 
+    /** Sezioni condivise con FamilyPlan (escludono rapportini, documenti, file e magazzino). */
+    /** @return list<string> */
+    public static function familyplanSections(): array
+    {
+        return ['profile', 'accounts', 'categories', 'budgets', 'transactions', 'events', 'deadlines', 'contacts'];
+    }
+
     /**
      * @param list<string> $keys
      * @return array<string, mixed>
      */
-    public static function export(int $userId, array $keys): array
+    public static function export(int $userId, array $keys, bool $familyplanCompatible = false): array
     {
+        if ($familyplanCompatible) {
+            return self::exportFamilyPlan($userId, $keys);
+        }
         $keys = self::knownKeys($keys);
         if ($keys === []) {
             throw new \RuntimeException('Seleziona almeno una sezione da esportare.');
@@ -133,6 +144,54 @@ final class UserDataPortability
         }
 
         return $document;
+    }
+
+    /**
+     * Export nel formato riconosciuto da FamilyPlan (`familyplan-userdata`).
+     *
+     * @param list<string> $keys
+     * @return array<string, mixed>
+     */
+    public static function exportFamilyPlan(int $userId, array $keys): array
+    {
+        $keys = array_values(array_intersect(self::knownKeys($keys), self::familyplanSections()));
+        if ($keys === []) {
+            throw new \RuntimeException(
+                'Per FamilyPlan seleziona almeno una sezione compatibile (rapportini, documenti, file e magazzino non sono supportati).'
+            );
+        }
+        $user = Database::fetch(
+            'SELECT name, email, newsletter_opt_in, newsletter_opt_in_at, share_balance, show_balance, piggy_enabled
+             FROM users WHERE id = ? LIMIT 1',
+            [$userId]
+        );
+        if ($user === null) {
+            throw new \RuntimeException('Account non trovato.');
+        }
+        $email = strtolower((string) ($user['email'] ?? ''));
+        $payload = [
+            'format' => self::FAMILYPLAN_FORMAT,
+            'version' => self::VERSION,
+            'exported_at' => date('c'),
+            'app' => Settings::get('site_name', 'BizPlan'),
+            'source' => 'bizplan',
+            'sections' => [],
+        ];
+        foreach ($keys as $key) {
+            $payload['sections'][$key] = match ($key) {
+                'profile' => self::exportFamilyPlanProfile($user),
+                'accounts' => self::exportFamilyPlanAccounts($userId),
+                'categories' => self::exportFamilyPlanCategories($userId),
+                'budgets' => self::exportFamilyPlanBudgets($userId),
+                'transactions' => self::exportFamilyPlanTransactions($userId),
+                'events' => self::exportFamilyPlanEvents($userId, $email),
+                'deadlines' => self::exportFamilyPlanDeadlines($userId, $email),
+                'contacts' => self::exportFamilyPlanContacts($userId),
+                default => [],
+            };
+        }
+
+        return $payload;
     }
 
     /** @param array<string, mixed> $document */
@@ -667,6 +726,198 @@ final class UserDataPortability
         unset($contact);
 
         return $contacts;
+    }
+
+    /** @param array<string, mixed> $user @return array<string, mixed> */
+    private static function exportFamilyPlanProfile(array $user): array
+    {
+        return [
+            'name' => (string) $user['name'],
+            'newsletter_opt_in' => (int) $user['newsletter_opt_in'] === 1 ? 1 : 0,
+            'share_balance' => (int) $user['share_balance'] === 1 ? 1 : 0,
+            'show_balance' => (int) ($user['show_balance'] ?? 1) === 1 ? 1 : 0,
+            'piggy_enabled' => (int) ($user['piggy_enabled'] ?? 0) === 1 ? 1 : 0,
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function exportFamilyPlanAccounts(int $userId): array
+    {
+        return array_map(static function (array $row): array {
+            return [
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'type' => (string) $row['type'],
+                'currency' => (string) $row['currency'],
+                'opening_balance' => (float) $row['opening_balance'],
+                'balance_adjustment' => (float) $row['balance_adjustment'],
+                'color' => (string) $row['color'],
+                'is_archived' => (int) $row['is_archived'] === 1 ? 1 : 0,
+            ];
+        }, self::exportAccounts($userId));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function exportFamilyPlanCategories(int $userId): array
+    {
+        return array_map(static function (array $row): array {
+            return [
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'type' => (string) $row['type'],
+                'color' => (string) $row['color'],
+            ];
+        }, self::exportCategories($userId));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function exportFamilyPlanBudgets(int $userId): array
+    {
+        return array_map(static function (array $row): array {
+            return [
+                'category_id' => $row['category_id'] !== null && $row['category_id'] !== ''
+                    ? (int) $row['category_id']
+                    : null,
+                'amount' => (float) $row['amount'],
+                'period' => (string) ($row['period'] ?? 'monthly'),
+                'year' => (int) ($row['year'] ?? date('Y')),
+                'month' => $row['month'] !== null && $row['month'] !== '' ? (int) $row['month'] : null,
+            ];
+        }, self::exportBudgets($userId));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function exportFamilyPlanTransactions(int $userId): array
+    {
+        return array_map(static function (array $row): array {
+            $type = (string) ($row['type'] ?? '');
+            if ($type === 'savings') {
+                $type = 'piggy_in';
+            } elseif ($type === 'withdrawal') {
+                $type = 'piggy_out';
+            }
+
+            return [
+                'account_id' => (int) ($row['account_id'] ?? 0),
+                'category_id' => $row['category_id'] !== null && $row['category_id'] !== ''
+                    ? (int) $row['category_id']
+                    : null,
+                'member_id' => null,
+                'type' => $type,
+                'amount' => (float) ($row['amount'] ?? 0),
+                'description' => (string) ($row['description'] ?? ''),
+                'payment_method' => (string) ($row['payment_method'] ?? ''),
+                'occurred_on' => (string) ($row['occurred_on'] ?? ''),
+                'hide_from_family' => (int) ($row['hide_from_family'] ?? 0) === 1 ? 1 : 0,
+                'to_cash' => (int) ($row['to_cash'] ?? 0) === 1 ? 1 : 0,
+            ];
+        }, self::exportTransactions($userId));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function exportFamilyPlanEvents(int $userId, string $ownerEmail): array
+    {
+        return array_map(static function (array $row) use ($ownerEmail): array {
+            $interested = strtolower(trim((string) ($row['interested_email'] ?? '')));
+
+            return [
+                'member_id' => null,
+                'interested_is_self' => $interested === '' || $interested === $ownerEmail ? 1 : 0,
+                'shared_with_family' => (int) ($row['shared_with_family'] ?? 0) === 1 ? 1 : 0,
+                'title' => (string) ($row['title'] ?? ''),
+                'description' => (string) ($row['description'] ?? ''),
+                'location' => (string) ($row['location'] ?? ''),
+                'start_at' => (string) ($row['start_at'] ?? ''),
+                'end_at' => $row['end_at'] !== null && $row['end_at'] !== '' ? (string) $row['end_at'] : null,
+                'all_day' => (int) ($row['all_day'] ?? 0) === 1 ? 1 : 0,
+                'color' => (string) ($row['color'] ?? '#1F5C45'),
+                'remind_before_minutes' => (int) ($row['remind_before_minutes'] ?? 0),
+            ];
+        }, self::exportEvents($userId));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function exportFamilyPlanDeadlines(int $userId, string $ownerEmail): array
+    {
+        return array_map(static function (array $row) use ($ownerEmail): array {
+            $payerEmail = strtolower(trim((string) ($row['payer_email'] ?? '')));
+            $payerIsSelf = $payerEmail === '' || $payerEmail === $ownerEmail ? 1 : 0;
+            $payerMode = (string) ($row['payer_mode'] ?? 'self');
+            if (!in_array($payerMode, ['self', 'member', 'other'], true)) {
+                $payerMode = 'self';
+            }
+            if ($payerMode === 'member') {
+                $payerMode = $payerIsSelf === 1 ? 'self' : 'other';
+            }
+            $payerOther = (string) ($row['payer_other'] ?? '');
+            if ($payerMode === 'other' && $payerOther === '' && $payerEmail !== '' && $payerEmail !== $ownerEmail) {
+                $payerOther = $payerEmail;
+            }
+
+            return [
+                'title' => (string) ($row['title'] ?? ''),
+                'description' => (string) ($row['description'] ?? ''),
+                'due_on' => (string) ($row['due_on'] ?? ''),
+                'amount' => $row['amount'] !== null && $row['amount'] !== '' ? (float) $row['amount'] : null,
+                'color' => (string) ($row['color'] ?? '#C45C26'),
+                'is_active' => (int) ($row['is_active'] ?? 1) === 1 ? 1 : 0,
+                'alert_muted' => (int) ($row['alert_muted'] ?? 0) === 1 ? 1 : 0,
+                'shared_with_family' => (int) ($row['shared_with_family'] ?? 0) === 1 ? 1 : 0,
+                'remind_before_minutes' => (int) ($row['remind_before_minutes'] ?? 0),
+                'payment_method' => (string) ($row['payment_method'] ?? ''),
+                'installment_number' => $row['installment_number'] !== null && $row['installment_number'] !== ''
+                    ? (int) $row['installment_number']
+                    : null,
+                'installment_total' => $row['installment_total'] !== null && $row['installment_total'] !== ''
+                    ? (int) $row['installment_total']
+                    : null,
+                'installment_group' => (string) ($row['installment_group_id'] ?? ''),
+                'recipient' => (string) ($row['recipient'] ?? ''),
+                'payer_mode' => $payerMode,
+                'payer_is_self' => $payerIsSelf,
+                'payer_other' => $payerOther,
+                'is_completed' => (int) ($row['is_completed'] ?? 0) === 1 ? 1 : 0,
+                'prevent_auto_complete' => (int) ($row['prevent_auto_complete'] ?? 0) === 1 ? 1 : 0,
+            ];
+        }, self::exportDeadlines($userId));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function exportFamilyPlanContacts(int $userId): array
+    {
+        return array_map(static function (array $row): array {
+            $notes = $row['note_entries'] ?? [];
+            $thread = [];
+            if (is_array($notes)) {
+                foreach ($notes as $note) {
+                    if (!is_array($note)) {
+                        continue;
+                    }
+                    $thread[] = [
+                        'body' => (string) ($note['body'] ?? ''),
+                        'created_at' => (string) ($note['created_at'] ?? ''),
+                    ];
+                }
+            }
+
+            return [
+                'first_name' => (string) ($row['first_name'] ?? ''),
+                'last_name' => (string) ($row['last_name'] ?? ''),
+                'company' => (string) ($row['company'] ?? ''),
+                'display_as' => (string) ($row['display_as'] ?? ''),
+                'job_title' => (string) ($row['job_title'] ?? ''),
+                'address' => (string) ($row['address'] ?? ''),
+                'phone' => (string) ($row['phone'] ?? ''),
+                'phone_other' => (string) ($row['phone_other'] ?? ''),
+                'email' => (string) ($row['email'] ?? ''),
+                'pec' => (string) ($row['pec'] ?? ''),
+                'notes' => (string) ($row['notes'] ?? ''),
+                'latitude' => $row['latitude'] !== null && $row['latitude'] !== '' ? (float) $row['latitude'] : null,
+                'longitude' => $row['longitude'] !== null && $row['longitude'] !== '' ? (float) $row['longitude'] : null,
+                'shared_with_family' => (int) ($row['shared_with_family'] ?? 0) === 1 ? 1 : 0,
+                'thread_notes' => $thread,
+            ];
+        }, self::exportContacts($userId));
     }
 
     /** @return list<array<string, mixed>> */

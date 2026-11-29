@@ -10,18 +10,25 @@ if (!empty($preview['exported_at'])) {
 <div class="stack">
   <section class="card">
     <h2>Esporta</h2>
-    <p class="muted">Scarichi un file JSON con le sezioni che scegli. Servono il profilo e i dati che hai inserito tu: conti, movimenti, calendario, rubrica, rapportini, magazzino, documenti e file. La password, la verifica in due passaggi e l’appartenenza all’azienda non entrano nel file. Documenti e file ci stanno fino a 24 MB in totale; oltre, il file li nomina ma senza contenuto.</p>
-    <form class="form" method="post" action="/app/dati/esporta">
+    <p class="muted">Scarichi un file JSON con le sezioni che scegli. Servono il profilo e i dati che hai inserito tu: conti, movimenti, calendario, rubrica, rapportini, magazzino, documenti e file. La password, la verifica in due passaggi e l’appartenenza all’azienda non entrano nel file. Documenti e file ci stanno fino a 24 MB in totale; oltre, il file li nomina ma senza contenuto. Per portare i dati in FamilyPlan attiva il flag dedicato.</p>
+    <form class="form" method="post" action="/app/dati/esporta" data-export-form>
       <?= csrf_field() ?>
       <div class="data-picks">
         <label class="check"><input type="checkbox" data-check-all checked> <span>Tutte le sezioni</span></label>
-        <?php foreach ($sections as $key => $section): ?>
+        <?php
+          $familyplanOnlySkip = ['work_reports', 'documents', 'files', 'warehouse'];
+          foreach ($sections as $key => $section):
+        ?>
           <label class="check">
-            <input type="checkbox" name="sections[]" value="<?= e($key) ?>" checked>
+            <input type="checkbox" name="sections[]" value="<?= e($key) ?>" data-section-item<?= in_array($key, $familyplanOnlySkip, true) ? ' data-familyplan-skip' : '' ?> checked>
             <span class="pick-copy"><?= e($section['label']) ?> <span class="muted"><?= e($section['hint']) ?></span></span>
           </label>
         <?php endforeach; ?>
       </div>
+      <label class="check">
+        <input type="checkbox" name="familyplan_compatible" value="1" data-familyplan-compatible>
+        <span class="pick-copy">Compatibile con FamilyPlan <span class="muted">— file importabile in FamilyPlan (senza rapportini, documenti, file e magazzino; salvadanaio mappato su piggy)</span></span>
+      </label>
       <button class="btn btn-primary" type="submit"><?= icon('download', 'btn-icon') ?> Scarica il file</button>
     </form>
   </section>

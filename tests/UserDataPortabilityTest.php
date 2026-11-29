@@ -356,6 +356,95 @@ final class UserDataPortabilityTest extends DatabaseTestCase
         $this->assertGreaterThan(0, (int) $copies[1]['transfer_to_account_id']);
     }
 
+    public function testFamilyPlanCompatibleExportMapsSharedSections(): void
+    {
+        $ada = $this->user('Ada', 'ada-fp@example.test');
+        $account = Account::create([
+            'user_id' => $ada,
+            'name' => 'Corrente',
+            'type' => 'checking',
+            'opening_balance' => 100,
+        ]);
+        $category = Category::create(['user_id' => $ada, 'name' => 'Casa', 'type' => 'expense', 'color' => '#D4784A']);
+        Transaction::create([
+            'user_id' => $ada,
+            'account_id' => $account,
+            'category_id' => $category,
+            'type' => 'savings',
+            'amount' => 15,
+            'occurred_on' => '2026-05-01',
+            'description' => 'Salvadanaio',
+        ]);
+        Transaction::create([
+            'user_id' => $ada,
+            'account_id' => $account,
+            'type' => 'withdrawal',
+            'amount' => 5,
+            'occurred_on' => '2026-05-02',
+            'to_cash' => 1,
+        ]);
+        Budget::create([
+            'user_id' => $ada,
+            'category_id' => $category,
+            'amount' => 200,
+            'period' => 'monthly',
+            'year' => 2026,
+            'month' => 5,
+        ]);
+        Event::create([
+            'user_id' => $ada,
+            'interested_user_id' => $ada,
+            'title' => 'Riunione',
+            'start_at' => '2026-05-10 10:00:00',
+            'all_day' => 0,
+            'shared_with_family' => 1,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Bolletta',
+            'due_on' => '2026-06-01',
+            'amount' => 40,
+            'payer_mode' => 'self',
+            'payer_user_id' => $ada,
+            'installment_number' => 1,
+            'installment_total' => 2,
+            'installment_group_id' => 'grp-bolletta',
+        ]);
+        $contactId = Contact::create([
+            'user_id' => $ada,
+            'first_name' => 'Luca',
+            'last_name' => 'Rossi',
+            'display_as' => 'Luca Rossi',
+        ]);
+        Contact::addNote($contactId, $ada, 'Cliente fedele');
+
+        $payload = UserDataPortability::export($ada, [
+            'profile', 'accounts', 'categories', 'budgets', 'transactions',
+            'events', 'deadlines', 'contacts', 'warehouse', 'documents',
+        ], true);
+
+        $this->assertSame(UserDataPortability::FAMILYPLAN_FORMAT, $payload['format']);
+        $this->assertSame('bizplan', $payload['source']);
+        $this->assertArrayHasKey('sections', $payload);
+        $this->assertArrayNotHasKey('warehouse', $payload['sections']);
+        $this->assertArrayNotHasKey('documents', $payload['sections']);
+        $this->assertArrayNotHasKey('email', $payload['sections']['profile']);
+        $this->assertSame('Ada', $payload['sections']['profile']['name']);
+        $this->assertSame('Corrente', $payload['sections']['accounts'][0]['name']);
+        $types = array_column($payload['sections']['transactions'], 'type');
+        $this->assertContains('piggy_in', $types);
+        $this->assertContains('piggy_out', $types);
+        $this->assertSame('grp-bolletta', $payload['sections']['deadlines'][0]['installment_group']);
+        $this->assertArrayNotHasKey('installment_group_id', $payload['sections']['deadlines'][0]);
+        $this->assertSame(1, $payload['sections']['deadlines'][0]['payer_is_self']);
+        $this->assertSame(1, $payload['sections']['events'][0]['interested_is_self']);
+        $this->assertSame('Cliente fedele', $payload['sections']['contacts'][0]['thread_notes'][0]['body']);
+        $this->assertArrayNotHasKey('note_entries', $payload['sections']['contacts'][0]);
+
+        $this->expectException(\RuntimeException::class);
+        UserDataPortability::export($ada, ['warehouse', 'documents'], true);
+    }
+
     /** @return array{0:int,1:int} */
     private function family(): array
     {

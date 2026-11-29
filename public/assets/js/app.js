@@ -1806,7 +1806,8 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
 document.querySelectorAll('[data-check-all]').forEach((master) => {
   const form = master.closest('form');
   if (!(form instanceof HTMLFormElement) || !(master instanceof HTMLInputElement)) return;
-  const boxes = () => [...form.querySelectorAll('input[type="checkbox"][name="sections[]"]')];
+  const boxes = () => [...form.querySelectorAll('input[type="checkbox"][name="sections[]"]')]
+    .filter((box) => box instanceof HTMLInputElement && !box.disabled);
   const sync = () => {
     const all = boxes();
     master.checked = all.length > 0 && all.every((box) => box.checked);
@@ -1814,10 +1815,35 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   };
   master.addEventListener('change', () => {
     boxes().forEach((box) => {
-      if (box instanceof HTMLInputElement) box.checked = master.checked;
+      box.checked = master.checked;
     });
     master.indeterminate = false;
   });
-  boxes().forEach((box) => box.addEventListener('change', sync));
+  form.querySelectorAll('input[type="checkbox"][name="sections[]"]').forEach((box) => {
+    box.addEventListener('change', sync);
+  });
   sync();
 });
+
+(() => {
+  const form = document.querySelector('[data-export-form]');
+  if (!(form instanceof HTMLFormElement)) return;
+  const flag = form.querySelector('[data-familyplan-compatible]');
+  if (!(flag instanceof HTMLInputElement)) return;
+  const sync = () => {
+    form.querySelectorAll('[data-familyplan-skip]').forEach((el) => {
+      if (!(el instanceof HTMLInputElement)) return;
+      el.disabled = flag.checked;
+      if (flag.checked) el.checked = false;
+    });
+    const master = form.querySelector('[data-check-all]');
+    if (master instanceof HTMLInputElement) {
+      const enabled = [...form.querySelectorAll('input[type="checkbox"][name="sections[]"]')]
+        .filter((box) => box instanceof HTMLInputElement && !box.disabled);
+      master.checked = enabled.length > 0 && enabled.every((box) => box.checked);
+      master.indeterminate = !master.checked && enabled.some((box) => box.checked);
+    }
+  };
+  flag.addEventListener('change', sync);
+  sync();
+})();

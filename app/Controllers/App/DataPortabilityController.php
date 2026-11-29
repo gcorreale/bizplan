@@ -28,18 +28,22 @@ final class DataPortabilityController
     public function export(Request $request): void
     {
         $keys = $this->selected($request);
-        if ($keys === []) {
+        $familyplanCompatible = $request->bool('familyplan_compatible');
+        if ($keys === [] && !$familyplanCompatible) {
             Session::flash('error', 'Seleziona almeno una sezione da esportare.');
             Response::redirect('/app/dati');
         }
         try {
-            $document = UserDataPortability::export(Auth::userId(), $keys);
+            $document = UserDataPortability::export(Auth::userId(), $keys, $familyplanCompatible);
             $body = UserDataPortability::toJson($document);
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/app/dati');
         }
-        Response::download($body, 'bizplan-dati-' . date('Y-m-d') . '.json', 'application/json; charset=UTF-8');
+        $filename = $familyplanCompatible
+            ? 'familyplan-dati-da-bizplan-' . date('Ymd-His') . '.json'
+            : 'bizplan-dati-' . date('Y-m-d') . '.json';
+        Response::download($body, $filename, 'application/json; charset=UTF-8');
     }
 
     public function stage(Request $request): void

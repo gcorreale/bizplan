@@ -65,24 +65,64 @@ final class AppIcon
         $size = $meta['size'];
         $maskable = $meta['maskable'];
         $cache = self::cachePath($variant);
-        if (is_file($cache)) {
-            $body = file_get_contents($cache);
-            if (is_string($body) && $body !== '') {
-                return $body;
+        if (is_file($cache) && is_readable($cache)) {
+            $cached = file_get_contents($cache);
+            if (is_string($cached) && str_starts_with($cached, "\x89PNG")) {
+                return $cached;
             }
         }
-        $image = self::render($size, $maskable);
-        if (!is_dir(dirname($cache))) {
-            mkdir(dirname($cache), 0750, true);
+        $body = '';
+        if (extension_loaded('gd') && function_exists('imagecreatetruecolor')) {
+            try {
+                $image = self::render($size, $maskable);
+                ob_start();
+                $ok = imagepng($image, null, 6);
+                $raw = (string) ob_get_clean();
+                imagedestroy($image);
+                if ($ok && $raw !== '') {
+                    $body = $raw;
+                }
+            } catch (\Throwable) {
+                $body = '';
+            }
         }
-        imagepng($image, $cache, 6);
-        imagedestroy($image);
-        $body = file_get_contents($cache);
-        if (!is_string($body) || $body === '') {
+        if ($body === '' || !str_starts_with($body, "\x89PNG")) {
+            $fallback = self::staticFallback($variant);
+            if ($fallback !== null) {
+                return $fallback;
+            }
             throw new \RuntimeException('Impossibile generare l’icona.');
+        }
+        $dir = dirname($cache);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        if (is_dir($dir) && is_writable($dir)) {
+            @file_put_contents($cache, $body);
         }
 
         return $body;
+    }
+
+    private static function staticFallback(string $variant): ?string
+    {
+        $map = [
+            '180' => 'apple-touch-icon.png',
+            '192' => 'icon-192.png',
+            '512' => 'icon-512.png',
+            'maskable' => 'icon-maskable-512.png',
+        ];
+        $name = $map[$variant] ?? null;
+        if ($name === null) {
+            return null;
+        }
+        $path = App::path('public/assets/img/' . $name);
+        if (!is_file($path)) {
+            return null;
+        }
+        $body = file_get_contents($path);
+
+        return is_string($body) && str_starts_with($body, "\x89PNG") ? $body : null;
     }
 
     /** Scrive i PNG statici di default usati come fallback legacy. */
@@ -193,7 +233,9 @@ final class AppIcon
     {
         $canvas = imagecreatetruecolor($size, $size);
         imagesavealpha($canvas, true);
-        imageantialias($canvas, true);
+        if (function_exists('imageantialias')) {
+            @imageantialias($canvas, true);
+        }
         [$pr, $pg, $pb] = self::rgb($primary);
         [$ar, $ag, $ab] = self::rgb($accent);
         $bg = imagecolorallocate($canvas, $pr, $pg, $pb);

@@ -102,7 +102,11 @@ final class HomeController
         if (!isset(\App\Core\AppIcon::VARIANTS[$variant])) {
             Response::abort(404, 'Icona non trovata.');
         }
-        $png = \App\Core\AppIcon::png($variant);
+        try {
+            $png = \App\Core\AppIcon::png($variant);
+        } catch (\Throwable) {
+            Response::abort(404, 'Icona non trovata.');
+        }
         http_response_code(200);
         header('Content-Type: image/png');
         header('Content-Length: ' . (string) strlen($png));

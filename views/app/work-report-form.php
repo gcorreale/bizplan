@@ -19,6 +19,14 @@ $durationMinutes = (int) ($report['duration_minutes'] ?? 0);
 $durationHours = $durationMinutes > 0 ? intdiv($durationMinutes, 60) : 8;
 $durationMins = $durationMinutes > 0 ? $durationMinutes % 60 : 0;
 $action = $editing ? '/app/rapportini/' . (int) $report['id'] : '/app/rapportini';
+$old = is_array($old ?? null) ? $old : [];
+if (array_key_exists('shared_with_family', $old)) {
+    $shareChecked = !empty($old['shared_with_family']);
+} elseif ($editing) {
+    $shareChecked = !empty($report['shared_with_family']);
+} else {
+    $shareChecked = true;
+}
 ?>
 <section class="card report-form-card">
   <p><a href="/app/rapportini">← Tutti i rapportini</a></p>
@@ -156,7 +164,7 @@ $action = $editing ? '/app/rapportini/' . (int) $report['id'] : '/app/rapportini
     </div>
 
     <label class="check">
-      <input type="checkbox" name="shared_with_family" value="1" <?= !empty($report['shared_with_family']) ? 'checked' : '' ?>>
+      <input type="checkbox" name="shared_with_family" value="1" <?= $shareChecked ? 'checked' : '' ?>>
       Condividi con l'azienda
     </label>
 

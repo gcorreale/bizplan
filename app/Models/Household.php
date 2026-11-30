@@ -354,7 +354,28 @@ final class Household
         );
     }
 
-    private static function joinHousehold(int $userId, int $targetHouse): void
+    /**
+     * Sposta un utente nell'azienda target (es. account creato dal referente).
+     *
+     * @param array<string, mixed> $options role_id opzionale per job_role
+     */
+    public static function attachMember(int $userId, int $targetHouse, array $options = []): void
+    {
+        $jobRole = 'collaboratore';
+        $roleId = (int) ($options['role_id'] ?? 0);
+        if ($roleId > 0) {
+            $role = Database::fetch(
+                'SELECT code FROM household_roles WHERE id = ? AND household_id = ? LIMIT 1',
+                [$roleId, $targetHouse]
+            );
+            if ($role !== null && trim((string) ($role['code'] ?? '')) !== '') {
+                $jobRole = (string) $role['code'];
+            }
+        }
+        self::joinHousehold($userId, $targetHouse, $jobRole);
+    }
+
+    private static function joinHousehold(int $userId, int $targetHouse, string $jobRole = 'collaboratore'): void
     {
         $current = self::ensure($userId);
         if ($current === $targetHouse) {
@@ -372,7 +393,7 @@ final class Household
         }
         Database::insert(
             'INSERT INTO household_users (household_id, user_id, role, job_role) VALUES (?, ?, ?, ?)',
-            [$targetHouse, $userId, 'member', 'collaboratore']
+            [$targetHouse, $userId, 'member', $jobRole !== '' ? $jobRole : 'collaboratore']
         );
         Contact::syncHouseholdColleagues($userId);
     }

@@ -39,6 +39,7 @@ $links += [
     'app.members' => ['/app/azienda', 'Azienda', 'users'],
     'app.member-form' => ['/app/azienda', 'Azienda', 'users'],
     'app.member-person-form' => ['/app/azienda', 'Azienda', 'users'],
+    'app.member-password-form' => ['/app/azienda', 'Azienda', 'users'],
     'app.household-role-form' => ['/app/azienda', 'Azienda', 'users'],
     'app.invite' => ['/app/azienda', 'Azienda', 'users'],
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
@@ -83,7 +84,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=76">
+    <link rel="stylesheet" href="/assets/css/app.css?v=77">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

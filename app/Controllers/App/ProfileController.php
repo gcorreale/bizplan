@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Controllers\App;
 
 use App\Core\Auth;
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Settings;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\Totp;
+use App\Core\Uploader;
 use App\Core\Validator;
 use App\Core\View;
 use App\Models\Household;
@@ -87,12 +89,24 @@ final class ProfileController
                 $errors['password'] = 'La conferma non coincide.';
             }
         }
+        $username = strtolower(trim($request->string('username')));
+        if ($username !== '') {
+            if (!preg_match('/^[a-z0-9._-]{3,60}$/', $username)) {
+                $errors['username'] = 'Nome utente non valido.';
+            } else {
+                $byUser = User::findByUsername($username);
+                if ($byUser !== null && (int) $byUser['id'] !== (int) $user['id']) {
+                    $errors['username'] = 'Nome utente già in uso.';
+                }
+            }
+        }
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
         $payload = [
             'name' => $request->string('name'),
             'email' => $email,
+            'username' => $username,
             'newsletter_opt_in' => $request->bool('newsletter') ? 1 : 0,
             'share_balance' => $request->bool('share_balance') ? 1 : 0,
             'show_balance' => $request->bool('show_balance') ? 1 : 0,
@@ -108,7 +122,24 @@ final class ProfileController
             $payload['password'] = Auth::hash($password);
             $payload['must_change_password'] = 0;
         }
+        $photo = $request->file('photo');
+        if ($photo !== null && ($photo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $payload['photo_path'] = Uploader::image($photo, 'avatars', 3145728);
+            } catch (\RuntimeException $e) {
+                Session::flash('error', $e->getMessage());
+                Response::redirect('/app/profilo');
+            }
+        } elseif ($request->string('remove_photo') === '1') {
+            $payload['photo_path'] = '';
+        }
         User::updateById((int) $user['id'], $payload);
+        if (array_key_exists('photo_path', $payload)) {
+            Database::execute(
+                'UPDATE household_people SET photo_path = ?, updated_at = ? WHERE user_id = ?',
+                [(string) $payload['photo_path'], date('Y-m-d H:i:s'), (int) $user['id']]
+            );
+        }
         Session::flash('success', $mustChange ? 'Password aggiornata. Ora puoi usare BizPlan.' : 'Profilo aggiornato.');
         $token = (string) Session::get('invite_token', '');
         if ($mustChange && $token !== '') {

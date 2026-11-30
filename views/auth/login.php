@@ -15,8 +15,8 @@
       <form class="form" method="post" action="/login">
         <?= csrf_field() ?>
         <div class="field">
-          <label for="email">Email</label>
-          <input id="email" type="email" name="email" required value="<?= e($old['email'] ?? '') ?>" autocomplete="username">
+          <label for="email">Email o nome utente</label>
+          <input id="email" type="text" name="email" required value="<?= e($old['email'] ?? '') ?>" autocomplete="username">
         </div>
         <div class="field">
           <label for="password">Password</label>

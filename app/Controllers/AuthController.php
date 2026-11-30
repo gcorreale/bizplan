@@ -33,7 +33,7 @@ final class AuthController
         $this->guardLogin($request, 'user');
         $email = strtolower($request->string('email'));
         $password = (string) $request->input('password', '');
-        $user = User::findByEmail($email);
+        $user = User::findByLogin($email);
         if ($user === null || !Auth::verify($password, (string) $user['password']) || (int) $user['status'] !== 1) {
             $this->failLogin($request, 'user', $email);
         }

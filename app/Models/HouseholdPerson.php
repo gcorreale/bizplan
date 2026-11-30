@@ -14,8 +14,18 @@ final class HouseholdPerson extends Model
     protected static array $fillable = [
         'household_id', 'user_id', 'role_id', 'first_name', 'last_name', 'birth_date',
         'address', 'postal_code', 'city', 'province', 'email', 'phone',
-        'contact_id', 'is_active', 'notes', 'created_by',
+        'contact_id', 'photo_path', 'is_active', 'notes', 'created_by',
     ];
+
+    public static function photoUrl(array $person): string
+    {
+        $path = trim((string) ($person['photo_path'] ?? ''));
+        if ($path === '') {
+            $path = trim((string) ($person['user_photo_path'] ?? ''));
+        }
+
+        return $path !== '' && str_starts_with($path, '/uploads/') ? $path : '';
+    }
 
     public static function displayName(array $person): string
     {
@@ -76,6 +86,7 @@ final class HouseholdPerson extends Model
                 'SELECT id FROM contacts WHERE linked_user_id = ? LIMIT 1',
                 [$userId]
             );
+            $userRow = User::find($userId);
             self::create([
                 'household_id' => $hid,
                 'user_id' => $userId,
@@ -90,6 +101,7 @@ final class HouseholdPerson extends Model
                 'email' => (string) ($member['email'] ?? ''),
                 'phone' => '',
                 'contact_id' => $contact !== null ? (int) $contact['id'] : null,
+                'photo_path' => trim((string) ($userRow['photo_path'] ?? '')),
                 'is_active' => 1,
                 'notes' => '',
                 'created_by' => $viewerId,
@@ -109,10 +121,13 @@ final class HouseholdPerson extends Model
         $sql = 'SELECT p.*,
                        r.name AS role_name,
                        r.code AS role_code,
-                       hu.role AS membership_role
+                       hu.role AS membership_role,
+                       u.photo_path AS user_photo_path,
+                       u.username AS user_username
                 FROM household_people p
                 LEFT JOIN household_roles r ON r.id = p.role_id
                 LEFT JOIN household_users hu ON hu.user_id = p.user_id AND hu.household_id = p.household_id
+                LEFT JOIN users u ON u.id = p.user_id
                 WHERE p.household_id = ?';
         $params = [$householdId];
         if ($stato === 'attivi') {
@@ -150,10 +165,12 @@ final class HouseholdPerson extends Model
     public static function findInHousehold(int $id, int $householdId): ?array
     {
         return Database::fetch(
-            'SELECT p.*, r.name AS role_name, r.code AS role_code, hu.role AS membership_role
+            'SELECT p.*, r.name AS role_name, r.code AS role_code, hu.role AS membership_role,
+                    u.photo_path AS user_photo_path, u.username AS user_username
              FROM household_people p
              LEFT JOIN household_roles r ON r.id = p.role_id
              LEFT JOIN household_users hu ON hu.user_id = p.user_id AND hu.household_id = p.household_id
+             LEFT JOIN users u ON u.id = p.user_id
              WHERE p.id = ? AND p.household_id = ?
              LIMIT 1',
             [$id, $householdId]
@@ -164,8 +181,17 @@ final class HouseholdPerson extends Model
      * @param array<string, mixed> $data
      * @param list<array<string, mixed>> $files
      */
-    public static function createPerson(int $householdId, int $actorId, array $data, array $files = []): int
-    {
+    /**
+     * @param array<string, mixed>|null $photoFile
+     * @param list<array<string, mixed>> $files
+     */
+    public static function createPerson(
+        int $householdId,
+        int $actorId,
+        array $data,
+        array $files = [],
+        ?array $photoFile = null
+    ): int {
         $payload = self::normalizePayload($data);
         if ($payload['first_name'] === '' && $payload['last_name'] === '') {
             throw new RuntimeException('Inserisci almeno nome o cognome.');
@@ -174,11 +200,13 @@ final class HouseholdPerson extends Model
         if ($roleId > 0 && HouseholdRole::findInHousehold($roleId, $householdId) === null) {
             throw new RuntimeException('Ruolo non valido.');
         }
+        $photoPath = self::storePhoto($photoFile);
         $id = self::create([
             'household_id' => $householdId,
             'user_id' => null,
             'role_id' => $roleId > 0 ? $roleId : null,
             ...$payload,
+            'photo_path' => $photoPath,
             'contact_id' => null,
             'is_active' => 1,
             'created_by' => $actorId,
@@ -187,16 +215,25 @@ final class HouseholdPerson extends Model
             self::syncContact($id, $householdId, $actorId, true);
         }
         self::storeDocuments($id, $householdId, $actorId, $files);
+        if (!empty($data['create_access']) || trim((string) ($data['password'] ?? '')) !== '') {
+            self::provisionAccess($id, $householdId, $actorId, $data);
+        }
 
         return $id;
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param array<string, mixed>|null $photoFile
      * @param list<array<string, mixed>> $files
      */
-    public static function updatePerson(int $id, int $householdId, int $actorId, array $data, array $files = []): void
-    {
+    public static function updatePerson(
+        int $id,
+        int $householdId,
+        int $actorId,
+        array $data,
+        array $files = [],
+        ?array $photoFile = null
+    ): void {
         $row = self::findInHousehold($id, $householdId);
         if ($row === null) {
             throw new RuntimeException('Componente non trovato.');
@@ -209,10 +246,17 @@ final class HouseholdPerson extends Model
         if ($roleId > 0 && HouseholdRole::findInHousehold($roleId, $householdId) === null) {
             throw new RuntimeException('Ruolo non valido.');
         }
-        self::updateById($id, [
+        $patch = [
             'role_id' => $roleId > 0 ? $roleId : null,
             ...$payload,
-        ]);
+        ];
+        $photoPath = self::storePhoto($photoFile);
+        if ($photoPath !== '') {
+            $patch['photo_path'] = $photoPath;
+        } elseif (!empty($data['remove_photo'])) {
+            $patch['photo_path'] = '';
+        }
+        self::updateById($id, $patch);
         $linkedUser = (int) ($row['user_id'] ?? 0);
         if ($linkedUser > 0 && $roleId > 0) {
             $role = HouseholdRole::findInHousehold($roleId, $householdId);
@@ -224,11 +268,163 @@ final class HouseholdPerson extends Model
                 Contact::syncColleagueFromUser($actorId, $linkedUser);
             }
         }
+        if ($linkedUser > 0 && isset($patch['photo_path'])) {
+            User::updateById($linkedUser, ['photo_path' => (string) $patch['photo_path']]);
+        }
         $wantContact = !empty($data['add_to_contacts']);
         if ($wantContact || (int) ($row['contact_id'] ?? 0) > 0) {
             self::syncContact($id, $householdId, $actorId, $wantContact || (int) ($row['contact_id'] ?? 0) > 0);
         }
         self::storeDocuments($id, $householdId, $actorId, $files);
+        if (!empty($data['create_access']) || trim((string) ($data['password'] ?? '')) !== '' || trim((string) ($data['username'] ?? '')) !== '') {
+            self::provisionAccess($id, $householdId, $actorId, $data);
+        }
+    }
+
+    /**
+     * Crea o collega un account piattaforma e lo inserisce in azienda.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function provisionAccess(int $personId, int $householdId, int $actorId, array $data): void
+    {
+        $person = self::findInHousehold($personId, $householdId);
+        if ($person === null) {
+            throw new RuntimeException('Componente non trovato.');
+        }
+        $email = strtolower(trim((string) ($data['email'] ?? $person['email'] ?? '')));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('Per creare l\'accesso serve un\'email valida.');
+        }
+        $username = strtolower(trim((string) ($data['username'] ?? '')));
+        if ($username !== '' && !preg_match('/^[a-z0-9._-]{3,60}$/', $username)) {
+            throw new RuntimeException('Nome utente non valido (3–60 caratteri: lettere, numeri, . _ -).');
+        }
+        $password = (string) ($data['password'] ?? '');
+        $confirm = (string) ($data['password_confirmation'] ?? '');
+        $linkedUser = (int) ($person['user_id'] ?? 0);
+
+        if ($linkedUser > 0) {
+            $patch = ['email' => $email, 'name' => self::displayName($person)];
+            if ($username !== '') {
+                $other = User::findByUsername($username);
+                if ($other !== null && (int) $other['id'] !== $linkedUser) {
+                    throw new RuntimeException('Nome utente già in uso.');
+                }
+                $patch['username'] = $username;
+            }
+            if ($password !== '') {
+                if (strlen($password) < 10) {
+                    throw new RuntimeException('Password: minimo 10 caratteri.');
+                }
+                if ($password !== $confirm) {
+                    throw new RuntimeException('La conferma password non coincide.');
+                }
+                $patch['password'] = \App\Core\Auth::hash($password);
+                $patch['must_change_password'] = 1;
+            }
+            $photo = trim((string) ($person['photo_path'] ?? ''));
+            if ($photo !== '') {
+                $patch['photo_path'] = $photo;
+            }
+            User::updateById($linkedUser, $patch);
+            self::updateById($personId, ['email' => $email]);
+            return;
+        }
+
+        if ($password === '') {
+            throw new RuntimeException('Inserisci una password per creare l\'accesso.');
+        }
+        if (strlen($password) < 10) {
+            throw new RuntimeException('Password: minimo 10 caratteri.');
+        }
+        if ($password !== $confirm) {
+            throw new RuntimeException('La conferma password non coincide.');
+        }
+
+        $existing = User::findByEmail($email);
+        if ($existing !== null) {
+            $uid = (int) $existing['id'];
+            if (in_array($uid, Household::memberIds($actorId), true)) {
+                self::updateById($personId, ['user_id' => $uid, 'email' => $email]);
+                $patch = ['name' => self::displayName($person)];
+                if ($username !== '') {
+                    $other = User::findByUsername($username);
+                    if ($other !== null && (int) $other['id'] !== $uid) {
+                        throw new RuntimeException('Nome utente già in uso.');
+                    }
+                    $patch['username'] = $username;
+                }
+                $patch['password'] = \App\Core\Auth::hash($password);
+                $patch['must_change_password'] = 1;
+                $photo = trim((string) ($person['photo_path'] ?? ''));
+                if ($photo !== '') {
+                    $patch['photo_path'] = $photo;
+                }
+                User::updateById($uid, $patch);
+                return;
+            }
+            throw new RuntimeException('Esiste già un account con questa email. Invitalo da «Invita utente».');
+        }
+        if ($username !== '') {
+            if (User::findByUsername($username) !== null) {
+                throw new RuntimeException('Nome utente già in uso.');
+            }
+        } else {
+            $base = preg_replace('/[^a-z0-9]+/', '', explode('@', $email)[0] ?? 'user') ?: 'user';
+            $username = $base;
+            $n = 1;
+            while (User::findByUsername($username) !== null) {
+                $username = $base . $n;
+                $n++;
+            }
+        }
+
+        $uid = User::create([
+            'name' => self::displayName($person),
+            'email' => $email,
+            'username' => $username,
+            'password' => \App\Core\Auth::hash($password),
+            'status' => 1,
+            'must_change_password' => 1,
+            'photo_path' => trim((string) ($person['photo_path'] ?? '')),
+        ]);
+        \App\Services\Onboarding::seedUser($uid);
+        Household::attachMember($uid, $householdId, $data);
+        self::updateById($personId, ['user_id' => $uid, 'email' => $email]);
+        Contact::syncColleagueFromUser($actorId, $uid);
+    }
+
+    public static function resetPassword(int $personId, int $householdId, string $password, string $confirm): void
+    {
+        $person = self::findInHousehold($personId, $householdId);
+        if ($person === null) {
+            throw new RuntimeException('Componente non trovato.');
+        }
+        $uid = (int) ($person['user_id'] ?? 0);
+        if ($uid < 1) {
+            throw new RuntimeException('Questo componente non ha ancora un accesso. Impostalo dalla modifica.');
+        }
+        if (strlen($password) < 10) {
+            throw new RuntimeException('Password: minimo 10 caratteri.');
+        }
+        if ($password !== $confirm) {
+            throw new RuntimeException('La conferma password non coincide.');
+        }
+        User::updateById($uid, [
+            'password' => \App\Core\Auth::hash($password),
+            'must_change_password' => 1,
+        ]);
+    }
+
+    /** @param array<string, mixed>|null $file */
+    private static function storePhoto(?array $file): string
+    {
+        if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return '';
+        }
+
+        return Uploader::image($file, 'avatars', 3145728);
     }
 
     public static function setActive(int $id, int $householdId, bool $active): void

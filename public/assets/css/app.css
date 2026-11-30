@@ -785,6 +785,18 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
   background: var(--pine); color: #fff; font-weight: 700; flex-shrink: 0;
 }
+.avatar-img {
+  object-fit: cover; padding: 0; background: var(--sand);
+}
+.person-photo-row {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+}
+.person-photo-preview {
+  width: 64px; height: 64px; border-radius: 18px; font-size: 1.1rem;
+}
+.person-photo-field input[type="file"] {
+  width: auto; max-width: min(360px, 100%);
+}
 .family-heading { display: flex; align-items: center; gap: 10px; }
 .family-heading h2, .family-subhead { margin: 0; }
 .family-subhead { margin-top: 28px; }

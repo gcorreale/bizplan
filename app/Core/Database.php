@@ -188,6 +188,9 @@ final class Database
             28 => static function (): void {
                 self::ensureHouseholdRolePermissionsColumn();
             },
+            29 => static function (): void {
+                self::ensureUserAndPeoplePhotoColumns();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -221,7 +224,19 @@ final class Database
         self::ensureWarehouseTables();
         self::ensureHouseholdPeopleTables();
         self::ensureHouseholdRolePermissionsColumn();
+        self::ensureUserAndPeoplePhotoColumns();
         Seeder::run();
+    }
+
+    private static function ensureUserAndPeoplePhotoColumns(): void
+    {
+        if (self::tableExists('users')) {
+            self::ensureColumn('users', 'photo_path', "TEXT NOT NULL DEFAULT ''");
+            self::ensureColumn('users', 'username', "TEXT NOT NULL DEFAULT ''");
+        }
+        if (self::tableExists('household_people')) {
+            self::ensureColumn('household_people', 'photo_path', "TEXT NOT NULL DEFAULT ''");
+        }
     }
 
     private static function ensureHouseholdRolePermissionsColumn(): void
@@ -288,6 +303,7 @@ final class Database
                         email VARCHAR(190) NOT NULL DEFAULT \'\',
                         phone VARCHAR(60) NOT NULL DEFAULT \'\',
                         contact_id INT NULL,
+                        photo_path VARCHAR(255) NOT NULL DEFAULT \'\',
                         is_active TINYINT NOT NULL DEFAULT 1,
                         notes TEXT,
                         created_by INT NULL,
@@ -313,6 +329,7 @@ final class Database
                         email TEXT NOT NULL DEFAULT \'\',
                         phone TEXT NOT NULL DEFAULT \'\',
                         contact_id INTEGER,
+                        photo_path TEXT NOT NULL DEFAULT \'\',
                         is_active INTEGER NOT NULL DEFAULT 1,
                         notes TEXT NOT NULL DEFAULT \'\',
                         created_by INTEGER,

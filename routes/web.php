@@ -170,6 +170,8 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/azienda/inviti/{id}/annulla', [MemberController::class, 'cancel']);
     $router->get('/azienda/componenti/{id}/modifica', [MemberController::class, 'edit']);
     $router->post('/azienda/componenti/{id}', [MemberController::class, 'update']);
+    $router->get('/azienda/componenti/{id}/password', [MemberController::class, 'resetPasswordForm']);
+    $router->post('/azienda/componenti/{id}/password', [MemberController::class, 'resetPassword']);
     $router->post('/azienda/componenti/{id}/attiva', [MemberController::class, 'activate']);
     $router->post('/azienda/componenti/{id}/disattiva', [MemberController::class, 'deactivate']);
     $router->post('/azienda/componenti/{id}/documenti/{docId}/elimina', [MemberController::class, 'destroyDocument']);
@@ -192,6 +194,8 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/famiglia/inviti/{id}/annulla', [MemberController::class, 'cancel']);
     $router->get('/famiglia/componenti/{id}/modifica', [MemberController::class, 'edit']);
     $router->post('/famiglia/componenti/{id}', [MemberController::class, 'update']);
+    $router->get('/famiglia/componenti/{id}/password', [MemberController::class, 'resetPasswordForm']);
+    $router->post('/famiglia/componenti/{id}/password', [MemberController::class, 'resetPassword']);
     $router->post('/famiglia/componenti/{id}/attiva', [MemberController::class, 'activate']);
     $router->post('/famiglia/componenti/{id}/disattiva', [MemberController::class, 'deactivate']);
     $router->post('/famiglia/componenti/{id}/documenti/{docId}/elimina', [MemberController::class, 'destroyDocument']);

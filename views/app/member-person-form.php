@@ -1,4 +1,6 @@
 <?php
+use App\Models\HouseholdPerson;
+
 $person = is_array($person ?? null) ? $person : null;
 $editing = $person !== null;
 $old = is_array($old ?? null) ? $old : [];
@@ -20,6 +22,12 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $perso
 $addToContacts = array_key_exists('add_to_contacts', $old)
     ? !empty($old['add_to_contacts'])
     : ($editing ? (int) ($person['contact_id'] ?? 0) > 0 : true);
+$hasAccess = $editing && (int) ($person['user_id'] ?? 0) > 0;
+$createAccess = array_key_exists('create_access', $old)
+    ? !empty($old['create_access'])
+    : !$hasAccess;
+$photoUrl = $editing ? HouseholdPerson::photoUrl($person) : '';
+$username = (string) $current('username', (string) ($person['user_username'] ?? ''));
 $action = $editing
     ? '/app/azienda/componenti/' . (int) $person['id']
     : '/app/azienda';
@@ -29,11 +37,28 @@ $action = $editing
   <div class="section-head">
     <h2><?= $editing ? 'Modifica componente' : 'Nuovo componente' ?></h2>
   </div>
-  <p class="muted">Compila l’anagrafica. Puoi allegare documenti e, se vuoi, creare o aggiornare la scheda in Rubrica.</p>
+  <p class="muted">Compila l’anagrafica, eventualmente la foto e l’accesso alla piattaforma.</p>
 
   <form class="form" method="post" action="<?= e($action) ?>" enctype="multipart/form-data">
     <?= csrf_field() ?>
     <div class="grid-2 deadline-form-grid">
+      <div class="field field-span person-photo-field">
+        <label for="person-photo">Foto</label>
+        <div class="person-photo-row">
+          <?php if ($photoUrl !== ''): ?>
+            <img class="avatar avatar-img person-photo-preview" src="<?= e($photoUrl) ?>" alt="">
+          <?php else: ?>
+            <span class="avatar person-photo-preview" aria-hidden="true">?</span>
+          <?php endif; ?>
+          <div>
+            <input id="person-photo" type="file" name="photo" accept="image/png,image/jpeg,image/webp">
+            <p class="muted field-hint">PNG, JPG o WEBP, max 3 MB. Compare come miniatura in elenco.</p>
+            <?php if ($photoUrl !== ''): ?>
+              <label class="check"><input type="checkbox" name="remove_photo" value="1"> Rimuovi foto</label>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
       <div class="field">
         <label for="person-first">Nome</label>
         <input id="person-first" name="first_name" maxlength="120" value="<?= e((string) $current('first_name')) ?>" autocomplete="given-name" required>
@@ -92,6 +117,38 @@ $action = $editing
         <input type="checkbox" name="add_to_contacts" value="1" <?= $addToContacts ? 'checked' : '' ?>>
         Aggiungi in Rubrica
       </label>
+    </div>
+
+    <h3 class="family-subhead">Accesso alla piattaforma</h3>
+    <p class="muted">
+      <?= $hasAccess
+        ? 'Questo componente ha già un account. Puoi aggiornare nome utente o impostare una nuova password (al primo accesso dovrà cambiarla).'
+        : 'Compila nome utente e password per farlo collegare subito. Userà email o nome utente per accedere.' ?>
+    </p>
+    <div class="grid-2 deadline-form-grid">
+      <?php if (!$hasAccess): ?>
+        <label class="check field-span">
+          <input type="checkbox" name="create_access" value="1" <?= $createAccess ? 'checked' : '' ?>>
+          Crea accesso (account)
+        </label>
+      <?php endif; ?>
+      <div class="field">
+        <label for="person-username">Nome utente</label>
+        <input id="person-username" name="username" maxlength="60" value="<?= e($username) ?>" autocomplete="username" placeholder="es. mario.rossi">
+      </div>
+      <div class="field">
+        <label for="person-email-hint">Email di accesso</label>
+        <input id="person-email-hint" type="text" value="<?= e((string) $current('email')) ?>" disabled>
+        <p class="muted field-hint">Coincide con l’email anagrafica sopra.</p>
+      </div>
+      <div class="field">
+        <label for="person-password"><?= $hasAccess ? 'Nuova password (opzionale)' : 'Password' ?></label>
+        <input id="person-password" type="password" name="password" minlength="10" autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label for="person-password2">Conferma password</label>
+        <input id="person-password2" type="password" name="password_confirmation" minlength="10" autocomplete="new-password">
+      </div>
     </div>
 
     <?php if ($editing && $documents !== []): ?>

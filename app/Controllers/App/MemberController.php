@@ -151,7 +151,13 @@ final class MemberController
         }
         $hid = Household::ensure($uid);
         try {
-            HouseholdPerson::createPerson($hid, $uid, $this->personPayload($request), $this->uploadedDocuments($request));
+            HouseholdPerson::createPerson(
+                $hid,
+                $uid,
+                $this->personPayload($request),
+                $this->uploadedDocuments($request),
+                $request->file('photo')
+            );
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
             Session::flash('old', $this->personPayload($request));
@@ -190,12 +196,62 @@ final class MemberController
         $hid = Household::ensure($uid);
         $id = (int) $request->param('id');
         try {
-            HouseholdPerson::updatePerson($id, $hid, $uid, $this->personPayload($request), $this->uploadedDocuments($request));
+            HouseholdPerson::updatePerson(
+                $id,
+                $hid,
+                $uid,
+                $this->personPayload($request),
+                $this->uploadedDocuments($request),
+                $request->file('photo')
+            );
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
             Response::redirect('/app/azienda/componenti/' . $id . '/modifica');
         }
         Session::flash('success', 'Componente aggiornato.');
+        Response::redirect('/app/azienda');
+    }
+
+    public function resetPasswordForm(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può resettare la password.');
+            Response::redirect('/app/azienda');
+        }
+        $hid = Household::ensure($uid);
+        $person = HouseholdPerson::findInHousehold((int) $request->param('id'), $hid);
+        if ($person === null || (int) ($person['user_id'] ?? 0) < 1) {
+            Session::flash('error', 'Componente senza accesso piattaforma.');
+            Response::redirect('/app/azienda');
+        }
+        View::render('app.member-password-form', [
+            'title' => 'Reset password',
+            'person' => $person,
+        ], 'app');
+    }
+
+    public function resetPassword(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può resettare la password.');
+            Response::redirect('/app/azienda');
+        }
+        $hid = Household::ensure($uid);
+        $id = (int) $request->param('id');
+        try {
+            HouseholdPerson::resetPassword(
+                $id,
+                $hid,
+                (string) $request->input('password', ''),
+                (string) $request->input('password_confirmation', '')
+            );
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda/componenti/' . $id . '/password');
+        }
+        Session::flash('success', 'Password aggiornata. Al prossimo accesso dovrà sceglierne una nuova.');
         Response::redirect('/app/azienda');
     }
 
@@ -466,6 +522,11 @@ final class MemberController
             'notes' => $request->string('notes'),
             'role_id' => $request->int('role_id', 0),
             'add_to_contacts' => $request->string('add_to_contacts') === '1',
+            'username' => $request->string('username'),
+            'password' => (string) $request->input('password', ''),
+            'password_confirmation' => (string) $request->input('password_confirmation', ''),
+            'create_access' => $request->string('create_access') === '1',
+            'remove_photo' => $request->string('remove_photo') === '1',
         ];
     }
 

@@ -153,14 +153,20 @@ $queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, 
               ? 'Referente'
               : (string) (($person['role_name'] ?? '') !== '' ? $person['role_name'] : '—');
           ?>
+            <?php $photoUrl = HouseholdPerson::photoUrl($person); ?>
             <article class="family-card<?= $isMe ? ' is-me' : '' ?><?= $isReferente ? ' is-owner' : '' ?><?= !$active ? ' is-pending' : '' ?>">
-              <span class="avatar" aria-hidden="true"><?= e($initialsOf($name)) ?></span>
+              <?php if ($photoUrl !== ''): ?>
+                <img class="avatar avatar-img" src="<?= e($photoUrl) ?>" alt="" width="48" height="48">
+              <?php else: ?>
+                <span class="avatar" aria-hidden="true"><?= e($initialsOf($name)) ?></span>
+              <?php endif; ?>
               <div class="family-main">
                 <div class="family-title">
                   <strong><?= e($name) ?></strong>
                   <?php if ($isMe): ?><span class="family-you">Tu</span><?php endif; ?>
                   <span class="family-role<?= $isReferente ? ' is-owner' : '' ?>"><?= e($roleLabel) ?></span>
                   <?php if (!$active): ?><span class="family-role">Disattivo</span><?php endif; ?>
+                  <?php if ((int) ($person['user_id'] ?? 0) > 0): ?><span class="family-role">Accesso</span><?php endif; ?>
                 </div>
                 <p class="muted">
                   <?php if (trim((string) ($person['email'] ?? '')) !== ''): ?><?= e((string) $person['email']) ?><?php endif; ?>
@@ -175,6 +181,9 @@ $queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, 
               <div class="family-actions">
                 <a class="btn btn-ghost btn-sm" href="/app/azienda/componenti/<?= (int) $person['id'] ?>/modifica"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
                 <?php if ($isOwner): ?>
+                  <?php if ((int) ($person['user_id'] ?? 0) > 0): ?>
+                    <a class="btn btn-ghost btn-sm" href="/app/azienda/componenti/<?= (int) $person['id'] ?>/password"><?= icon('shield', 'btn-icon') ?> Reset password</a>
+                  <?php endif; ?>
                   <?php if ($active): ?>
                     <form class="family-action" method="post" action="/app/azienda/componenti/<?= (int) $person['id'] ?>/disattiva" data-confirm="Disattivare questo componente?">
                       <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Disattiva</button>

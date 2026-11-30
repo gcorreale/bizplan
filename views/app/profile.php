@@ -6,14 +6,38 @@ foreach ($shared as $person) {
         $isOwner = true;
     }
 }
+$photoUrl = trim((string) ($authUser['photo_path'] ?? ''));
+if ($photoUrl !== '' && !str_starts_with($photoUrl, '/uploads/')) {
+    $photoUrl = '';
+}
+$parts = preg_split('/\s+/', (string) ($authUser['name'] ?? '')) ?: [''];
+$myInitials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string) ($parts[1] ?? ''), 0, 1));
 ?>
 <div class="grid-2">
   <section class="card">
     <h2>I tuoi dati</h2>
-    <form class="form" method="post" action="/app/profilo">
+    <form class="form" method="post" action="/app/profilo" enctype="multipart/form-data">
       <?= csrf_field() ?>
+      <div class="field person-photo-field">
+        <label for="profile-photo">Foto profilo</label>
+        <div class="person-photo-row">
+          <?php if ($photoUrl !== ''): ?>
+            <img class="avatar avatar-img person-photo-preview" src="<?= e($photoUrl) ?>" alt="">
+          <?php else: ?>
+            <span class="avatar person-photo-preview" aria-hidden="true"><?= e($myInitials !== '' ? $myInitials : '?') ?></span>
+          <?php endif; ?>
+          <div>
+            <input id="profile-photo" type="file" name="photo" accept="image/png,image/jpeg,image/webp">
+            <p class="muted field-hint">Compare anche nell’elenco Azienda. PNG, JPG o WEBP.</p>
+            <?php if ($photoUrl !== ''): ?>
+              <label class="check"><input type="checkbox" name="remove_photo" value="1"> Rimuovi foto</label>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
       <div class="field"><label>Nome</label><input name="name" required value="<?= e($authUser['name'] ?? '') ?>"></div>
       <div class="field"><label>Email</label><input type="email" name="email" required value="<?= e($authUser['email'] ?? '') ?>"></div>
+      <div class="field"><label>Nome utente</label><input name="username" maxlength="60" value="<?= e((string) ($authUser['username'] ?? '')) ?>" autocomplete="username" placeholder="opzionale"></div>
       <div class="field"><label><?= $mustChange ? 'Nuova password' : 'Nuova password (opzionale)' ?></label><input type="password" name="password" minlength="10" autocomplete="new-password" <?= $mustChange ? 'required' : '' ?>></div>
       <div class="field"><label>Conferma password</label><input type="password" name="password_confirmation" autocomplete="new-password"></div>
       <label class="check">

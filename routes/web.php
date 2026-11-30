@@ -214,6 +214,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/dati/anteprima', [DataPortabilityController::class, 'stage']);
     $router->post('/dati/importa', [DataPortabilityController::class, 'import']);
     $router->post('/dati/annulla', [DataPortabilityController::class, 'cancel']);
+    $router->post('/dati/cancella', [DataPortabilityController::class, 'wipe']);
     $router->post('/profilo/condividi', [ProfileController::class, 'addMember']);
     $router->post('/profilo/condividi/{id}/rimuovi', [ProfileController::class, 'removeMember']);
     $router->get('/sicurezza', [ProfileController::class, 'security']);

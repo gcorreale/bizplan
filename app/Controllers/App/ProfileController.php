@@ -32,6 +32,7 @@ final class ProfileController
         View::render('app.profile', [
             'title' => 'Profilo',
             'shared' => Household::members(Auth::userId()),
+            'branding' => Household::branding(Auth::userId()),
         ], 'app');
     }
 
@@ -133,6 +134,23 @@ final class ProfileController
         } elseif ($request->string('remove_photo') === '1') {
             $payload['photo_path'] = '';
         }
+        $companyEmail = strtolower(trim($request->string('company_email')));
+        if ($companyEmail !== '' && !filter_var($companyEmail, FILTER_VALIDATE_EMAIL)) {
+            Session::flash('error', 'Email aziendale non valida.');
+            Response::redirect('/app/profilo');
+        }
+        $branding = ['company_email' => $companyEmail];
+        $logo = $request->file('company_logo');
+        if ($logo !== null && ($logo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $branding['logo_path'] = Uploader::image($logo, 'company-logos', 3145728);
+            } catch (\RuntimeException $e) {
+                Session::flash('error', $e->getMessage());
+                Response::redirect('/app/profilo');
+            }
+        } elseif ($request->string('remove_company_logo') === '1') {
+            $branding['logo_path'] = '';
+        }
         User::updateById((int) $user['id'], $payload);
         if (array_key_exists('photo_path', $payload)) {
             Database::execute(
@@ -140,6 +158,7 @@ final class ProfileController
                 [(string) $payload['photo_path'], date('Y-m-d H:i:s'), (int) $user['id']]
             );
         }
+        Household::updateBranding((int) $user['id'], $branding);
         Session::flash('success', $mustChange ? 'Password aggiornata. Ora puoi usare BizPlan.' : 'Profilo aggiornato.');
         $token = (string) Session::get('invite_token', '');
         if ($mustChange && $token !== '') {

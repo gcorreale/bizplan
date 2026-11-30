@@ -141,8 +141,35 @@ final class DataPortabilityController
         Response::redirect('/app/dati?tab=importa');
     }
 
+    public function wipe(Request $request): void
+    {
+        if (!$request->bool('confirm_wipe')) {
+            Session::flash('error', 'Conferma di voler eliminare i dati aziendali.');
+            Response::redirect('/app/dati?tab=cancella');
+        }
+        $confirm = strtoupper(trim($request->string('confirm_text')));
+        if ($confirm !== 'CANCELLA') {
+            Session::flash('error', 'Per eliminare, scrivi CANCELLA nel campo di conferma.');
+            Response::redirect('/app/dati?tab=cancella');
+        }
+        try {
+            UserDataPortability::wipeOperational(Auth::userId());
+        } catch (\RuntimeException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/app/dati?tab=cancella');
+        } catch (\Throwable) {
+            Session::flash('error', 'Cancellazione non riuscita. Nessun dato è stato modificato.');
+            Response::redirect('/app/dati?tab=cancella');
+        }
+        Session::flash('success', 'Dati aziendali eliminati. Il tuo account utente è rimasto attivo.');
+        Response::redirect('/app/dati?tab=cancella');
+    }
+
     private function tab(string $requested, bool $hasPreview): string
     {
+        if ($requested === 'cancella') {
+            return 'cancella';
+        }
         if ($requested === 'importa' || $requested === 'esporta') {
             return $requested;
         }

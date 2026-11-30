@@ -219,6 +219,8 @@ CREATE INDEX IF NOT EXISTS idx_deadlines_due ON deadlines (due_on);
 CREATE TABLE IF NOT EXISTS households (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL DEFAULT 'Azienda',
+    logo_path TEXT NOT NULL DEFAULT '',
+    company_email TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -432,6 +434,20 @@ CREATE TABLE IF NOT EXISTS work_reports (
 );
 
 CREATE INDEX IF NOT EXISTS idx_work_reports_user ON work_reports (user_id, report_date);
+
+CREATE TABLE IF NOT EXISTS work_report_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    work_report_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    original_name TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_work_report_attachments_report ON work_report_attachments (work_report_id, id);
+CREATE INDEX IF NOT EXISTS idx_work_report_attachments_user ON work_report_attachments (user_id, id);
 
 CREATE TABLE IF NOT EXISTS company_assets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

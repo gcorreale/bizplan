@@ -119,6 +119,12 @@ final class WorkReportTest extends DatabaseTestCase
             'materials' => [],
             'subcontractors' => [],
         ];
+        $attachments = [[
+            'id' => 1,
+            'path' => '/uploads/work-reports/demo.jpg',
+            'original_name' => 'foto-cantiere.jpg',
+            'mime' => 'image/jpeg',
+        ]];
         $canEdit = true;
         $currentUserId = 1;
         $printUrl = '/app/rapportini/3?stampa=1';
@@ -129,6 +135,29 @@ final class WorkReportTest extends DatabaseTestCase
         $this->assertStringContainsString('data-print-sheet', $html);
         $this->assertStringContainsString('Modifica', $html);
         $this->assertStringContainsString('Operaio', $html);
+        $this->assertStringContainsString('foto-cantiere.jpg', $html);
+        $this->assertStringContainsString('Allegati', $html);
+    }
+
+    public function testFormAllowsCameraAndFileUpload(): void
+    {
+        $report = null;
+        $lines = [
+            'personnel' => [['role' => '', 'count' => '1', 'hours' => '8']],
+            'equipment' => [['label' => '', 'count' => '1', 'hours' => '8']],
+            'materials' => [['delivery_note' => '', 'description' => '', 'unit' => '', 'quantity' => '', 'origin' => '', 'via' => '']],
+            'subcontractors' => [],
+        ];
+        $attachments = [];
+        $authUser = ['name' => 'Ada'];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/work-report-form.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('enctype="multipart/form-data"', $html);
+        $this->assertStringContainsString('name="attachments[]"', $html);
+        $this->assertStringContainsString('capture="environment"', $html);
+        $this->assertStringContainsString('name="camera"', $html);
+        $this->assertStringContainsString('Scatta foto', $html);
     }
 
     /** @return array{0:int,1:int} */

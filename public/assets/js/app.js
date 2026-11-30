@@ -1392,6 +1392,7 @@ document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   const picks = () => Array.from(form.querySelectorAll('[data-deadline-pick]')).filter((el) => el instanceof HTMLInputElement);
   const selectAll = form.querySelector('[data-deadline-select-all]');
   const sumOut = form.querySelector('[data-deadline-sum-out]');
+  const deleteBtn = form.querySelector('[data-deadline-delete]');
   const refreshTotal = () => {
     let total = 0;
     let count = 0;
@@ -1405,6 +1406,15 @@ document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
         withAmount += 1;
       }
     });
+    if (deleteBtn instanceof HTMLElement) {
+      if (count === 0) {
+        deleteBtn.setAttribute('data-confirm', 'Seleziona almeno una scadenza da eliminare.');
+      } else if (count === 1) {
+        deleteBtn.setAttribute('data-confirm', 'Eliminare definitivamente 1 riga selezionata?');
+      } else {
+        deleteBtn.setAttribute('data-confirm', 'Eliminare definitivamente ' + count + ' righe selezionate?');
+      }
+    }
     if (!(sumOut instanceof HTMLElement)) return;
     if (count === 0) {
       sumOut.hidden = true;
@@ -1423,6 +1433,17 @@ document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   });
   picks().forEach((pick) => pick.addEventListener('change', refreshTotal));
   refreshTotal();
+});
+
+document.querySelectorAll('[data-wipe-double-confirm]').forEach((form) => {
+  if (!(form instanceof HTMLFormElement)) return;
+  form.addEventListener('submit', (event) => {
+    const first = form.getAttribute('data-wipe-confirm-1') || 'Eliminare tutti i dati aziendali? L\'account utente resta.';
+    const second = form.getAttribute('data-wipe-confirm-2') || 'Confermi di nuovo? L\'operazione non si può annullare.';
+    if (!window.confirm(first) || !window.confirm(second)) {
+      event.preventDefault();
+    }
+  });
 });
 
 document.querySelectorAll('form.visit-filters').forEach((form) => {

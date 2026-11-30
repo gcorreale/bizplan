@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\App;
 use App\Core\Database;
 use App\Core\Response;
 
@@ -184,6 +185,85 @@ final class WorkReport extends UserScopedModel
         }
 
         return $m . 'm';
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function attachments(int $reportId): array
+    {
+        return Database::fetchAll(
+            'SELECT * FROM work_report_attachments WHERE work_report_id = ? ORDER BY id ASC',
+            [$reportId]
+        );
+    }
+
+    /**
+     * @param array{path:string,mime:string,size:int,original:string} $file
+     */
+    public static function addAttachment(int $reportId, int $userId, array $file): int
+    {
+        return Database::insert(
+            'INSERT INTO work_report_attachments (work_report_id, user_id, original_name, path, mime, size_bytes)
+             VALUES (?, ?, ?, ?, ?, ?)',
+            [
+                $reportId,
+                $userId,
+                mb_substr((string) ($file['original'] ?? 'file'), 0, 240),
+                (string) $file['path'],
+                mb_substr((string) ($file['mime'] ?? ''), 0, 120),
+                (int) ($file['size'] ?? 0),
+            ]
+        );
+    }
+
+    public static function deleteAttachmentOwned(int $attachmentId, int $userId): void
+    {
+        $row = Database::fetch(
+            'SELECT id, path FROM work_report_attachments WHERE id = ? AND user_id = ? LIMIT 1',
+            [$attachmentId, $userId]
+        );
+        if ($row === null) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        Database::execute('DELETE FROM work_report_attachments WHERE id = ? AND user_id = ?', [$attachmentId, $userId]);
+        self::unlinkUpload((string) ($row['path'] ?? ''));
+    }
+
+    public static function deleteAttachmentsForReport(int $reportId): void
+    {
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM work_report_attachments WHERE work_report_id = ?',
+            [$reportId]
+        );
+        Database::execute('DELETE FROM work_report_attachments WHERE work_report_id = ?', [$reportId]);
+        foreach ($rows as $row) {
+            self::unlinkUpload((string) ($row['path'] ?? ''));
+        }
+    }
+
+    public static function deleteAttachmentsForUser(int $userId): void
+    {
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM work_report_attachments WHERE user_id = ?',
+            [$userId]
+        );
+        Database::execute('DELETE FROM work_report_attachments WHERE user_id = ?', [$userId]);
+        foreach ($rows as $row) {
+            self::unlinkUpload((string) ($row['path'] ?? ''));
+        }
+    }
+
+    private static function unlinkUpload(string $path): void
+    {
+        if (!str_starts_with($path, '/uploads/')) {
+            return;
+        }
+        $full = App::path('public' . $path);
+        $real = realpath($full);
+        $root = realpath(App::path('public/uploads'));
+        if ($real === false || $root === false || !is_file($real) || !str_starts_with($real, $root . DIRECTORY_SEPARATOR)) {
+            return;
+        }
+        @unlink($real);
     }
 
     /** @param list<int> $ids */

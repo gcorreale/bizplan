@@ -10,6 +10,12 @@ $photoUrl = trim((string) ($authUser['photo_path'] ?? ''));
 if ($photoUrl !== '' && !str_starts_with($photoUrl, '/uploads/')) {
     $photoUrl = '';
 }
+$branding = is_array($branding ?? null) ? $branding : [];
+$logoUrl = trim((string) ($branding['logo_path'] ?? ''));
+if ($logoUrl !== '' && !str_starts_with($logoUrl, '/uploads/')) {
+    $logoUrl = '';
+}
+$companyEmail = (string) ($branding['company_email'] ?? '');
 $parts = preg_split('/\s+/', (string) ($authUser['name'] ?? '')) ?: [''];
 $myInitials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string) ($parts[1] ?? ''), 0, 1));
 ?>
@@ -35,8 +41,30 @@ $myInitials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string
           </div>
         </div>
       </div>
+      <div class="field person-photo-field">
+        <label for="company-logo">Logo aziendale</label>
+        <div class="person-photo-row">
+          <?php if ($logoUrl !== ''): ?>
+            <img class="avatar avatar-img person-photo-preview" src="<?= e($logoUrl) ?>" alt="">
+          <?php else: ?>
+            <span class="avatar person-photo-preview" aria-hidden="true">L</span>
+          <?php endif; ?>
+          <div>
+            <input id="company-logo" type="file" name="company_logo" accept="image/png,image/jpeg,image/webp">
+            <p class="muted field-hint">Usato nelle stampe al posto del logo di sistema. PNG, JPG o WEBP.</p>
+            <?php if ($logoUrl !== ''): ?>
+              <label class="check"><input type="checkbox" name="remove_company_logo" value="1"> Rimuovi logo</label>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
       <div class="field"><label>Nome</label><input name="name" required value="<?= e($authUser['name'] ?? '') ?>"></div>
       <div class="field"><label>Email</label><input type="email" name="email" required value="<?= e($authUser['email'] ?? '') ?>"></div>
+      <div class="field">
+        <label for="company-email">Email aziendale</label>
+        <input id="company-email" type="email" name="company_email" value="<?= e($companyEmail) ?>" placeholder="opzionale, per le comunicazioni">
+        <p class="muted field-hint">Se vuota, le comunicazioni usano l’email di sistema.</p>
+      </div>
       <div class="field"><label>Nome utente</label><input name="username" maxlength="60" value="<?= e((string) ($authUser['username'] ?? '')) ?>" autocomplete="username" placeholder="opzionale"></div>
       <div class="field"><label><?= $mustChange ? 'Nuova password' : 'Nuova password (opzionale)' ?></label><input type="password" name="password" minlength="10" autocomplete="new-password" <?= $mustChange ? 'required' : '' ?>></div>
       <div class="field"><label>Conferma password</label><input type="password" name="password_confirmation" autocomplete="new-password"></div>

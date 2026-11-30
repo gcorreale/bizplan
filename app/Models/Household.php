@@ -171,25 +171,84 @@ final class Household
             throw new RuntimeException('Troppi inviti. Riprova più tardi.');
         }
         $invite = self::invite($actorId, $email);
-        if (!self::notify($invite['email'], $invite['token'])) {
+        if (!self::notify($invite['email'], $invite['token'], $actorId)) {
             return 'L\'invito è pronto, ma l\'email non è partita. La persona lo vede entrando in Azienda.';
         }
 
         return 'Invito inviato. La condivisione parte solo quando l\'altra persona accetta.';
     }
 
-    public static function notify(string $email, string $token): bool
+    public static function notify(string $email, string $token, int $fromUserId = 0): bool
     {
         $link = App::url('/invito?token=' . $token);
         $safe = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
+        [$fromEmail, $fromName] = $fromUserId > 0 ? self::mailFrom($fromUserId) : [null, null];
 
         return Mailer::send(
             $email,
             'Invito a un\'azienda su BizPlan',
             '<p>Qualcuno ti ha invitato a condividere calendario, spese e budget su BizPlan.</p>'
             . '<p><a href="' . $safe . '">Apri l\'invito</a></p>'
-            . '<p>Non viene condiviso nulla finché non accetti. L\'invito scade tra 7 giorni. Se non ti aspettavi questo messaggio, puoi ignorarlo.</p>'
+            . '<p>Non viene condiviso nulla finché non accetti. L\'invito scade tra 7 giorni. Se non ti aspettavi questo messaggio, puoi ignorarlo.</p>',
+            '',
+            $fromEmail,
+            $fromName
         );
+    }
+
+    /** @return array{id:int,name:string,logo_path:string,company_email:string} */
+    public static function branding(int $userId): array
+    {
+        $hid = self::ensure($userId);
+        $row = Database::fetch(
+            'SELECT id, name, logo_path, company_email FROM households WHERE id = ? LIMIT 1',
+            [$hid]
+        );
+
+        return [
+            'id' => (int) ($row['id'] ?? $hid),
+            'name' => (string) ($row['name'] ?? 'Azienda'),
+            'logo_path' => (string) ($row['logo_path'] ?? ''),
+            'company_email' => (string) ($row['company_email'] ?? ''),
+        ];
+    }
+
+    /** @param array{logo_path?:string,company_email?:string,name?:string} $payload */
+    public static function updateBranding(int $userId, array $payload): void
+    {
+        $hid = self::ensure($userId);
+        $fields = [];
+        $params = [];
+        foreach (['logo_path', 'company_email', 'name'] as $key) {
+            if (!array_key_exists($key, $payload)) {
+                continue;
+            }
+            $fields[] = $key . ' = ?';
+            $params[] = (string) $payload[$key];
+        }
+        if ($fields === []) {
+            return;
+        }
+        $fields[] = 'updated_at = ?';
+        $params[] = date('Y-m-d H:i:s');
+        $params[] = $hid;
+        Database::execute(
+            'UPDATE households SET ' . implode(', ', $fields) . ' WHERE id = ?',
+            $params
+        );
+    }
+
+    /** @return array{0:?string,1:?string} */
+    public static function mailFrom(int $userId): array
+    {
+        $branding = self::branding($userId);
+        $email = trim($branding['company_email']);
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return [null, null];
+        }
+        $name = trim($branding['name']);
+
+        return [$email, $name !== '' ? $name : null];
     }
 
     /** @return list<array<string, mixed>> */

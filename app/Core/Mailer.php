@@ -6,21 +6,31 @@ namespace App\Core;
 
 final class Mailer
 {
-    public static function send(string $to, string $subject, string $html, string $text = ''): bool
-    {
+    public static function send(
+        string $to,
+        string $subject,
+        string $html,
+        string $text = '',
+        ?string $fromEmail = null,
+        ?string $fromName = null
+    ): bool {
         $host = Settings::get('smtp_host', '');
-        $from = Settings::get('smtp_from_email', Settings::get('contact_email', 'noreply@localhost'));
-        $fromName = Settings::get('smtp_from_name', Settings::get('site_name', 'FamilyPlan'));
+        $from = $fromEmail !== null && $fromEmail !== ''
+            ? $fromEmail
+            : Settings::get('smtp_from_email', Settings::get('contact_email', 'noreply@localhost'));
+        $name = $fromName !== null && $fromName !== ''
+            ? $fromName
+            : Settings::get('smtp_from_name', Settings::get('site_name', 'FamilyPlan'));
 
         if ($text === '') {
             $text = trim(html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8'));
         }
 
         if ($host === '') {
-            return self::native($to, $subject, $html, $from, $fromName);
+            return self::native($to, $subject, $html, $from, $name);
         }
 
-        return self::smtp($to, $subject, $html, $text, $from, $fromName);
+        return self::smtp($to, $subject, $html, $text, $from, $name);
     }
 
     private static function native(string $to, string $subject, string $html, string $from, string $fromName): bool

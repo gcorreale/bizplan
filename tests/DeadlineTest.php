@@ -517,7 +517,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Debiti da pagare', $html);
         $this->assertStringContainsString('Destinatario', $html);
         $this->assertStringContainsString('name="chi_paga"', $html);
-        $this->assertStringContainsString('Per pagina', $html);
+        $this->assertStringContainsString('Risultati per pagina', $html);
+        $this->assertStringContainsString('data-deadline-delete', $html);
         $this->assertStringContainsString('name="chi"', $html);
         $this->assertStringContainsString('name="stato"', $html);
         $this->assertStringContainsString('> Cerca</button>', $html);

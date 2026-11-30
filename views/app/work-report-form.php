@@ -21,6 +21,7 @@ $durationMins = $durationMinutes > 0 ? $durationMinutes % 60 : 0;
 $action = $editing ? '/app/rapportini/' . (int) $report['id'] : '/app/rapportini';
 $backHref = $editing ? '/app/rapportini/' . (int) $report['id'] : '/app/rapportini';
 $old = is_array($old ?? null) ? $old : [];
+$attachments = is_array($attachments ?? null) ? $attachments : [];
 if (array_key_exists('shared_with_family', $old)) {
     $shareChecked = !empty($old['shared_with_family']);
 } elseif ($editing) {
@@ -39,7 +40,7 @@ if (array_key_exists('shared_with_family', $old)) {
     </div>
   </div>
 
-  <form class="form report-form" method="post" action="<?= e($action) ?>" data-report-form>
+  <form class="form report-form" method="post" action="<?= e($action) ?>" enctype="multipart/form-data" data-report-form>
     <?= csrf_field() ?>
 
     <div class="report-hero-fields">
@@ -162,6 +163,37 @@ if (array_key_exists('shared_with_family', $old)) {
     <div class="field">
       <label for="report-notes">Note</label>
       <textarea id="report-notes" name="notes" rows="3" maxlength="4000"><?= e((string) ($report['notes'] ?? '')) ?></textarea>
+    </div>
+
+    <div class="report-section">
+      <div class="section-head">
+        <h3>Allegati</h3>
+      </div>
+      <?php if ($attachments !== []): ?>
+        <ul class="report-attachments">
+          <?php foreach ($attachments as $file): ?>
+            <li>
+              <a href="<?= e((string) ($file['path'] ?? '')) ?>" target="_blank" rel="noopener">
+                <?= e((string) ($file['original_name'] ?? 'file')) ?>
+              </a>
+              <label class="check">
+                <input type="checkbox" name="remove_attachments[]" value="<?= (int) ($file['id'] ?? 0) ?>">
+                Rimuovi
+              </label>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      <?php endif; ?>
+      <div class="field">
+        <label for="report-attachments">Carica file</label>
+        <input id="report-attachments" type="file" name="attachments[]" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip" multiple>
+        <p class="muted field-hint">PDF, immagini, Office o ZIP. Su telefono puoi scegliere anche la fotocamera.</p>
+      </div>
+      <div class="field">
+        <label for="report-camera">Scatta foto</label>
+        <input id="report-camera" type="file" name="camera" accept="image/*" capture="environment">
+        <p class="muted field-hint">Apre direttamente la fotocamera dove il dispositivo lo consente.</p>
+      </div>
     </div>
 
     <label class="check">

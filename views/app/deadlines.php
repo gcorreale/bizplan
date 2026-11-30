@@ -136,7 +136,7 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
         </datalist>
       </div>
       <div class="field" style="margin:0">
-        <label for="deadline-per-page">Per pagina</label>
+        <label for="deadline-per-page">Risultati per pagina</label>
         <select id="deadline-per-page" name="per_page">
           <?php foreach ([10, 25, 50, 100] as $n): ?>
             <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
@@ -242,7 +242,7 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le scadenze selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle scadenze selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="annulla" data-confirm="Disattivare le scadenze selezionate?"><?= icon('close', 'btn-icon') ?> Annulla</button>
-          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?" data-deadline-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
           <span class="deadline-bulk-sum muted" data-deadline-sum-out hidden></span>
         </div>
       <?php endif; ?>

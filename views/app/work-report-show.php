@@ -8,6 +8,7 @@ $personnel = $lines['personnel'] ?? [];
 $equipment = $lines['equipment'] ?? [];
 $materials = $lines['materials'] ?? [];
 $subcontractors = $lines['subcontractors'] ?? [];
+$attachments = is_array($attachments ?? null) ? $attachments : [];
 $duration = \App\Models\WorkReport::formatDuration((int) ($report['duration_minutes'] ?? 0));
 $dateLabel = (string) ($report['report_date'] ?? '');
 try {
@@ -142,6 +143,26 @@ if ($heading === '') {
           <?php endforeach; ?>
         </tbody>
       </table>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($attachments !== []): ?>
+    <div class="report-section">
+      <h3>Allegati</h3>
+      <ul class="report-attachments">
+        <?php foreach ($attachments as $file): ?>
+          <li>
+            <a href="<?= e((string) ($file['path'] ?? '')) ?>" target="_blank" rel="noopener">
+              <?= e((string) ($file['original_name'] ?? 'file')) ?>
+            </a>
+            <?php if (!empty($file['mime']) && str_starts_with((string) $file['mime'], 'image/')): ?>
+              <div class="report-attachment-preview">
+                <img src="<?= e((string) $file['path']) ?>" alt="">
+              </div>
+            <?php endif; ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
     </div>
   <?php endif; ?>
 

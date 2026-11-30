@@ -45,11 +45,84 @@ final class UserDataPortabilityTest extends DatabaseTestCase
         $this->assertStringContainsString('data-io-file', $importHtml);
         $this->assertStringNotContainsString('Scarica il file', $importHtml);
 
+        $tab = 'cancella';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/data-portability.php';
+        $wipeHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('Cancella dati', $wipeHtml);
+        $this->assertStringContainsString('/app/dati/cancella', $wipeHtml);
+        $this->assertStringContainsString('data-wipe-double-confirm', $wipeHtml);
+        $this->assertStringContainsString('confirm_text', $wipeHtml);
+        $this->assertStringNotContainsString('Scarica il file', $wipeHtml);
+
         $tabMethod = new ReflectionMethod(DataPortabilityController::class, 'tab');
         $controller = new DataPortabilityController();
         $this->assertSame('esporta', $tabMethod->invoke($controller, '', false));
         $this->assertSame('importa', $tabMethod->invoke($controller, '', true));
         $this->assertSame('importa', $tabMethod->invoke($controller, 'importa', false));
+        $this->assertSame('cancella', $tabMethod->invoke($controller, 'cancella', false));
+    }
+
+    public function testWipeOperationalKeepsUserAccount(): void
+    {
+        $userId = User::create([
+            'name' => 'Wipe User',
+            'email' => 'wipe-user@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        Household::ensure($userId);
+        Account::create([
+            'user_id' => $userId,
+            'name' => 'Conto',
+            'type' => 'checking',
+            'opening_balance' => 100,
+        ]);
+        Event::create([
+            'user_id' => $userId,
+            'title' => 'Appuntamento',
+            'start_at' => '2026-11-30 10:00:00',
+            'end_at' => '2026-11-30 11:00:00',
+            'all_day' => 0,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $userId,
+            'title' => 'Rata',
+            'due_on' => '2026-12-01',
+            'amount' => 50,
+            'is_active' => 1,
+        ]);
+        WorkReport::create([
+            'user_id' => $userId,
+            'report_date' => '2026-11-30',
+            'weather' => 'Buono',
+            'job_number' => 'W1',
+            'site_description' => 'Cantiere',
+            'client_name' => 'Cliente',
+            'supervisor_name' => 'Wipe',
+            'work_description' => 'Lavori',
+            'notes' => '',
+            'duration_minutes' => 480,
+            'personnel_json' => '[]',
+            'equipment_json' => '[]',
+            'materials_json' => '[]',
+            'subcontractors_json' => '[]',
+            'shared_with_family' => 0,
+        ]);
+
+        $result = UserDataPortability::wipeOperational($userId);
+        $this->assertContains('events', $result['cleared']);
+        $this->assertContains('deadlines', $result['cleared']);
+        $this->assertContains('work_reports', $result['cleared']);
+        $this->assertSame(0, (int) (Database::fetch('SELECT COUNT(*) AS c FROM events WHERE user_id = ?', [$userId])['c'] ?? 1));
+        $this->assertSame(0, (int) (Database::fetch('SELECT COUNT(*) AS c FROM deadlines WHERE user_id = ?', [$userId])['c'] ?? 1));
+        $this->assertSame(0, (int) (Database::fetch('SELECT COUNT(*) AS c FROM accounts WHERE user_id = ?', [$userId])['c'] ?? 1));
+        $this->assertSame(0, (int) (Database::fetch('SELECT COUNT(*) AS c FROM work_reports WHERE user_id = ?', [$userId])['c'] ?? 1));
+        $user = User::find($userId);
+        $this->assertNotNull($user);
+        $this->assertSame('wipe-user@example.test', $user['email']);
+        $this->assertSame('Wipe User', $user['name']);
     }
 
     protected function tearDown(): void

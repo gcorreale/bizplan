@@ -191,6 +191,10 @@ final class Database
             29 => static function (): void {
                 self::ensureUserAndPeoplePhotoColumns();
             },
+            30 => static function (): void {
+                self::ensureHouseholdBrandingColumns();
+                self::ensureWorkReportAttachmentsTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -217,6 +221,7 @@ final class Database
         self::ensureContactsTable();
         self::ensureContactNotesTable();
         self::ensureWorkReportsTable();
+        self::ensureWorkReportAttachmentsTable();
         self::ensureColumn('household_users', 'job_role', "TEXT NOT NULL DEFAULT 'collaboratore'");
         self::ensureColumn('contacts', 'linked_user_id', 'INTEGER');
         self::ensureCompanyAssetsTables();
@@ -225,7 +230,55 @@ final class Database
         self::ensureHouseholdPeopleTables();
         self::ensureHouseholdRolePermissionsColumn();
         self::ensureUserAndPeoplePhotoColumns();
+        self::ensureHouseholdBrandingColumns();
         Seeder::run();
+    }
+
+    private static function ensureHouseholdBrandingColumns(): void
+    {
+        if (!self::tableExists('households')) {
+            return;
+        }
+        self::ensureColumn('households', 'logo_path', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('households', 'company_email', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static function ensureWorkReportAttachmentsTable(): void
+    {
+        if (self::tableExists('work_report_attachments')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS work_report_attachments (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    work_report_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                    path VARCHAR(255) NOT NULL,
+                    mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                    size_bytes INT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec('CREATE INDEX idx_work_report_attachments_report ON work_report_attachments (work_report_id, id)');
+            self::pdo()->exec('CREATE INDEX idx_work_report_attachments_user ON work_report_attachments (user_id, id)');
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS work_report_attachments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                work_report_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                original_name TEXT NOT NULL DEFAULT \'\',
+                path TEXT NOT NULL,
+                mime TEXT NOT NULL DEFAULT \'\',
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_work_report_attachments_report ON work_report_attachments (work_report_id, id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_work_report_attachments_user ON work_report_attachments (user_id, id)');
     }
 
     private static function ensureUserAndPeoplePhotoColumns(): void

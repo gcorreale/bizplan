@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Uploader;
 use App\Core\Validator;
 use App\Core\View;
 use App\Models\Household;
@@ -87,6 +88,7 @@ final class WorkReportController
         $uid = Auth::userId();
         $payload = $this->payload($request);
         $id = WorkReport::create(['user_id' => $uid, ...$payload]);
+        $this->storeAttachments($request, (int) $id, $uid);
         Session::flash('success', 'Rapportino salvato.');
         Response::redirect('/app/rapportini/' . (int) $id);
     }
@@ -98,18 +100,21 @@ final class WorkReportController
         $report = WorkReport::findVisible((int) $request->param('id'), $uid, $ids);
         $lines = WorkReport::decodeLines($report);
         $canEdit = (int) ($report['user_id'] ?? 0) === $uid;
+        $attachments = WorkReport::attachments((int) $report['id']);
         $printUrl = '/app/rapportini/' . (int) $report['id'] . '?stampa=1';
         if ($request->string('stampa') === '1') {
             View::render('app.work-report-print', [
                 'title' => 'Stampa rapportino',
                 'report' => $report,
                 'lines' => $lines,
+                'attachments' => $attachments,
             ], '');
         }
         View::render('app.work-report-show', [
             'title' => 'Rapportino',
             'report' => $report,
             'lines' => $lines,
+            'attachments' => $attachments,
             'canEdit' => $canEdit,
             'currentUserId' => $uid,
             'printUrl' => $printUrl,
@@ -124,6 +129,7 @@ final class WorkReportController
             'title' => 'Modifica rapportino',
             'report' => $report,
             'lines' => WorkReport::decodeLines($report),
+            'attachments' => WorkReport::attachments((int) $report['id']),
         ], 'app');
     }
 
@@ -133,15 +139,79 @@ final class WorkReportController
         $id = (int) $request->param('id');
         WorkReport::findOwned($id, $uid);
         WorkReport::updateById($id, $this->payload($request));
+        $this->storeAttachments($request, $id, $uid);
+        $remove = $request->input('remove_attachments');
+        if (is_array($remove)) {
+            foreach ($remove as $attachmentId) {
+                $aid = (int) $attachmentId;
+                if ($aid > 0) {
+                    WorkReport::deleteAttachmentOwned($aid, $uid);
+                }
+            }
+        }
         Session::flash('success', 'Rapportino aggiornato.');
         Response::redirect('/app/rapportini/' . $id);
     }
 
     public function destroy(Request $request): void
     {
-        WorkReport::deleteOwned((int) $request->param('id'), Auth::userId());
+        $uid = Auth::userId();
+        $id = (int) $request->param('id');
+        WorkReport::findOwned($id, $uid);
+        WorkReport::deleteAttachmentsForReport($id);
+        WorkReport::deleteOwned($id, $uid);
         Session::flash('success', 'Rapportino eliminato.');
         Response::redirect('/app/rapportini');
+    }
+
+    private function storeAttachments(Request $request, int $reportId, int $userId): void
+    {
+        foreach ($this->uploadedFiles($request, 'attachments') as $file) {
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            try {
+                $stored = Uploader::document($file, 'work-reports', 10485760);
+                WorkReport::addAttachment($reportId, $userId, $stored);
+            } catch (\RuntimeException $e) {
+                Session::flash('warn', $e->getMessage());
+            }
+        }
+        foreach ($this->uploadedFiles($request, 'camera') as $file) {
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            try {
+                $stored = Uploader::document($file, 'work-reports', 10485760);
+                WorkReport::addAttachment($reportId, $userId, $stored);
+            } catch (\RuntimeException $e) {
+                Session::flash('warn', $e->getMessage());
+            }
+        }
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function uploadedFiles(Request $request, string $key): array
+    {
+        $file = $request->file($key);
+        if ($file === null) {
+            return [];
+        }
+        if (!isset($file['name']) || !is_array($file['name'])) {
+            return [$file];
+        }
+        $out = [];
+        foreach ($file['name'] as $i => $name) {
+            $out[] = [
+                'name' => $name,
+                'type' => $file['type'][$i] ?? '',
+                'tmp_name' => $file['tmp_name'][$i] ?? '',
+                'error' => $file['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+                'size' => $file['size'][$i] ?? 0,
+            ];
+        }
+
+        return $out;
     }
 
     /**

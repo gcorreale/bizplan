@@ -369,6 +369,54 @@ final class UserDataPortability
     }
 
     /**
+     * Elimina i dati operativi dell'account (calendario, prima nota, scadenze, documenti, magazzino, ecc.)
+     * senza toccare l'utente (login, password, 2FA, appartenenza azienda).
+     *
+     * @return array{cleared: list<string>, warnings: list<string>}
+     */
+    public static function wipeOperational(int $userId): array
+    {
+        if (Database::fetch('SELECT id FROM users WHERE id = ?', [$userId]) === null) {
+            throw new \RuntimeException('Account non trovato.');
+        }
+        $keys = array_values(array_filter(
+            array_keys(self::sections()),
+            static fn (string $key): bool => $key !== 'profile'
+        ));
+        self::$createdFiles = [];
+        self::$retiredFiles = [];
+        $warnings = [];
+        $pdo = Database::pdo();
+        $pdo->beginTransaction();
+        try {
+            self::replaceExisting($userId, $keys, $warnings);
+            $listIds = Database::fetchAll('SELECT id FROM shopping_lists WHERE user_id = ?', [$userId]);
+            foreach ($listIds as $row) {
+                Database::execute('DELETE FROM shopping_items WHERE list_id = ?', [(int) $row['id']]);
+            }
+            Database::execute('DELETE FROM shopping_lists WHERE user_id = ?', [$userId]);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            self::$createdFiles = [];
+            self::$retiredFiles = [];
+            throw $e;
+        }
+        foreach (self::$retiredFiles as $path) {
+            self::unlinkUpload($path);
+        }
+        self::$createdFiles = [];
+        self::$retiredFiles = [];
+
+        return [
+            'cleared' => $keys,
+            'warnings' => $warnings,
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $document
      * @param list<string> $keys
      * @return array{imported: array<string, int>, created: array<string, int>, warnings: list<string>}
@@ -564,6 +612,7 @@ final class UserDataPortability
             Database::execute('DELETE FROM contacts WHERE user_id = ?', [$userId]);
         }
         if (in_array('work_reports', $keys, true)) {
+            \App\Models\WorkReport::deleteAttachmentsForUser($userId);
             Database::execute('DELETE FROM work_reports WHERE user_id = ?', [$userId]);
         }
         if (in_array('documents', $keys, true)) {

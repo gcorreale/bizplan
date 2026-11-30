@@ -2,7 +2,11 @@
 /** @var array<string, array{label:string, hint:string}> $sections */
 /** @var array{sections: array<string, array{label:string, hint:string, count:int}>, notes: list<string>, exported_at: string, token: string}|null $preview */
 /** @var string $tab */
-$tab = ($tab ?? 'esporta') === 'importa' ? 'importa' : 'esporta';
+$tab = match ($tab ?? 'esporta') {
+    'importa' => 'importa',
+    'cancella' => 'cancella',
+    default => 'esporta',
+};
 $when = '';
 if (!empty($preview['exported_at'])) {
     $ts = strtotime((string) $preview['exported_at']);
@@ -10,7 +14,7 @@ if (!empty($preview['exported_at'])) {
 }
 ?>
 <div class="stack data-io">
-  <nav class="data-io-tabs" role="tablist" aria-label="Esporta o importa">
+  <nav class="data-io-tabs" role="tablist" aria-label="Gestione dati">
     <a
       class="data-io-tab<?= $tab === 'esporta' ? ' is-active' : '' ?>"
       href="/app/dati?tab=esporta"
@@ -23,6 +27,12 @@ if (!empty($preview['exported_at'])) {
       role="tab"
       aria-selected="<?= $tab === 'importa' ? 'true' : 'false' ?>"
     >Importa</a>
+    <a
+      class="data-io-tab<?= $tab === 'cancella' ? ' is-active' : '' ?>"
+      href="/app/dati?tab=cancella"
+      role="tab"
+      aria-selected="<?= $tab === 'cancella' ? 'true' : 'false' ?>"
+    >Cancella dati</a>
   </nav>
 
   <?php if ($tab === 'esporta'): ?>
@@ -52,7 +62,7 @@ if (!empty($preview['exported_at'])) {
         </div>
       </form>
     </section>
-  <?php else: ?>
+  <?php elseif ($tab === 'importa'): ?>
     <section class="card" role="tabpanel" aria-label="Importa">
       <h2>Importa</h2>
       <?php if ($preview === null): ?>
@@ -121,6 +131,33 @@ if (!empty($preview['exported_at'])) {
           <?= csrf_field() ?>
         </form>
       <?php endif; ?>
+    </section>
+  <?php elseif ($tab === 'cancella'): ?>
+    <section class="card" role="tabpanel" aria-label="Cancella dati">
+      <h2>Cancella dati</h2>
+      <p class="muted">Elimina i dati della tua azienda in BizPlan: calendario, prima nota, scadenze, documenti, file, magazzino, rapportini, rubrica, conti, categorie e budget. Restano il tuo account utente (login, password e profilo) e l’appartenenza all’azienda.</p>
+      <div class="warn-banner">L’operazione non si può annullare. Esporta prima un backup se ti serve.</div>
+      <form
+        class="form data-io-form"
+        method="post"
+        action="/app/dati/cancella"
+        data-wipe-double-confirm
+        data-wipe-confirm-1="Eliminare tutti i dati aziendali? L'account utente resta."
+        data-wipe-confirm-2="Confermi di nuovo? L'operazione non si può annullare."
+      >
+        <?= csrf_field() ?>
+        <label class="check">
+          <input type="checkbox" name="confirm_wipe" value="1" required>
+          Capisco che verranno eliminati i dati elencati sopra e che il mio account resta attivo.
+        </label>
+        <div class="field">
+          <label for="wipe-confirm-text">Scrivi CANCELLA per confermare</label>
+          <input id="wipe-confirm-text" name="confirm_text" required autocomplete="off" placeholder="CANCELLA">
+        </div>
+        <div class="form-actions data-io-actions">
+          <button class="btn btn-danger" type="submit" name="azione" value="elimina"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+        </div>
+      </form>
     </section>
   <?php endif; ?>
 </div>

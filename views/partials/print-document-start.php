@@ -4,6 +4,13 @@
 /** @var string|null $printMeta */
 $site = (string) (($settings['site_name'] ?? null) ?: 'BizPlan');
 $logo = setting('logo_path');
+$authUserForPrint = \App\Core\Auth::user();
+if ($authUserForPrint !== null) {
+    $companyLogo = trim((string) (\App\Models\Household::branding((int) $authUserForPrint['id'])['logo_path'] ?? ''));
+    if ($companyLogo !== '' && str_starts_with($companyLogo, '/uploads/')) {
+        $logo = $companyLogo;
+    }
+}
 if ($logo === '') {
     $logo = '/assets/img/logo.svg';
 }

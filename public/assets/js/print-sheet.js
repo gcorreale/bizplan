@@ -1,6 +1,7 @@
 (() => {
   const params = new URLSearchParams(window.location.search);
   const auto = params.get('auto') !== '0';
+  let printed = false;
 
   const closePrint = () => {
     const openedForPrint = window.name === 'bizplan-print';
@@ -27,14 +28,23 @@
   };
 
   const printSheet = () => {
+    if (printed) return;
+    printed = true;
     try {
       window.focus();
     } catch (_) {}
-    window.print();
+    try {
+      window.print();
+    } catch (_) {
+      printed = false;
+    }
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    document.querySelector('[data-print-action="print"]')?.addEventListener('click', printSheet);
+    document.querySelector('[data-print-action="print"]')?.addEventListener('click', () => {
+      printed = false;
+      printSheet();
+    });
     document.querySelector('[data-print-action="close"]')?.addEventListener('click', closePrint);
   });
 
@@ -46,6 +56,9 @@
 
   window.addEventListener('load', () => {
     if (!auto) return;
-    window.setTimeout(printSheet, 50);
+    // Lascia dipingere il foglio prima della dialog (evita pagina bianca / anteprima bloccata).
+    window.requestAnimationFrame(() => {
+      window.setTimeout(printSheet, 250);
+    });
   });
 })();

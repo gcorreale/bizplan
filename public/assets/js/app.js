@@ -1830,15 +1830,21 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
 (() => {
   const openPrintSheet = (url) => {
     // Open from the click gesture so the browser allows window.print() on load.
-    const popup = window.open(url, 'bizplan-print', 'width=980,height=720');
-    if (popup) {
+    let popup = null;
+    try {
+      popup = window.open(url, 'bizplan-print', 'width=980,height=720');
+    } catch (_) {
+      popup = null;
+    }
+    if (popup && !popup.closed) {
       try {
         popup.focus();
       } catch (_) {}
       return;
     }
-    // Popup blocked: open the print layout in this tab.
-    window.location.assign(url);
+    // Popup blocked: open the print layout in this tab without auto-print loop.
+    const sep = url.includes('?') ? '&' : '?';
+    window.location.assign(url.includes('auto=') ? url : url + sep + 'auto=1');
   };
 
   const printUrlFromForm = (form, fallbackHref) => {

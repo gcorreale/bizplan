@@ -4,12 +4,16 @@
 /** @var string|null $printMeta */
 $site = (string) (($settings['site_name'] ?? null) ?: 'BizPlan');
 $logo = setting('logo_path');
-$authUserForPrint = \App\Core\Auth::user();
-if ($authUserForPrint !== null) {
-    $companyLogo = trim((string) (\App\Models\Household::branding((int) $authUserForPrint['id'])['logo_path'] ?? ''));
-    if ($companyLogo !== '' && str_starts_with($companyLogo, '/uploads/')) {
-        $logo = $companyLogo;
+try {
+    $authUserForPrint = \App\Core\Auth::user();
+    if ($authUserForPrint !== null) {
+        $companyLogo = trim((string) (\App\Models\Household::branding((int) $authUserForPrint['id'])['logo_path'] ?? ''));
+        if ($companyLogo !== '' && str_starts_with($companyLogo, '/uploads/')) {
+            $logo = $companyLogo;
+        }
     }
+} catch (Throwable) {
+    // Logo aziendale opzionale: non bloccare la stampa.
 }
 if ($logo === '') {
     $logo = '/assets/img/logo.svg';
@@ -64,10 +68,10 @@ $printMeta = trim((string) ($printMeta ?? ''));
       color: #5C6B63; font-weight: 700;
       background: #f3f5f4;
     }
-    table:not(.print-kv) tbody tr:nth-child(even) td { background: #f2f4f3; }
-    table:not(.print-kv) tbody tr:nth-child(odd) td { background: #fff; }
+    table:not(.print-kv) tbody tr:nth-child(even) { background: #f2f4f3; }
+    table:not(.print-kv) tbody tr:nth-child(odd) { background: #fff; }
     td.num, th.num { text-align: right; white-space: nowrap; }
-    tfoot td { font-weight: 700; border-top: 2px solid #14221C; border-bottom: 0; background: #fff !important; }
+    tfoot td { font-weight: 700; border-top: 2px solid #14221C; border-bottom: 0; background: #fff; }
     em { color: #5C6B63; font-style: italic; font-weight: 500; }
     .print-section {
       border: 1px solid #cfd5d1;
@@ -125,15 +129,10 @@ $printMeta = trim((string) ($printMeta ?? ''));
       .sheet {
         max-width: none; border: 0; border-radius: 0; box-shadow: none; padding: 0;
       }
-      table:not(.print-kv) tbody tr:nth-child(even) td {
-        background: #f2f4f3 !important;
+      .sheet, .print-section, table {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      .print-section-title,
-      .print-kv th,
-      .print-kv td,
-      th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
   </style>
 </head>

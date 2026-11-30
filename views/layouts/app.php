@@ -254,7 +254,7 @@ $alertPayload = array_map(static function (array $row): array {
   </nav>
 </div>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=47"></script>
+<script src="/assets/js/app.js?v=48"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

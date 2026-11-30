@@ -9,6 +9,7 @@ $monthTotal = is_array($monthTotal ?? null) ? $monthTotal : ['total' => 0.0, 'co
 $monthOptions = is_array($monthOptions ?? null) ? $monthOptions : [];
 $recipientFilter = (string) ($recipientFilter ?? '');
 $payerFilter = (string) ($payerFilter ?? '');
+$amountFilter = (string) ($amountFilter ?? '');
 $statusFilter = (string) ($statusFilter ?? 'aperte');
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
@@ -61,6 +62,7 @@ $queryBase = array_filter([
     'mese' => $showMonthTotal ? $month : null,
     'destinatario' => $recipientFilter !== '' ? $recipientFilter : null,
     'chi_paga' => $payerFilter !== '' ? $payerFilter : null,
+    'importo' => $amountFilter !== '' ? $amountFilter : null,
     'stato' => $statusFilter !== 'aperte' ? $statusFilter : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
     'chi' => $chi !== 'famiglia' ? $chi : null,
@@ -73,7 +75,7 @@ $pageHref = static function (int $target) use ($queryBase): string {
 
     return '/app/scadenze' . ($query !== [] ? '?' . http_build_query($query) : '');
 };
-$hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' || $statusFilter !== 'aperte' || $chi !== 'famiglia';
+$hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' || $amountFilter !== '' || $statusFilter !== 'aperte' || $chi !== 'famiglia';
 ?>
 <div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
@@ -134,6 +136,10 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
             <option value="<?= e((string) $person['name']) ?>"></option>
           <?php endforeach; ?>
         </datalist>
+      </div>
+      <div class="field" style="margin:0">
+        <label for="deadline-importo">Importo</label>
+        <input id="deadline-importo" name="importo" value="<?= e($amountFilter) ?>" inputmode="decimal" placeholder="Es. 120 oppure 1.234,56" autocomplete="off">
       </div>
       <div class="field" style="margin:0">
         <label for="deadline-per-page">Risultati per pagina</label>

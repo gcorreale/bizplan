@@ -9,6 +9,7 @@ $scopeLabel = (string) ($scopeLabel ?? 'Tutta l\'azienda');
 $shared = is_array($shared ?? null) ? $shared : [];
 $recipientFilter = (string) ($recipientFilter ?? '');
 $payerFilter = (string) ($payerFilter ?? '');
+$amountFilter = (string) ($amountFilter ?? '');
 $statusLabels = [
     'aperte' => 'Da fare',
     'completate' => 'Completate',
@@ -39,6 +40,9 @@ if ($recipientFilter !== '') {
 }
 if ($payerFilter !== '') {
     $metaBits[] = 'Chi paga: ' . e($payerFilter);
+}
+if ($amountFilter !== '') {
+    $metaBits[] = 'Importo: ' . e($amountFilter);
 }
 $metaBits[] = count($items) . ' risultat' . (count($items) === 1 ? 'o' : 'i');
 $metaBits[] = 'Stampato il ' . e(date('d/m/Y H:i'));

@@ -19,7 +19,7 @@ final class Deadline extends UserScopedModel
 
     /**
      * @param list<int> $userIds
-     * @param array{recipient?:string,payer?:string,month?:string,include_inactive?:bool,status?:string} $filters
+     * @param array{recipient?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,include_inactive?:bool,status?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
@@ -57,6 +57,16 @@ final class Deadline extends UserScopedModel
                 $params[] = $like;
                 $params[] = $like;
                 $params[] = $like;
+            }
+        }
+        $amountRaw = trim((string) ($filters['amount_raw'] ?? ''));
+        if ($amountRaw !== '') {
+            $amount = array_key_exists('amount', $filters) ? $filters['amount'] : null;
+            if (!is_float($amount) && !is_int($amount)) {
+                $sql .= ' AND 1 = 0';
+            } else {
+                $sql .= ' AND d.amount IS NOT NULL AND ABS(d.amount - ?) < 0.005';
+                $params[] = (float) $amount;
             }
         }
         $month = (string) ($filters['month'] ?? '');

@@ -34,6 +34,8 @@ final class DeadlineController
         }
         $recipient = mb_substr($request->string('destinatario'), 0, 120);
         $payer = mb_substr($request->string('chi_paga'), 0, 120);
+        $amountRaw = mb_substr(trim($request->string('importo')), 0, 40);
+        $amount = $amountRaw !== '' ? parse_amount_it($amountRaw) : null;
         $status = $request->string('stato', 'aperte');
         if (!in_array($status, ['tutte', 'aperte', 'completate', 'disattivate'], true)) {
             $status = 'aperte';
@@ -46,6 +48,8 @@ final class DeadlineController
         $listFilters = [
             'recipient' => $recipient,
             'payer' => $payer,
+            'amount_raw' => $amountRaw,
+            'amount' => $amount,
             'status' => match ($status) {
                 'aperte' => 'open',
                 'completate' => 'completed',
@@ -72,6 +76,7 @@ final class DeadlineController
             'mese' => $showMonthTotal ? $month : null,
             'destinatario' => $recipient !== '' ? $recipient : null,
             'chi_paga' => $payer !== '' ? $payer : null,
+            'importo' => $amountRaw !== '' ? $amountRaw : null,
             'stato' => $status !== 'aperte' ? $status : null,
             'chi' => $chi !== 'famiglia' ? $chi : null,
             'stampa' => '1',
@@ -91,6 +96,7 @@ final class DeadlineController
                 'shared' => $shared,
                 'recipientFilter' => $recipient,
                 'payerFilter' => $payer,
+                'amountFilter' => $amountRaw,
             ], '');
         }
         View::render('app.deadlines', [
@@ -105,6 +111,7 @@ final class DeadlineController
             'monthOptions' => $this->monthOptions($allForMonths, $today),
             'recipientFilter' => $recipient,
             'payerFilter' => $payer,
+            'amountFilter' => $amountRaw,
             'statusFilter' => $status,
             'perPage' => $perPage,
             'page' => $page,

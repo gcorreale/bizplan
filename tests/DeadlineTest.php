@@ -408,6 +408,48 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame(['Mutuo Bea'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'Bea']), 'title'));
     }
 
+    public function testAmountFilterMatchesExactImporto(): void
+    {
+        [$ada] = $this->family();
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Rata 120',
+            'due_on' => '2026-12-01',
+            'amount' => 120,
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Rata 1.234,56',
+            'due_on' => '2026-12-02',
+            'amount' => 1234.56,
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Senza importo',
+            'due_on' => '2026-12-03',
+            'amount' => null,
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        $ids = Household::memberIds($ada);
+        $this->assertSame(
+            ['Rata 120'],
+            array_column(Deadline::listed($ids, $ada, true, ['amount_raw' => '120', 'amount' => 120.0]), 'title')
+        );
+        $this->assertSame(
+            ['Rata 1.234,56'],
+            array_column(Deadline::listed($ids, $ada, true, ['amount_raw' => '1.234,56', 'amount' => 1234.56]), 'title')
+        );
+        $this->assertSame(
+            [],
+            array_column(Deadline::listed($ids, $ada, true, ['amount_raw' => 'abc', 'amount' => null]), 'title')
+        );
+    }
+
     public function testInstallmentSeriesDates(): void
     {
         [$ada] = $this->family();
@@ -496,6 +538,7 @@ final class DeadlineTest extends DatabaseTestCase
         $monthOptions = [['value' => '2026-11', 'label' => 'novembre 2026']];
         $recipientFilter = '';
         $payerFilter = '';
+        $amountFilter = '';
         $statusFilter = 'tutte';
         $perPage = 25;
         $page = 1;
@@ -517,6 +560,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Debiti da pagare', $html);
         $this->assertStringContainsString('Destinatario', $html);
         $this->assertStringContainsString('name="chi_paga"', $html);
+        $this->assertStringContainsString('name="importo"', $html);
+        $this->assertStringContainsString('for="deadline-importo"', $html);
         $this->assertStringContainsString('Risultati per pagina', $html);
         $this->assertStringContainsString('data-deadline-delete', $html);
         $this->assertStringContainsString('name="chi"', $html);

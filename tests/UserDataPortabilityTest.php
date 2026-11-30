@@ -15,13 +15,43 @@ use App\Models\Household;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\WorkReport;
+use App\Controllers\App\DataPortabilityController;
 use App\Services\UserDataPortability;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionMethod;
 
 final class UserDataPortabilityTest extends DatabaseTestCase
 {
+    public function testDataPageTabsKeepExportAndImportSeparate(): void
+    {
+        $sections = UserDataPortability::sections();
+        $preview = null;
+        $tab = 'esporta';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/data-portability.php';
+        $exportHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('data-io-tabs', $exportHtml);
+        $this->assertStringContainsString('Scarica il file', $exportHtml);
+        $this->assertStringContainsString('data-io-actions', $exportHtml);
+        $this->assertStringNotContainsString('File JSON', $exportHtml);
+
+        $tab = 'importa';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/data-portability.php';
+        $importHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('File JSON', $importHtml);
+        $this->assertStringContainsString('data-io-file', $importHtml);
+        $this->assertStringNotContainsString('Scarica il file', $importHtml);
+
+        $tabMethod = new ReflectionMethod(DataPortabilityController::class, 'tab');
+        $controller = new DataPortabilityController();
+        $this->assertSame('esporta', $tabMethod->invoke($controller, '', false));
+        $this->assertSame('importa', $tabMethod->invoke($controller, '', true));
+        $this->assertSame('importa', $tabMethod->invoke($controller, 'importa', false));
+    }
+
     protected function tearDown(): void
     {
         try {

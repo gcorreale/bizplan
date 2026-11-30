@@ -66,7 +66,7 @@ $navHints = [
     '/app/categorie' => 'Voci di entrata e uscita',
     '/app/azienda' => 'Componenti e inviti',
     '/app/profilo' => 'Nome e preferenze',
-    '/app/dati' => 'Esporta e importa',
+    '/app/dati' => 'Esporta o importa i tuoi dati',
     '/app/sicurezza' => 'Password e verifica',
 ];
 ?>

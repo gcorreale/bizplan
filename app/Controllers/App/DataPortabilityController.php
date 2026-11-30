@@ -18,10 +18,12 @@ final class DataPortabilityController
         $userId = Auth::userId();
         UserDataPortability::cleanup($userId);
         $preview = $this->preview($userId);
+        $tab = $this->tab($request->string('tab'), $preview !== null);
         View::render('app.data-portability', [
             'title' => 'I miei dati',
             'sections' => UserDataPortability::sections(),
             'preview' => $preview,
+            'tab' => $tab,
         ], 'app');
     }
 
@@ -31,14 +33,14 @@ final class DataPortabilityController
         $familyplanCompatible = $request->bool('familyplan_compatible');
         if ($keys === [] && !$familyplanCompatible) {
             Session::flash('error', 'Seleziona almeno una sezione da esportare.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=esporta');
         }
         try {
             $document = UserDataPortability::export(Auth::userId(), $keys, $familyplanCompatible);
             $body = UserDataPortability::toJson($document);
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=esporta');
         }
         $filename = $familyplanCompatible
             ? 'familyplan-dati-da-bizplan-' . date('Ymd-His') . '.json'
@@ -52,42 +54,42 @@ final class DataPortabilityController
         $postMax = self::iniBytes((string) ini_get('post_max_size'));
         if ($length > 0 && $postMax > 0 && $length > $postMax) {
             Session::flash('error', 'Il file è troppo grande per PHP. Alza upload_max_filesize e post_max_size (consigliati 64M), poi riprova.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         $file = $request->file('backup');
         $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
         if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
             Session::flash('error', 'Il file è troppo grande per PHP. Alza upload_max_filesize e post_max_size (consigliati 64M), poi riprova.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         if ($file === null || $error !== UPLOAD_ERR_OK) {
             Session::flash('error', 'Seleziona il file JSON esportato da BizPlan (o da FamilyPlan con flag Compatibile con BizPlan).');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         $size = (int) ($file['size'] ?? 0);
         if ($size < 2 || $size > UserDataPortability::MAX_UPLOAD_BYTES) {
             Session::flash('error', 'Il file deve essere un JSON BizPlan/FamilyPlan-compatibile, al massimo 32 MB.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         $tmp = (string) ($file['tmp_name'] ?? '');
         if ($tmp === '' || !is_uploaded_file($tmp)) {
             Session::flash('error', 'Caricamento non riuscito. Riprova.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         $raw = file_get_contents($tmp);
         if ($raw === false) {
             Session::flash('error', 'Impossibile leggere il file.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         try {
             $token = UserDataPortability::stage(Auth::userId(), $raw);
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         Session::set('data_import_token', $token);
         Session::flash('success', 'File letto. Scegli cosa importare.');
-        Response::redirect('/app/dati');
+        Response::redirect('/app/dati?tab=importa');
     }
 
     public function import(Request $request): void
@@ -97,12 +99,12 @@ final class DataPortabilityController
         $saved = (string) Session::get('data_import_token', '');
         if ($saved === '' || !hash_equals($saved, $token)) {
             Session::flash('error', 'Ricarica il file: la lettura è scaduta.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         $mode = $request->string('mode') === 'replace' ? 'replace' : 'add';
         if ($mode === 'replace' && !$request->bool('confirm_replace')) {
             Session::flash('error', 'Per sostituire, conferma che i dati già presenti nelle sezioni scelte si possono cancellare.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         $keys = $this->selected($request);
         try {
@@ -112,16 +114,16 @@ final class DataPortabilityController
             Session::forget('data_import_token');
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         } catch (\Throwable) {
             Session::flash('error', 'Importazione non riuscita. Nessun dato è stato modificato.');
-            Response::redirect('/app/dati');
+            Response::redirect('/app/dati?tab=importa');
         }
         Session::flash('success', self::successMessage($result));
         if ($result['warnings'] !== []) {
             Session::flash('warn', implode(' ', array_slice($result['warnings'], 0, 8)));
         }
-        Response::redirect('/app/dati');
+        Response::redirect('/app/dati?tab=importa');
     }
 
     public function cancel(Request $request): void
@@ -136,7 +138,16 @@ final class DataPortabilityController
         }
         Session::forget('data_import_token');
         Session::flash('success', 'Importazione annullata. Nessun dato è stato modificato.');
-        Response::redirect('/app/dati');
+        Response::redirect('/app/dati?tab=importa');
+    }
+
+    private function tab(string $requested, bool $hasPreview): string
+    {
+        if ($requested === 'importa' || $requested === 'esporta') {
+            return $requested;
+        }
+
+        return $hasPreview ? 'importa' : 'esporta';
     }
 
     /** @return array{sections: array<string, array{label:string, hint:string, count:int}>, notes: list<string>, exported_at: string, token: string}|null */

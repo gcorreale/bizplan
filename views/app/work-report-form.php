@@ -19,6 +19,7 @@ $durationMinutes = (int) ($report['duration_minutes'] ?? 0);
 $durationHours = $durationMinutes > 0 ? intdiv($durationMinutes, 60) : 8;
 $durationMins = $durationMinutes > 0 ? $durationMinutes % 60 : 0;
 $action = $editing ? '/app/rapportini/' . (int) $report['id'] : '/app/rapportini';
+$backHref = $editing ? '/app/rapportini/' . (int) $report['id'] : '/app/rapportini';
 $old = is_array($old ?? null) ? $old : [];
 if (array_key_exists('shared_with_family', $old)) {
     $shareChecked = !empty($old['shared_with_family']);
@@ -29,7 +30,7 @@ if (array_key_exists('shared_with_family', $old)) {
 }
 ?>
 <section class="card report-form-card">
-  <p><a href="/app/rapportini">← Tutti i rapportini</a></p>
+  <p><a href="<?= e($backHref) ?>"><?= $editing ? '← Rapportino' : '← Tutti i rapportini' ?></a></p>
   <div class="section-head">
     <div>
       <p class="eyebrow">Produzione giornaliera</p>

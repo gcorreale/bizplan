@@ -1638,6 +1638,21 @@ a.contact-abc-item:hover {
 }
 .report-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .report-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-card-actions { flex: 0 0 auto; }
+.report-toolbar { margin: 4px 0 0; }
+.report-details {
+  display: grid; gap: 12px; margin: 8px 0 0;
+}
+.report-details > div { display: grid; gap: 4px; }
+.report-details dt {
+  font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--muted); font-weight: 700;
+}
+.report-details dd { margin: 0; }
+@media (max-width: 720px) {
+  .report-card { flex-wrap: wrap; align-items: flex-start; }
+  .report-card-actions { width: 100%; justify-content: flex-start; }
+}
 
 .report-form-card .report-hero-fields {
   display: grid;

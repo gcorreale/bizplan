@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\Response;
 
 final class WorkReport extends UserScopedModel
 {
@@ -40,23 +41,81 @@ final class WorkReport extends UserScopedModel
 
     /**
      * @param list<int> $userIds
+     * @param array{q?:string,from?:string,to?:string,owner_ids?:list<int>} $filters
      * @return list<array<string, mixed>>
      */
-    public static function listed(array $userIds, int $viewerId): array
+    public static function listed(array $userIds, int $viewerId, array $filters = []): array
     {
         if ($userIds === []) {
             return [];
         }
+        $ownerIds = $filters['owner_ids'] ?? $userIds;
+        $ownerIds = array_values(array_filter(
+            array_map(static fn ($id): int => (int) $id, is_array($ownerIds) ? $ownerIds : []),
+            static fn (int $id): bool => in_array($id, $userIds, true)
+        ));
+        if ($ownerIds === []) {
+            return [];
+        }
 
-        return Database::fetchAll(
+        $sql = 'SELECT w.*, u.name AS owner_name
+             FROM work_reports w
+             LEFT JOIN users u ON u.id = w.user_id
+             WHERE w.user_id IN (' . self::inClause($ownerIds) . ')
+               AND (w.user_id = ? OR w.shared_with_family = 1)';
+        $params = [...$ownerIds, $viewerId];
+        $from = trim((string) ($filters['from'] ?? ''));
+        $to = trim((string) ($filters['to'] ?? ''));
+        $q = mb_strtolower(trim((string) ($filters['q'] ?? '')));
+        if ($from !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) === 1) {
+            $sql .= ' AND w.report_date >= ?';
+            $params[] = $from;
+        }
+        if ($to !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) === 1) {
+            $sql .= ' AND w.report_date <= ?';
+            $params[] = $to;
+        }
+        if ($q !== '') {
+            $sql .= ' AND (
+                lower(coalesce(w.work_description, \'\')) LIKE ?
+                OR lower(coalesce(w.client_name, \'\')) LIKE ?
+                OR lower(coalesce(w.job_number, \'\')) LIKE ?
+                OR lower(coalesce(w.site_description, \'\')) LIKE ?
+                OR lower(coalesce(w.supervisor_name, \'\')) LIKE ?
+                OR lower(coalesce(u.name, \'\')) LIKE ?
+            )';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like, $like, $like, $like, $like);
+        }
+        $sql .= ' ORDER BY w.report_date DESC, w.id DESC';
+
+        return Database::fetchAll($sql, $params);
+    }
+
+    /**
+     * @param list<int> $memberIds
+     * @return array<string, mixed>
+     */
+    public static function findVisible(int $id, int $viewerId, array $memberIds): array
+    {
+        if ($memberIds === []) {
+            Response::abort(404, 'Rapportino non trovato.');
+        }
+        $row = Database::fetch(
             'SELECT w.*, u.name AS owner_name
              FROM work_reports w
              LEFT JOIN users u ON u.id = w.user_id
-             WHERE w.user_id IN (' . self::inClause($userIds) . ')
+             WHERE w.id = ?
+               AND w.user_id IN (' . self::inClause($memberIds) . ')
                AND (w.user_id = ? OR w.shared_with_family = 1)
-             ORDER BY w.report_date DESC, w.id DESC',
-            [...$userIds, $viewerId]
+             LIMIT 1',
+            [$id, ...$memberIds, $viewerId]
         );
+        if ($row === null) {
+            Response::abort(404, 'Rapportino non trovato.');
+        }
+
+        return $row;
     }
 
     public static function countForUsers(array $userIds, int $viewerId, ?string $from = null, ?string $to = null): int

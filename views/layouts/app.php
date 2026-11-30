@@ -9,6 +9,7 @@ $links = [
     'app.events' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.event-form' => ['/app/avvenimenti', 'Calendario', 'calendar'],
     'app.work-reports' => ['/app/rapportini', 'Rapportini', 'clipboard'],
+    'app.work-report-show' => ['/app/rapportini', 'Rapportini', 'clipboard'],
     'app.work-report-form' => ['/app/rapportini', 'Rapportini', 'clipboard'],
     'app.documents' => ['/app/documenti', 'Documenti', 'page'],
     'app.files' => ['/app/file', 'File', 'folder'],

@@ -18,11 +18,49 @@ final class WorkReportController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        $ids = Household::memberIds($uid);
+        $shared = Household::members($uid);
+        $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
+        [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
+        $q = mb_substr(trim($request->string('q')), 0, 120);
+        $from = $request->string('from');
+        $to = $request->string('to');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) !== 1) {
+            $from = '';
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) !== 1) {
+            $to = '';
+        }
+        $perPage = $request->int('per_page', 25);
+        if (!in_array($perPage, [10, 25, 50, 100], true)) {
+            $perPage = 25;
+        }
+        $page = max(1, $request->int('page', 1));
+        $filtered = WorkReport::listed($ids, $uid, [
+            'q' => $q,
+            'from' => $from,
+            'to' => $to,
+            'owner_ids' => $scopeIds,
+        ]);
+        $totalRows = count($filtered);
+        $totalPages = max(1, (int) ceil($totalRows / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $items = array_slice($filtered, ($page - 1) * $perPage, $perPage);
         View::render('app.work-reports', [
             'title' => 'Rapportini',
-            'items' => WorkReport::listed($ids, $uid),
+            'items' => $items,
             'currentUserId' => $uid,
+            'shared' => $shared,
+            'chi' => $chi,
+            'scopeLabel' => $scopeLabel,
+            'q' => $q,
+            'from' => $from,
+            'to' => $to,
+            'perPage' => $perPage,
+            'page' => $page,
+            'totalRows' => $totalRows,
+            'totalPages' => $totalPages,
         ], 'app');
     }
 
@@ -44,9 +82,34 @@ final class WorkReportController
     {
         $uid = Auth::userId();
         $payload = $this->payload($request);
-        WorkReport::create(['user_id' => $uid, ...$payload]);
+        $id = WorkReport::create(['user_id' => $uid, ...$payload]);
         Session::flash('success', 'Rapportino salvato.');
-        Response::redirect('/app/rapportini');
+        Response::redirect('/app/rapportini/' . (int) $id);
+    }
+
+    public function show(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ids = Household::memberIds($uid);
+        $report = WorkReport::findVisible((int) $request->param('id'), $uid, $ids);
+        $lines = WorkReport::decodeLines($report);
+        $canEdit = (int) ($report['user_id'] ?? 0) === $uid;
+        $printUrl = '/app/rapportini/' . (int) $report['id'] . '?stampa=1';
+        if ($request->string('stampa') === '1') {
+            View::render('app.work-report-print', [
+                'title' => 'Stampa rapportino',
+                'report' => $report,
+                'lines' => $lines,
+            ], '');
+        }
+        View::render('app.work-report-show', [
+            'title' => 'Rapportino',
+            'report' => $report,
+            'lines' => $lines,
+            'canEdit' => $canEdit,
+            'currentUserId' => $uid,
+            'printUrl' => $printUrl,
+        ], 'app');
     }
 
     public function edit(Request $request): void
@@ -75,6 +138,37 @@ final class WorkReportController
         WorkReport::deleteOwned((int) $request->param('id'), Auth::userId());
         Session::flash('success', 'Rapportino eliminato.');
         Response::redirect('/app/rapportini');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $shared
+     * @param list<int> $ids
+     * @return array{0:list<int>,1:string,2:string}
+     */
+    private function scope(string $chi, int $uid, array $shared, array $ids): array
+    {
+        if ($chi === 'famiglia') {
+            return [$ids, 'famiglia', 'Tutta l\'azienda'];
+        }
+        if ($chi === 'altri') {
+            $others = array_values(array_filter($ids, static fn (int $id): bool => $id !== $uid));
+
+            return [$others, 'altri', 'Solo degli altri'];
+        }
+        $picked = (int) $chi;
+        if ($picked > 0 && in_array($picked, $ids, true) && $picked !== $uid) {
+            $name = 'Questo collega';
+            foreach ($shared as $member) {
+                if ((int) $member['id'] === $picked) {
+                    $name = (string) $member['name'];
+                    break;
+                }
+            }
+
+            return [[$picked], (string) $picked, 'Rapportini di ' . $name];
+        }
+
+        return [[$uid], 'io', 'Solo i tuoi rapportini'];
     }
 
     /** @return array<string, mixed> */

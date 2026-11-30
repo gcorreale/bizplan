@@ -95,7 +95,8 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->get('/rapportini', [WorkReportController::class, 'index']);
     $router->get('/rapportini/nuovo', [WorkReportController::class, 'create']);
     $router->post('/rapportini', [WorkReportController::class, 'store']);
-    $router->get('/rapportini/{id}', [WorkReportController::class, 'edit']);
+    $router->get('/rapportini/{id}', [WorkReportController::class, 'show']);
+    $router->get('/rapportini/{id}/modifica', [WorkReportController::class, 'edit']);
     $router->post('/rapportini/{id}', [WorkReportController::class, 'update']);
     $router->post('/rapportini/{id}/elimina', [WorkReportController::class, 'destroy']);
     $router->get('/categorie', [TransactionController::class, 'categories']);

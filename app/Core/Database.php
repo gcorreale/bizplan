@@ -185,6 +185,9 @@ final class Database
             27 => static function (): void {
                 self::ensureHouseholdPeopleTables();
             },
+            28 => static function (): void {
+                self::ensureHouseholdRolePermissionsColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -217,7 +220,16 @@ final class Database
         self::ensureCompanyAssetMetaColumns();
         self::ensureWarehouseTables();
         self::ensureHouseholdPeopleTables();
+        self::ensureHouseholdRolePermissionsColumn();
         Seeder::run();
+    }
+
+    private static function ensureHouseholdRolePermissionsColumn(): void
+    {
+        if (!self::tableExists('household_roles')) {
+            return;
+        }
+        self::ensureColumn('household_roles', 'permissions', "TEXT NOT NULL DEFAULT ''");
     }
 
     private static function ensureHouseholdPeopleTables(): void
@@ -231,6 +243,7 @@ final class Database
                         name VARCHAR(120) NOT NULL,
                         code VARCHAR(80) NOT NULL DEFAULT \'\',
                         description VARCHAR(500) NOT NULL DEFAULT \'\',
+                        permissions TEXT NOT NULL,
                         is_active TINYINT NOT NULL DEFAULT 1,
                         sort_order INT NOT NULL DEFAULT 0,
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -246,6 +259,7 @@ final class Database
                         name TEXT NOT NULL,
                         code TEXT NOT NULL DEFAULT \'\',
                         description TEXT NOT NULL DEFAULT \'\',
+                        permissions TEXT NOT NULL DEFAULT \'\',
                         is_active INTEGER NOT NULL DEFAULT 1,
                         sort_order INTEGER NOT NULL DEFAULT 0,
                         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -255,6 +269,7 @@ final class Database
                 self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_household_roles_house ON household_roles (household_id, sort_order, id)');
             }
         }
+        self::ensureHouseholdRolePermissionsColumn();
         if (!self::tableExists('household_people')) {
             if (self::driver() === 'mysql') {
                 self::pdo()->exec(

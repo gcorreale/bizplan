@@ -1772,3 +1772,25 @@ a.contact-abc-item:hover {
   .upload-fields { grid-template-columns: 1fr; }
   .family-card { align-items: start; }
 }
+
+.role-perms {
+  display: grid; gap: 0; margin: 12px 0 20px;
+  border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  background: var(--card);
+}
+.role-perms-head,
+.role-perms-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 88px 100px;
+  gap: 8px; align-items: center; padding: 10px 14px;
+}
+.role-perms-head {
+  font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;
+  font-weight: 700; color: var(--muted); background: color-mix(in srgb, var(--sand) 65%, var(--card));
+}
+.role-perms-row + .role-perms-row { border-top: 1px solid var(--line); }
+.role-perms-label { font-weight: 650; }
+.role-perms-row .check { justify-content: center; margin: 0; }
+@media (max-width: 560px) {
+  .role-perms-head,
+  .role-perms-row { grid-template-columns: minmax(0, 1fr) 64px 72px; padding: 10px 12px; }
+}

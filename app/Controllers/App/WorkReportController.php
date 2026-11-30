@@ -11,6 +11,7 @@ use App\Core\Session;
 use App\Core\Validator;
 use App\Core\View;
 use App\Models\Household;
+use App\Models\HouseholdAccess;
 use App\Models\WorkReport;
 
 final class WorkReportController
@@ -18,8 +19,11 @@ final class WorkReportController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        $shared = Household::members($uid);
-        $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'work_reports');
+        $shared = array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => in_array((int) $m['id'], $ids, true)
+        ));
         [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $q = mb_substr(trim($request->string('q')), 0, 120);
         $from = $request->string('from');
@@ -90,7 +94,7 @@ final class WorkReportController
     public function show(Request $request): void
     {
         $uid = Auth::userId();
-        $ids = Household::memberIds($uid);
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'work_reports');
         $report = WorkReport::findVisible((int) $request->param('id'), $uid, $ids);
         $lines = WorkReport::decodeLines($report);
         $canEdit = (int) ($report['user_id'] ?? 0) === $uid;
@@ -196,7 +200,7 @@ final class WorkReportController
             'equipment_json' => WorkReport::encodeJsonList($this->equipment($request)),
             'materials_json' => WorkReport::encodeJsonList($this->materials($request)),
             'subcontractors_json' => WorkReport::encodeJsonList($this->subcontractors($request)),
-            'shared_with_family' => $request->bool('shared_with_family') ? 1 : 0,
+            'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'work_reports', $request->bool('shared_with_family')),
         ];
     }
 

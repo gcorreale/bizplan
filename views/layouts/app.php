@@ -83,16 +83,16 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=75">
+    <link rel="stylesheet" href="/assets/css/app.css?v=76">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
 <?php
 $deadlineAlerts = [];
-if (!empty($authUser['id'])) {
+if (!empty($authUser['id']) && company_can('deadlines', 'view')) {
     try {
         $deadlineAlerts = \App\Models\Deadline::alerting(
-            \App\Models\Household::memberIds((int) $authUser['id']),
+            \App\Models\HouseholdAccess::visibleMemberIds((int) $authUser['id'], 'deadlines'),
             (int) $authUser['id'],
             date('Y-m-d')
         );
@@ -145,6 +145,10 @@ $alertPayload = array_map(static function (array $row): array {
             continue;
         }
         $seen[$href] = true;
+        $section = \App\Models\HouseholdAccess::sectionForPath($href);
+        if ($section !== null && !company_can($section, 'view')) {
+            continue;
+        }
         $active = ($current === $key) || (isset($links[$current]) && $links[$current][0] === $href);
       ?>
         <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">

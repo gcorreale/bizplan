@@ -9,6 +9,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\Models\HouseholdAccess;
 use App\Models\Warehouse;
 use RuntimeException;
 
@@ -17,6 +18,7 @@ final class WarehouseController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'warehouse', HouseholdAccess::ACTION_VIEW, '/app');
         $hid = Warehouse::householdId($uid);
         $vista = $request->string('vista', 'giacenze');
         if (!in_array($vista, ['giacenze', 'movimenti', 'prodotti', 'marchi', 'categorie'], true)) {
@@ -115,6 +117,7 @@ final class WarehouseController
 
     public function createProduct(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $hid = Warehouse::householdId(Auth::userId());
         View::render('app.warehouse-product', [
             'title' => 'Nuovo prodotto',
@@ -126,6 +129,7 @@ final class WarehouseController
 
     public function editProduct(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $hid = Warehouse::householdId(Auth::userId());
         try {
             $product = Warehouse::product((int) $request->param('id'), $hid);
@@ -143,16 +147,19 @@ final class WarehouseController
 
     public function storeProduct(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $this->saveProduct($request, 0);
     }
 
     public function updateProduct(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $this->saveProduct($request, (int) $request->param('id'));
     }
 
     public function destroyProduct(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $hid = Warehouse::householdId(Auth::userId());
         try {
             Warehouse::deleteProduct((int) $request->param('id'), $hid);
@@ -166,36 +173,43 @@ final class WarehouseController
 
     public function storeBrand(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $this->saveNamed($request, 'brand', 0);
     }
 
     public function updateBrand(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $this->saveNamed($request, 'brand', (int) $request->param('id'));
     }
 
     public function destroyBrand(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $this->destroyNamed($request, 'brand');
     }
 
     public function storeCategory(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $this->saveNamed($request, 'category', 0);
     }
 
     public function updateCategory(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $this->saveNamed($request, 'category', (int) $request->param('id'));
     }
 
     public function destroyCategory(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $this->destroyNamed($request, 'category');
     }
 
     public function storeMovement(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $uid = Auth::userId();
         $hid = Warehouse::householdId($uid);
         $cost = $request->string('unit_cost');
@@ -219,6 +233,7 @@ final class WarehouseController
 
     public function destroyMovement(Request $request): void
     {
+        $this->requireWarehouseEdit();
         $hid = Warehouse::householdId(Auth::userId());
         try {
             Warehouse::deleteMovement((int) $request->param('id'), $hid);
@@ -290,6 +305,11 @@ final class WarehouseController
         }
         Session::flash('success', $type === 'brand' ? 'Marchio eliminato.' : 'Categoria eliminata.');
         Response::redirect('/app/magazzino?vista=' . $vista);
+    }
+
+    private function requireWarehouseEdit(): void
+    {
+        HouseholdAccess::require(Auth::userId(), 'warehouse', HouseholdAccess::ACTION_EDIT, '/app/magazzino');
     }
 
     private static function amount(mixed $value): float

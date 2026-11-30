@@ -12,6 +12,7 @@ use App\Core\Validator;
 use App\Core\View;
 use App\Models\Contact;
 use App\Models\Household;
+use App\Models\HouseholdAccess;
 
 final class ContactController
 {
@@ -19,8 +20,11 @@ final class ContactController
     {
         $uid = Auth::userId();
         Contact::syncHouseholdColleagues($uid);
-        $shared = Household::members($uid);
-        $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'contacts');
+        $shared = array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => in_array((int) $m['id'], $ids, true)
+        ));
         [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $q = mb_substr($request->string('q'), 0, 120);
         $letter = Contact::normalizeLetter($request->string('lettera'));
@@ -265,7 +269,7 @@ final class ContactController
             'notes' => mb_substr(trim($request->string('notes')), 0, 2000),
             'latitude' => $latitude,
             'longitude' => $longitude,
-            'shared_with_family' => $request->bool('shared_with_family') ? 1 : 0,
+            'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'contacts', $request->bool('shared_with_family')),
         ];
     }
 }

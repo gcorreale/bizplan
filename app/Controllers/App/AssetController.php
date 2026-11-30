@@ -12,66 +12,79 @@ use App\Core\Uploader;
 use App\Core\View;
 use App\Models\CompanyAsset;
 use App\Models\Household;
+use App\Models\HouseholdAccess;
 
 final class AssetController
 {
     public function documents(Request $request): void
     {
-        $this->index($request, CompanyAsset::KIND_DOCUMENT, 'Documenti aziendali', '/app/documenti');
+        $this->index($request, CompanyAsset::KIND_DOCUMENT, 'documents', 'Documenti aziendali', '/app/documenti');
     }
 
     public function files(Request $request): void
     {
-        $this->index($request, CompanyAsset::KIND_FILE, 'File', '/app/file');
+        $this->index($request, CompanyAsset::KIND_FILE, 'files', 'File', '/app/file');
     }
 
     public function storeDocument(Request $request): void
     {
-        $this->store($request, CompanyAsset::KIND_DOCUMENT, '/app/documenti');
+        $this->store($request, CompanyAsset::KIND_DOCUMENT, 'documents', '/app/documenti');
     }
 
     public function storeFile(Request $request): void
     {
-        $this->store($request, CompanyAsset::KIND_FILE, '/app/file');
+        $this->store($request, CompanyAsset::KIND_FILE, 'files', '/app/file');
     }
 
     public function updateDocument(Request $request): void
     {
-        $this->updateShare($request, '/app/documenti');
+        $this->updateShare($request, 'documents', '/app/documenti');
     }
 
     public function updateFile(Request $request): void
     {
-        $this->updateShare($request, '/app/file');
+        $this->updateShare($request, 'files', '/app/file');
     }
 
     public function destroyDocument(Request $request): void
     {
-        $this->destroy($request, '/app/documenti');
+        $this->destroy($request, 'documents', '/app/documenti');
     }
 
     public function destroyFile(Request $request): void
     {
-        $this->destroy($request, '/app/file');
+        $this->destroy($request, 'files', '/app/file');
     }
 
-    private function index(Request $request, string $kind, string $title, string $basePath): void
+    private function index(Request $request, string $kind, string $section, string $title, string $basePath): void
     {
         $uid = Auth::userId();
         $hid = Household::ensure($uid);
-        $members = Household::members($uid);
+        $canViewShared = HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_VIEW);
+        $members = $canViewShared ? Household::members($uid) : array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => (int) $m['id'] === $uid
+        ));
         $ids = array_map(static fn (array $m): int => (int) $m['id'], $members);
+        $items = CompanyAsset::listed($kind, $uid, $hid, $ids);
+        if (!$canViewShared) {
+            $items = array_values(array_filter(
+                $items,
+                static fn (array $row): bool => (int) ($row['user_id'] ?? 0) === $uid
+            ));
+        }
         View::render('app.assets', [
             'title' => $title,
             'kind' => $kind,
             'basePath' => $basePath,
-            'items' => CompanyAsset::listed($kind, $uid, $hid, $ids),
+            'items' => $items,
             'members' => $members,
             'currentUserId' => $uid,
+            'canEditShared' => HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
         ], 'app');
     }
 
-    private function store(Request $request, string $kind, string $redirect): void
+    private function store(Request $request, string $kind, string $section, string $redirect): void
     {
         $uid = Auth::userId();
         $hid = Household::ensure($uid);
@@ -90,7 +103,7 @@ final class AssetController
         if ($title === '') {
             $title = pathinfo($uploaded['original'], PATHINFO_FILENAME) ?: $uploaded['original'];
         }
-        [$shareMode, $shareIds] = $this->sharePayload($request, $uid);
+        [$shareMode, $shareIds] = $this->sharePayload($request, $uid, $section);
         $meta = $kind === CompanyAsset::KIND_DOCUMENT ? $this->documentMeta($request) : [
             'supplier' => '',
             'category' => '',
@@ -119,12 +132,12 @@ final class AssetController
         Response::redirect($redirect);
     }
 
-    private function updateShare(Request $request, string $redirect): void
+    private function updateShare(Request $request, string $section, string $redirect): void
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
         $owned = CompanyAsset::findOwned($id, $uid);
-        [$shareMode, $shareIds] = $this->sharePayload($request, $uid);
+        [$shareMode, $shareIds] = $this->sharePayload($request, $uid, $section);
         $title = mb_substr(trim($request->string('title')), 0, 200);
         $data = ['share_mode' => $shareMode];
         if ($title !== '') {
@@ -143,7 +156,7 @@ final class AssetController
         Response::redirect($redirect);
     }
 
-    private function destroy(Request $request, string $redirect): void
+    private function destroy(Request $request, string $section, string $redirect): void
     {
         $uid = Auth::userId();
         try {
@@ -192,10 +205,13 @@ final class AssetController
     /**
      * @return array{0:string,1:list<int>}
      */
-    private function sharePayload(Request $request, int $uid): array
+    private function sharePayload(Request $request, int $uid, string $section): array
     {
         $mode = $request->string('share_mode', 'private');
         if (!in_array($mode, ['private', 'company', 'selected'], true)) {
+            $mode = 'private';
+        }
+        if ($mode !== 'private' && !HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT)) {
             $mode = 'private';
         }
         $raw = $request->input('share_with');

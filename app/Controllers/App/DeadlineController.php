@@ -12,14 +12,18 @@ use App\Core\Validator;
 use App\Core\View;
 use App\Models\Deadline;
 use App\Models\Household;
+use App\Models\HouseholdAccess;
 
 final class DeadlineController
 {
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        $shared = Household::members($uid);
-        $ids = array_map(static fn (array $member): int => (int) $member['id'], $shared);
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'deadlines');
+        $shared = array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => in_array((int) $m['id'], $ids, true)
+        ));
         [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $today = date('Y-m-d');
         Deadline::autoCompletePast($ids, $today);
@@ -270,7 +274,9 @@ final class DeadlineController
                 continue;
             }
             if ($azione === 'condividi') {
-                Deadline::updateById($id, ['shared_with_family' => 1]);
+                Deadline::updateById($id, [
+                    'shared_with_family' => HouseholdAccess::sharedFlag($uid, 'deadlines', true),
+                ]);
                 $done++;
                 continue;
             }
@@ -442,7 +448,7 @@ final class DeadlineController
             'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', $color) ? $color : '#C45C26',
             'is_active' => $active,
             'alert_muted' => $request->bool('alert_muted') ? 1 : 0,
-            'shared_with_family' => $request->bool('shared_with_family') ? 1 : 0,
+            'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'deadlines', $request->bool('shared_with_family')),
             'remind_before_minutes' => remind_before_normalize($request->input('remind_before_minutes', 0)),
             'payment_method' => $paymentMethod,
             'installment_number' => $installmentNumber,

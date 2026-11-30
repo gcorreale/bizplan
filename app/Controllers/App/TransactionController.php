@@ -15,6 +15,7 @@ use App\Core\Xlsx;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Household;
+use App\Models\HouseholdAccess;
 use App\Models\Transaction;
 use App\Models\User;
 
@@ -23,10 +24,13 @@ final class TransactionController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        $ids = Household::memberIds($uid);
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'transactions');
         $categoryNames = Category::namesForUsers($ids);
         $filters = $this->listFilters($request, $uid, $ids, $categoryNames);
-        $shared = Household::members($uid);
+        $shared = array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => in_array((int) $m['id'], $ids, true)
+        ));
         $printQuery = array_filter([
             'type' => $filters['type'] !== '' ? $filters['type'] : null,
             'from' => $filters['from'] !== '' ? $filters['from'] : null,
@@ -65,7 +69,7 @@ final class TransactionController
     public function export(Request $request): void
     {
         $uid = Auth::userId();
-        $ids = Household::memberIds($uid);
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'transactions');
         $categoryNames = Category::namesForUsers($ids);
         $filters = $this->listFilters($request, $uid, $ids, $categoryNames);
         $items = Transaction::filtered($ids, $filters, 5000, $uid);

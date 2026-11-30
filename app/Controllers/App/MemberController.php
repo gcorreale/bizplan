@@ -472,12 +472,18 @@ final class MemberController
     /** @return array<string, mixed> */
     private function rolePayload(Request $request): array
     {
+        $rawPerms = $request->input('permissions', []);
+        $permissions = \App\Models\HouseholdAccess::permissionsFromInput(
+            is_array($rawPerms) ? $rawPerms : []
+        );
+
         return [
             'name' => $request->string('name'),
             'code' => $request->string('code'),
             'description' => $request->string('description'),
             'sort_order' => $request->int('sort_order', 0),
             'is_active' => $request->string('is_active') === '1',
+            'permissions' => $permissions,
         ];
     }
 

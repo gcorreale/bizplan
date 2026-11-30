@@ -12,6 +12,12 @@ function e(mixed $value): string
     return View::e($value);
 }
 
+/** Permesso sul contenuto condiviso in azienda (ruolo componente). Il referente ha tutto. */
+function company_can(string $section, string $action = 'view'): bool
+{
+    return \App\Models\HouseholdAccess::canCurrent($section, $action);
+}
+
 function csrf_field(): string
 {
     return Csrf::field();

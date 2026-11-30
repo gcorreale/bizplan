@@ -530,6 +530,7 @@ CREATE TABLE IF NOT EXISTS household_roles (
     name TEXT NOT NULL,
     code TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
+    permissions TEXT NOT NULL DEFAULT '',
     is_active INTEGER NOT NULL DEFAULT 1,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,

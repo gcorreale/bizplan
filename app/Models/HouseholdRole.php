@@ -11,7 +11,7 @@ final class HouseholdRole extends Model
 {
     protected static string $table = 'household_roles';
     protected static array $fillable = [
-        'household_id', 'name', 'code', 'description', 'is_active', 'sort_order',
+        'household_id', 'name', 'code', 'description', 'permissions', 'is_active', 'sort_order',
     ];
 
     /** @return array<string, string> */
@@ -38,12 +38,14 @@ final class HouseholdRole extends Model
             return;
         }
         $order = 0;
+        $perms = HouseholdAccess::encodePermissions(HouseholdAccess::defaultPermissions(true));
         foreach (self::defaultCatalog() as $code => $name) {
             self::create([
                 'household_id' => $householdId,
                 'name' => $name,
                 'code' => $code,
                 'description' => '',
+                'permissions' => $perms,
                 'is_active' => 1,
                 'sort_order' => $order++,
             ]);
@@ -163,11 +165,18 @@ final class HouseholdRole extends Model
             $code = self::uniqueCode($householdId, $code);
         }
 
+        $permissions = isset($data['permissions'])
+            ? HouseholdAccess::encodePermissions(
+                is_array($data['permissions']) ? $data['permissions'] : HouseholdAccess::normalizePermissions($data['permissions'])
+            )
+            : HouseholdAccess::encodePermissions(HouseholdAccess::defaultPermissions(true));
+
         return self::create([
             'household_id' => $householdId,
             'name' => mb_substr($name, 0, 120),
             'code' => $code,
             'description' => mb_substr(trim((string) ($data['description'] ?? '')), 0, 500),
+            'permissions' => $permissions,
             'is_active' => !empty($data['is_active']) ? 1 : 0,
             'sort_order' => (int) ($data['sort_order'] ?? 0),
         ]);
@@ -190,13 +199,19 @@ final class HouseholdRole extends Model
             $code = self::uniqueCode($householdId, $code, $id);
         }
         $oldCode = (string) ($row['code'] ?? '');
-        self::updateById($id, [
+        $patch = [
             'name' => mb_substr($name, 0, 120),
             'code' => $code,
             'description' => mb_substr(trim((string) ($data['description'] ?? '')), 0, 500),
             'is_active' => !empty($data['is_active']) ? 1 : 0,
             'sort_order' => (int) ($data['sort_order'] ?? (int) ($row['sort_order'] ?? 0)),
-        ]);
+        ];
+        if (array_key_exists('permissions', $data)) {
+            $patch['permissions'] = HouseholdAccess::encodePermissions(
+                is_array($data['permissions']) ? $data['permissions'] : HouseholdAccess::normalizePermissions($data['permissions'])
+            );
+        }
+        self::updateById($id, $patch);
         if ($oldCode !== '' && $oldCode !== $code) {
             Database::execute(
                 'UPDATE household_users SET job_role = ?, updated_at = ? WHERE household_id = ? AND job_role = ?',

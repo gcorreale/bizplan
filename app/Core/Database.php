@@ -195,6 +195,9 @@ final class Database
                 self::ensureHouseholdBrandingColumns();
                 self::ensureWorkReportAttachmentsTable();
             },
+            31 => static function (): void {
+                self::ensureDeadlineRecipientTypeColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -214,6 +217,7 @@ final class Database
             self::ensureDeadlineCompletedColumns();
             self::ensureDeadlineInstallmentGroupColumn();
             self::ensureDeadlineCostCenterColumn();
+            self::ensureDeadlineRecipientTypeColumn();
         }
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -450,6 +454,14 @@ final class Database
             return;
         }
         self::ensureColumn('deadlines', 'cost_center', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static function ensureDeadlineRecipientTypeColumn(): void
+    {
+        if (!self::tableExists('deadlines')) {
+            return;
+        }
+        self::ensureColumn('deadlines', 'recipient_type', "TEXT NOT NULL DEFAULT ''");
     }
 
     private static function ensureWarehouseTables(): void

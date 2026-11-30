@@ -203,6 +203,7 @@ CREATE TABLE IF NOT EXISTS deadlines (
     installment_total INTEGER,
     installment_group_id TEXT NOT NULL DEFAULT '',
     recipient TEXT NOT NULL DEFAULT '',
+    recipient_type TEXT NOT NULL DEFAULT '',
     cost_center TEXT NOT NULL DEFAULT '',
     payer_mode TEXT NOT NULL DEFAULT 'self',
     payer_user_id INTEGER,

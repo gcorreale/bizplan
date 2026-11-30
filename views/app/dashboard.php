@@ -165,6 +165,7 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
 </div>
 
 <div class="page-action" style="margin-top:8px">
+  <a class="btn btn-primary" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
   <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
 </div>
 <section class="card">

@@ -25,6 +25,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertContains('installment_total', $deadlineCols);
         $this->assertContains('installment_group_id', $deadlineCols);
         $this->assertContains('recipient', $deadlineCols);
+        $this->assertContains('recipient_type', $deadlineCols);
         $this->assertContains('payer_mode', $deadlineCols);
         $this->assertContains('payer_user_id', $deadlineCols);
         $this->assertContains('payer_other', $deadlineCols);
@@ -280,6 +281,13 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Rate', $html);
         $this->assertStringContainsString('Destinatario', $html);
         $this->assertStringContainsString('name="recipient"', $html);
+        $this->assertStringContainsString('Tipo destinatario', $html);
+        $this->assertStringContainsString('name="recipient_type"', $html);
+        $this->assertStringContainsString('Centro di costo', $html);
+        $this->assertLessThan(
+            (int) strpos($html, 'name="cost_center"'),
+            (int) strpos($html, 'name="recipient_type"')
+        );
         $this->assertStringContainsString('Chi paga', $html);
         $this->assertStringContainsString('name="payer_choice"', $html);
         $this->assertStringContainsString('class="switch"', $html);
@@ -477,6 +485,32 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Importo: 88,50', $printHtml);
     }
 
+    public function testRecipientTypeFilter(): void
+    {
+        [$ada] = $this->family();
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Fornitura',
+            'due_on' => '2026-12-01',
+            'recipient_type' => 'fornitore',
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Mutuo',
+            'due_on' => '2026-12-02',
+            'recipient_type' => 'banca',
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        $ids = Household::memberIds($ada);
+        $this->assertSame(
+            ['Fornitura'],
+            array_column(Deadline::listed($ids, $ada, true, ['recipient_type' => 'fornitore']), 'title')
+        );
+    }
+
     public function testAmountFilterMatchesExactImporto(): void
     {
         [$ada] = $this->family();
@@ -631,6 +665,10 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('name="chi_paga"', $html);
         $this->assertStringContainsString('name="importo"', $html);
         $this->assertStringContainsString('for="deadline-importo"', $html);
+        $this->assertStringContainsString('name="tipo_destinatario"', $html);
+        $this->assertStringContainsString('Tipo destinatario', $html);
+        $this->assertStringContainsString('deadline-search-layout', $html);
+        $this->assertStringContainsString('deadline-search-row', $html);
         $this->assertStringContainsString('Risultati per pagina', $html);
         $this->assertStringContainsString('data-deadline-delete', $html);
         $this->assertStringContainsString('name="chi"', $html);

@@ -217,6 +217,31 @@ function payment_methods(): array
 }
 
 /** @return array<string, string> */
+function deadline_recipient_types(): array
+{
+    return [
+        'fornitore' => 'Fornitore',
+        'cliente' => 'Cliente',
+        'ente' => 'Ente',
+        'banca' => 'Banca',
+        'professionista' => 'Professionista',
+        'dipendente' => 'Dipendente',
+        'altro' => 'Altro',
+    ];
+}
+
+function deadline_recipient_type_label(?string $type): string
+{
+    $type = trim((string) $type);
+    if ($type === '') {
+        return '';
+    }
+    $options = deadline_recipient_types();
+
+    return $options[$type] ?? $type;
+}
+
+/** @return array<string, string> */
 function document_currencies(): array
 {
     return [

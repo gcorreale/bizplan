@@ -33,6 +33,10 @@ final class DeadlineController
             $month = date('Y-m');
         }
         $recipient = mb_substr($request->string('destinatario'), 0, 120);
+        $recipientType = $request->string('tipo_destinatario');
+        if (!array_key_exists($recipientType, deadline_recipient_types())) {
+            $recipientType = '';
+        }
         $payer = mb_substr($request->string('chi_paga'), 0, 120);
         $amountRaw = mb_substr(trim($request->string('importo')), 0, 40);
         $amount = $amountRaw !== '' ? parse_amount_it($amountRaw) : null;
@@ -47,6 +51,7 @@ final class DeadlineController
         $page = max(1, $request->int('page', 1));
         $listFilters = [
             'recipient' => $recipient,
+            'recipient_type' => $recipientType,
             'payer' => $payer,
             'amount_raw' => $amountRaw,
             'amount' => $amount,
@@ -75,6 +80,7 @@ final class DeadlineController
             'totale' => $showMonthTotal ? '1' : null,
             'mese' => $showMonthTotal ? $month : null,
             'destinatario' => $recipient !== '' ? $recipient : null,
+            'tipo_destinatario' => $recipientType !== '' ? $recipientType : null,
             'chi_paga' => $payer !== '' ? $payer : null,
             'importo' => $amountRaw !== '' ? $amountRaw : null,
             'stato' => $status,
@@ -95,6 +101,7 @@ final class DeadlineController
                 'scopeLabel' => $scopeLabel,
                 'shared' => $shared,
                 'recipientFilter' => $recipient,
+                'recipientTypeFilter' => $recipientType,
                 'payerFilter' => $payer,
                 'amountFilter' => $amountRaw,
             ], '');
@@ -110,6 +117,7 @@ final class DeadlineController
             'monthTotal' => $monthTotal,
             'monthOptions' => $this->monthOptions($allForMonths, $today),
             'recipientFilter' => $recipient,
+            'recipientTypeFilter' => $recipientType,
             'payerFilter' => $payer,
             'amountFilter' => $amountRaw,
             'statusFilter' => $status,
@@ -344,6 +352,7 @@ final class DeadlineController
             'installment_total' => $source['installment_total'] ?? null,
             'installment_group_id' => '',
             'recipient' => (string) ($source['recipient'] ?? ''),
+            'recipient_type' => (string) ($source['recipient_type'] ?? ''),
             'cost_center' => (string) ($source['cost_center'] ?? ''),
             'payer_mode' => (string) ($source['payer_mode'] ?? 'self'),
             'payer_user_id' => $source['payer_user_id'] ?? null,
@@ -461,6 +470,9 @@ final class DeadlineController
             'installment_number' => $installmentNumber,
             'installment_total' => $installmentTotal,
             'recipient' => mb_substr($request->string('recipient'), 0, 160),
+            'recipient_type' => array_key_exists($request->string('recipient_type'), deadline_recipient_types())
+                ? $request->string('recipient_type')
+                : '',
             'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
             'payer_mode' => $payerMode,
             'payer_user_id' => $payerUserId,

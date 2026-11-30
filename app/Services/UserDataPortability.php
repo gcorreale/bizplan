@@ -740,7 +740,7 @@ final class UserDataPortability
         return Database::fetchAll(
             'SELECT d.id, d.title, d.description, d.due_on, d.amount, d.color, d.is_active, d.alert_muted,
                     d.shared_with_family, d.remind_before_minutes, d.payment_method, d.installment_number,
-                    d.installment_total, d.installment_group_id, d.recipient, d.cost_center, d.payer_mode, d.payer_other,
+                    d.installment_total, d.installment_group_id, d.recipient, d.recipient_type, d.cost_center, d.payer_mode, d.payer_other,
                     d.is_completed, d.prevent_auto_complete, d.created_at, d.updated_at,
                     pu.email AS payer_email
              FROM deadlines d
@@ -939,6 +939,7 @@ final class UserDataPortability
                     : null,
                 'installment_group' => (string) ($row['installment_group_id'] ?? ''),
                 'recipient' => (string) ($row['recipient'] ?? ''),
+                'recipient_type' => (string) ($row['recipient_type'] ?? ''),
                 'cost_center' => (string) ($row['cost_center'] ?? ''),
                 'payer_mode' => $payerMode,
                 'payer_is_self' => $payerIsSelf,
@@ -1421,6 +1422,9 @@ final class UserDataPortability
                 'installment_total' => $total,
                 'installment_group_id' => $group,
                 'recipient' => self::clip($row['recipient'] ?? '', 160),
+                'recipient_type' => array_key_exists((string) ($row['recipient_type'] ?? ''), deadline_recipient_types())
+                    ? (string) $row['recipient_type']
+                    : '',
                 'cost_center' => self::clip($row['cost_center'] ?? '', 120),
                 'payer_mode' => $mode,
                 'payer_user_id' => $payerId,

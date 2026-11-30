@@ -86,6 +86,9 @@ final class DashboardTrendTest extends DatabaseTestCase
         require dirname(__DIR__) . '/views/app/dashboard.php';
         $html = (string) ob_get_clean();
 
+        $this->assertStringContainsString('Nuova scadenza', $html);
+        $this->assertStringContainsString('/app/scadenze/nuova', $html);
+        $this->assertStringContainsString('Nuovo movimento', $html);
         $this->assertStringContainsString('Entrate e uscite · ultimi 12 mesi', $html);
         $this->assertStringContainsString('Andamento giornaliero', $html);
         $this->assertStringContainsString('trend-line-in', $html);

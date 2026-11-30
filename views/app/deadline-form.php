@@ -78,6 +78,16 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         <input id="deadline-recipient" name="recipient" maxlength="160" value="<?= e($current('recipient')) ?>" placeholder="Es. Enel, condominio, banca…">
       </div>
       <div class="field">
+        <label for="deadline-recipient-type">Tipo destinatario</label>
+        <?php $recipientType = (string) $current('recipient_type'); ?>
+        <select id="deadline-recipient-type" name="recipient_type">
+          <option value="">—</option>
+          <?php foreach (deadline_recipient_types() as $value => $label): ?>
+            <option value="<?= e($value) ?>" <?= $recipientType === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="field">
         <label for="deadline-cost-center">Centro di costo <span class="muted">(opzionale)</span></label>
         <input id="deadline-cost-center" name="cost_center" maxlength="120" value="<?= e($current('cost_center')) ?>" placeholder="Es. sede, progetto, reparto…">
       </div>

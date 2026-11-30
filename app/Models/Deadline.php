@@ -13,13 +13,13 @@ final class Deadline extends UserScopedModel
         'user_id', 'title', 'description', 'due_on', 'amount', 'color',
         'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
         'payment_method', 'installment_number', 'installment_total', 'installment_group_id',
-        'recipient', 'cost_center', 'payer_mode', 'payer_user_id', 'payer_other',
+        'recipient', 'recipient_type', 'cost_center', 'payer_mode', 'payer_user_id', 'payer_other',
         'is_completed', 'prevent_auto_complete',
     ];
 
     /**
      * @param list<int> $userIds
-     * @param array{recipient?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,include_inactive?:bool,status?:string} $filters
+     * @param array{recipient?:string,recipient_type?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,include_inactive?:bool,status?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
@@ -39,6 +39,11 @@ final class Deadline extends UserScopedModel
         if ($recipient !== '') {
             $sql .= ' AND LOWER(COALESCE(d.recipient, \'\')) LIKE ?';
             $params[] = '%' . mb_strtolower($recipient) . '%';
+        }
+        $recipientType = trim((string) ($filters['recipient_type'] ?? ''));
+        if ($recipientType !== '') {
+            $sql .= ' AND LOWER(COALESCE(d.recipient_type, \'\')) = ?';
+            $params[] = mb_strtolower($recipientType);
         }
         $payer = trim((string) ($filters['payer'] ?? ''));
         if ($payer !== '') {

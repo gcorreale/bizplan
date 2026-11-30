@@ -8,6 +8,7 @@ $statusFilter = (string) ($statusFilter ?? 'aperte');
 $scopeLabel = (string) ($scopeLabel ?? 'Tutta l\'azienda');
 $shared = is_array($shared ?? null) ? $shared : [];
 $recipientFilter = (string) ($recipientFilter ?? '');
+$recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
 $payerFilter = (string) ($payerFilter ?? '');
 $amountFilter = (string) ($amountFilter ?? '');
 $statusLabels = [
@@ -37,6 +38,10 @@ if ($showMonthTotal) {
 }
 if ($recipientFilter !== '') {
     $metaBits[] = 'Destinatario: ' . e($recipientFilter);
+}
+$recipientTypeLabel = deadline_recipient_type_label($recipientTypeFilter);
+if ($recipientTypeLabel !== '') {
+    $metaBits[] = 'Tipo destinatario: ' . e($recipientTypeLabel);
 }
 if ($payerFilter !== '') {
     $metaBits[] = 'Chi paga: ' . e($payerFilter);

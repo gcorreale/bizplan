@@ -70,8 +70,8 @@ $printMeta = trim((string) ($printMeta ?? ''));
 </head>
 <body>
   <div class="actions">
-    <button class="primary" type="button" onclick="window.print()">Stampa</button>
-    <button type="button" onclick="window.close()">Chiudi</button>
+    <button class="primary" type="button" data-print-action="print">Stampa</button>
+    <button type="button" data-print-action="close">Chiudi</button>
   </div>
   <article class="sheet">
     <div class="brand">

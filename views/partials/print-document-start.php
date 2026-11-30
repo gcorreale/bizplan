@@ -62,16 +62,78 @@ $printMeta = trim((string) ($printMeta ?? ''));
     th {
       font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;
       color: #5C6B63; font-weight: 700;
+      background: #f3f5f4;
     }
+    table:not(.print-kv) tbody tr:nth-child(even) td { background: #f2f4f3; }
+    table:not(.print-kv) tbody tr:nth-child(odd) td { background: #fff; }
     td.num, th.num { text-align: right; white-space: nowrap; }
-    tfoot td { font-weight: 700; border-top: 2px solid #14221C; border-bottom: 0; }
+    tfoot td { font-weight: 700; border-top: 2px solid #14221C; border-bottom: 0; background: #fff !important; }
     em { color: #5C6B63; font-style: italic; font-weight: 500; }
+    .print-section {
+      border: 1px solid #cfd5d1;
+      margin: 0 0 14px;
+      overflow: hidden;
+    }
+    .print-section-title {
+      margin: 0;
+      padding: 8px 10px;
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 650;
+      background: #e8ece9;
+      border-bottom: 1px solid #cfd5d1;
+      letter-spacing: -0.01em;
+    }
+    .print-kv {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0;
+      font-size: 0.88rem;
+    }
+    .print-kv th,
+    .print-kv td {
+      border: 1px solid #d7ddd9;
+      padding: 7px 10px;
+      vertical-align: top;
+      text-align: left;
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 0.88rem;
+      color: #14221C;
+    }
+    .print-kv th {
+      width: 22%;
+      background: #f0f2f1;
+      font-weight: 600;
+      color: #3d4a44;
+    }
+    .print-kv td {
+      width: 28%;
+      background: #fff;
+      font-weight: 500;
+    }
+    .print-kv tr.full th { width: 22%; }
+    .print-kv tr.full td { width: 78%; }
+    .print-h2 {
+      font-size: 1rem;
+      margin: 18px 0 8px;
+      letter-spacing: -0.02em;
+    }
     @media print {
       body { background: #fff; padding: 0; }
       .actions { display: none !important; }
       .sheet {
         max-width: none; border: 0; border-radius: 0; box-shadow: none; padding: 0;
       }
+      table:not(.print-kv) tbody tr:nth-child(even) td {
+        background: #f2f4f3 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-section-title,
+      .print-kv th,
+      .print-kv td,
+      th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
   </style>
 </head>

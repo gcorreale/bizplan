@@ -183,6 +183,9 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame('oggi', deadline_days_label(0));
         $this->assertSame('scaduta da 2 giorni', deadline_days_label(-2));
         $this->assertSame('Mensile', installment_cadences()['monthly']);
+        $this->assertSame('Bimestrale', installment_cadences()['bimonthly']);
+        $this->assertSame(2, installment_cadence_months('bimonthly'));
+        $this->assertSame('2027-01-15', installment_due_on('2026-11-15', 'bimonthly', 1));
         $this->assertSame('2027-02-15', installment_due_on('2026-11-15', 'quarterly', 1));
         $this->assertSame('2027-11-15', installment_due_on('2026-11-15', 'annual', 1));
     }

@@ -27,102 +27,147 @@ if (trim((string) ($report['owner_name'] ?? '')) !== '') {
 }
 $metaBits[] = 'Stampato il ' . e(date('d/m/Y H:i'));
 $printMeta = implode(' · ', $metaBits);
+
+$cell = static function (?string $value): string {
+    $value = trim((string) $value);
+
+    return $value !== '' ? e($value) : '—';
+};
+$pairs = [
+    ['Data', $dateLabel, 'Durata', $duration !== '' ? $duration : '—'],
+    ['Cliente', (string) ($report['client_name'] ?? ''), 'Commessa', (string) ($report['job_number'] ?? '')],
+    ['Autore', (string) ($report['owner_name'] ?? ''), 'Responsabile', (string) ($report['supervisor_name'] ?? '')],
+];
+if (trim((string) ($report['weather'] ?? '')) !== '') {
+    $pairs[] = ['Meteo', (string) $report['weather'], null, null];
+}
+$longFields = [
+    ['Cantiere', (string) ($report['site_description'] ?? '')],
+    ['Lavori eseguiti', (string) ($report['work_description'] ?? '')],
+    ['Note', (string) ($report['notes'] ?? '')],
+];
+$longFields = array_values(array_filter(
+    $longFields,
+    static fn (array $row): bool => trim($row[1]) !== ''
+));
+
 require dirname(__DIR__) . '/partials/print-document-start.php';
 ?>
-  <dl class="print-dl">
-    <?php if (trim((string) ($report['weather'] ?? '')) !== ''): ?>
-      <div><dt>Meteo</dt><dd><?= e((string) $report['weather']) ?></dd></div>
-    <?php endif; ?>
-    <?php if (trim((string) ($report['supervisor_name'] ?? '')) !== ''): ?>
-      <div><dt>Responsabile</dt><dd><?= e((string) $report['supervisor_name']) ?></dd></div>
-    <?php endif; ?>
-    <?php if (trim((string) ($report['site_description'] ?? '')) !== ''): ?>
-      <div><dt>Cantiere</dt><dd><?= nl2br(e((string) $report['site_description'])) ?></dd></div>
-    <?php endif; ?>
-    <?php if (trim((string) ($report['work_description'] ?? '')) !== ''): ?>
-      <div><dt>Lavori eseguiti</dt><dd><?= nl2br(e((string) $report['work_description'])) ?></dd></div>
-    <?php endif; ?>
-    <?php if (trim((string) ($report['notes'] ?? '')) !== ''): ?>
-      <div><dt>Note</dt><dd><?= nl2br(e((string) $report['notes'])) ?></dd></div>
-    <?php endif; ?>
-  </dl>
-
-  <?php if ($personnel !== []): ?>
-    <h2 class="print-h2">Personale presente</h2>
-    <table>
-      <thead><tr><th>Qualifica</th><th class="num">N°</th><th class="num">Ore</th></tr></thead>
+  <section class="print-section">
+    <h2 class="print-section-title">Dati principali</h2>
+    <table class="print-kv">
       <tbody>
-        <?php foreach ($personnel as $row): ?>
-          <tr>
-            <td><?= e((string) ($row['role'] ?? '')) ?></td>
-            <td class="num"><?= e((string) ($row['count'] ?? '')) ?></td>
-            <td class="num"><?= e((string) ($row['hours'] ?? '')) ?></td>
-          </tr>
+        <?php foreach ($pairs as [$l1, $v1, $l2, $v2]): ?>
+          <?php if ($l2 === null): ?>
+            <tr class="full">
+              <th><?= e($l1) ?></th>
+              <td colspan="3"><?= $cell($v1) ?></td>
+            </tr>
+          <?php else: ?>
+            <tr>
+              <th><?= e($l1) ?></th>
+              <td><?= $cell($v1) ?></td>
+              <th><?= e((string) $l2) ?></th>
+              <td><?= $cell($v2) ?></td>
+            </tr>
+          <?php endif; ?>
         <?php endforeach; ?>
       </tbody>
     </table>
+  </section>
+
+  <?php if ($longFields !== []): ?>
+    <section class="print-section">
+      <h2 class="print-section-title">Descrizione</h2>
+      <table class="print-kv">
+        <tbody>
+          <?php foreach ($longFields as [$label, $value]): ?>
+            <tr class="full">
+              <th><?= e($label) ?></th>
+              <td colspan="3"><?= nl2br(e($value)) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </section>
+  <?php endif; ?>
+
+  <?php if ($personnel !== []): ?>
+    <section class="print-section">
+      <h2 class="print-section-title">Personale presente</h2>
+      <table>
+        <thead><tr><th>Qualifica</th><th class="num">N°</th><th class="num">Ore</th></tr></thead>
+        <tbody>
+          <?php foreach ($personnel as $row): ?>
+            <tr>
+              <td><?= e((string) ($row['role'] ?? '')) ?></td>
+              <td class="num"><?= e((string) ($row['count'] ?? '')) ?></td>
+              <td class="num"><?= e((string) ($row['hours'] ?? '')) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </section>
   <?php endif; ?>
 
   <?php if ($equipment !== []): ?>
-    <h2 class="print-h2">Mezzi d'opera</h2>
-    <table>
-      <thead><tr><th>Mezzo</th><th class="num">N°</th><th class="num">Ore</th></tr></thead>
-      <tbody>
-        <?php foreach ($equipment as $row): ?>
-          <tr>
-            <td><?= e((string) ($row['label'] ?? '')) ?></td>
-            <td class="num"><?= e((string) ($row['count'] ?? '')) ?></td>
-            <td class="num"><?= e((string) ($row['hours'] ?? '')) ?></td>
-          </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
+    <section class="print-section">
+      <h2 class="print-section-title">Mezzi d'opera</h2>
+      <table>
+        <thead><tr><th>Mezzo</th><th class="num">N°</th><th class="num">Ore</th></tr></thead>
+        <tbody>
+          <?php foreach ($equipment as $row): ?>
+            <tr>
+              <td><?= e((string) ($row['label'] ?? '')) ?></td>
+              <td class="num"><?= e((string) ($row['count'] ?? '')) ?></td>
+              <td class="num"><?= e((string) ($row['hours'] ?? '')) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </section>
   <?php endif; ?>
 
   <?php if ($materials !== []): ?>
-    <h2 class="print-h2">Materiali</h2>
-    <table>
-      <thead>
-        <tr>
-          <th>N° bolla</th><th>Descrizione</th><th>U.M.</th><th>Quantità</th><th>Provenienza</th><th>A mezzo</th>
-        </tr>
-      </thead>
-      <tbody>
-        <?php foreach ($materials as $row): ?>
+    <section class="print-section">
+      <h2 class="print-section-title">Materiali</h2>
+      <table>
+        <thead>
           <tr>
-            <td><?= e((string) ($row['delivery_note'] ?? '')) ?></td>
-            <td><?= e((string) ($row['description'] ?? '')) ?></td>
-            <td><?= e((string) ($row['unit'] ?? '')) ?></td>
-            <td><?= e((string) ($row['quantity'] ?? '')) ?></td>
-            <td><?= e((string) ($row['origin'] ?? '')) ?></td>
-            <td><?= e((string) ($row['via'] ?? '')) ?></td>
+            <th>N° bolla</th><th>Descrizione</th><th>U.M.</th><th>Quantità</th><th>Provenienza</th><th>A mezzo</th>
           </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <?php foreach ($materials as $row): ?>
+            <tr>
+              <td><?= e((string) ($row['delivery_note'] ?? '')) ?></td>
+              <td><?= e((string) ($row['description'] ?? '')) ?></td>
+              <td><?= e((string) ($row['unit'] ?? '')) ?></td>
+              <td><?= e((string) ($row['quantity'] ?? '')) ?></td>
+              <td><?= e((string) ($row['origin'] ?? '')) ?></td>
+              <td><?= e((string) ($row['via'] ?? '')) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </section>
   <?php endif; ?>
 
   <?php if ($subcontractors !== []): ?>
-    <h2 class="print-h2">Subappalti</h2>
-    <table>
-      <thead><tr><th>Descrizione</th><th class="num">N°</th><th class="num">Ore</th></tr></thead>
-      <tbody>
-        <?php foreach ($subcontractors as $row): ?>
-          <tr>
-            <td><?= e((string) ($row['label'] ?? '')) ?></td>
-            <td class="num"><?= e((string) ($row['count'] ?? '')) ?></td>
-            <td class="num"><?= e((string) ($row['hours'] ?? '')) ?></td>
-          </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
+    <section class="print-section">
+      <h2 class="print-section-title">Subappalti</h2>
+      <table>
+        <thead><tr><th>Descrizione</th><th class="num">N°</th><th class="num">Ore</th></tr></thead>
+        <tbody>
+          <?php foreach ($subcontractors as $row): ?>
+            <tr>
+              <td><?= e((string) ($row['label'] ?? '')) ?></td>
+              <td class="num"><?= e((string) ($row['count'] ?? '')) ?></td>
+              <td class="num"><?= e((string) ($row['hours'] ?? '')) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </section>
   <?php endif; ?>
-
-  <style>
-    .print-dl { display: grid; gap: 10px; margin: 0 0 18px; }
-    .print-dl div { display: grid; gap: 2px; }
-    .print-dl dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: #5C6B63; font-weight: 700; }
-    .print-dl dd { margin: 0; }
-    .print-h2 { font-size: 1rem; margin: 18px 0 8px; }
-  </style>
 <?php require dirname(__DIR__) . '/partials/print-document-end.php'; ?>

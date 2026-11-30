@@ -139,6 +139,46 @@ final class WorkReportTest extends DatabaseTestCase
         $this->assertStringContainsString('Allegati', $html);
     }
 
+    public function testPrintLayoutUsesReadableSections(): void
+    {
+        $report = [
+            'id' => 3,
+            'user_id' => 1,
+            'report_date' => '2026-11-30',
+            'duration_minutes' => 480,
+            'work_description' => 'Montaggio',
+            'client_name' => 'Acme',
+            'job_number' => 'X',
+            'weather' => 'Buono',
+            'site_description' => 'Via Roma',
+            'supervisor_name' => 'Ada',
+            'notes' => 'Ok',
+            'shared_with_family' => 1,
+            'owner_name' => 'Ada',
+        ];
+        $lines = [
+            'personnel' => [
+                ['role' => 'Operaio', 'count' => 2, 'hours' => 8],
+                ['role' => 'Caposquadra', 'count' => 1, 'hours' => 8],
+            ],
+            'equipment' => [],
+            'materials' => [],
+            'subcontractors' => [],
+        ];
+        $title = 'Stampa rapportino';
+        $settings = ['site_name' => 'BizPlan'];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/work-report-print.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('print-section', $html);
+        $this->assertStringContainsString('print-kv', $html);
+        $this->assertStringContainsString('Dati principali', $html);
+        $this->assertStringContainsString('Descrizione', $html);
+        $this->assertStringContainsString('Personale presente', $html);
+        $this->assertStringContainsString('Montaggio', $html);
+        $this->assertStringContainsString('Operaio', $html);
+    }
+
     public function testFormAllowsCameraAndFileUpload(): void
     {
         $report = null;

@@ -304,6 +304,7 @@ function installment_cadences(): array
 {
     return [
         'monthly' => 'Mensile',
+        'bimonthly' => 'Bimestrale',
         'quarterly' => 'Trimestrale',
         'semiannual' => 'Semestrale',
         'annual' => 'Annuale',
@@ -314,6 +315,7 @@ function installment_cadence_months(string $cadence): int
 {
     return match ($cadence) {
         'monthly' => 1,
+        'bimonthly' => 2,
         'quarterly' => 3,
         'semiannual' => 6,
         'annual' => 12,

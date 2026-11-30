@@ -561,7 +561,7 @@ $seriesAxisStep = max(1, (int) ceil(max(1, $seriesCount) / 6));
   <div class="section-head">
     <h2>Componenti</h2>
     <p class="muted"><?= e($filterSummary) ?></p>
-    <a class="btn btn-ghost btn-sm" href="/app/azienda/nuovo"><?= icon('plus', 'btn-icon') ?> Aggiungi utente</a>
+    <a class="btn btn-ghost btn-sm" href="/app/azienda/invita"><?= icon('plus', 'btn-icon') ?> Invita utente</a>
   </div>
   <div class="people">
     <?php foreach ($memberStats as $person):

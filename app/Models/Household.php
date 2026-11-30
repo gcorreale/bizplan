@@ -43,25 +43,24 @@ final class Household
     }
 
     /** @return array<string, string> */
-    public static function jobRoleOptions(): array
+    public static function jobRoleOptions(?int $userId = null): array
     {
-        return [
-            'amministratore' => 'Amministratore',
-            'tecnico' => 'Tecnico',
-            'operaio' => 'Operaio',
-            'contabile' => 'Contabile',
-            'commerciale' => 'Commerciale',
-            'magazziniere' => 'Magazziniere',
-            'collaboratore' => 'Collaboratore',
-        ];
+        if ($userId !== null) {
+            $hid = self::ensure($userId);
+            HouseholdRole::ensureDefaults($hid);
+
+            return HouseholdRole::optionsMap($hid);
+        }
+
+        return HouseholdRole::defaultCatalog();
     }
 
-    public static function jobRoleLabel(?string $jobRole, string $role = 'member'): string
+    public static function jobRoleLabel(?string $jobRole, string $role = 'member', ?int $userId = null): string
     {
         if ($role === 'owner') {
             return 'Referente';
         }
-        $options = self::jobRoleOptions();
+        $options = self::jobRoleOptions($userId);
         $key = (string) $jobRole;
 
         return $options[$key] ?? ($key !== '' ? $key : 'Collaboratore');
@@ -73,6 +72,7 @@ final class Household
             throw new RuntimeException('Solo il referente può assegnare i ruoli.');
         }
         $hid = self::ensure($actorId);
+        HouseholdRole::ensureDefaults($hid);
         $member = Database::fetch(
             'SELECT user_id, role FROM household_users WHERE household_id = ? AND user_id = ? LIMIT 1',
             [$hid, $targetId]
@@ -83,7 +83,7 @@ final class Household
         if (($member['role'] ?? '') === 'owner') {
             throw new RuntimeException('Il referente mantiene il ruolo di Referente.');
         }
-        $options = self::jobRoleOptions();
+        $options = HouseholdRole::optionsMap($hid);
         if (!isset($options[$jobRole])) {
             throw new RuntimeException('Ruolo non valido.');
         }
@@ -91,6 +91,16 @@ final class Household
             'UPDATE household_users SET job_role = ?, updated_at = ? WHERE household_id = ? AND user_id = ?',
             [$jobRole, date('Y-m-d H:i:s'), $hid, $targetId]
         );
+        $roleRow = Database::fetch(
+            'SELECT id FROM household_roles WHERE household_id = ? AND code = ? LIMIT 1',
+            [$hid, $jobRole]
+        );
+        if ($roleRow !== null) {
+            Database::execute(
+                'UPDATE household_people SET role_id = ?, updated_at = ? WHERE household_id = ? AND user_id = ?',
+                [(int) $roleRow['id'], date('Y-m-d H:i:s'), $hid, $targetId]
+            );
+        }
         Contact::syncColleagueFromUser($actorId, $targetId);
     }
 

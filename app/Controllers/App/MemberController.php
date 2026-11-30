@@ -10,21 +10,335 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\Models\Household;
+use App\Models\HouseholdPerson;
+use App\Models\HouseholdRole;
 
 final class MemberController
 {
     public function index(Request $request): void
     {
         $uid = Auth::userId();
+        $hid = Household::ensure($uid);
         \App\Models\Contact::syncHouseholdColleagues($uid);
+        HouseholdPerson::syncFromMembers($uid);
+        HouseholdRole::ensureDefaults($hid);
+
+        $tab = $request->string('tab', 'componenti') === 'ruoli' ? 'ruoli' : 'componenti';
+        $q = trim($request->string('q'));
+        $stato = $request->string('stato');
+        if (!in_array($stato, ['', 'attivi', 'disattivi'], true)) {
+            $stato = '';
+        }
+        $roleId = $request->int('ruolo', 0);
+        $perPage = $request->int('per_page', 25);
+        if (!in_array($perPage, [10, 25, 50, 100], true)) {
+            $perPage = 25;
+        }
+        $page = max(1, $request->int('page', 1));
+
+        if ($tab === 'ruoli') {
+            $roles = HouseholdRole::listed($hid, $q, $stato);
+            if ($request->string('stampa') === '1') {
+                View::render('app.household-roles-print', [
+                    'title' => 'Stampa ruoli',
+                    'roles' => $roles,
+                    'filters' => compact('q', 'stato'),
+                ], '');
+            }
+            $totalRows = count($roles);
+            $totalPages = max(1, (int) ceil($totalRows / $perPage));
+            if ($page > $totalPages) {
+                $page = $totalPages;
+            }
+            $slice = array_slice($roles, ($page - 1) * $perPage, $perPage);
+            $printQuery = array_filter([
+                'tab' => 'ruoli',
+                'q' => $q !== '' ? $q : null,
+                'stato' => $stato !== '' ? $stato : null,
+                'stampa' => '1',
+            ], static fn ($v) => $v !== null);
+            View::render('app.members', [
+                'title' => 'Azienda',
+                'tab' => 'ruoli',
+                'isOwner' => Household::isOwner($uid),
+                'incoming' => Household::incoming($uid),
+                'outgoing' => Household::outgoing($uid),
+                'roles' => $slice,
+                'people' => [],
+                'roleOptions' => HouseholdRole::activeForSelect($hid),
+                'filters' => [
+                    'q' => $q,
+                    'stato' => $stato,
+                    'ruolo' => 0,
+                    'per_page' => $perPage,
+                    'page' => $page,
+                ],
+                'totalRows' => $totalRows,
+                'totalPages' => $totalPages,
+                'printUrl' => '/app/azienda?' . http_build_query($printQuery),
+            ], 'app');
+        }
+
+        $people = HouseholdPerson::listed($hid, $q, $stato, $roleId);
+        if ($request->string('stampa') === '1') {
+            View::render('app.members-print', [
+                'title' => 'Stampa componenti',
+                'people' => $people,
+                'filters' => compact('q', 'stato', 'roleId'),
+                'roleOptions' => HouseholdRole::activeForSelect($hid),
+            ], '');
+        }
+        $totalRows = count($people);
+        $totalPages = max(1, (int) ceil($totalRows / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $slice = array_slice($people, ($page - 1) * $perPage, $perPage);
+        $printQuery = array_filter([
+            'tab' => 'componenti',
+            'q' => $q !== '' ? $q : null,
+            'stato' => $stato !== '' ? $stato : null,
+            'ruolo' => $roleId > 0 ? $roleId : null,
+            'stampa' => '1',
+        ], static fn ($v) => $v !== null);
         View::render('app.members', [
             'title' => 'Azienda',
-            'members' => Household::members($uid),
+            'tab' => 'componenti',
             'isOwner' => Household::isOwner($uid),
-            'outgoing' => Household::outgoing($uid),
             'incoming' => Household::incoming($uid),
-            'jobRoles' => Household::jobRoleOptions(),
+            'outgoing' => Household::outgoing($uid),
+            'people' => $slice,
+            'roles' => [],
+            'roleOptions' => HouseholdRole::activeForSelect($hid),
+            'filters' => [
+                'q' => $q,
+                'stato' => $stato,
+                'ruolo' => $roleId,
+                'per_page' => $perPage,
+                'page' => $page,
+            ],
+            'totalRows' => $totalRows,
+            'totalPages' => $totalPages,
+            'printUrl' => '/app/azienda?' . http_build_query($printQuery),
+            'jobRoles' => Household::jobRoleOptions($uid),
         ], 'app');
+    }
+
+    public function create(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può aggiungere componenti.');
+            Response::redirect('/app/azienda');
+        }
+        $hid = Household::ensure($uid);
+        HouseholdRole::ensureDefaults($hid);
+        View::render('app.member-person-form', [
+            'title' => 'Nuovo componente',
+            'person' => null,
+            'documents' => [],
+            'roleOptions' => HouseholdRole::activeForSelect($hid),
+            'old' => [],
+        ], 'app');
+    }
+
+    public function store(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può aggiungere componenti.');
+            Response::redirect('/app/azienda');
+        }
+        $hid = Household::ensure($uid);
+        try {
+            HouseholdPerson::createPerson($hid, $uid, $this->personPayload($request), $this->uploadedDocuments($request));
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Session::flash('old', $this->personPayload($request));
+            Response::redirect('/app/azienda/nuovo');
+        }
+        Session::flash('success', 'Componente aggiunto.');
+        Response::redirect('/app/azienda');
+    }
+
+    public function edit(Request $request): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        $person = HouseholdPerson::findInHousehold((int) $request->param('id'), $hid);
+        if ($person === null) {
+            Session::flash('error', 'Componente non trovato.');
+            Response::redirect('/app/azienda');
+        }
+        View::render('app.member-person-form', [
+            'title' => 'Modifica componente',
+            'person' => $person,
+            'documents' => HouseholdPerson::documents((int) $person['id']),
+            'roleOptions' => HouseholdRole::activeForSelect($hid),
+            'old' => [],
+            'canManage' => Household::isOwner($uid),
+        ], 'app');
+    }
+
+    public function update(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può modificare i componenti.');
+            Response::redirect('/app/azienda');
+        }
+        $hid = Household::ensure($uid);
+        $id = (int) $request->param('id');
+        try {
+            HouseholdPerson::updatePerson($id, $hid, $uid, $this->personPayload($request), $this->uploadedDocuments($request));
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda/componenti/' . $id . '/modifica');
+        }
+        Session::flash('success', 'Componente aggiornato.');
+        Response::redirect('/app/azienda');
+    }
+
+    public function activate(Request $request): void
+    {
+        $this->toggleActive($request, true);
+    }
+
+    public function deactivate(Request $request): void
+    {
+        $this->toggleActive($request, false);
+    }
+
+    public function destroyDocument(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può eliminare i documenti.');
+            Response::redirect('/app/azienda');
+        }
+        $hid = Household::ensure($uid);
+        $personId = (int) $request->param('id');
+        try {
+            HouseholdPerson::deleteDocument((int) $request->param('docId'), $personId, $hid);
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda/componenti/' . $personId . '/modifica');
+        }
+        Session::flash('success', 'Documento eliminato.');
+        Response::redirect('/app/azienda/componenti/' . $personId . '/modifica');
+    }
+
+    public function inviteForm(Request $request): void
+    {
+        if (!Household::isOwner(Auth::userId())) {
+            Session::flash('error', 'Solo il referente può invitare un componente.');
+            Response::redirect('/app/azienda');
+        }
+        View::render('app.member-form', [
+            'title' => 'Invita utente',
+        ], 'app');
+    }
+
+    public function inviteStore(Request $request): void
+    {
+        $email = strtolower($request->string('email'));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Session::flash('error', 'Inserisci l\'email di un utente già registrato sulla piattaforma.');
+            Response::redirect('/app/azienda/invita');
+        }
+        try {
+            $message = Household::inviteAndNotify(Auth::userId(), $email);
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda/invita');
+        }
+        Session::flash('success', $message);
+        Response::redirect('/app/azienda');
+    }
+
+    public function createRole(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può gestire i ruoli.');
+            Response::redirect('/app/azienda?tab=ruoli');
+        }
+        View::render('app.household-role-form', [
+            'title' => 'Nuovo ruolo',
+            'role' => null,
+            'old' => [],
+        ], 'app');
+    }
+
+    public function storeRole(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può gestire i ruoli.');
+            Response::redirect('/app/azienda?tab=ruoli');
+        }
+        $hid = Household::ensure($uid);
+        try {
+            HouseholdRole::createRole($hid, $this->rolePayload($request));
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda/ruoli/nuovo');
+        }
+        Session::flash('success', 'Ruolo creato.');
+        Response::redirect('/app/azienda?tab=ruoli');
+    }
+
+    public function editRole(Request $request): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        $role = HouseholdRole::findInHousehold((int) $request->param('id'), $hid);
+        if ($role === null) {
+            Session::flash('error', 'Ruolo non trovato.');
+            Response::redirect('/app/azienda?tab=ruoli');
+        }
+        View::render('app.household-role-form', [
+            'title' => 'Modifica ruolo',
+            'role' => $role,
+            'old' => [],
+            'canManage' => Household::isOwner($uid),
+        ], 'app');
+    }
+
+    public function updateRole(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può gestire i ruoli.');
+            Response::redirect('/app/azienda?tab=ruoli');
+        }
+        $hid = Household::ensure($uid);
+        $id = (int) $request->param('id');
+        try {
+            HouseholdRole::updateRole($id, $hid, $this->rolePayload($request));
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda/ruoli/' . $id . '/modifica');
+        }
+        Session::flash('success', 'Ruolo aggiornato.');
+        Response::redirect('/app/azienda?tab=ruoli');
+    }
+
+    public function destroyRole(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può gestire i ruoli.');
+            Response::redirect('/app/azienda?tab=ruoli');
+        }
+        try {
+            HouseholdRole::deleteRole((int) $request->param('id'), Household::ensure($uid));
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda?tab=ruoli');
+        }
+        Session::flash('success', 'Ruolo eliminato.');
+        Response::redirect('/app/azienda?tab=ruoli');
     }
 
     public function setRole(Request $request): void
@@ -36,34 +350,6 @@ final class MemberController
             Response::redirect('/app/azienda');
         }
         Session::flash('success', 'Ruolo aggiornato.');
-        Response::redirect('/app/azienda');
-    }
-
-    public function create(Request $request): void
-    {
-        if (!Household::isOwner(Auth::userId())) {
-            Session::flash('error', 'Solo il referente può invitare un componente.');
-            Response::redirect('/app/azienda');
-        }
-        View::render('app.member-form', [
-            'title' => 'Invita utente',
-        ], 'app');
-    }
-
-    public function store(Request $request): void
-    {
-        $email = strtolower($request->string('email'));
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Session::flash('error', 'Inserisci l\'email di un utente già registrato sulla piattaforma.');
-            Response::redirect('/app/azienda/nuovo');
-        }
-        try {
-            $message = Household::inviteAndNotify(Auth::userId(), $email);
-        } catch (\RuntimeException $exception) {
-            Session::flash('error', $exception->getMessage());
-            Response::redirect('/app/azienda/nuovo');
-        }
-        Session::flash('success', $message);
         Response::redirect('/app/azienda');
     }
 
@@ -100,6 +386,7 @@ final class MemberController
         }
         Session::forget('invite_token');
         \App\Models\Contact::syncHouseholdColleagues(Auth::userId());
+        HouseholdPerson::syncFromMembers(Auth::userId());
         Session::flash('success', 'Invito accettato. Calendario, spese e budget ora sono in comune.');
         Response::redirect('/app/azienda');
     }
@@ -144,5 +431,81 @@ final class MemberController
         }
         Session::flash('success', 'Condivisione interrotta. I dati restano di ciascun account.');
         Response::redirect('/app/azienda');
+    }
+
+    private function toggleActive(Request $request, bool $active): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può attivare o disattivare i componenti.');
+            Response::redirect('/app/azienda');
+        }
+        try {
+            HouseholdPerson::setActive((int) $request->param('id'), Household::ensure($uid), $active);
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda');
+        }
+        Session::flash('success', $active ? 'Componente attivato.' : 'Componente disattivato.');
+        Response::redirect('/app/azienda');
+    }
+
+    /** @return array<string, mixed> */
+    private function personPayload(Request $request): array
+    {
+        return [
+            'first_name' => $request->string('first_name'),
+            'last_name' => $request->string('last_name'),
+            'birth_date' => $request->string('birth_date'),
+            'address' => $request->string('address'),
+            'postal_code' => $request->string('postal_code'),
+            'city' => $request->string('city'),
+            'province' => $request->string('province'),
+            'email' => $request->string('email'),
+            'phone' => $request->string('phone'),
+            'notes' => $request->string('notes'),
+            'role_id' => $request->int('role_id', 0),
+            'add_to_contacts' => $request->string('add_to_contacts') === '1',
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function rolePayload(Request $request): array
+    {
+        return [
+            'name' => $request->string('name'),
+            'code' => $request->string('code'),
+            'description' => $request->string('description'),
+            'sort_order' => $request->int('sort_order', 0),
+            'is_active' => $request->string('is_active') === '1',
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function uploadedDocuments(Request $request): array
+    {
+        $bag = $_FILES['documents'] ?? null;
+        if (!is_array($bag)) {
+            return [];
+        }
+        if (isset($bag['name']) && is_array($bag['name'])) {
+            $out = [];
+            foreach ($bag['name'] as $i => $name) {
+                $out[] = [
+                    'name' => $name,
+                    'type' => $bag['type'][$i] ?? '',
+                    'tmp_name' => $bag['tmp_name'][$i] ?? '',
+                    'error' => $bag['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+                    'size' => $bag['size'][$i] ?? 0,
+                ];
+            }
+
+            return $out;
+        }
+        if (isset($bag['name'])) {
+            return [$bag];
+        }
+
+        return [];
     }
 }

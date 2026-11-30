@@ -300,7 +300,8 @@ final class Contact extends UserScopedModel
         $last = (string) ($parts[1] ?? '');
         $job = Household::jobRoleLabel(
             isset($member['job_role']) ? (string) $member['job_role'] : null,
-            (string) ($member['role'] ?? 'member')
+            (string) ($member['role'] ?? 'member'),
+            $viewerId
         );
         $email = (string) ($member['email'] ?? '');
         if ($existing === null) {

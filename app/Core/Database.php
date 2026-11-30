@@ -182,6 +182,9 @@ final class Database
                 self::ensureCompanyAssetMetaColumns();
                 self::ensureDeadlineCostCenterColumn();
             },
+            27 => static function (): void {
+                self::ensureHouseholdPeopleTables();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -213,7 +216,133 @@ final class Database
         self::ensureCompanyAssetsTables();
         self::ensureCompanyAssetMetaColumns();
         self::ensureWarehouseTables();
+        self::ensureHouseholdPeopleTables();
         Seeder::run();
+    }
+
+    private static function ensureHouseholdPeopleTables(): void
+    {
+        if (!self::tableExists('household_roles')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS household_roles (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        household_id INT NOT NULL,
+                        name VARCHAR(120) NOT NULL,
+                        code VARCHAR(80) NOT NULL DEFAULT \'\',
+                        description VARCHAR(500) NOT NULL DEFAULT \'\',
+                        is_active TINYINT NOT NULL DEFAULT 1,
+                        sort_order INT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX idx_household_roles_house ON household_roles (household_id, sort_order, id)');
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS household_roles (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        household_id INTEGER NOT NULL,
+                        name TEXT NOT NULL,
+                        code TEXT NOT NULL DEFAULT \'\',
+                        description TEXT NOT NULL DEFAULT \'\',
+                        is_active INTEGER NOT NULL DEFAULT 1,
+                        sort_order INTEGER NOT NULL DEFAULT 0,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_household_roles_house ON household_roles (household_id, sort_order, id)');
+            }
+        }
+        if (!self::tableExists('household_people')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS household_people (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        household_id INT NOT NULL,
+                        user_id INT NULL,
+                        role_id INT NULL,
+                        first_name VARCHAR(120) NOT NULL DEFAULT \'\',
+                        last_name VARCHAR(120) NOT NULL DEFAULT \'\',
+                        birth_date TEXT NULL,
+                        address VARCHAR(500) NOT NULL DEFAULT \'\',
+                        postal_code VARCHAR(20) NOT NULL DEFAULT \'\',
+                        city VARCHAR(120) NOT NULL DEFAULT \'\',
+                        province VARCHAR(10) NOT NULL DEFAULT \'\',
+                        email VARCHAR(190) NOT NULL DEFAULT \'\',
+                        phone VARCHAR(60) NOT NULL DEFAULT \'\',
+                        contact_id INT NULL,
+                        is_active TINYINT NOT NULL DEFAULT 1,
+                        notes TEXT,
+                        created_by INT NULL,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX idx_household_people_house ON household_people (household_id, is_active, id)');
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS household_people (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        household_id INTEGER NOT NULL,
+                        user_id INTEGER,
+                        role_id INTEGER,
+                        first_name TEXT NOT NULL DEFAULT \'\',
+                        last_name TEXT NOT NULL DEFAULT \'\',
+                        birth_date TEXT,
+                        address TEXT NOT NULL DEFAULT \'\',
+                        postal_code TEXT NOT NULL DEFAULT \'\',
+                        city TEXT NOT NULL DEFAULT \'\',
+                        province TEXT NOT NULL DEFAULT \'\',
+                        email TEXT NOT NULL DEFAULT \'\',
+                        phone TEXT NOT NULL DEFAULT \'\',
+                        contact_id INTEGER,
+                        is_active INTEGER NOT NULL DEFAULT 1,
+                        notes TEXT NOT NULL DEFAULT \'\',
+                        created_by INTEGER,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_household_people_house ON household_people (household_id, is_active, id)');
+            }
+        }
+        if (!self::tableExists('household_person_documents')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS household_person_documents (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        person_id INT NOT NULL,
+                        household_id INT NOT NULL,
+                        user_id INT NOT NULL,
+                        title VARCHAR(200) NOT NULL DEFAULT \'\',
+                        original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                        path VARCHAR(255) NOT NULL,
+                        mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                        size_bytes INT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX idx_household_person_docs ON household_person_documents (person_id, id)');
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS household_person_documents (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        person_id INTEGER NOT NULL,
+                        household_id INTEGER NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        title TEXT NOT NULL DEFAULT \'\',
+                        original_name TEXT NOT NULL DEFAULT \'\',
+                        path TEXT NOT NULL,
+                        mime TEXT NOT NULL DEFAULT \'\',
+                        size_bytes INTEGER NOT NULL DEFAULT 0,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_household_person_docs ON household_person_documents (person_id, id)');
+            }
+        }
     }
 
     private static function ensureCompanyAssetMetaColumns(): void

@@ -2,7 +2,7 @@
   <p><a href="/app/azienda">← Azienda</a></p>
   <h2>Invita utente</h2>
   <p class="lede">L'utente deve essere già registrato. Riceve un invito via email e lo vede anche in Azienda. Calendario, spese e budget si condividono solo dopo l'accettazione. I conti restano personali.</p>
-  <form class="form" method="post" action="/app/azienda">
+  <form class="form" method="post" action="/app/azienda/invita">
     <?= csrf_field() ?>
     <div class="field">
       <label for="member-email">Email dell'utente</label>

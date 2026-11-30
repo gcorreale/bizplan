@@ -1836,10 +1836,26 @@ a.contact-abc-item:hover {
   display: grid; place-items: center;
   background: color-mix(in srgb, var(--pine) 14%, #fff); color: var(--pine);
 }
-.upload-fields { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
-.upload-fields-doc { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-top: 12px; }
+.upload-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 14px 16px;
+  align-items: start;
+}
+.upload-fields > .field,
+.upload-fields-doc > .field {
+  margin: 0;
+  min-width: 0;
+}
+.upload-fields-doc {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 16px;
+  margin-top: 4px;
+  align-items: start;
+}
 .share-picks { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 80%, #fff); }
-.share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 8px; }
+.share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 8px; }
 
 .asset-list { display: grid; gap: 12px; }
 .asset-card {
@@ -1860,8 +1876,17 @@ a.contact-abc-item:hover {
 .asset-share summary::-webkit-details-marker { display: none; }
 .asset-share[open] { padding-top: 8px; border-top: 1px solid var(--line); }
 
+@media (max-width: 1100px) {
+  .upload-fields-doc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .upload-fields,
+  .upload-fields-doc { grid-template-columns: 1fr; }
+  .upload-panel { min-height: 148px; padding: 22px 16px; }
+}
 @media (max-width: 720px) {
-  .upload-fields { grid-template-columns: 1fr; }
+  .upload-fields,
+  .upload-fields-doc { grid-template-columns: 1fr; }
   .family-card { align-items: start; }
 }
 

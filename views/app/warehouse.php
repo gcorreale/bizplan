@@ -42,7 +42,7 @@ $printUrl = (string) ($printUrl ?? '/app/magazzino?stampa=1');
   <div class="section-head">
     <h2>Giacenze</h2>
     <div class="row-actions">
-      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
       <a class="btn btn-primary" href="/app/magazzino/prodotti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo prodotto</a>
     </div>
   </div>
@@ -161,7 +161,7 @@ $printUrl = (string) ($printUrl ?? '/app/magazzino?stampa=1');
 <section class="card">
   <div class="section-head">
     <h2>Movimenti</h2>
-    <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+    <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
   </div>
   <p class="muted">Carichi, scarichi e rettifiche dell’azienda, dal più recente.</p>
   <?php if ($movements === []): ?>
@@ -200,7 +200,7 @@ $printUrl = (string) ($printUrl ?? '/app/magazzino?stampa=1');
   <div class="section-head">
     <h2>Prodotti</h2>
     <div class="row-actions">
-      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
       <a class="btn btn-primary" href="/app/magazzino/prodotti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo prodotto</a>
     </div>
   </div>
@@ -251,7 +251,7 @@ $hint = $isBrand
 <section class="card">
   <div class="section-head">
     <h2><?= e($title) ?></h2>
-    <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+    <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
   </div>
   <p class="muted"><?= e($hint) ?></p>
   <form class="form" method="post" action="<?= e($store) ?>">

@@ -145,6 +145,7 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
       </div>
       <div class="deadline-search-actions">
         <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
+        <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
         <?php if ($hasFilters): ?>
           <a class="btn btn-ghost btn-sm" href="/app/scadenze">Azzera</a>
         <?php endif; ?>
@@ -215,9 +216,7 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
   <div class="section-head">
     <h2><?= $showMonthTotal ? 'Scadenze di ' . e($monthLabel) : 'Elenco scadenze' ?></h2>
     <div class="row-actions">
-      <?php if ($totalRows > 0): ?>
-        <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
-      <?php endif; ?>
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
     </div>
   </div>
   <p class="muted">

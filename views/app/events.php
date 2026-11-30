@@ -181,7 +181,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     </div>
     <div class="cal-filter-actions">
       <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
-      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
       <?php if ($hasSearchFilters): ?>
         <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'io', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
       <?php endif; ?>

@@ -534,6 +534,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Tutti tranne me', $html);
         $this->assertStringContainsString('Ada', $html);
         $this->assertStringContainsString('Stampa', $html);
+        $this->assertStringContainsString('data-print-sheet', $html);
+        $this->assertStringContainsString('stampa=1', $html);
         $this->assertStringContainsString('data-deadline-sum-out', $html);
         $this->assertStringContainsString('Completa', $html);
         $this->assertStringContainsString('deadline-amount-col', $html);

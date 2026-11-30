@@ -1806,6 +1806,43 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
   });
 })();
 
+(() => {
+  const openPrintSheet = (url) => {
+    const existing = document.querySelector('iframe[data-print-frame]');
+    if (existing) existing.remove();
+    const frame = document.createElement('iframe');
+    frame.setAttribute('data-print-frame', '1');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.title = 'Stampa';
+    frame.style.cssText = 'position:fixed;left:-12000px;top:0;width:1024px;height:768px;border:0;opacity:0;pointer-events:none;';
+    const cleanup = () => {
+      try {
+        frame.contentWindow?.removeEventListener('afterprint', cleanup);
+      } catch (_) {}
+      frame.remove();
+    };
+    frame.addEventListener('load', () => {
+      try {
+        frame.contentWindow?.addEventListener('afterprint', cleanup);
+      } catch (_) {}
+      window.setTimeout(cleanup, 120000);
+    });
+    frame.src = url;
+    document.body.appendChild(frame);
+  };
+
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element
+      ? event.target.closest('a[data-print-sheet]')
+      : null;
+    if (!(link instanceof HTMLAnchorElement)) return;
+    const href = link.getAttribute('href');
+    if (!href) return;
+    event.preventDefault();
+    openPrintSheet(href);
+  });
+})();
+
 document.querySelectorAll('[data-check-all]').forEach((master) => {
   const form = master.closest('form');
   if (!(form instanceof HTMLFormElement) || !(master instanceof HTMLInputElement)) return;

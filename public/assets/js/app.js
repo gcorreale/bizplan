@@ -1392,11 +1392,7 @@ document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   const picks = () => Array.from(form.querySelectorAll('[data-deadline-pick]')).filter((el) => el instanceof HTMLInputElement);
   const selectAll = form.querySelector('[data-deadline-select-all]');
   const sumOut = form.querySelector('[data-deadline-sum-out]');
-  selectAll?.addEventListener('change', () => {
-    if (!(selectAll instanceof HTMLInputElement)) return;
-    picks().forEach((pick) => { pick.checked = selectAll.checked; });
-  });
-  form.querySelector('[data-deadline-sum]')?.addEventListener('click', () => {
+  const refreshTotal = () => {
     let total = 0;
     let count = 0;
     let withAmount = 0;
@@ -1411,15 +1407,22 @@ document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
     });
     if (!(sumOut instanceof HTMLElement)) return;
     if (count === 0) {
-      sumOut.hidden = false;
-      sumOut.textContent = 'Nessuna selezione';
+      sumOut.hidden = true;
+      sumOut.textContent = '';
       return;
     }
     sumOut.hidden = false;
-    sumOut.textContent = 'Somma selezionate: ' + formatAmountIt(total, true)
+    sumOut.textContent = 'Totale selezionate: ' + formatAmountIt(total, true)
       + ' (' + count + (count === 1 ? ' voce' : ' voci')
       + (withAmount !== count ? ', ' + withAmount + ' con importo' : '') + ')';
+  };
+  selectAll?.addEventListener('change', () => {
+    if (!(selectAll instanceof HTMLInputElement)) return;
+    picks().forEach((pick) => { pick.checked = selectAll.checked; });
+    refreshTotal();
   });
+  picks().forEach((pick) => pick.addEventListener('change', refreshTotal));
+  refreshTotal();
 });
 
 document.querySelectorAll('form.visit-filters').forEach((form) => {

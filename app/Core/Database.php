@@ -178,6 +178,10 @@ final class Database
             25 => static function (): void {
                 self::ensureWarehouseTables();
             },
+            26 => static function (): void {
+                self::ensureCompanyAssetMetaColumns();
+                self::ensureDeadlineCostCenterColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -196,6 +200,7 @@ final class Database
             self::ensureDeadlinePayerColumns();
             self::ensureDeadlineCompletedColumns();
             self::ensureDeadlineInstallmentGroupColumn();
+            self::ensureDeadlineCostCenterColumn();
         }
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -206,8 +211,31 @@ final class Database
         self::ensureColumn('household_users', 'job_role', "TEXT NOT NULL DEFAULT 'collaboratore'");
         self::ensureColumn('contacts', 'linked_user_id', 'INTEGER');
         self::ensureCompanyAssetsTables();
+        self::ensureCompanyAssetMetaColumns();
         self::ensureWarehouseTables();
         Seeder::run();
+    }
+
+    private static function ensureCompanyAssetMetaColumns(): void
+    {
+        if (!self::tableExists('company_assets')) {
+            return;
+        }
+        self::ensureColumn('company_assets', 'supplier', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('company_assets', 'category', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('company_assets', 'cost_center', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('company_assets', 'description', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('company_assets', 'invoice_number', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('company_assets', 'document_date', 'TEXT');
+        self::ensureColumn('company_assets', 'currency', "TEXT NOT NULL DEFAULT 'EUR'");
+    }
+
+    private static function ensureDeadlineCostCenterColumn(): void
+    {
+        if (!self::tableExists('deadlines')) {
+            return;
+        }
+        self::ensureColumn('deadlines', 'cost_center', "TEXT NOT NULL DEFAULT ''");
     }
 
     private static function ensureWarehouseTables(): void
@@ -298,6 +326,13 @@ final class Database
                         mime VARCHAR(120) NOT NULL DEFAULT \'\',
                         size_bytes INT NOT NULL DEFAULT 0,
                         share_mode VARCHAR(20) NOT NULL DEFAULT \'private\',
+                        supplier VARCHAR(200) NOT NULL DEFAULT \'\',
+                        category VARCHAR(160) NOT NULL DEFAULT \'\',
+                        cost_center VARCHAR(120) NOT NULL DEFAULT \'\',
+                        description TEXT,
+                        invoice_number VARCHAR(80) NOT NULL DEFAULT \'\',
+                        document_date TEXT NULL,
+                        currency VARCHAR(8) NOT NULL DEFAULT \'EUR\',
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                     )'
@@ -316,6 +351,13 @@ final class Database
                         mime TEXT NOT NULL DEFAULT \'\',
                         size_bytes INTEGER NOT NULL DEFAULT 0,
                         share_mode TEXT NOT NULL DEFAULT \'private\',
+                        supplier TEXT NOT NULL DEFAULT \'\',
+                        category TEXT NOT NULL DEFAULT \'\',
+                        cost_center TEXT NOT NULL DEFAULT \'\',
+                        description TEXT NOT NULL DEFAULT \'\',
+                        invoice_number TEXT NOT NULL DEFAULT \'\',
+                        document_date TEXT,
+                        currency TEXT NOT NULL DEFAULT \'EUR\',
                         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
                     )'
@@ -573,6 +615,7 @@ final class Database
                     installment_total INT NULL,
                     installment_group_id VARCHAR(64) NOT NULL DEFAULT \'\',
                     recipient VARCHAR(160) NOT NULL DEFAULT \'\',
+                    cost_center VARCHAR(120) NOT NULL DEFAULT \'\',
                     payer_mode VARCHAR(16) NOT NULL DEFAULT \'self\',
                     payer_user_id INT NULL,
                     payer_other VARCHAR(160) NOT NULL DEFAULT \'\',
@@ -604,6 +647,7 @@ final class Database
                 installment_total INTEGER,
                 installment_group_id TEXT NOT NULL DEFAULT \'\',
                 recipient TEXT NOT NULL DEFAULT \'\',
+                cost_center TEXT NOT NULL DEFAULT \'\',
                 payer_mode TEXT NOT NULL DEFAULT \'self\',
                 payer_user_id INTEGER,
                 payer_other TEXT NOT NULL DEFAULT \'\',

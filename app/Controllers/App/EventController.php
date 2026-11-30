@@ -41,6 +41,11 @@ final class EventController
         if (!in_array($vista, ['griglia', 'elenco'], true)) {
             $vista = 'griglia';
         }
+        $perPage = $request->int('per_page', 25);
+        if (!in_array($perPage, [10, 25, 50, 100], true)) {
+            $perPage = 25;
+        }
+        $page = max(1, $request->int('page', 1));
         $events = $tipo === 'scadenze' ? [] : Event::inRange($scopeIds, $start, $end, $uid);
         $deadlines = $tipo === 'eventi' ? [] : Deadline::inRange($scopeIds, $monthStart, $monthEnd, $uid);
         View::render('app.events', [
@@ -52,6 +57,8 @@ final class EventController
             'chi' => $chi,
             'tipo' => $tipo,
             'vista' => $vista,
+            'perPage' => $perPage,
+            'page' => $page,
             'scopeLabel' => $scopeLabel,
             'currentUserId' => $uid,
             'year' => $year,

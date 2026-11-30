@@ -21,6 +21,41 @@ final class CompanyAssetTest extends DatabaseTestCase
             ['company_asset_shares', 'company_assets'],
             array_column($assets, 'name')
         );
+        $cols = array_column(Database::fetchAll('PRAGMA table_info(company_assets)'), 'name');
+        foreach (['supplier', 'category', 'cost_center', 'description', 'invoice_number', 'document_date', 'currency'] as $col) {
+            $this->assertContains($col, $cols);
+        }
+        $deadlineCols = array_column(Database::fetchAll('PRAGMA table_info(deadlines)'), 'name');
+        $this->assertContains('cost_center', $deadlineCols);
+    }
+
+    public function testDocumentMetaFieldsPersist(): void
+    {
+        [$ada] = $this->company();
+        $hid = Household::ensure($ada);
+        $id = CompanyAsset::create([
+            'user_id' => $ada,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'title' => 'Fattura caffe',
+            'original_name' => 'fattura.pdf',
+            'path' => '/uploads/documents/fattura.pdf',
+            'mime' => 'application/pdf',
+            'size_bytes' => 120,
+            'share_mode' => 'private',
+            'supplier' => "ALS CAFFE' DI MARIA MADIA",
+            'category' => 'merci c/acquisti',
+            'cost_center' => 'Bar',
+            'description' => 'caffe',
+            'invoice_number' => '291',
+            'document_date' => '2026-11-23',
+            'currency' => 'EUR',
+        ]);
+        $row = CompanyAsset::findOwned($id, $ada);
+        $this->assertSame("ALS CAFFE' DI MARIA MADIA", $row['supplier']);
+        $this->assertSame('Bar', $row['cost_center']);
+        $this->assertSame('291', $row['invoice_number']);
+        $this->assertSame('2026-11-23', $row['document_date']);
     }
 
     public function testOwnerCanAssignJobRoleAndColleagueCardAppears(): void

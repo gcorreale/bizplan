@@ -201,6 +201,7 @@ CREATE TABLE IF NOT EXISTS deadlines (
     installment_total INTEGER,
     installment_group_id TEXT NOT NULL DEFAULT '',
     recipient TEXT NOT NULL DEFAULT '',
+    cost_center TEXT NOT NULL DEFAULT '',
     payer_mode TEXT NOT NULL DEFAULT 'self',
     payer_user_id INTEGER,
     payer_other TEXT NOT NULL DEFAULT '',
@@ -441,6 +442,13 @@ CREATE TABLE IF NOT EXISTS company_assets (
     mime TEXT NOT NULL DEFAULT '',
     size_bytes INTEGER NOT NULL DEFAULT 0,
     share_mode TEXT NOT NULL DEFAULT 'private',
+    supplier TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    cost_center TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    invoice_number TEXT NOT NULL DEFAULT '',
+    document_date TEXT,
+    currency TEXT NOT NULL DEFAULT 'EUR',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

@@ -77,6 +77,10 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         <label for="deadline-recipient">Destinatario</label>
         <input id="deadline-recipient" name="recipient" maxlength="160" value="<?= e($current('recipient')) ?>" placeholder="Es. Enel, condominio, banca…">
       </div>
+      <div class="field">
+        <label for="deadline-cost-center">Centro di costo <span class="muted">(opzionale)</span></label>
+        <input id="deadline-cost-center" name="cost_center" maxlength="120" value="<?= e($current('cost_center')) ?>" placeholder="Es. sede, progetto, reparto…">
+      </div>
       <?php if (!$editing): ?>
         <p class="muted field-span field-hint">Con le rate puoi ripetere o dividere questo importo.</p>
       <?php endif; ?>

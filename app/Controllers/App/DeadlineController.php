@@ -30,9 +30,9 @@ final class DeadlineController
         }
         $recipient = mb_substr($request->string('destinatario'), 0, 120);
         $payer = mb_substr($request->string('chi_paga'), 0, 120);
-        $status = $request->string('stato', 'tutte');
+        $status = $request->string('stato', 'aperte');
         if (!in_array($status, ['tutte', 'aperte', 'completate', 'disattivate'], true)) {
-            $status = 'tutte';
+            $status = 'aperte';
         }
         $perPage = $request->int('per_page', 25);
         if (!in_array($perPage, [10, 25, 50, 100], true)) {
@@ -63,6 +63,32 @@ final class DeadlineController
             ? Deadline::monthTotal($scopeIds, $uid, $month)
             : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
         $allForMonths = Deadline::listed($scopeIds, $uid, true);
+        $printQuery = array_filter([
+            'totale' => $showMonthTotal ? '1' : null,
+            'mese' => $showMonthTotal ? $month : null,
+            'destinatario' => $recipient !== '' ? $recipient : null,
+            'chi_paga' => $payer !== '' ? $payer : null,
+            'stato' => $status !== 'aperte' ? $status : null,
+            'chi' => $chi !== 'famiglia' ? $chi : null,
+            'stampa' => '1',
+        ], static fn ($v) => $v !== null && $v !== '');
+        if ($request->string('stampa') === '1') {
+            View::render('app.deadlines-print', [
+                'title' => 'Stampa scadenze',
+                'items' => $filtered,
+                'today' => $today,
+                'currentUserId' => $uid,
+                'showMonthTotal' => $showMonthTotal,
+                'month' => $month,
+                'monthTotal' => $monthTotal,
+                'statusFilter' => $status,
+                'chi' => $chi,
+                'scopeLabel' => $scopeLabel,
+                'shared' => $shared,
+                'recipientFilter' => $recipient,
+                'payerFilter' => $payer,
+            ], '');
+        }
         View::render('app.deadlines', [
             'title' => 'Scadenze',
             'items' => $items,
@@ -83,6 +109,7 @@ final class DeadlineController
             'chi' => $chi,
             'scopeLabel' => $scopeLabel,
             'shared' => $shared,
+            'printUrl' => '/app/scadenze?' . http_build_query($printQuery),
         ], 'app');
     }
 
@@ -304,6 +331,7 @@ final class DeadlineController
             'installment_total' => $source['installment_total'] ?? null,
             'installment_group_id' => '',
             'recipient' => (string) ($source['recipient'] ?? ''),
+            'cost_center' => (string) ($source['cost_center'] ?? ''),
             'payer_mode' => (string) ($source['payer_mode'] ?? 'self'),
             'payer_user_id' => $source['payer_user_id'] ?? null,
             'payer_other' => (string) ($source['payer_other'] ?? ''),
@@ -420,6 +448,7 @@ final class DeadlineController
             'installment_number' => $installmentNumber,
             'installment_total' => $installmentTotal,
             'recipient' => mb_substr($request->string('recipient'), 0, 160),
+            'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
             'payer_mode' => $payerMode,
             'payer_user_id' => $payerUserId,
             'payer_other' => $payerOther,

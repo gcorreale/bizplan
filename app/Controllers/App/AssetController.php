@@ -91,6 +91,15 @@ final class AssetController
             $title = pathinfo($uploaded['original'], PATHINFO_FILENAME) ?: $uploaded['original'];
         }
         [$shareMode, $shareIds] = $this->sharePayload($request, $uid);
+        $meta = $kind === CompanyAsset::KIND_DOCUMENT ? $this->documentMeta($request) : [
+            'supplier' => '',
+            'category' => '',
+            'cost_center' => '',
+            'description' => '',
+            'invoice_number' => '',
+            'document_date' => null,
+            'currency' => 'EUR',
+        ];
         $id = CompanyAsset::create([
             'user_id' => $uid,
             'household_id' => $hid,
@@ -101,6 +110,7 @@ final class AssetController
             'mime' => $uploaded['mime'],
             'size_bytes' => $uploaded['size'],
             'share_mode' => $shareMode,
+            ...$meta,
         ]);
         if ($shareMode === 'selected') {
             CompanyAsset::replaceShares($id, $shareIds);
@@ -113,12 +123,15 @@ final class AssetController
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
-        CompanyAsset::findOwned($id, $uid);
+        $owned = CompanyAsset::findOwned($id, $uid);
         [$shareMode, $shareIds] = $this->sharePayload($request, $uid);
         $title = mb_substr(trim($request->string('title')), 0, 200);
         $data = ['share_mode' => $shareMode];
         if ($title !== '') {
             $data['title'] = $title;
+        }
+        if ((string) ($owned['kind'] ?? '') === CompanyAsset::KIND_DOCUMENT) {
+            $data = [...$data, ...$this->documentMeta($request)];
         }
         CompanyAsset::updateById($id, $data);
         if ($shareMode === 'selected') {
@@ -141,6 +154,39 @@ final class AssetController
         }
         Session::flash('success', 'Elemento eliminato.');
         Response::redirect($redirect);
+    }
+
+    /**
+     * @return array{
+     *   supplier:string,
+     *   category:string,
+     *   cost_center:string,
+     *   description:string,
+     *   invoice_number:string,
+     *   document_date:?string,
+     *   currency:string
+     * }
+     */
+    private function documentMeta(Request $request): array
+    {
+        $date = trim($request->string('document_date'));
+        if ($date !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            $date = '';
+        }
+        $currency = strtoupper(mb_substr(trim($request->string('currency', 'EUR')), 0, 8));
+        if (!array_key_exists($currency, document_currencies())) {
+            $currency = 'EUR';
+        }
+
+        return [
+            'supplier' => mb_substr(trim($request->string('supplier')), 0, 200),
+            'category' => mb_substr(trim($request->string('category')), 0, 160),
+            'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
+            'description' => mb_substr(trim($request->string('description')), 0, 2000),
+            'invoice_number' => mb_substr(trim($request->string('invoice_number')), 0, 80),
+            'document_date' => $date !== '' ? $date : null,
+            'currency' => $currency,
+        ];
     }
 
     /**

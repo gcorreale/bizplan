@@ -210,6 +210,17 @@ function payment_methods(): array
     ];
 }
 
+/** @return array<string, string> */
+function document_currencies(): array
+{
+    return [
+        'EUR' => '€ Euro',
+        'USD' => '$ Dollaro USA',
+        'GBP' => '£ Sterlina',
+        'CHF' => 'Franco svizzero',
+    ];
+}
+
 function payment_method_label(string $value): string
 {
     return payment_methods()[$value] ?? '';

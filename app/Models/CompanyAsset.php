@@ -12,6 +12,8 @@ final class CompanyAsset extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'household_id', 'kind', 'title', 'original_name',
         'path', 'mime', 'size_bytes', 'share_mode',
+        'supplier', 'category', 'cost_center', 'description',
+        'invoice_number', 'document_date', 'currency',
     ];
 
     public const KIND_DOCUMENT = 'document';

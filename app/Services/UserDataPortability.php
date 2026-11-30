@@ -674,7 +674,7 @@ final class UserDataPortability
         return Database::fetchAll(
             'SELECT d.id, d.title, d.description, d.due_on, d.amount, d.color, d.is_active, d.alert_muted,
                     d.shared_with_family, d.remind_before_minutes, d.payment_method, d.installment_number,
-                    d.installment_total, d.installment_group_id, d.recipient, d.payer_mode, d.payer_other,
+                    d.installment_total, d.installment_group_id, d.recipient, d.cost_center, d.payer_mode, d.payer_other,
                     d.is_completed, d.prevent_auto_complete, d.created_at, d.updated_at,
                     pu.email AS payer_email
              FROM deadlines d
@@ -873,6 +873,7 @@ final class UserDataPortability
                     : null,
                 'installment_group' => (string) ($row['installment_group_id'] ?? ''),
                 'recipient' => (string) ($row['recipient'] ?? ''),
+                'cost_center' => (string) ($row['cost_center'] ?? ''),
                 'payer_mode' => $payerMode,
                 'payer_is_self' => $payerIsSelf,
                 'payer_other' => $payerOther,
@@ -945,7 +946,9 @@ final class UserDataPortability
     private static function exportAssets(int $userId, string $kind, int &$budget, array &$notes): array
     {
         $rows = Database::fetchAll(
-            'SELECT id, title, original_name, path, mime, size_bytes, share_mode, created_at, updated_at
+            'SELECT id, title, original_name, path, mime, size_bytes, share_mode,
+                    supplier, category, cost_center, description, invoice_number, document_date, currency,
+                    created_at, updated_at
              FROM company_assets WHERE user_id = ? AND kind = ? ORDER BY id ASC',
             [$userId, $kind]
         );
@@ -972,6 +975,15 @@ final class UserDataPortability
                 'mime' => (string) $row['mime'],
                 'size_bytes' => (int) $row['size_bytes'],
                 'share_mode' => (string) $row['share_mode'],
+                'supplier' => (string) ($row['supplier'] ?? ''),
+                'category' => (string) ($row['category'] ?? ''),
+                'cost_center' => (string) ($row['cost_center'] ?? ''),
+                'description' => (string) ($row['description'] ?? ''),
+                'invoice_number' => (string) ($row['invoice_number'] ?? ''),
+                'document_date' => $row['document_date'] !== null && $row['document_date'] !== ''
+                    ? (string) $row['document_date']
+                    : null,
+                'currency' => (string) ($row['currency'] ?? 'EUR'),
                 'share_emails' => $byAsset[(int) $row['id']] ?? [],
                 'created_at' => (string) $row['created_at'],
                 'updated_at' => (string) $row['updated_at'],
@@ -1343,6 +1355,7 @@ final class UserDataPortability
                 'installment_total' => $total,
                 'installment_group_id' => $group,
                 'recipient' => self::clip($row['recipient'] ?? '', 160),
+                'cost_center' => self::clip($row['cost_center'] ?? '', 120),
                 'payer_mode' => $mode,
                 'payer_user_id' => $payerId,
                 'payer_other' => $payerOther,
@@ -1517,6 +1530,11 @@ final class UserDataPortability
             if ($title === '') {
                 $title = self::clip(pathinfo($stored['original'], PATHINFO_FILENAME), 200);
             }
+            $docDate = self::dateTime($row['document_date'] ?? null, true);
+            $currency = strtoupper(self::clip($row['currency'] ?? 'EUR', 8));
+            if ($currency === '') {
+                $currency = 'EUR';
+            }
             $id = self::insertRow('company_assets', [
                 'user_id' => $userId,
                 'household_id' => $householdId,
@@ -1527,6 +1545,13 @@ final class UserDataPortability
                 'mime' => $stored['mime'],
                 'size_bytes' => $stored['size'],
                 'share_mode' => $mode,
+                'supplier' => self::clip($row['supplier'] ?? '', 200),
+                'category' => self::clip($row['category'] ?? '', 160),
+                'cost_center' => self::clip($row['cost_center'] ?? '', 120),
+                'description' => self::clip($row['description'] ?? '', 2000),
+                'invoice_number' => self::clip($row['invoice_number'] ?? '', 80),
+                'document_date' => $docDate,
+                'currency' => $currency,
                 'created_at' => self::dateTime($row['created_at'] ?? null, false) ?? date('Y-m-d H:i:s'),
                 'updated_at' => self::dateTime($row['updated_at'] ?? null, false) ?? date('Y-m-d H:i:s'),
             ]);

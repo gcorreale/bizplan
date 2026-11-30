@@ -122,13 +122,13 @@ final class DeadlineTest extends DatabaseTestCase
         Deadline::create([
             'user_id' => $uid,
             'title' => 'Troppo presto',
-            'due_on' => '2026-11-30',
+            'due_on' => '2027-01-15',
             'is_active' => 1,
             'alert_muted' => 0,
             'remind_before_minutes' => 0,
         ]);
 
-        // Il filtro SQL usa $today; il reminder usa l'orologio reale (26/11/2026).
+        // Il filtro SQL usa $today; il reminder della "Vicina" parte 1 giorno prima.
         $titles = array_column(Deadline::alerting([$uid], $uid, '2026-11-26'), 'title');
         $this->assertEqualsCanonicalizing(['Passata', 'Vicina'], $titles);
 
@@ -504,6 +504,7 @@ final class DeadlineTest extends DatabaseTestCase
         $chi = 'famiglia';
         $scopeLabel = 'Tutta l\'azienda';
         $shared = [['id' => 7, 'name' => 'Giuseppe'], ['id' => 8, 'name' => 'Ada']];
+        $printUrl = '/app/scadenze?stampa=1';
         ob_start();
         require dirname(__DIR__) . '/views/app/deadlines.php';
         $html = (string) ob_get_clean();
@@ -532,8 +533,11 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Tutta l\'azienda', $html);
         $this->assertStringContainsString('Tutti tranne me', $html);
         $this->assertStringContainsString('Ada', $html);
-        $this->assertStringContainsString('Somma', $html);
+        $this->assertStringContainsString('Stampa', $html);
+        $this->assertStringContainsString('data-deadline-sum-out', $html);
         $this->assertStringContainsString('Completa', $html);
+        $this->assertStringContainsString('deadline-amount-col', $html);
+        $this->assertStringContainsString('Tutte (anche completate)', $html);
         $this->assertStringContainsString('Condividi con l\'azienda', $html);
         $this->assertStringContainsString('Non condividere', $html);
         $this->assertStringContainsString('Annulla', $html);

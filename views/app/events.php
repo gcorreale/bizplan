@@ -37,10 +37,15 @@ $selectedDay = (int) ($selectedDay ?? 0);
 $chi = $chi ?? 'io';
 $tipo = (string) ($tipo ?? 'tutti');
 $vista = (string) ($vista ?? 'griglia');
+$perPage = (int) ($perPage ?? 25);
+if (!in_array($perPage, [10, 25, 50, 100], true)) {
+    $perPage = 25;
+}
+$page = max(1, (int) ($page ?? 1));
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
 $currentUserId = (int) ($currentUserId ?? 0);
 $shared = $shared ?? [];
-$monthQuery = static function (int $y, int $m, int $day = 0) use ($chi, $tipo, $vista): string {
+$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage): string {
     $query = ['year' => $y, 'month' => $m, 'chi' => (string) $chi];
     if ($tipo !== 'tutti') {
         $query['tipo'] = $tipo;
@@ -48,8 +53,16 @@ $monthQuery = static function (int $y, int $m, int $day = 0) use ($chi, $tipo, $
     if ($vista !== 'griglia') {
         $query['vista'] = $vista;
     }
+    if ($vista === 'elenco' && $perPage !== 25) {
+        $query['per_page'] = (string) $perPage;
+    }
     if ($day > 0) {
         $query['day'] = $day;
+    }
+    foreach ($extra as $key => $value) {
+        if ($value !== null && $value !== '') {
+            $query[$key] = $value;
+        }
     }
 
     return '/app/avvenimenti?' . http_build_query($query);
@@ -86,6 +99,30 @@ usort($listItems, static function (array $a, array $b): int {
 
     return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
 });
+$listTotalRows = count($listItems);
+$listTotalPages = max(1, (int) ceil($listTotalRows / $perPage));
+if ($page > $listTotalPages) {
+    $page = $listTotalPages;
+}
+$pagedListItems = $vista === 'elenco'
+    ? array_slice($listItems, ($page - 1) * $perPage, $perPage)
+    : $listItems;
+$listQueryBase = array_filter([
+    'year' => (string) (int) $year,
+    'month' => (string) (int) $month,
+    'chi' => (string) $chi,
+    'tipo' => $tipo !== 'tutti' ? $tipo : null,
+    'vista' => 'elenco',
+    'per_page' => $perPage !== 25 ? (string) $perPage : null,
+], static fn ($v) => $v !== null && $v !== '');
+$listPageHref = static function (int $target) use ($listQueryBase): string {
+    $query = $listQueryBase;
+    if ($target > 1) {
+        $query['page'] = (string) $target;
+    }
+
+    return '/app/avvenimenti?' . http_build_query($query);
+};
 ?>
 <section class="card calendar-toolbar">
   <div class="section-head">
@@ -125,6 +162,16 @@ usort($listItems, static function (array $a, array $b): int {
         <option value="elenco" <?= $vista === 'elenco' ? 'selected' : '' ?>>Elenco</option>
       </select>
     </div>
+    <?php if ($vista === 'elenco'): ?>
+      <div class="field">
+        <label for="cal-per-page">Per pagina</label>
+        <select id="cal-per-page" name="per_page" data-auto-submit>
+          <?php foreach ([10, 25, 50, 100] as $n): ?>
+            <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    <?php endif; ?>
   </form>
   <?php if ($chi !== 'io'): ?>
     <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con l'azienda” sì. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
@@ -140,13 +187,16 @@ usort($listItems, static function (array $a, array $b): int {
 <section class="card" style="margin-top:18px">
   <div class="section-head">
     <h2>Elenco del mese</h2>
-    <p class="muted"><?= count($listItems) ?> voc<?= count($listItems) === 1 ? 'e' : 'i' ?></p>
+    <p class="muted">
+      <?= $listTotalRows ?> voc<?= $listTotalRows === 1 ? 'e' : 'i' ?>
+      <?php if ($listTotalPages > 1): ?> · pagina <?= $page ?>/<?= $listTotalPages ?><?php endif; ?>
+    </p>
   </div>
   <?php if ($listItems === []): ?>
     <p class="muted">Nessun avvenimento o scadenza in questo mese con i filtri scelti.</p>
   <?php else: ?>
     <ul class="cal-list">
-      <?php foreach ($listItems as $event):
+      <?php foreach ($pagedListItems as $event):
         $isDeadline = ($event['_kind'] ?? '') === 'deadline';
         $tone = $isDeadline ? $deadlineTone((string) $event['due_on']) : '';
         $dayNum = $isDeadline
@@ -193,6 +243,25 @@ usort($listItems, static function (array $a, array $b): int {
         </li>
       <?php endforeach; ?>
     </ul>
+    <?php if ($listTotalPages > 1): ?>
+      <nav class="deadline-pager" aria-label="Paginazione calendario">
+        <?php if ($page > 1): ?>
+          <a class="btn btn-ghost btn-sm" href="<?= e($listPageHref($page - 1)) ?>">Precedente</a>
+        <?php endif; ?>
+        <form class="deadline-pager-goto" method="get" action="/app/avvenimenti">
+          <?php foreach ($listQueryBase as $key => $value): ?>
+            <input type="hidden" name="<?= e((string) $key) ?>" value="<?= e((string) $value) ?>">
+          <?php endforeach; ?>
+          <label class="deadline-pager-label" for="cal-page-goto">Pagina</label>
+          <input id="cal-page-goto" class="deadline-pager-input" type="number" name="page" min="1" max="<?= $listTotalPages ?>" step="1" value="<?= $page ?>" inputmode="numeric" aria-label="Vai alla pagina">
+          <span class="muted">di <?= $listTotalPages ?></span>
+          <button class="btn btn-ghost btn-sm" type="submit">Vai</button>
+        </form>
+        <?php if ($page < $listTotalPages): ?>
+          <a class="btn btn-ghost btn-sm" href="<?= e($listPageHref($page + 1)) ?>">Successiva</a>
+        <?php endif; ?>
+      </nav>
+    <?php endif; ?>
   <?php endif; ?>
   <div class="row-actions" style="margin-top:14px">
     <button class="btn btn-accent" type="button" data-show-form data-date="<?= e(sprintf('%04d-%02d-%02d', (int) $year, (int) $month, max(1, $todayDay ?: 1))) ?>"><?= icon('plus', 'btn-icon') ?> Nuovo appuntamento</button>

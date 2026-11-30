@@ -190,7 +190,7 @@ label { font-size: 0.78rem; font-weight: 650; letter-spacing: 0.01em; color: var
   .remind-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="number"],
-input[type="date"], input[type="datetime-local"], input[type="color"], input[type="url"],
+input[type="date"], input[type="datetime-local"], input[type="url"],
 input[type="search"], input[type="file"], select, textarea {
   width: 100%; min-height: 48px;
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
@@ -219,7 +219,32 @@ select {
   background-repeat: no-repeat;
   background-position: right 14px center;
 }
-input[type="color"] { height: 48px; padding: 6px; cursor: pointer; }
+input[type="color"] {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  max-width: 48px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: var(--card);
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 1px rgba(20, 34, 28, 0.03);
+  transition: border-color .15s ease, box-shadow .15s ease;
+  flex: 0 0 auto;
+  appearance: none;
+  -webkit-appearance: none;
+}
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 8px;
+}
+input[type="color"]::-moz-color-swatch {
+  border: none;
+  border-radius: 8px;
+}
 input[type="file"] { padding: 10px 14px; }
 textarea { min-height: 140px; resize: vertical; line-height: 1.55; }
 input[type="checkbox"] {
@@ -1242,7 +1267,13 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   }
   .inline { flex-direction: column; align-items: stretch; }
   .row-actions .btn { min-height: 40px; }
-  input[type="color"] { min-height: 44px; }
+  input[type="color"] {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 44px;
+  }
 }
 
 .editor-mode-switch {

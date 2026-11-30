@@ -18,7 +18,7 @@ final class XlsxExportTest extends TestCase
                 ['2026-11-26', 'Uscita', 12.5],
                 ['2026-11-25', 'Entrata', 100],
             ],
-            'Movimenti'
+            'Prima nota'
         );
 
         $this->assertNotSame('', $binary);
@@ -34,7 +34,7 @@ final class XlsxExportTest extends TestCase
         $zip->close();
         @unlink($tmp);
 
-        $this->assertStringContainsString('name="Movimenti"', $workbook);
+        $this->assertStringContainsString('name="Prima nota"', $workbook);
         $this->assertStringContainsString('Data', $sheet);
         $this->assertStringContainsString('Uscita', $sheet);
         $this->assertStringContainsString('12.5', $sheet);

@@ -25,7 +25,7 @@ if (!$editing && $defaultType === 'savings') {
     $heading = 'Nuovo prelievo';
 }
 $backHref = in_array($selectedType, ['savings', 'withdrawal'], true) ? '/app/salvadanaio' : '/app/movimenti';
-$backLabel = in_array($selectedType, ['savings', 'withdrawal'], true) ? '← Salvadanaio' : '← Tutti i movimenti';
+$backLabel = in_array($selectedType, ['savings', 'withdrawal'], true) ? '← Salvadanaio' : '← Prima nota';
 $accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($selectedType === 'savings' ? 'Conto da cui esce' : 'Conto');
 ?>
 <section class="card">

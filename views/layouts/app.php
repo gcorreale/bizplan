@@ -14,8 +14,8 @@ $links = [
     'app.files' => ['/app/file', 'File', 'folder'],
     'app.deadlines' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.deadline-form' => ['/app/scadenze', 'Scadenze', 'bell'],
-    'app.transactions' => ['/app/movimenti', 'Movimenti', 'wallet'],
-    'app.transaction-form' => ['/app/movimenti', 'Movimenti', 'wallet'],
+    'app.transactions' => ['/app/movimenti', 'Prima nota', 'wallet'],
+    'app.transaction-form' => ['/app/movimenti', 'Prima nota', 'wallet'],
 ];
 if ((int) ($authUser['piggy_enabled'] ?? 0) === 1) {
     $withPiggy = [];
@@ -58,7 +58,7 @@ $navHints = [
     '/app/documenti' => 'Documenti aziendali',
     '/app/file' => 'Allegati condivisi',
     '/app/scadenze' => 'Promemoria e rate',
-    '/app/movimenti' => 'Entrate e uscite',
+    '/app/movimenti' => 'Prima nota: entrate e uscite',
     '/app/salvadanaio' => 'Versamenti e prelievi',
     '/app/magazzino' => 'Prodotti, carichi e giacenze',
     '/app/budget' => 'Limiti di spesa',

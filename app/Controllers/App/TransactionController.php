@@ -27,7 +27,7 @@ final class TransactionController
         $categoryNames = Category::namesForUsers($ids);
         $filters = $this->listFilters($request, $uid, $ids, $categoryNames);
         View::render('app.transactions', [
-            'title' => 'Spese e movimenti',
+            'title' => 'Prima nota',
             'items' => Transaction::filtered($ids, $filters, 300, $uid),
             'shared' => Household::members($uid),
             'filters' => $filters,
@@ -63,8 +63,8 @@ final class TransactionController
                 (($tx['occurred_on'] ?? '') > $today) ? 'Sì' : 'No',
             ];
         }
-        $binary = Xlsx::build($headers, $rows, 'Movimenti');
-        $filename = 'movimenti-' . date('Y-m-d') . '.xlsx';
+        $binary = Xlsx::build($headers, $rows, 'Prima nota');
+        $filename = 'prima-nota-' . date('Y-m-d') . '.xlsx';
         Response::download(
             $binary,
             $filename,

@@ -72,7 +72,7 @@ $exportHref = '/app/movimenti/export' . ($exportQuery !== [] ? '?' . http_build_
 </div>
 <section class="card">
   <div class="section-head">
-    <h2>Filtra movimenti</h2>
+    <h2>Filtra la prima nota</h2>
     <p class="muted">Entrate <?= e(money($shownIncome)) ?> · Uscite <?= e(money($shownExpense)) ?><?php if ($plannedExpense > 0): ?> · di cui previste <?= e(money($plannedExpense)) ?><?php endif; ?> · Trasferimenti <?= e(money($shownTransfer)) ?><?php if ($piggyEnabled): ?> · Salvadanaio <?= e(money($shownSavings - $shownWithdrawals)) ?><?php if ($shownWithdrawals > 0): ?> · prelievi <?= e(money($shownWithdrawals)) ?><?php endif; ?><?php endif; ?></p>
   </div>
   <form class="filters" method="get" action="/app/movimenti">
@@ -132,7 +132,7 @@ $exportHref = '/app/movimenti/export' . ($exportQuery !== [] ? '?' . http_build_
 
 <section class="card" style="margin-top:18px">
   <div class="section-head">
-    <h2>Movimenti</h2>
+    <h2>Prima nota</h2>
   </div>
   <?php if (empty($items)): ?>
     <p class="muted">Nessun movimento con questi filtri.</p>

@@ -47,7 +47,7 @@ final class UserDataPortability
                 'hint' => 'Categorie di entrate e uscite.',
             ],
             'transactions' => [
-                'label' => 'Movimenti',
+                'label' => 'Prima nota',
                 'hint' => 'Entrate, uscite, trasferimenti e salvadanaio.',
             ],
             'budgets' => [
@@ -1188,7 +1188,7 @@ final class UserDataPortability
             ]);
             $count++;
         }
-        self::warnSkipped($warnings, 'Movimenti', $skipped);
+        self::warnSkipped($warnings, 'Prima nota', $skipped);
         if ($unlinked > 0) {
             $warnings[] = $unlinked . ' trasferimenti sono stati importati senza il conto di destinazione: quel componente non è in azienda o il conto non c’è più.';
         }

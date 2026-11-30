@@ -177,12 +177,15 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=12&amp;chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=famiglia', $html);
-        $this->assertStringContainsString('data-auto-submit', $html);
         $this->assertStringContainsString('id="cal-tipo"', $html);
-        $this->assertStringContainsString('id="cal-vista"', $html);
+        $this->assertStringContainsString('id="cal-q"', $html);
+        $this->assertStringContainsString('Titolo, luogo, destinatario', $html);
+        $this->assertStringContainsString('Filtra', $html);
+        $this->assertStringContainsString('cal-view-toggle', $html);
         $this->assertStringContainsString('Solo eventi', $html);
         $this->assertStringContainsString('Solo scadenze', $html);
         $this->assertStringContainsString('Elenco', $html);
+        $this->assertStringContainsString('Griglia', $html);
         $this->assertStringContainsString('calendar-wrap', $html);
         $calendarPos = strpos($html, 'class="calendar"');
         $sheetPos = strpos($html, 'id="day-sheet"');
@@ -227,7 +230,36 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('1 pagata · 3 da pagare', $listHtml);
         $this->assertStringContainsString('vista=elenco', $listHtml);
         $this->assertStringContainsString('tipo=scadenze', $listHtml);
+        $this->assertStringContainsString('data-auto-submit', $listHtml);
+        $this->assertStringContainsString('id="cal-per-page"', $listHtml);
         $this->assertStringNotContainsString('class="calendar"', $listHtml);
+
+        $q = 'leasing';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/events.php';
+        $searchHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('name="q" value="leasing"', $searchHtml);
+        $this->assertStringContainsString('q=leasing', $searchHtml);
+        $this->assertStringContainsString('Azzera', $searchHtml);
+    }
+
+    public function testQueryFiltersMatchTitleLocationAndRecipient(): void
+    {
+        $controller = new EventController();
+        $events = new ReflectionMethod(EventController::class, 'filterEventsByQuery');
+        $deadlines = new ReflectionMethod(EventController::class, 'filterDeadlinesByQuery');
+
+        $filteredEvents = $events->invoke($controller, [
+            ['title' => 'Riunione ufficio', 'location' => 'Milano', 'description' => '', 'owner_name' => 'Ada'],
+            ['title' => 'Palestra', 'location' => 'Casa', 'description' => 'sera', 'owner_name' => 'Bea'],
+        ], 'milano');
+        $this->assertSame(['Riunione ufficio'], array_column($filteredEvents, 'title'));
+
+        $filteredDeadlines = $deadlines->invoke($controller, [
+            ['title' => 'Fattura luce', 'recipient' => 'Enel', 'description' => '', 'cost_center' => 'Sede', 'owner_name' => 'Ada'],
+            ['title' => 'Affitto', 'recipient' => 'Proprietario', 'description' => '', 'cost_center' => '', 'owner_name' => 'Ada'],
+        ], 'enel');
+        $this->assertSame(['Fattura luce'], array_column($filteredDeadlines, 'title'));
     }
 
     /** @return array{0:int,1:int} */

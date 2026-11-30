@@ -37,6 +37,7 @@ $selectedDay = (int) ($selectedDay ?? 0);
 $chi = $chi ?? 'io';
 $tipo = (string) ($tipo ?? 'tutti');
 $vista = (string) ($vista ?? 'griglia');
+$q = trim((string) ($q ?? ''));
 $perPage = (int) ($perPage ?? 25);
 if (!in_array($perPage, [10, 25, 50, 100], true)) {
     $perPage = 25;
@@ -45,21 +46,33 @@ $page = max(1, (int) ($page ?? 1));
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
 $currentUserId = (int) ($currentUserId ?? 0);
 $shared = $shared ?? [];
-$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage): string {
-    $query = ['year' => $y, 'month' => $m, 'chi' => (string) $chi];
-    if ($tipo !== 'tutti') {
-        $query['tipo'] = $tipo;
+$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q): string {
+    $effectiveChi = array_key_exists('chi', $extra) ? (string) $extra['chi'] : (string) $chi;
+    $effectiveTipo = array_key_exists('tipo', $extra) ? (string) $extra['tipo'] : $tipo;
+    $effectiveVista = array_key_exists('vista', $extra) ? (string) $extra['vista'] : $vista;
+    $effectiveQ = array_key_exists('q', $extra) ? trim((string) $extra['q']) : $q;
+    $effectivePerPage = array_key_exists('per_page', $extra) ? (int) $extra['per_page'] : $perPage;
+
+    $query = ['year' => $y, 'month' => $m, 'chi' => $effectiveChi !== '' ? $effectiveChi : 'io'];
+    if ($effectiveTipo !== '' && $effectiveTipo !== 'tutti') {
+        $query['tipo'] = $effectiveTipo;
     }
-    if ($vista !== 'griglia') {
-        $query['vista'] = $vista;
+    if ($effectiveVista !== '' && $effectiveVista !== 'griglia') {
+        $query['vista'] = $effectiveVista;
     }
-    if ($vista === 'elenco' && $perPage !== 25) {
-        $query['per_page'] = (string) $perPage;
+    if ($effectiveQ !== '') {
+        $query['q'] = $effectiveQ;
+    }
+    if ($effectiveVista === 'elenco' && $effectivePerPage !== 25) {
+        $query['per_page'] = (string) $effectivePerPage;
     }
     if ($day > 0) {
         $query['day'] = $day;
     }
     foreach ($extra as $key => $value) {
+        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'per_page'], true)) {
+            continue;
+        }
         if ($value !== null && $value !== '') {
             $query[$key] = $value;
         }
@@ -112,6 +125,7 @@ $listQueryBase = array_filter([
     'month' => (string) (int) $month,
     'chi' => (string) $chi,
     'tipo' => $tipo !== 'tutti' ? $tipo : null,
+    'q' => $q !== '' ? $q : null,
     'vista' => 'elenco',
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
 ], static fn ($v) => $v !== null && $v !== '');
@@ -123,6 +137,7 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
 
     return '/app/avvenimenti?' . http_build_query($query);
 };
+$hasSearchFilters = $chi !== 'io' || $tipo !== 'tutti' || $q !== '';
 ?>
 <section class="card calendar-toolbar">
   <div class="section-head">
@@ -132,9 +147,13 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
   <form class="filters cal-filters" method="get" action="/app/avvenimenti">
     <input type="hidden" name="year" value="<?= (int) $year ?>">
     <input type="hidden" name="month" value="<?= (int) $month ?>">
+    <input type="hidden" name="vista" value="<?= e($vista) ?>">
+    <?php if ($vista === 'elenco' && $perPage !== 25): ?>
+      <input type="hidden" name="per_page" value="<?= (int) $perPage ?>">
+    <?php endif; ?>
     <div class="field">
       <label for="cal-chi">Chi</label>
-      <select id="cal-chi" name="chi" data-auto-submit>
+      <select id="cal-chi" name="chi">
         <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
         <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta l'azienda</option>
         <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
@@ -149,38 +168,53 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
     </div>
     <div class="field">
       <label for="cal-tipo">Tipo</label>
-      <select id="cal-tipo" name="tipo" data-auto-submit>
+      <select id="cal-tipo" name="tipo">
         <option value="tutti" <?= $tipo === 'tutti' ? 'selected' : '' ?>>Eventi e scadenze</option>
         <option value="eventi" <?= $tipo === 'eventi' ? 'selected' : '' ?>>Solo eventi</option>
         <option value="scadenze" <?= $tipo === 'scadenze' ? 'selected' : '' ?>>Solo scadenze</option>
       </select>
     </div>
-    <div class="field">
-      <label for="cal-vista">Vista</label>
-      <select id="cal-vista" name="vista" data-auto-submit>
-        <option value="griglia" <?= $vista === 'griglia' ? 'selected' : '' ?>>Griglia</option>
-        <option value="elenco" <?= $vista === 'elenco' ? 'selected' : '' ?>>Elenco</option>
-      </select>
+    <div class="field cal-filter-search">
+      <label for="cal-q">Cerca</label>
+      <input id="cal-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Titolo, luogo, destinatario..." autocomplete="off">
     </div>
-    <?php if ($vista === 'elenco'): ?>
-      <div class="field">
-        <label for="cal-per-page">Per pagina</label>
-        <select id="cal-per-page" name="per_page" data-auto-submit>
-          <?php foreach ([10, 25, 50, 100] as $n): ?>
-            <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-    <?php endif; ?>
+    <div class="cal-filter-actions">
+      <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
+      <?php if ($hasSearchFilters): ?>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'io', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
+      <?php endif; ?>
+    </div>
   </form>
+  <div class="cal-toolbar-row">
+    <div class="cal-view-toggle" role="group" aria-label="Vista calendario">
+      <a class="btn btn-sm<?= $vista === 'griglia' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'griglia'])) ?>"><?= icon('grid', 'btn-icon') ?> Griglia</a>
+      <a class="btn btn-sm<?= $vista === 'elenco' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'elenco'])) ?>"><?= icon('list', 'btn-icon') ?> Elenco</a>
+    </div>
+    <div class="row-actions cal-month-nav">
+      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Mese precedente</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Mese successivo</a>
+    </div>
+  </div>
   <?php if ($chi !== 'io'): ?>
     <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con l'azienda” sì. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
   <?php endif; ?>
-  <div class="row-actions">
-    <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Mese precedente</a>
-    <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
-    <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Mese successivo</a>
-  </div>
+  <?php if ($vista === 'elenco'): ?>
+    <form class="cal-per-page" method="get" action="/app/avvenimenti">
+      <input type="hidden" name="year" value="<?= (int) $year ?>">
+      <input type="hidden" name="month" value="<?= (int) $month ?>">
+      <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
+      <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
+      <input type="hidden" name="vista" value="elenco">
+      <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
+      <label for="cal-per-page">Per pagina</label>
+      <select id="cal-per-page" name="per_page" data-auto-submit>
+        <?php foreach ([10, 25, 50, 100] as $n): ?>
+          <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
+        <?php endforeach; ?>
+      </select>
+    </form>
+  <?php endif; ?>
 </section>
 
 <?php if ($vista === 'elenco'): ?>

@@ -55,7 +55,7 @@ final class UserDataPortability
                 'hint' => 'Budget mensili e annuali.',
             ],
             'events' => [
-                'label' => 'Appuntamenti',
+                'label' => 'Calendario',
                 'hint' => 'Appuntamenti del calendario.',
             ],
             'deadlines' => [
@@ -1299,7 +1299,7 @@ final class UserDataPortability
             ]);
             $count++;
         }
-        self::warnSkipped($warnings, 'Appuntamenti', $skipped);
+        self::warnSkipped($warnings, 'Calendario', $skipped);
 
         return $count;
     }

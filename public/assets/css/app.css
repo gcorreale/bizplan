@@ -528,10 +528,28 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .progress.warn > span { background: var(--clay); }
 .calendar-toolbar .section-head { align-items: center; }
 .cal-filters {
-  margin: 4px 0 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px 14px; max-width: 720px;
+  margin: 4px 0 14px;
+  display: flex; flex-wrap: wrap; align-items: end;
+  gap: 10px 14px; max-width: 960px;
 }
-.cal-filters .field { margin: 0; }
+.cal-filters .field { margin: 0; min-width: 140px; }
+.cal-filters label { color: var(--pine); }
+.cal-filter-search { flex: 1 1 220px; min-width: 200px; }
+.cal-filter-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding-bottom: 1px;
+}
+.cal-toolbar-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; margin: 0 0 12px;
+}
+.cal-view-toggle { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.cal-month-nav { margin: 0; }
+.cal-per-page {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 4px;
+}
+.cal-per-page label { margin: 0; color: var(--muted); }
+.cal-per-page select { min-width: 88px; }
 .cal-scope {
   margin: 0 0 12px; padding: 10px 12px; border-radius: 12px;
   background: color-mix(in srgb, var(--clay) 16%, var(--card));

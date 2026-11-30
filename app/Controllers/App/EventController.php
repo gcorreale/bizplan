@@ -46,8 +46,13 @@ final class EventController
             $perPage = 25;
         }
         $page = max(1, $request->int('page', 1));
+        $q = mb_substr(trim($request->string('q')), 0, 120);
         $events = $tipo === 'scadenze' ? [] : Event::inRange($scopeIds, $start, $end, $uid);
         $deadlines = $tipo === 'eventi' ? [] : Deadline::inRange($scopeIds, $monthStart, $monthEnd, $uid);
+        if ($q !== '') {
+            $events = $this->filterEventsByQuery($events, $q);
+            $deadlines = $this->filterDeadlinesByQuery($deadlines, $q);
+        }
         View::render('app.events', [
             'title' => 'Calendario',
             'events' => $events,
@@ -57,6 +62,7 @@ final class EventController
             'chi' => $chi,
             'tipo' => $tipo,
             'vista' => $vista,
+            'q' => $q,
             'perPage' => $perPage,
             'page' => $page,
             'scopeLabel' => $scopeLabel,
@@ -67,6 +73,53 @@ final class EventController
             'startWeekday' => (int) date('N', strtotime($start) ?: time()),
             'selectedDay' => $selectedDay,
         ], 'app');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private function filterEventsByQuery(array $rows, string $q): array
+    {
+        $needle = mb_strtolower($q);
+        $out = [];
+        foreach ($rows as $row) {
+            $hay = mb_strtolower(
+                trim((string) ($row['title'] ?? '')) . ' '
+                . trim((string) ($row['location'] ?? '')) . ' '
+                . trim((string) ($row['description'] ?? '')) . ' '
+                . trim((string) ($row['owner_name'] ?? ''))
+            );
+            if ($hay !== '' && mb_strpos($hay, $needle) !== false) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private function filterDeadlinesByQuery(array $rows, string $q): array
+    {
+        $needle = mb_strtolower($q);
+        $out = [];
+        foreach ($rows as $row) {
+            $hay = mb_strtolower(
+                trim((string) ($row['title'] ?? '')) . ' '
+                . trim((string) ($row['recipient'] ?? '')) . ' '
+                . trim((string) ($row['description'] ?? '')) . ' '
+                . trim((string) ($row['cost_center'] ?? '')) . ' '
+                . trim((string) ($row['owner_name'] ?? ''))
+            );
+            if ($hay !== '' && mb_strpos($hay, $needle) !== false) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
     }
 
     public function store(Request $request): void
@@ -103,7 +156,7 @@ final class EventController
                 }
             }
 
-            return [[$picked], (string) $picked, 'Appuntamenti di ' . $name];
+            return [[$picked], (string) $picked, 'Calendario di ' . $name];
         }
 
         return [[$uid], 'io', 'Solo i tuoi appuntamenti'];

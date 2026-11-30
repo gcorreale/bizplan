@@ -70,7 +70,7 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
   </div>
   <div class="biz-hero-actions">
     <a class="btn btn-accent" href="/app/rapportini/nuovo"><?= icon('clipboard', 'btn-icon') ?> Nuovo rapportino</a>
-    <a class="btn btn-ghost" href="/app/avvenimenti"><?= icon('calendar', 'btn-icon') ?> Agenda</a>
+    <a class="btn btn-ghost" href="/app/avvenimenti"><?= icon('calendar', 'btn-icon') ?> Calendario</a>
   </div>
 </section>
 

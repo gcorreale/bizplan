@@ -437,6 +437,7 @@ function icon(string $name, string $class = 'nav-icon'): string
         'shield' => '<path d="M12 3.5 5 6.2v6.1c0 4.1 2.9 6.6 7 8.2 4.1-1.6 7-4.1 7-8.2V6.2L12 3.5z"/><path d="m9 12 2.1 2.1L15.5 10" fill="none"/>',
         'logout' => '<path d="M10 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M13 12h8"/><path d="m18 8 4 4-4 4"/>',
         'grid' => '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2" fill="currentColor" opacity=".28"/>',
+        'list' => '<path d="M8 7h12M8 12h12M8 17h12"/><circle cx="5" cy="7" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="17" r="1.2" fill="currentColor"/>',
         'sliders' => '<path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="1.8" fill="currentColor"/><circle cx="15" cy="12" r="1.8" fill="currentColor"/><circle cx="11" cy="17" r="1.8" fill="currentColor"/>',
         'palette' => '<circle cx="12" cy="12" r="8"/><circle cx="9" cy="9.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="9" r="1.2" fill="currentColor" opacity=".7"/><circle cx="15.2" cy="13.5" r="1.2" fill="currentColor" opacity=".5"/><circle cx="10.2" cy="14.8" r="1.2" fill="currentColor" opacity=".85"/>',
         'mail' => '<rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="m4 8 8 6 8-6"/>',

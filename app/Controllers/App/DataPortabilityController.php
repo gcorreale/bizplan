@@ -61,12 +61,12 @@ final class DataPortabilityController
             Response::redirect('/app/dati');
         }
         if ($file === null || $error !== UPLOAD_ERR_OK) {
-            Session::flash('error', 'Seleziona il file JSON esportato da BizPlan.');
+            Session::flash('error', 'Seleziona il file JSON esportato da BizPlan (o da FamilyPlan con flag Compatibile con BizPlan).');
             Response::redirect('/app/dati');
         }
         $size = (int) ($file['size'] ?? 0);
         if ($size < 2 || $size > UserDataPortability::MAX_UPLOAD_BYTES) {
-            Session::flash('error', 'Il file deve essere un JSON di BizPlan, al massimo 32 MB.');
+            Session::flash('error', 'Il file deve essere un JSON BizPlan/FamilyPlan-compatibile, al massimo 32 MB.');
             Response::redirect('/app/dati');
         }
         $tmp = (string) ($file['tmp_name'] ?? '');

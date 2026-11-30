@@ -216,8 +216,15 @@ final class UserDataPortability
         } catch (\JsonException) {
             throw new \RuntimeException('Il file non è un JSON valido.');
         }
-        if (!is_array($data) || ($data['format'] ?? '') !== self::FORMAT || (int) ($data['version'] ?? 0) !== self::VERSION) {
-            throw new \RuntimeException('Questo file non è un’esportazione di BizPlan.');
+        $format = (string) ($data['format'] ?? '');
+        $version = (int) ($data['version'] ?? 0);
+        if (!is_array($data) || $format !== self::FORMAT || $version !== self::VERSION) {
+            if ($format === self::FAMILYPLAN_FORMAT) {
+                throw new \RuntimeException(
+                    'Questo file è un export nativo FamilyPlan. Su FamilyPlan riesporta con il flag «Compatibile con BizPlan» e riprova.'
+                );
+            }
+            throw new \RuntimeException('Questo file non è un’esportazione di BizPlan (né FamilyPlan compatibile).');
         }
         $known = self::sections();
         $has = false;
@@ -291,16 +298,24 @@ final class UserDataPortability
     {
         $data = self::parse($json);
         self::cleanup($userId);
-        $dir = self::importDir($userId);
-        foreach (glob($dir . '/*.json') ?: [] as $old) {
-            if (is_file($old)) {
-                @unlink($old);
+        foreach (self::importDirCandidates($userId) as $oldDir) {
+            if (!is_dir($oldDir)) {
+                continue;
+            }
+            foreach (glob($oldDir . '/*.json') ?: [] as $old) {
+                if (is_file($old)) {
+                    @unlink($old);
+                }
             }
         }
+        $dir = self::importDir($userId);
         $token = bin2hex(random_bytes(16));
         $encoded = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        if (file_put_contents($dir . '/' . $token . '.json', $encoded, LOCK_EX) === false) {
-            throw new \RuntimeException('Impossibile conservare il file per l’importazione.');
+        if (@file_put_contents($dir . '/' . $token . '.json', $encoded, LOCK_EX) === false) {
+            throw new \RuntimeException(
+                'Impossibile conservare il file per l’importazione: storage/imports non è scrivibile. '
+                . 'Su aaPanel esegui: chown -R www:www storage && chmod -R u+rwX storage'
+            );
         }
 
         return $token;
@@ -336,13 +351,15 @@ final class UserDataPortability
 
     public static function cleanup(int $userId): void
     {
-        $dir = App::path('storage/imports/' . $userId);
-        if (!is_dir($dir)) {
-            return;
-        }
         $limit = time() - 7200;
-        foreach (glob($dir . '/*.json') ?: [] as $file) {
-            if (is_file($file)) {
+        foreach (self::importDirCandidates($userId) as $dir) {
+            if (!is_dir($dir)) {
+                continue;
+            }
+            foreach (glob($dir . '/*.json') ?: [] as $file) {
+                if (!is_file($file)) {
+                    continue;
+                }
                 $mtime = filemtime($file);
                 if ($mtime !== false && $mtime < $limit) {
                     @unlink($file);
@@ -1911,12 +1928,33 @@ final class UserDataPortability
 
     private static function importDir(int $userId): string
     {
-        $dir = App::path('storage/imports/' . $userId);
-        if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
-            throw new \RuntimeException('Impossibile preparare l’importazione.');
+        foreach (self::importDirCandidates($userId) as $dir) {
+            if (is_dir($dir) && is_writable($dir)) {
+                return $dir;
+            }
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0750, true);
+            }
+            if (is_dir($dir) && is_writable($dir)) {
+                return $dir;
+            }
         }
 
-        return $dir;
+        throw new \RuntimeException(
+            'Impossibile preparare l’importazione: la cartella storage/imports non è scrivibile. '
+            . 'Su aaPanel esegui: chown -R www:www storage && chmod -R u+rwX storage'
+        );
+    }
+
+    /** @return list<string> */
+    private static function importDirCandidates(int $userId): array
+    {
+        $safe = max(0, $userId);
+
+        return [
+            App::path('storage/imports/' . $safe),
+            rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . '/bizplan-imports/' . $safe,
+        ];
     }
 
     private static function stagedPath(int $userId, string $token): string
@@ -1924,8 +1962,15 @@ final class UserDataPortability
         if (preg_match('/^[a-f0-9]{32}$/', $token) !== 1) {
             throw new \RuntimeException('Ricarica il file: la lettura è scaduta.');
         }
+        $name = $token . '.json';
+        foreach (self::importDirCandidates($userId) as $dir) {
+            $path = $dir . '/' . $name;
+            if (is_file($path)) {
+                return $path;
+            }
+        }
 
-        return self::importDir($userId) . '/' . $token . '.json';
+        return self::importDir($userId) . '/' . $name;
     }
 
     private static function clip(mixed $value, int $max): string

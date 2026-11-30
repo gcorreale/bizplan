@@ -36,7 +36,7 @@ if (!empty($preview['exported_at'])) {
   <section class="card">
     <h2>Importa</h2>
     <?php if ($preview === null): ?>
-      <p class="muted">Carica un file esportato da BizPlan. Al passo successivo scegli le sezioni e se aggiungerle o sostituire quelle che hai già.</p>
+      <p class="muted">Carica un file esportato da BizPlan, oppure da FamilyPlan con il flag «Compatibile con BizPlan». Al passo successivo scegli le sezioni e se aggiungerle o sostituire quelle che hai già.</p>
       <form class="form" method="post" action="/app/dati/anteprima" enctype="multipart/form-data">
         <?= csrf_field() ?>
         <div class="field">

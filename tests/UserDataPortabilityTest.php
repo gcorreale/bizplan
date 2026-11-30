@@ -356,6 +356,52 @@ final class UserDataPortabilityTest extends DatabaseTestCase
         $this->assertGreaterThan(0, (int) $copies[1]['transfer_to_account_id']);
     }
 
+    public function testFamilyPlanBizPlanCompatibleFileImportsTransactions(): void
+    {
+        $document = [
+            'format' => UserDataPortability::FORMAT,
+            'version' => UserDataPortability::VERSION,
+            'exported_at' => '2026-11-30T10:36:37+01:00',
+            'app' => 'FamilyPlan',
+            'source' => 'familyplan',
+            'transactions' => [[
+                'id' => 1,
+                'account_id' => 1,
+                'category_id' => 31,
+                'type' => 'expense',
+                'amount' => 35,
+                'description' => 'Carburante FP',
+                'payment_method' => '',
+                'hide_from_family' => 0,
+                'to_cash' => 0,
+                'occurred_on' => '2026-09-22',
+                'created_at' => '2026-09-22 21:28:09',
+                'updated_at' => '2026-09-22 21:28:09',
+                'account_name' => 'Poste',
+                'account_type' => 'credit',
+                'account_currency' => 'EUR',
+                'category_name' => 'Carburante',
+                'category_type' => 'expense',
+                'transfer_to_email' => null,
+                'transfer_to_account_name' => null,
+            ]],
+        ];
+        $raw = UserDataPortability::toJson($document);
+        $parsed = UserDataPortability::parse($raw);
+        $this->assertSame('familyplan', $parsed['source']);
+
+        $ada = $this->user('Ada', 'ada-from-fp@example.test');
+        $token = UserDataPortability::stage($ada, $raw);
+        $staged = UserDataPortability::readStaged($ada, $token);
+        $result = UserDataPortability::import($ada, $staged, ['transactions'], 'add');
+        $this->assertSame(1, $result['imported']['transactions']);
+        $this->assertSame(1, $result['created']['accounts']);
+        $this->assertSame(1, $result['created']['categories']);
+        $tx = Database::fetch('SELECT description, amount FROM transactions WHERE user_id = ?', [$ada]);
+        $this->assertSame('Carburante FP', $tx['description']);
+        $this->assertSame(35.0, (float) $tx['amount']);
+    }
+
     public function testFamilyPlanCompatibleExportMapsSharedSections(): void
     {
         $ada = $this->user('Ada', 'ada-fp@example.test');

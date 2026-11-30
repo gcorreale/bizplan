@@ -82,7 +82,7 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
 </div>
 
 <section class="card">
-  <form class="filters deadline-search" method="get" action="/app/scadenze">
+  <form id="deadline-filters" class="filters deadline-search" method="get" action="/app/scadenze">
     <div class="deadline-search-grid">
       <label class="check deadline-search-totale">
         <input type="checkbox" name="totale" value="1" <?= $showMonthTotal ? 'checked' : '' ?> data-deadline-totale>
@@ -151,7 +151,7 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
       </div>
       <div class="deadline-search-actions">
         <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
-        <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#deadline-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
         <?php if ($hasFilters): ?>
           <a class="btn btn-ghost btn-sm" href="/app/scadenze">Azzera</a>
         <?php endif; ?>
@@ -222,7 +222,7 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $payerFilter !== '' 
   <div class="section-head">
     <h2><?= $showMonthTotal ? 'Scadenze di ' . e($monthLabel) : 'Elenco scadenze' ?></h2>
     <div class="row-actions">
-      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#deadline-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
     </div>
   </div>
   <p class="muted">

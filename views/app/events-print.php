@@ -2,6 +2,7 @@
 $items = is_array($items ?? null) ? $items : [];
 $year = (int) ($year ?? date('Y'));
 $month = (int) ($month ?? date('n'));
+$day = (int) ($day ?? 0);
 $tipo = (string) ($tipo ?? 'tutti');
 $q = trim((string) ($q ?? ''));
 $scopeLabel = (string) ($scopeLabel ?? 'Solo i tuoi appuntamenti');
@@ -17,6 +18,9 @@ $metaBits = [
     e($scopeLabel),
     'Tipo: ' . e($tipoLabels[$tipo] ?? $tipo),
 ];
+if ($day > 0) {
+    $metaBits[] = 'Giorno: ' . sprintf('%02d/%02d/%04d', $day, $month, $year);
+}
 if ($q !== '') {
     $metaBits[] = 'Cerca: ' . e($q);
 }

@@ -76,7 +76,7 @@ $queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, 
   <?php endif; ?>
 
   <section class="card">
-    <form class="form filters" method="get" action="/app/azienda">
+    <form id="azienda-filters" class="form filters" method="get" action="/app/azienda">
       <input type="hidden" name="tab" value="<?= e($tab) ?>">
       <div class="deadline-search-row">
         <div class="field" style="margin:0;flex:1;min-width:160px">
@@ -112,7 +112,7 @@ $queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, 
         </div>
         <div class="deadline-search-actions">
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
-          <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa elenco</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#azienda-filters"><?= icon('print', 'btn-icon') ?> Stampa elenco</a>
           <?php if ($hasFilters): ?>
             <a class="btn btn-ghost btn-sm" href="/app/azienda?tab=<?= e($tab) ?>">Azzera</a>
           <?php endif; ?>

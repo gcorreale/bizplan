@@ -408,6 +408,75 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame(['Mutuo Bea'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'Bea']), 'title'));
     }
 
+    public function testPrintKeepsAmountAndRecipientFilters(): void
+    {
+        [$ada] = $this->family();
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Bolletta filtrata',
+            'due_on' => '2026-12-10',
+            'amount' => 88.5,
+            'recipient' => 'Enel',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Altra',
+            'due_on' => '2026-12-11',
+            'amount' => 10,
+            'recipient' => 'Altro',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'shared_with_family' => 0,
+        ]);
+        $ids = Household::memberIds($ada);
+        $filtered = Deadline::listed($ids, $ada, true, [
+            'recipient' => 'Enel',
+            'amount_raw' => '88,50',
+            'amount' => 88.5,
+            'status' => 'open',
+        ]);
+        $this->assertCount(1, $filtered);
+        $this->assertSame('Bolletta filtrata', $filtered[0]['title']);
+
+        $recipientFilter = 'Enel';
+        $amountFilter = '88,50';
+        $statusFilter = 'aperte';
+        $printUrl = '/app/scadenze?' . http_build_query([
+            'destinatario' => $recipientFilter,
+            'importo' => $amountFilter,
+            'stato' => $statusFilter,
+            'chi' => 'famiglia',
+            'stampa' => '1',
+        ]);
+        $items = $filtered;
+        $alerts = [];
+        $today = '2026-11-30';
+        $currentUserId = $ada;
+        $authUser = ['id' => $ada];
+        $showMonthTotal = false;
+        $month = '2026-11';
+        $monthTotal = ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
+        $monthOptions = [];
+        $payerFilter = '';
+        $perPage = 25;
+        $page = 1;
+        $totalRows = 1;
+        $totalPages = 1;
+        $chi = 'famiglia';
+        $scopeLabel = 'Tutta l\'azienda';
+        $shared = [['id' => $ada, 'name' => 'Ada']];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadlines-print.php';
+        $printHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('Bolletta filtrata', $printHtml);
+        $this->assertStringNotContainsString('Altra', $printHtml);
+        $this->assertStringContainsString('Destinatario: Enel', $printHtml);
+        $this->assertStringContainsString('Importo: 88,50', $printHtml);
+    }
+
     public function testAmountFilterMatchesExactImporto(): void
     {
         [$ada] = $this->family();
@@ -547,7 +616,7 @@ final class DeadlineTest extends DatabaseTestCase
         $chi = 'famiglia';
         $scopeLabel = 'Tutta l\'azienda';
         $shared = [['id' => 7, 'name' => 'Giuseppe'], ['id' => 8, 'name' => 'Ada']];
-        $printUrl = '/app/scadenze?stampa=1';
+        $printUrl = '/app/scadenze?destinatario=Dealer&importo=120&stato=tutte&chi=famiglia&stampa=1';
         ob_start();
         require dirname(__DIR__) . '/views/app/deadlines.php';
         $html = (string) ob_get_clean();
@@ -581,7 +650,11 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Ada', $html);
         $this->assertStringContainsString('Stampa', $html);
         $this->assertStringContainsString('data-print-sheet', $html);
+        $this->assertStringContainsString('data-print-form="#deadline-filters"', $html);
+        $this->assertStringContainsString('id="deadline-filters"', $html);
         $this->assertStringContainsString('stampa=1', $html);
+        $this->assertStringContainsString('destinatario=Dealer', $html);
+        $this->assertStringContainsString('importo=120', $html);
         $this->assertStringContainsString('data-deadline-sum-out', $html);
         $this->assertStringContainsString('Completa', $html);
         $this->assertStringContainsString('deadline-amount-col', $html);

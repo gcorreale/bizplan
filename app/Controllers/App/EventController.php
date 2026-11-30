@@ -57,11 +57,25 @@ final class EventController
             $events = $this->filterEventsByQuery($events, $q);
             $deadlines = $this->filterDeadlinesByQuery($deadlines, $q);
         }
+        $printEvents = $events;
+        $printDeadlines = $deadlines;
+        if ($selectedDay > 0) {
+            $day = sprintf('%04d-%02d-%02d', $year, $month, $selectedDay);
+            $printEvents = array_values(array_filter(
+                $printEvents,
+                static fn (array $row): bool => str_starts_with((string) ($row['start_at'] ?? ''), $day)
+            ));
+            $printDeadlines = array_values(array_filter(
+                $printDeadlines,
+                static fn (array $row): bool => (string) ($row['due_on'] ?? '') === $day
+            ));
+        }
         $printQuery = array_filter([
             'year' => (string) $year,
             'month' => (string) $month,
-            'chi' => $chi !== 'io' ? (string) $chi : null,
-            'tipo' => $tipo !== 'tutti' ? $tipo : null,
+            'day' => $selectedDay > 0 ? (string) $selectedDay : null,
+            'chi' => (string) $chi,
+            'tipo' => $tipo,
             'q' => $q !== '' ? $q : null,
             'vista' => $vista !== 'griglia' ? $vista : null,
             'stampa' => '1',
@@ -69,9 +83,10 @@ final class EventController
         if ($request->string('stampa') === '1') {
             View::render('app.events-print', [
                 'title' => 'Stampa calendario',
-                'items' => $this->printItems($events, $deadlines),
+                'items' => $this->printItems($printEvents, $printDeadlines),
                 'year' => $year,
                 'month' => $month,
+                'day' => $selectedDay,
                 'chi' => $chi,
                 'tipo' => $tipo,
                 'q' => $q,

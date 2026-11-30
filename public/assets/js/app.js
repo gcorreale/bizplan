@@ -1841,6 +1841,24 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     window.location.assign(url);
   };
 
+  const printUrlFromForm = (form, fallbackHref) => {
+    const action = form.getAttribute('action') || window.location.pathname;
+    const params = new URLSearchParams();
+    const data = new FormData(form);
+    data.forEach((value, key) => {
+      if (key === 'stampa' || key === 'page' || key === 'per_page') return;
+      const text = String(value ?? '').trim();
+      if (text === '') return;
+      params.append(key, text);
+    });
+    params.set('stampa', '1');
+    const qs = params.toString();
+    if (action.startsWith('http://') || action.startsWith('https://') || action.startsWith('/')) {
+      return action + (qs ? '?' + qs : '?stampa=1');
+    }
+    return fallbackHref || (window.location.pathname + '?' + qs);
+  };
+
   document.addEventListener('click', (event) => {
     const link = event.target instanceof Element
       ? event.target.closest('a[data-print-sheet]')
@@ -1849,7 +1867,16 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     const href = link.getAttribute('href');
     if (!href) return;
     event.preventDefault();
-    openPrintSheet(href);
+    let url = href;
+    const formSel = link.getAttribute('data-print-form');
+    let form = formSel ? document.querySelector(formSel) : null;
+    if (!(form instanceof HTMLFormElement)) {
+      form = link.closest('form[method="get"], form:not([method])');
+    }
+    if (form instanceof HTMLFormElement && (form.method || 'get').toLowerCase() === 'get') {
+      url = printUrlFromForm(form, href);
+    }
+    openPrintSheet(url);
   });
 })();
 

@@ -80,13 +80,51 @@ final class WarehouseController
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
         if ($request->string('stampa') === '1') {
+            $printMovements = $movements;
+            if ($vista === 'movimenti' && ($q !== '' || $brandId > 0 || $categoryId > 0)) {
+                $allowedIds = array_map(static fn (array $p): int => (int) ($p['id'] ?? 0), $filtered);
+                $printMovements = array_values(array_filter(
+                    $printMovements,
+                    static function (array $row) use ($q, $brandId, $categoryId, $allowedIds): bool {
+                        if (($brandId > 0 || $categoryId > 0) && !in_array((int) ($row['product_id'] ?? 0), $allowedIds, true)) {
+                            return false;
+                        }
+                        if ($q === '') {
+                            return true;
+                        }
+                        $hay = mb_strtolower(
+                            (string) ($row['product_name'] ?? '') . ' '
+                            . (string) ($row['note'] ?? '') . ' '
+                            . (string) ($row['supplier'] ?? '') . ' '
+                            . (string) ($row['owner_name'] ?? '') . ' '
+                            . (string) ($row['sku'] ?? '')
+                        );
+
+                        return str_contains($hay, $q);
+                    }
+                ));
+            }
+            $printBrands = $brands;
+            $printCategories = $categories;
+            if ($vista === 'marchi' && $q !== '') {
+                $printBrands = array_values(array_filter(
+                    $printBrands,
+                    static fn (array $row): bool => str_contains(mb_strtolower((string) ($row['name'] ?? '')), $q)
+                ));
+            }
+            if ($vista === 'categorie' && $q !== '') {
+                $printCategories = array_values(array_filter(
+                    $printCategories,
+                    static fn (array $row): bool => str_contains(mb_strtolower((string) ($row['name'] ?? '')), $q)
+                ));
+            }
             View::render('app.warehouse-print', [
                 'title' => 'Stampa magazzino',
                 'vista' => $vista,
                 'products' => $vista === 'prodotti' ? $products : $filtered,
-                'movements' => $movements,
-                'brands' => $brands,
-                'categories' => $categories,
+                'movements' => $printMovements,
+                'brands' => $printBrands,
+                'categories' => $printCategories,
                 'q' => $request->string('q'),
                 'brandId' => $brandId,
                 'categoryId' => $categoryId,

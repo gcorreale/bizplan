@@ -145,10 +145,13 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     <h2><?= e(ucfirst($monthLabel)) ?></h2>
     <button class="btn btn-primary" type="button" data-new-event><?= icon('plus', 'btn-icon') ?> Nuovo evento</button>
   </div>
-  <form class="filters cal-filters" method="get" action="/app/avvenimenti">
+  <form id="cal-filters" class="filters cal-filters" method="get" action="/app/avvenimenti">
     <input type="hidden" name="year" value="<?= (int) $year ?>">
     <input type="hidden" name="month" value="<?= (int) $month ?>">
     <input type="hidden" name="vista" value="<?= e($vista) ?>">
+    <?php if ($selectedDay > 0): ?>
+      <input type="hidden" name="day" value="<?= (int) $selectedDay ?>">
+    <?php endif; ?>
     <?php if ($vista === 'elenco' && $perPage !== 25): ?>
       <input type="hidden" name="per_page" value="<?= (int) $perPage ?>">
     <?php endif; ?>
@@ -181,7 +184,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     </div>
     <div class="cal-filter-actions">
       <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
-      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#cal-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
       <?php if ($hasSearchFilters): ?>
         <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'io', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
       <?php endif; ?>

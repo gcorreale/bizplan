@@ -35,7 +35,7 @@ final class TransactionController
             'type' => $filters['type'] !== '' ? $filters['type'] : null,
             'from' => $filters['from'] !== '' ? $filters['from'] : null,
             'to' => $filters['to'] !== '' ? $filters['to'] : null,
-            'user_id' => (string) (int) $filters['user_id'],
+            'user_id' => (int) $filters['user_id'] > 0 ? (string) (int) $filters['user_id'] : null,
             'q' => $filters['q'] !== '' ? $filters['q'] : null,
             'when' => $filters['when'] !== '' ? $filters['when'] : null,
             'categoria' => $filters['category'] !== '' ? $filters['category'] : null,

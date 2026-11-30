@@ -42,12 +42,12 @@ $printUrl = (string) ($printUrl ?? '/app/magazzino?stampa=1');
   <div class="section-head">
     <h2>Giacenze</h2>
     <div class="row-actions">
-      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#wh-filters-giacenze"><?= icon('print', 'btn-icon') ?> Stampa</a>
       <a class="btn btn-primary" href="/app/magazzino/prodotti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo prodotto</a>
     </div>
   </div>
   <p class="muted">Il magazzino è dell’azienda: carichi e scarichi di tutti i componenti aggiornano la stessa giacenza. La scorta minima, se è maggiore di zero, segna il prodotto quando la giacenza scende a quel livello o sotto.</p>
-  <form class="filters" method="get" action="/app/magazzino">
+  <form id="wh-filters-giacenze" class="filters" method="get" action="/app/magazzino">
     <input type="hidden" name="vista" value="giacenze">
     <div class="grid-2">
       <div class="field"><label>Cerca</label><input type="search" name="q" value="<?= e($q) ?>" placeholder="Nome, codice, marchio, ubicazione"></div>

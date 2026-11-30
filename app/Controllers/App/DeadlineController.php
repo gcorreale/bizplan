@@ -77,8 +77,8 @@ final class DeadlineController
             'destinatario' => $recipient !== '' ? $recipient : null,
             'chi_paga' => $payer !== '' ? $payer : null,
             'importo' => $amountRaw !== '' ? $amountRaw : null,
-            'stato' => $status !== 'aperte' ? $status : null,
-            'chi' => $chi !== 'famiglia' ? $chi : null,
+            'stato' => $status,
+            'chi' => $chi,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
         if ($request->string('stampa') === '1') {

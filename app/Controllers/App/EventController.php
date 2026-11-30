@@ -53,6 +53,27 @@ final class EventController
             $events = $this->filterEventsByQuery($events, $q);
             $deadlines = $this->filterDeadlinesByQuery($deadlines, $q);
         }
+        $printQuery = array_filter([
+            'year' => (string) $year,
+            'month' => (string) $month,
+            'chi' => $chi !== 'io' ? (string) $chi : null,
+            'tipo' => $tipo !== 'tutti' ? $tipo : null,
+            'q' => $q !== '' ? $q : null,
+            'vista' => $vista !== 'griglia' ? $vista : null,
+            'stampa' => '1',
+        ], static fn ($v) => $v !== null && $v !== '');
+        if ($request->string('stampa') === '1') {
+            View::render('app.events-print', [
+                'title' => 'Stampa calendario',
+                'items' => $this->printItems($events, $deadlines),
+                'year' => $year,
+                'month' => $month,
+                'chi' => $chi,
+                'tipo' => $tipo,
+                'q' => $q,
+                'scopeLabel' => $scopeLabel,
+            ], '');
+        }
         View::render('app.events', [
             'title' => 'Calendario',
             'events' => $events,
@@ -72,7 +93,42 @@ final class EventController
             'daysInMonth' => $days,
             'startWeekday' => (int) date('N', strtotime($start) ?: time()),
             'selectedDay' => $selectedDay,
+            'printUrl' => '/app/avvenimenti?' . http_build_query($printQuery),
         ], 'app');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $events
+     * @param list<array<string, mixed>> $deadlines
+     * @return list<array<string, mixed>>
+     */
+    private function printItems(array $events, array $deadlines): array
+    {
+        $items = [];
+        foreach ($events as $event) {
+            $event['_kind'] = 'event';
+            $items[] = $event;
+        }
+        foreach ($deadlines as $deadline) {
+            $deadline['_kind'] = 'deadline';
+            $items[] = $deadline;
+        }
+        usort($items, static function (array $a, array $b): int {
+            $aKey = ($a['_kind'] ?? '') === 'deadline'
+                ? ((string) ($a['due_on'] ?? '') . ' 00:00:00')
+                : (string) ($a['start_at'] ?? '');
+            $bKey = ($b['_kind'] ?? '') === 'deadline'
+                ? ((string) ($b['due_on'] ?? '') . ' 00:00:00')
+                : (string) ($b['start_at'] ?? '');
+            $cmp = strcmp($aKey, $bKey);
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+
+            return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
+        });
+
+        return $items;
     }
 
     /**

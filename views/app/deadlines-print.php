@@ -4,7 +4,6 @@ $today = $today ?? date('Y-m-d');
 $currentUserId = (int) ($currentUserId ?? 0);
 $showMonthTotal = !empty($showMonthTotal);
 $month = (string) ($month ?? date('Y-m'));
-$monthTotal = is_array($monthTotal ?? null) ? $monthTotal : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
 $statusFilter = (string) ($statusFilter ?? 'aperte');
 $scopeLabel = (string) ($scopeLabel ?? 'Tutta l\'azienda');
 $shared = is_array($shared ?? null) ? $shared : [];
@@ -27,48 +26,27 @@ foreach ($items as $row) {
         $withAmount++;
     }
 }
-$site = (string) (($settings['site_name'] ?? null) ?: 'BizPlan');
+$printHeading = 'Riepilogo scadenze';
+$metaBits = [
+    e($scopeLabel),
+    'Stato: ' . e($statusLabels[$statusFilter] ?? $statusFilter),
+];
+if ($showMonthTotal) {
+    $metaBits[] = 'Mese: ' . e($monthLabel);
+}
+if ($recipientFilter !== '') {
+    $metaBits[] = 'Destinatario: ' . e($recipientFilter);
+}
+if ($payerFilter !== '') {
+    $metaBits[] = 'Chi paga: ' . e($payerFilter);
+}
+$metaBits[] = count($items) . ' risultat' . (count($items) === 1 ? 'o' : 'i');
+$metaBits[] = 'Stampato il ' . e(date('d/m/Y H:i'));
+$printMeta = implode(' · ', $metaBits);
+require dirname(__DIR__) . '/partials/print-document-start.php';
 ?>
-<!DOCTYPE html>
-<html lang="it">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><?= e($title ?? 'Stampa scadenze') ?></title>
-  <style>
-    :root { color-scheme: light; }
-    body { font-family: Georgia, "Times New Roman", serif; color: #111; margin: 24px; }
-    h1 { font-size: 1.4rem; margin: 0 0 6px; }
-    .meta { color: #444; font-size: 0.92rem; margin: 0 0 18px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-    th, td { border-bottom: 1px solid #ccc; padding: 8px 6px; text-align: left; vertical-align: top; }
-    th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #555; }
-    td.num, th.num { text-align: right; white-space: nowrap; }
-    tfoot td { font-weight: 700; border-top: 2px solid #222; }
-    .actions { margin: 0 0 16px; }
-    .actions button { font: inherit; padding: 8px 14px; cursor: pointer; }
-    @media print {
-      .actions { display: none !important; }
-      body { margin: 0; }
-    }
-  </style>
-</head>
-<body>
-  <div class="actions">
-    <button type="button" onclick="window.print()">Stampa</button>
-    <button type="button" onclick="window.close()">Chiudi</button>
-  </div>
-  <h1>Riepilogo scadenze — <?= e($site) ?></h1>
-  <p class="meta">
-    <?= e($scopeLabel) ?>
-    · Stato: <?= e($statusLabels[$statusFilter] ?? $statusFilter) ?>
-    <?php if ($showMonthTotal): ?> · Mese: <?= e($monthLabel) ?><?php endif; ?>
-    <?php if ($recipientFilter !== ''): ?> · Destinatario: <?= e($recipientFilter) ?><?php endif; ?>
-    <?php if ($payerFilter !== ''): ?> · Chi paga: <?= e($payerFilter) ?><?php endif; ?>
-    · Stampato il <?= e(date('d/m/Y H:i')) ?>
-  </p>
   <?php if ($items === []): ?>
-    <p>Nessuna scadenza con i filtri scelti.</p>
+    <p class="empty">Nessuna scadenza con i filtri scelti.</p>
   <?php else: ?>
     <table>
       <thead>
@@ -107,6 +85,4 @@ $site = (string) (($settings['site_name'] ?? null) ?: 'BizPlan');
       </tfoot>
     </table>
   <?php endif; ?>
-  <script>window.addEventListener('load', () => { window.print(); });</script>
-</body>
-</html>
+<?php require dirname(__DIR__) . '/partials/print-document-end.php'; ?>

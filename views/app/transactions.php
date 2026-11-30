@@ -65,7 +65,9 @@ $exportQuery = [
 $exportQuery = array_filter($exportQuery, static fn ($value) => $value !== '');
 $exportHref = '/app/movimenti/export' . ($exportQuery !== [] ? '?' . http_build_query($exportQuery) : '');
 ?>
+<?php $printUrl = (string) ($printUrl ?? '/app/movimenti?stampa=1'); ?>
 <div class="page-action">
+  <a class="btn btn-ghost" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
   <a class="btn btn-ghost" href="<?= e($exportHref) ?>"><?= icon('download', 'btn-icon') ?> Esporta Excel</a>
   <a class="btn btn-ghost" href="/app/movimenti/nuovo?prevista=1"><?= icon('clock', 'btn-icon') ?> Spesa futura</a>
   <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>

@@ -26,15 +26,39 @@ final class TransactionController
         $ids = Household::memberIds($uid);
         $categoryNames = Category::namesForUsers($ids);
         $filters = $this->listFilters($request, $uid, $ids, $categoryNames);
+        $shared = Household::members($uid);
+        $printQuery = array_filter([
+            'type' => $filters['type'] !== '' ? $filters['type'] : null,
+            'from' => $filters['from'] !== '' ? $filters['from'] : null,
+            'to' => $filters['to'] !== '' ? $filters['to'] : null,
+            'user_id' => (string) (int) $filters['user_id'],
+            'q' => $filters['q'] !== '' ? $filters['q'] : null,
+            'when' => $filters['when'] !== '' ? $filters['when'] : null,
+            'categoria' => $filters['category'] !== '' ? $filters['category'] : null,
+            'sort' => $filters['sort'] !== 'occurred_on' ? $filters['sort'] : null,
+            'dir' => $filters['dir'] !== 'desc' ? $filters['dir'] : null,
+            'stampa' => '1',
+        ], static fn ($v) => $v !== null && $v !== '');
+        if ($request->string('stampa') === '1') {
+            View::render('app.transactions-print', [
+                'title' => 'Stampa prima nota',
+                'items' => Transaction::filtered($ids, $filters, 5000, $uid),
+                'filters' => $filters,
+                'shared' => $shared,
+                'piggyEnabled' => $this->piggyEnabled($uid),
+                'today' => date('Y-m-d'),
+            ], '');
+        }
         View::render('app.transactions', [
             'title' => 'Prima nota',
             'items' => Transaction::filtered($ids, $filters, 300, $uid),
-            'shared' => Household::members($uid),
+            'shared' => $shared,
             'filters' => $filters,
             'categoryNames' => $categoryNames,
             'piggyEnabled' => $this->piggyEnabled($uid),
             'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $filters['category']),
             'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $filters['category']),
+            'printUrl' => '/app/movimenti?' . http_build_query($printQuery),
         ], 'app');
     }
 

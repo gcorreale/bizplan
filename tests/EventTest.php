@@ -181,6 +181,8 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('id="cal-q"', $html);
         $this->assertStringContainsString('Titolo, luogo, destinatario', $html);
         $this->assertStringContainsString('Filtra', $html);
+        $this->assertStringContainsString('Stampa', $html);
+        $this->assertStringContainsString('stampa=1', $html);
         $this->assertStringContainsString('cal-view-toggle', $html);
         $this->assertStringContainsString('Solo eventi', $html);
         $this->assertStringContainsString('Solo scadenze', $html);

@@ -66,14 +66,39 @@ final class WarehouseController
                 $value += (float) $product['value'];
             }
         }
+        $brands = Warehouse::brands($hid);
+        $categories = Warehouse::categories($hid);
+        $movements = Warehouse::movements($hid);
+        $printQuery = array_filter([
+            'vista' => $vista !== 'giacenze' ? $vista : null,
+            'q' => $q !== '' ? $request->string('q') : null,
+            'marchio' => $brandId > 0 ? (string) $brandId : null,
+            'categoria' => $categoryId > 0 ? (string) $categoryId : null,
+            'sotto' => $lowOnly ? '1' : null,
+            'stampa' => '1',
+        ], static fn ($v) => $v !== null && $v !== '');
+        if ($request->string('stampa') === '1') {
+            View::render('app.warehouse-print', [
+                'title' => 'Stampa magazzino',
+                'vista' => $vista,
+                'products' => $vista === 'prodotti' ? $products : $filtered,
+                'movements' => $movements,
+                'brands' => $brands,
+                'categories' => $categories,
+                'q' => $request->string('q'),
+                'brandId' => $brandId,
+                'categoryId' => $categoryId,
+                'lowOnly' => $lowOnly,
+            ], '');
+        }
         View::render('app.warehouse', [
             'title' => 'Magazzino',
             'vista' => $vista,
             'products' => $filtered,
             'allProducts' => $products,
-            'brands' => Warehouse::brands($hid),
-            'categories' => Warehouse::categories($hid),
-            'movements' => Warehouse::movements($hid),
+            'brands' => $brands,
+            'categories' => $categories,
+            'movements' => $movements,
             'q' => $request->string('q'),
             'brandId' => $brandId,
             'categoryId' => $categoryId,
@@ -84,6 +109,7 @@ final class WarehouseController
                 'value' => round($value, 2),
             ],
             'today' => date('Y-m-d'),
+            'printUrl' => '/app/magazzino?' . http_build_query($printQuery),
         ], 'app');
     }
 

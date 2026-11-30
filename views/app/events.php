@@ -138,6 +138,7 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
     return '/app/avvenimenti?' . http_build_query($query);
 };
 $hasSearchFilters = $chi !== 'io' || $tipo !== 'tutti' || $q !== '';
+$printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
 ?>
 <section class="card calendar-toolbar">
   <div class="section-head">
@@ -180,6 +181,7 @@ $hasSearchFilters = $chi !== 'io' || $tipo !== 'tutti' || $q !== '';
     </div>
     <div class="cal-filter-actions">
       <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
       <?php if ($hasSearchFilters): ?>
         <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'io', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
       <?php endif; ?>

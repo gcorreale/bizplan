@@ -442,6 +442,7 @@ function icon(string $name, string $class = 'nav-icon'): string
         'palette' => '<circle cx="12" cy="12" r="8"/><circle cx="9" cy="9.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="9" r="1.2" fill="currentColor" opacity=".7"/><circle cx="15.2" cy="13.5" r="1.2" fill="currentColor" opacity=".5"/><circle cx="10.2" cy="14.8" r="1.2" fill="currentColor" opacity=".85"/>',
         'mail' => '<rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="m4 8 8 6 8-6"/>',
         'page' => '<path d="M7 4.5h7l5 5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V6A1.5 1.5 0 0 1 7 4.5z"/><path d="M14 4.5V10h5.5M8.5 14h7M8.5 17h5"/>',
+        'print' => '<path d="M7 9V4.5h10V9"/><rect x="6" y="13" width="12" height="6.5" rx="1.2"/><path d="M6 15H4.5A1.5 1.5 0 0 1 3 13.5v-3A2 2 0 0 1 5 8.5h14a2 2 0 0 1 2 2v3a1.5 1.5 0 0 1-1.5 1.5H18"/><path d="M9 16.5h6"/>',
         'layout' => '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 10h16M10 10v9"/>',
         'search' => '<circle cx="11" cy="11" r="5.5"/><path d="m15.5 15.5 4 4"/>',
         'visits' => '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>',

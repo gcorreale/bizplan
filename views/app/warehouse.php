@@ -14,6 +14,7 @@ foreach ($allProducts as $product) {
         $choices[] = $product;
     }
 }
+$printUrl = (string) ($printUrl ?? '/app/magazzino?stampa=1');
 ?>
 <div class="wh-tabs" role="tablist">
   <?php foreach ($tabs as $key => $label): ?>
@@ -40,7 +41,10 @@ foreach ($allProducts as $product) {
 <section class="card">
   <div class="section-head">
     <h2>Giacenze</h2>
-    <a class="btn btn-primary" href="/app/magazzino/prodotti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo prodotto</a>
+    <div class="row-actions">
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+      <a class="btn btn-primary" href="/app/magazzino/prodotti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo prodotto</a>
+    </div>
   </div>
   <p class="muted">Il magazzino è dell’azienda: carichi e scarichi di tutti i componenti aggiornano la stessa giacenza. La scorta minima, se è maggiore di zero, segna il prodotto quando la giacenza scende a quel livello o sotto.</p>
   <form class="filters" method="get" action="/app/magazzino">
@@ -67,7 +71,9 @@ foreach ($allProducts as $product) {
       </div>
       <label class="check"><input type="checkbox" name="sotto" value="1" <?= $lowOnly ? 'checked' : '' ?>> Solo sotto scorta</label>
     </div>
-    <button class="btn btn-ghost" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
+    <div class="row-actions">
+      <button class="btn btn-ghost" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
+    </div>
   </form>
   <?php if ($products === []): ?>
     <p class="muted">Nessun prodotto in giacenza con questi filtri.</p>
@@ -153,7 +159,10 @@ foreach ($allProducts as $product) {
 
 <?php if ($vista === 'movimenti'): ?>
 <section class="card">
-  <h2>Movimenti</h2>
+  <div class="section-head">
+    <h2>Movimenti</h2>
+    <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+  </div>
   <p class="muted">Carichi, scarichi e rettifiche dell’azienda, dal più recente.</p>
   <?php if ($movements === []): ?>
     <p class="muted">Nessun movimento ancora.</p>
@@ -190,7 +199,10 @@ foreach ($allProducts as $product) {
 <section class="card">
   <div class="section-head">
     <h2>Prodotti</h2>
-    <a class="btn btn-primary" href="/app/magazzino/prodotti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo prodotto</a>
+    <div class="row-actions">
+      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+      <a class="btn btn-primary" href="/app/magazzino/prodotti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo prodotto</a>
+    </div>
   </div>
   <?php if ($allProducts === []): ?>
     <p class="muted">Nessun prodotto. Aggiungi marchi e categorie se ti servono, poi il primo articolo.</p>
@@ -237,7 +249,10 @@ $hint = $isBrand
     : 'La categoria del magazzino è distinta da quelle di entrate e uscite. Non si elimina finché un prodotto la usa.';
 ?>
 <section class="card">
-  <h2><?= e($title) ?></h2>
+  <div class="section-head">
+    <h2><?= e($title) ?></h2>
+    <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" target="_blank" rel="noopener"><?= icon('print', 'btn-icon') ?> Stampa</a>
+  </div>
   <p class="muted"><?= e($hint) ?></p>
   <form class="form" method="post" action="<?= e($store) ?>">
     <?= csrf_field() ?>

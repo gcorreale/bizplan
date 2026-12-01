@@ -180,6 +180,10 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=famiglia', $html);
         $this->assertStringContainsString('id="cal-tipo"', $html);
         $this->assertStringContainsString('id="cal-q"', $html);
+        $this->assertStringContainsString('id="cal-dal"', $html);
+        $this->assertStringContainsString('id="cal-al"', $html);
+        $this->assertStringContainsString('name="dal"', $html);
+        $this->assertStringContainsString('name="al"', $html);
         $this->assertStringContainsString('Titolo, luogo, destinatario', $html);
         $this->assertStringContainsString('Filtra', $html);
         $this->assertStringContainsString('Stampa', $html);

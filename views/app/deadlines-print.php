@@ -8,6 +8,8 @@ $statusFilter = (string) ($statusFilter ?? 'aperte');
 $scopeLabel = (string) ($scopeLabel ?? 'Tutta l\'azienda');
 $shared = is_array($shared ?? null) ? $shared : [];
 $titleFilter = (string) ($titleFilter ?? '');
+$dateFrom = (string) ($dateFrom ?? '');
+$dateTo = (string) ($dateTo ?? '');
 $recipientFilter = (string) ($recipientFilter ?? '');
 $recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
 $payerFilter = (string) ($payerFilter ?? '');
@@ -36,6 +38,11 @@ $metaBits = [
 ];
 if ($showMonthTotal) {
     $metaBits[] = 'Mese: ' . e($monthLabel);
+}
+if ($dateFrom !== '' || $dateTo !== '') {
+    $fromLabel = $dateFrom !== '' ? date('d/m/Y', strtotime($dateFrom) ?: time()) : '…';
+    $toLabel = $dateTo !== '' ? date('d/m/Y', strtotime($dateTo) ?: time()) : '…';
+    $metaBits[] = 'Dal ' . e($fromLabel) . ' al ' . e($toLabel);
 }
 if ($titleFilter !== '') {
     $metaBits[] = 'Titolo: ' . e($titleFilter);

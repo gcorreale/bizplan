@@ -48,7 +48,7 @@ final class Deadline extends UserScopedModel
 
     /**
      * @param list<int> $userIds
-     * @param array{recipient?:string,recipient_type?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,include_inactive?:bool,status?:string} $filters
+     * @param array{recipient?:string,recipient_type?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,date_from?:string,date_to?:string,include_inactive?:bool,status?:string,title?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
@@ -68,6 +68,16 @@ final class Deadline extends UserScopedModel
         if ($title !== '') {
             $sql .= ' AND LOWER(COALESCE(d.title, \'\')) LIKE ?';
             $params[] = '%' . mb_strtolower($title) . '%';
+        }
+        $dateFrom = trim((string) ($filters['date_from'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) === 1) {
+            $sql .= ' AND d.due_on >= ?';
+            $params[] = $dateFrom;
+        }
+        $dateTo = trim((string) ($filters['date_to'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) === 1) {
+            $sql .= ' AND d.due_on <= ?';
+            $params[] = $dateTo;
         }
         $recipient = trim((string) ($filters['recipient'] ?? ''));
         if ($recipient !== '') {

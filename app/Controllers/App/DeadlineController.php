@@ -35,6 +35,11 @@ final class DeadlineController
             $month = date('Y-m');
         }
         $titleFilter = mb_substr($request->string('titolo'), 0, 160);
+        $dateFrom = parse_date_ymd($request->string('dal'));
+        $dateTo = parse_date_ymd($request->string('al'));
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
         $recipient = mb_substr($request->string('destinatario'), 0, 120);
         $recipientType = $request->string('tipo_destinatario');
         if (!array_key_exists($recipientType, deadline_recipient_types())) {
@@ -51,6 +56,8 @@ final class DeadlineController
         $page = max(1, $request->int('page', 1));
         $listFilters = [
             'title' => $titleFilter,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
             'recipient' => $recipient,
             'recipient_type' => $recipientType,
             'payer' => $payer,
@@ -76,6 +83,8 @@ final class DeadlineController
             'totale' => $showMonthTotal ? '1' : null,
             'mese' => $showMonthTotal ? $month : null,
             'titolo' => $titleFilter !== '' ? $titleFilter : null,
+            'dal' => $dateFrom !== '' ? $dateFrom : null,
+            'al' => $dateTo !== '' ? $dateTo : null,
             'destinatario' => $recipient !== '' ? $recipient : null,
             'tipo_destinatario' => $recipientType !== '' ? $recipientType : null,
             'chi_paga' => $payer !== '' ? $payer : null,
@@ -98,6 +107,8 @@ final class DeadlineController
                 'scopeLabel' => $scopeLabel,
                 'shared' => $shared,
                 'titleFilter' => $titleFilter,
+                'dateFrom' => $dateFrom,
+                'dateTo' => $dateTo,
                 'recipientFilter' => $recipient,
                 'recipientTypeFilter' => $recipientType,
                 'payerFilter' => $payer,
@@ -115,6 +126,8 @@ final class DeadlineController
             'monthTotal' => $monthTotal,
             'monthOptions' => $this->monthOptions($allForMonths, $today),
             'titleFilter' => $titleFilter,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
             'recipientFilter' => $recipient,
             'recipientTypeFilter' => $recipientType,
             'payerFilter' => $payer,

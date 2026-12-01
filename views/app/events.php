@@ -1,14 +1,23 @@
 <?php
+$monthPrefix = sprintf('%04d-%02d-', (int) $year, (int) $month);
 $byDay = [];
 foreach ($events as $event) {
-    $day = (int) date('j', strtotime((string) $event['start_at']) ?: time());
+    $startAt = (string) ($event['start_at'] ?? '');
+    if (!str_starts_with($startAt, $monthPrefix)) {
+        continue;
+    }
+    $day = (int) date('j', strtotime($startAt) ?: time());
     $event['_kind'] = 'event';
     $byDay[$day][] = $event;
 }
 $deadlines = $deadlines ?? [];
 $deadlinesByDay = [];
 foreach ($deadlines as $deadline) {
-    $day = (int) date('j', strtotime((string) $deadline['due_on']) ?: time());
+    $dueOn = (string) ($deadline['due_on'] ?? '');
+    if (!str_starts_with($dueOn, $monthPrefix)) {
+        continue;
+    }
+    $day = (int) date('j', strtotime($dueOn) ?: time());
     $deadline['_kind'] = 'deadline';
     $deadlinesByDay[$day][] = $deadline;
     $byDay[$day][] = $deadline;
@@ -38,16 +47,20 @@ $chi = $chi ?? 'famiglia';
 $tipo = (string) ($tipo ?? 'tutti');
 $vista = (string) ($vista ?? 'griglia');
 $q = trim((string) ($q ?? ''));
+$dateFrom = (string) ($dateFrom ?? '');
+$dateTo = (string) ($dateTo ?? '');
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
 $currentUserId = (int) ($currentUserId ?? 0);
 $shared = $shared ?? [];
-$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q): string {
+$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q, $dateFrom, $dateTo): string {
     $effectiveChi = array_key_exists('chi', $extra) ? (string) $extra['chi'] : (string) $chi;
     $effectiveTipo = array_key_exists('tipo', $extra) ? (string) $extra['tipo'] : $tipo;
     $effectiveVista = array_key_exists('vista', $extra) ? (string) $extra['vista'] : $vista;
     $effectiveQ = array_key_exists('q', $extra) ? trim((string) $extra['q']) : $q;
+    $effectiveFrom = array_key_exists('dal', $extra) ? trim((string) $extra['dal']) : $dateFrom;
+    $effectiveTo = array_key_exists('al', $extra) ? trim((string) $extra['al']) : $dateTo;
     $effectivePerPage = array_key_exists('per_page', $extra) ? (int) $extra['per_page'] : $perPage;
 
     $query = ['year' => $y, 'month' => $m, 'chi' => $effectiveChi !== '' ? $effectiveChi : 'io'];
@@ -60,6 +73,12 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
     if ($effectiveQ !== '') {
         $query['q'] = $effectiveQ;
     }
+    if ($effectiveFrom !== '') {
+        $query['dal'] = $effectiveFrom;
+    }
+    if ($effectiveTo !== '') {
+        $query['al'] = $effectiveTo;
+    }
     if ($effectiveVista === 'elenco' && $effectivePerPage !== 25) {
         $query['per_page'] = (string) $effectivePerPage;
     }
@@ -67,7 +86,7 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
         $query['day'] = $day;
     }
     foreach ($extra as $key => $value) {
-        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'per_page'], true)) {
+        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'dal', 'al', 'per_page'], true)) {
             continue;
         }
         if ($value !== null && $value !== '') {
@@ -90,10 +109,13 @@ if ($nextMonth > 12) {
     $nextYear++;
 }
 $listItems = [];
-for ($d = 1; $d <= $daysInMonth; $d++) {
-    foreach ($byDay[$d] ?? [] as $item) {
-        $listItems[] = $item;
-    }
+foreach ($events as $event) {
+    $event['_kind'] = 'event';
+    $listItems[] = $event;
+}
+foreach ($deadlines as $deadline) {
+    $deadline['_kind'] = 'deadline';
+    $listItems[] = $deadline;
 }
 usort($listItems, static function (array $a, array $b): int {
     $aKey = ($a['_kind'] ?? '') === 'deadline'
@@ -122,6 +144,8 @@ $listQueryBase = array_filter([
     'chi' => (string) $chi,
     'tipo' => $tipo !== 'tutti' ? $tipo : null,
     'q' => $q !== '' ? $q : null,
+    'dal' => $dateFrom !== '' ? $dateFrom : null,
+    'al' => $dateTo !== '' ? $dateTo : null,
     'vista' => 'elenco',
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
 ], static fn ($v) => $v !== null && $v !== '');
@@ -133,7 +157,7 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
 
     return '/app/avvenimenti?' . http_build_query($query);
 };
-$hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $q !== '';
+$hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $q !== '' || $dateFrom !== '' || $dateTo !== '';
 $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
 ?>
 <section class="card calendar-toolbar">
@@ -176,6 +200,14 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
             <option value="scadenze" <?= $tipo === 'scadenze' ? 'selected' : '' ?>>Solo scadenze</option>
           </select>
         </div>
+        <div class="field" style="margin:0">
+          <label for="cal-dal">Dal</label>
+          <input id="cal-dal" type="date" name="dal" value="<?= e($dateFrom) ?>">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="cal-al">Al</label>
+          <input id="cal-al" type="date" name="al" value="<?= e($dateTo) ?>">
+        </div>
         <div class="field cal-filter-search" style="margin:0">
           <label for="cal-q">Cerca</label>
           <input id="cal-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Titolo, luogo, destinatario..." autocomplete="off">
@@ -184,7 +216,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
           <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#cal-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
           <?php if ($hasSearchFilters): ?>
-            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'q' => '', 'dal' => '', 'al' => ''])) ?>">Azzera</a>
           <?php endif; ?>
         </div>
       </div>
@@ -204,6 +236,8 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
           <input type="hidden" name="vista" value="elenco">
           <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
+          <?php if ($dateFrom !== ''): ?><input type="hidden" name="dal" value="<?= e($dateFrom) ?>"><?php endif; ?>
+          <?php if ($dateTo !== ''): ?><input type="hidden" name="al" value="<?= e($dateTo) ?>"><?php endif; ?>
           <label for="cal-per-page">Per pagina</label>
           <select id="cal-per-page" name="per_page" data-auto-submit>
             <?php foreach (per_page_choices() as $n): ?>

@@ -8,6 +8,8 @@ $month = (string) ($month ?? date('Y-m'));
 $monthTotal = is_array($monthTotal ?? null) ? $monthTotal : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
 $monthOptions = is_array($monthOptions ?? null) ? $monthOptions : [];
 $titleFilter = (string) ($titleFilter ?? '');
+$dateFrom = (string) ($dateFrom ?? '');
+$dateTo = (string) ($dateTo ?? '');
 $recipientFilter = (string) ($recipientFilter ?? '');
 $recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
 $payerFilter = (string) ($payerFilter ?? '');
@@ -70,6 +72,8 @@ $queryBase = array_filter([
     'totale' => $showMonthTotal ? '1' : null,
     'mese' => $showMonthTotal ? $month : null,
     'titolo' => $titleFilter !== '' ? $titleFilter : null,
+    'dal' => $dateFrom !== '' ? $dateFrom : null,
+    'al' => $dateTo !== '' ? $dateTo : null,
     'destinatario' => $recipientFilter !== '' ? $recipientFilter : null,
     'tipo_destinatario' => $recipientTypeFilter !== '' ? $recipientTypeFilter : null,
     'chi_paga' => $payerFilter !== '' ? $payerFilter : null,
@@ -88,6 +92,8 @@ $pageHref = static function (int $target) use ($queryBase): string {
 };
 $hasFilters = $showMonthTotal
     || $titleFilter !== ''
+    || $dateFrom !== ''
+    || $dateTo !== ''
     || $recipientFilter !== ''
     || $recipientTypeFilter !== ''
     || $payerFilter !== ''
@@ -107,6 +113,14 @@ $hasFilters = $showMonthTotal
         <div class="field deadline-search-title" style="margin:0">
           <label for="deadline-titolo">Titolo</label>
           <input id="deadline-titolo" name="titolo" value="<?= e($titleFilter) ?>" placeholder="Cerca nel titolo…" autocomplete="off">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="deadline-dal">Dal</label>
+          <input id="deadline-dal" type="date" name="dal" value="<?= e($dateFrom) ?>">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="deadline-al">Al</label>
+          <input id="deadline-al" type="date" name="al" value="<?= e($dateTo) ?>">
         </div>
         <div class="field" style="margin:0">
           <label for="deadline-destinatario">Destinatario</label>

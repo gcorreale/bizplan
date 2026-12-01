@@ -5,6 +5,8 @@ $month = (int) ($month ?? date('n'));
 $day = (int) ($day ?? 0);
 $tipo = (string) ($tipo ?? 'tutti');
 $q = trim((string) ($q ?? ''));
+$dateFrom = (string) ($dateFrom ?? '');
+$dateTo = (string) ($dateTo ?? '');
 $scopeLabel = (string) ($scopeLabel ?? 'Solo i tuoi appuntamenti');
 $monthNames = month_names_it();
 $monthLabel = ucfirst(trim(($monthNames[$month] ?? '') . ' ' . $year));
@@ -20,6 +22,11 @@ $metaBits = [
 ];
 if ($day > 0) {
     $metaBits[] = 'Giorno: ' . sprintf('%02d/%02d/%04d', $day, $month, $year);
+}
+if ($dateFrom !== '' || $dateTo !== '') {
+    $fromLabel = $dateFrom !== '' ? date('d/m/Y', strtotime($dateFrom) ?: time()) : '…';
+    $toLabel = $dateTo !== '' ? date('d/m/Y', strtotime($dateTo) ?: time()) : '…';
+    $metaBits[] = 'Dal ' . e($fromLabel) . ' al ' . e($toLabel);
 }
 if ($q !== '') {
     $metaBits[] = 'Cerca: ' . e($q);

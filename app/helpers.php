@@ -42,6 +42,14 @@ function normalize_per_page(mixed $raw, int $default = 25): int
     return $default;
 }
 
+/** Accetta solo date YYYY-MM-DD. */
+function parse_date_ymd(mixed $raw): string
+{
+    $value = trim((string) $raw);
+
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value : '';
+}
+
 /**
  * @param list<mixed> $items
  * @return array{0:list<mixed>,1:int,2:int,3:int} [slice, page, totalPages, totalRows]

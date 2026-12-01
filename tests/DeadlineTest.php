@@ -419,6 +419,10 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame(['Mutuo Bea'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'Bea']), 'title'));
         $this->assertSame(['Mutuo Bea'], array_column(Deadline::listed($ids, $ada, true, ['title' => 'mutuo']), 'title'));
         $this->assertSame(['Luce'], array_column(Deadline::listed($ids, $ada, true, ['title' => 'Luce']), 'title'));
+        $this->assertSame(
+            ['Gas'],
+            array_column(Deadline::listed($ids, $ada, true, ['date_from' => '2026-11-12', 'date_to' => '2026-11-12']), 'title')
+        );
     }
 
     public function testSharedDeadlineShowsActionsForEditorAndDuplicateInstallmentsForm(): void
@@ -733,6 +737,10 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Titolo', $html);
         $this->assertStringContainsString('name="titolo"', $html);
         $this->assertStringContainsString('for="deadline-titolo"', $html);
+        $this->assertStringContainsString('name="dal"', $html);
+        $this->assertStringContainsString('name="al"', $html);
+        $this->assertStringContainsString('for="deadline-dal"', $html);
+        $this->assertStringContainsString('for="deadline-al"', $html);
         $this->assertStringContainsString('Destinatario', $html);
         $this->assertStringContainsString('name="chi_paga"', $html);
         $this->assertStringContainsString('name="importo"', $html);

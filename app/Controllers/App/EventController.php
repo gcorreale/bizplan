@@ -48,11 +48,33 @@ final class EventController
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         $q = mb_substr(trim($request->string('q')), 0, 120);
-        $events = $tipo === 'scadenze' ? [] : Event::inRange($scopeIds, $start, $end, $uid);
-        $deadlines = $tipo === 'eventi' ? [] : Deadline::inRange($scopeIds, $monthStart, $monthEnd, $uid);
+        $dateFrom = parse_date_ymd($request->string('dal'));
+        $dateTo = parse_date_ymd($request->string('al'));
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+        $rangeStartDate = $monthStart;
+        $rangeEndDate = $monthEnd;
+        if ($dateFrom !== '' && $dateFrom < $rangeStartDate) {
+            $rangeStartDate = $dateFrom;
+        }
+        if ($dateTo !== '' && $dateTo > $rangeEndDate) {
+            $rangeEndDate = $dateTo;
+        }
+        $events = $tipo === 'scadenze' ? [] : Event::inRange(
+            $scopeIds,
+            $rangeStartDate . ' 00:00:00',
+            $rangeEndDate . ' 23:59:59',
+            $uid
+        );
+        $deadlines = $tipo === 'eventi' ? [] : Deadline::inRange($scopeIds, $rangeStartDate, $rangeEndDate, $uid);
         if ($q !== '') {
             $events = $this->filterEventsByQuery($events, $q);
             $deadlines = $this->filterDeadlinesByQuery($deadlines, $q);
+        }
+        if ($dateFrom !== '' || $dateTo !== '') {
+            $events = $this->filterEventsByDateRange($events, $dateFrom, $dateTo);
+            $deadlines = $this->filterDeadlinesByDateRange($deadlines, $dateFrom, $dateTo);
         }
         $printEvents = $events;
         $printDeadlines = $deadlines;
@@ -74,6 +96,8 @@ final class EventController
             'chi' => (string) $chi,
             'tipo' => $tipo,
             'q' => $q !== '' ? $q : null,
+            'dal' => $dateFrom !== '' ? $dateFrom : null,
+            'al' => $dateTo !== '' ? $dateTo : null,
             'vista' => $vista !== 'griglia' ? $vista : null,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
@@ -87,6 +111,8 @@ final class EventController
                 'chi' => $chi,
                 'tipo' => $tipo,
                 'q' => $q,
+                'dateFrom' => $dateFrom,
+                'dateTo' => $dateTo,
                 'scopeLabel' => $scopeLabel,
             ], '');
         }
@@ -100,6 +126,8 @@ final class EventController
             'tipo' => $tipo,
             'vista' => $vista,
             'q' => $q,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
             'perPage' => $perPage,
             'page' => $page,
             'scopeLabel' => $scopeLabel,
@@ -189,6 +217,54 @@ final class EventController
             if ($hay !== '' && mb_strpos($hay, $needle) !== false) {
                 $out[] = $row;
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private function filterEventsByDateRange(array $rows, string $from, string $to): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            $day = substr((string) ($row['start_at'] ?? ''), 0, 10);
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) !== 1) {
+                continue;
+            }
+            if ($from !== '' && $day < $from) {
+                continue;
+            }
+            if ($to !== '' && $day > $to) {
+                continue;
+            }
+            $out[] = $row;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private function filterDeadlinesByDateRange(array $rows, string $from, string $to): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            $day = (string) ($row['due_on'] ?? '');
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) !== 1) {
+                continue;
+            }
+            if ($from !== '' && $day < $from) {
+                continue;
+            }
+            if ($to !== '' && $day > $to) {
+                continue;
+            }
+            $out[] = $row;
         }
 
         return $out;

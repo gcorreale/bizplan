@@ -1724,7 +1724,14 @@ a.contact-abc-item:hover {
 .biz-hero .eyebrow { color: color-mix(in srgb, #fff 70%, var(--clay)); }
 .biz-hero h2 { color: #fff; margin: 0 0 8px; font-size: clamp(1.45rem, 3vw, 2rem); }
 .biz-hero .lede { color: color-mix(in srgb, #fff 78%, transparent); margin: 0; max-width: 36rem; }
-.biz-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.biz-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  max-width: 28rem;
+}
+.biz-hero-actions .btn { white-space: nowrap; }
 .biz-hero .btn-ghost { color: #fff; border-color: color-mix(in srgb, #fff 35%, transparent); }
 .biz-hero .btn-ghost:hover { background: color-mix(in srgb, #fff 12%, transparent); }
 

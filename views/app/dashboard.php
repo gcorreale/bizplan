@@ -69,8 +69,18 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
     <p class="lede">Oggi hai <?= (int) $appointmentsToday ?> appuntament<?= $appointmentsToday === 1 ? 'o' : 'i' ?> e <?= (int) $activeJobs ?> rapportin<?= $activeJobs === 1 ? 'o' : 'i' ?> questo mese.</p>
   </div>
   <div class="biz-hero-actions">
-    <a class="btn btn-accent" href="/app/rapportini/nuovo"><?= icon('clipboard', 'btn-icon') ?> Nuovo rapportino</a>
-    <a class="btn btn-ghost" href="/app/avvenimenti"><?= icon('calendar', 'btn-icon') ?> Calendario</a>
+    <?php if (module_enabled($authUser ?? null, 'work_reports')): ?>
+      <a class="btn btn-accent" href="/app/rapportini/nuovo"><?= icon('clipboard', 'btn-icon') ?> Nuovo rapportino</a>
+    <?php endif; ?>
+    <?php if (module_enabled($authUser ?? null, 'deadlines')): ?>
+      <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('bell', 'btn-icon') ?> Nuova scadenza</a>
+    <?php endif; ?>
+    <?php if (module_enabled($authUser ?? null, 'events')): ?>
+      <a class="btn btn-accent" href="/app/avvenimenti?nuovo=1"><?= icon('calendar', 'btn-icon') ?> Nuovo appuntamento</a>
+    <?php endif; ?>
+    <?php if (module_enabled($authUser ?? null, 'transactions')): ?>
+      <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('wallet', 'btn-icon') ?> Nuovo movimento</a>
+    <?php endif; ?>
   </div>
 </section>
 
@@ -164,10 +174,6 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
   </section>
 </div>
 
-<div class="page-action" style="margin-top:8px">
-  <a class="btn btn-primary" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
-  <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
-</div>
 <section class="card">
   <h2>Filtra le statistiche</h2>
     <p class="muted">Incassi, spese, grafici, componenti e previsione seguono periodo, Chi e categoria. Il saldo disponibile segue Chi ed è aggiornato a oggi: il tuo è sempre visibile, quello degli altri solo se nel profilo hanno attivato la condivisione.</p>

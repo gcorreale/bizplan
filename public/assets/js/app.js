@@ -205,14 +205,14 @@ document.querySelectorAll('[data-show-form]').forEach((button) => {
   button.addEventListener('click', () => showEventForm(button.dataset.date || ''));
 });
 
-document.querySelector('[data-new-event]')?.addEventListener('click', () => {
+const openNewEvent = () => {
   const sheet = document.getElementById('day-sheet');
   const today = sheet?.dataset.today || '';
   const selected = document.querySelector('.cal-cell.is-selected');
   const day = selected?.dataset.day || (today !== '0' ? today : '');
   if (day) {
     openDay(day);
-    const detail = sheet.querySelector('.day-detail[data-day="' + day + '"]');
+    const detail = sheet?.querySelector('.day-detail[data-day="' + day + '"]');
     showEventForm(detail?.dataset.date || '');
     return;
   }
@@ -222,7 +222,16 @@ document.querySelector('[data-new-event]')?.addEventListener('click', () => {
   const now = new Date();
   const iso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
   showEventForm(iso);
-});
+};
+
+document.querySelector('[data-new-event]')?.addEventListener('click', openNewEvent);
+
+if (document.querySelector('[data-new-event]') && new URLSearchParams(window.location.search).get('nuovo') === '1') {
+  openNewEvent();
+  const url = new URL(window.location.href);
+  url.searchParams.delete('nuovo');
+  window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+}
 
 document.querySelector('[data-close-day]')?.addEventListener('click', closeDaySheet);
 

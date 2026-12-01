@@ -210,6 +210,9 @@ final class Database
             34 => static function (): void {
                 self::ensureCommercialDocInvoiceTypeColumn();
             },
+            35 => static function (): void {
+                self::ensureHouseholdParamOptionsTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -221,6 +224,7 @@ final class Database
         // Ripara installazioni dove la v13 risultava applicata senza la tabella.
         self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
         self::ensureDeadlinesTable();
+        self::ensureHouseholdParamOptionsTable();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -643,6 +647,49 @@ final class Database
             return;
         }
         self::ensureColumn('deadlines', 'recipient_type', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static function ensureHouseholdParamOptionsTable(): void
+    {
+        if (self::tableExists('household_param_options')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS household_param_options (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    catalog VARCHAR(64) NOT NULL,
+                    option_key VARCHAR(80) NOT NULL,
+                    option_label VARCHAR(160) NOT NULL,
+                    sort_order INT NOT NULL DEFAULT 0,
+                    is_active TINYINT NOT NULL DEFAULT 1,
+                    created_at TIMESTAMP NULL,
+                    updated_at TIMESTAMP NULL,
+                    UNIQUE KEY uq_household_param (household_id, catalog, option_key),
+                    KEY idx_household_param_catalog (household_id, catalog)
+                )'
+            );
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS household_param_options (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                household_id INTEGER NOT NULL,
+                catalog TEXT NOT NULL,
+                option_key TEXT NOT NULL,
+                option_label TEXT NOT NULL,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT,
+                updated_at TEXT,
+                UNIQUE (household_id, catalog, option_key)
+            )'
+        );
+        self::pdo()->exec(
+            'CREATE INDEX IF NOT EXISTS idx_household_param_catalog
+             ON household_param_options (household_id, catalog)'
+        );
     }
 
     private static function ensureWarehouseTables(): void

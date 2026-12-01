@@ -307,42 +307,30 @@ function movement_place(array $tx): string
 }
 
 /** @return array<string, string> */
-function payment_methods(): array
+function payment_methods(?int $householdId = null): array
 {
-    return [
-        'cash' => 'Contanti',
-        'debit' => 'Bancomat',
-        'credit' => 'Carta di credito',
-        'transfer' => 'Bonifico',
-        'giro' => 'Giroconto',
-        'installments' => 'Rate',
-        'other' => 'Altro',
-    ];
+    return \App\Models\HouseholdParam::options(
+        \App\Models\HouseholdParam::CATALOG_PAYMENT_METHODS,
+        $householdId
+    );
 }
 
 /** @return array<string, string> */
-function deadline_recipient_types(): array
+function deadline_recipient_types(?int $householdId = null): array
 {
-    return [
-        'fornitore' => 'Fornitore',
-        'cliente' => 'Cliente',
-        'ente' => 'Ente',
-        'banca' => 'Banca',
-        'professionista' => 'Professionista',
-        'dipendente' => 'Dipendente',
-        'altro' => 'Altro',
-    ];
+    return \App\Models\HouseholdParam::options(
+        \App\Models\HouseholdParam::CATALOG_RECIPIENT_TYPES,
+        $householdId
+    );
 }
 
-function deadline_recipient_type_label(?string $type): string
+function deadline_recipient_type_label(?string $type, ?int $householdId = null): string
 {
-    $type = trim((string) $type);
-    if ($type === '') {
-        return '';
-    }
-    $options = deadline_recipient_types();
-
-    return $options[$type] ?? $type;
+    return \App\Models\HouseholdParam::label(
+        \App\Models\HouseholdParam::CATALOG_RECIPIENT_TYPES,
+        $type,
+        $householdId
+    );
 }
 
 /** @return array<string, string> */
@@ -356,9 +344,9 @@ function document_currencies(): array
     ];
 }
 
-function payment_method_label(string $value): string
+function payment_method_label(string $value, ?int $householdId = null): string
 {
-    return payment_methods()[$value] ?? '';
+    return payment_methods($householdId)[$value] ?? '';
 }
 
 /** Etichetta modalità + eventuale “Rata n/tot” per le scadenze. */

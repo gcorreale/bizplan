@@ -11,7 +11,7 @@ $initialsOf = static function (string $name): string {
     return $initials !== '' ? $initials : '?';
 };
 $tabRaw = (string) ($tab ?? 'componenti');
-$tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'dati'], true) ? $tabRaw : 'componenti';
+$tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'dati'], true) ? $tabRaw : 'componenti';
 $filters = is_array($filters ?? null) ? $filters : [];
 $q = (string) ($filters['q'] ?? '');
 $stato = (string) ($filters['stato'] ?? '');
@@ -56,10 +56,13 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
     <?php if (company_can('shifts', 'view')): ?>
       <a class="data-io-tab<?= $tab === 'turni' ? ' is-active' : '' ?>" href="/app/azienda?tab=turni" role="tab" aria-selected="<?= $tab === 'turni' ? 'true' : 'false' ?>">Turni</a>
     <?php endif; ?>
+    <a class="data-io-tab<?= $tab === 'parametri' ? ' is-active' : '' ?>" href="/app/azienda?tab=parametri" role="tab" aria-selected="<?= $tab === 'parametri' ? 'true' : 'false' ?>">Parametri</a>
     <a class="data-io-tab<?= $tab === 'dati' ? ' is-active' : '' ?>" href="/app/azienda?tab=dati" role="tab" aria-selected="<?= $tab === 'dati' ? 'true' : 'false' ?>">I miei dati</a>
   </nav>
 
-  <?php if ($tab === 'dati'): ?>
+  <?php if ($tab === 'parametri'): ?>
+    <?php require __DIR__ . '/azienda-parametri.php'; ?>
+  <?php elseif ($tab === 'dati'): ?>
     <?php
       $aziendaTab = $tab;
       $tab = (string) ($dataTab ?? 'esporta');

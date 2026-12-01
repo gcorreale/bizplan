@@ -81,13 +81,27 @@ $readOnly = $editing && !$canEditDeadline;
       </div>
       <div class="field">
         <label for="deadline-recipient-type">Tipo destinatario</label>
-        <?php $recipientType = (string) $current('recipient_type'); ?>
-        <select id="deadline-recipient-type" name="recipient_type">
+        <?php
+          $recipientType = (string) $current('recipient_type');
+          $recipientTypeOther = (string) $current('recipient_type_other', '');
+          $knownTypes = deadline_recipient_types();
+          $recipientTypeIsOther = $recipientType === 'altro' || ($recipientType !== '' && !array_key_exists($recipientType, $knownTypes));
+          if ($recipientTypeIsOther && $recipientType !== 'altro' && $recipientTypeOther === '') {
+              $recipientTypeOther = deadline_recipient_type_label($recipientType) ?: $recipientType;
+              $recipientType = 'altro';
+          }
+        ?>
+        <select id="deadline-recipient-type" name="recipient_type" data-deadline-recipient-type<?= $readOnly ? ' disabled' : '' ?>>
           <option value="">—</option>
-          <?php foreach (deadline_recipient_types() as $value => $label): ?>
+          <?php foreach ($knownTypes as $value => $label): ?>
             <option value="<?= e($value) ?>" <?= $recipientType === $value ? 'selected' : '' ?>><?= e($label) ?></option>
           <?php endforeach; ?>
         </select>
+      </div>
+      <div class="field deadline-recipient-type-other<?= $recipientType === 'altro' ? '' : ' is-hidden' ?>" data-deadline-recipient-type-other>
+        <label for="deadline-recipient-type-other">Specifica tipo destinatario</label>
+        <input id="deadline-recipient-type-other" name="recipient_type_other" maxlength="120" value="<?= e($recipientTypeOther) ?>" placeholder="Es. Assicurazione, condominio…"<?= $readOnly ? ' readonly' : '' ?>>
+        <p class="muted field-hint">Verrà aggiunto anche in Azienda → Parametri.</p>
       </div>
       <div class="field">
         <label for="deadline-cost-center">Centro di costo <span class="muted">(opzionale)</span></label>

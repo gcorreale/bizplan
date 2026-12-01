@@ -158,6 +158,9 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/assistente', [AssistantController::class, 'ask']);
     $router->post('/azienda/turni', [MemberController::class, 'storeShift']);
     $router->post('/azienda/turni/{id}/elimina', [MemberController::class, 'destroyShift']);
+    $router->post('/azienda/parametri', [MemberController::class, 'storeParam']);
+    $router->post('/azienda/parametri/{id}', [MemberController::class, 'updateParam']);
+    $router->post('/azienda/parametri/{id}/elimina', [MemberController::class, 'destroyParam']);
     $router->get('/magazzino', [WarehouseController::class, 'index']);
     $router->get('/magazzino/prodotti/nuovo', [WarehouseController::class, 'createProduct']);
     $router->post('/magazzino/prodotti', [WarehouseController::class, 'storeProduct']);

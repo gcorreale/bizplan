@@ -12,10 +12,12 @@ use App\Core\View;
 use App\Models\CompanyAsset;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Models\HouseholdParam;
 use App\Models\HouseholdPerson;
 use App\Models\HouseholdRole;
 use App\Models\WorkShift;
 use App\Controllers\App\DataPortabilityController;
+use App\Core\Validator;
 
 final class MemberController
 {
@@ -28,7 +30,7 @@ final class MemberController
         HouseholdRole::ensureDefaults($hid);
 
         $tabRaw = $request->string('tab', 'componenti');
-        $tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'dati'], true) ? $tabRaw : 'componenti';
+        $tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'dati'], true) ? $tabRaw : 'componenti';
         $q = trim($request->string('q'));
         $stato = $request->string('stato');
         if (!in_array($stato, ['', 'attivi', 'disattivi'], true)) {
@@ -37,6 +39,37 @@ final class MemberController
         $roleId = $request->int('ruolo', 0);
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
+
+        if ($tab === 'parametri') {
+            $catalogs = HouseholdParam::catalogs();
+            $activeCatalog = $request->string('catalogo', HouseholdParam::CATALOG_RECIPIENT_TYPES);
+            if (!isset($catalogs[$activeCatalog])) {
+                $activeCatalog = HouseholdParam::CATALOG_RECIPIENT_TYPES;
+            }
+            $paramOptions = [];
+            foreach (array_keys($catalogs) as $catalog) {
+                $paramOptions[$catalog] = HouseholdParam::listed($hid, $catalog);
+            }
+            View::render('app.members', [
+                'title' => 'Parametri',
+                'tab' => 'parametri',
+                'isOwner' => Household::isOwner($uid),
+                'canEditParams' => Household::isOwner($uid),
+                'paramCatalogs' => $catalogs,
+                'paramOptions' => $paramOptions,
+                'activeCatalog' => $activeCatalog,
+                'incoming' => [],
+                'outgoing' => [],
+                'people' => [],
+                'roles' => [],
+                'roleOptions' => [],
+                'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
+                'totalRows' => 0,
+                'totalPages' => 1,
+                'printUrl' => '/app/azienda?tab=parametri',
+                'jobRoles' => [],
+            ], 'app');
+        }
 
         if ($tab === 'dati') {
             $panel = DataPortabilityController::panelData($request);
@@ -685,6 +718,77 @@ final class MemberController
         WorkShift::deleteById($id);
         Session::flash('success', 'Turno eliminato.');
         Response::redirect('/app/azienda?tab=turni&mese=' . rawurlencode($month));
+    }
+
+    public function storeParam(Request $request): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può gestire i parametri.');
+            Response::redirect('/app/azienda?tab=parametri');
+        }
+        $catalog = $request->string('catalog', HouseholdParam::CATALOG_RECIPIENT_TYPES);
+        if (!isset(HouseholdParam::catalogs()[$catalog])) {
+            Session::flash('error', 'Catalogo non valido.');
+            Response::redirect('/app/azienda?tab=parametri');
+        }
+        $label = mb_substr(trim($request->string('label')), 0, 120);
+        if ($label === '') {
+            Validator::fail($request, ['label' => 'Indica un’etichetta.']);
+        }
+        HouseholdParam::addCustom($hid, $catalog, $label);
+        Session::flash('success', 'Voce aggiunta ai parametri.');
+        Response::redirect('/app/azienda?tab=parametri&catalogo=' . rawurlencode($catalog));
+    }
+
+    public function updateParam(Request $request): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può gestire i parametri.');
+            Response::redirect('/app/azienda?tab=parametri');
+        }
+        $id = (int) $request->param('id');
+        $row = HouseholdParam::findInHousehold($id, $hid);
+        if ($row === null) {
+            Session::flash('error', 'Voce non trovata.');
+            Response::redirect('/app/azienda?tab=parametri');
+        }
+        $catalog = (string) ($row['catalog'] ?? HouseholdParam::CATALOG_RECIPIENT_TYPES);
+        $label = mb_substr(trim($request->string('label')), 0, 120);
+        if ($label === '') {
+            Validator::fail($request, ['label' => 'Indica un’etichetta.']);
+        }
+        $key = (string) ($row['option_key'] ?? '');
+        $active = in_array($key, ['altro', 'other'], true) ? true : $request->bool('is_active');
+        HouseholdParam::updateOption($id, $hid, $label, $active);
+        Session::flash('success', 'Voce aggiornata.');
+        Response::redirect('/app/azienda?tab=parametri&catalogo=' . rawurlencode($catalog));
+    }
+
+    public function destroyParam(Request $request): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può gestire i parametri.');
+            Response::redirect('/app/azienda?tab=parametri');
+        }
+        $id = (int) $request->param('id');
+        $row = HouseholdParam::findInHousehold($id, $hid);
+        if ($row === null) {
+            Session::flash('error', 'Voce non trovata.');
+            Response::redirect('/app/azienda?tab=parametri');
+        }
+        $catalog = (string) ($row['catalog'] ?? HouseholdParam::CATALOG_RECIPIENT_TYPES);
+        if (!HouseholdParam::deleteOption($id, $hid)) {
+            Session::flash('error', 'Questa voce non si può eliminare.');
+            Response::redirect('/app/azienda?tab=parametri&catalogo=' . rawurlencode($catalog));
+        }
+        Session::flash('success', 'Voce aggiornata.');
+        Response::redirect('/app/azienda?tab=parametri&catalogo=' . rawurlencode($catalog));
     }
 
     /** @return list<array<string, mixed>> */

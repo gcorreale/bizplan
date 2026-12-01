@@ -1310,6 +1310,23 @@ document.querySelectorAll('[data-deadline-payer]').forEach((select) => {
   sync();
 });
 
+document.querySelectorAll('[data-deadline-recipient-type]').forEach((select) => {
+  const sync = () => {
+    if (!(select instanceof HTMLSelectElement)) return;
+    const box = document.querySelector('[data-deadline-recipient-type-other]');
+    if (!(box instanceof HTMLElement)) return;
+    const on = select.value === 'altro';
+    box.classList.toggle('is-hidden', !on);
+    const field = box.querySelector('input[name="recipient_type_other"]');
+    if (field instanceof HTMLInputElement) {
+      field.required = on;
+      if (!on) field.value = '';
+    }
+  };
+  select.addEventListener('change', sync);
+  sync();
+});
+
 document.querySelectorAll('[data-deadline-active-toggle]').forEach((input) => {
   input.addEventListener('change', () => {
     if (!(input instanceof HTMLInputElement) || !input.form) return;

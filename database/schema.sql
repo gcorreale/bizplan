@@ -597,3 +597,18 @@ CREATE TABLE IF NOT EXISTS household_person_documents (
 );
 
 CREATE INDEX IF NOT EXISTS idx_household_person_docs ON household_person_documents (person_id, id);
+
+CREATE TABLE IF NOT EXISTS household_param_options (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    catalog TEXT NOT NULL,
+    option_key TEXT NOT NULL,
+    option_label TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT,
+    updated_at TEXT,
+    UNIQUE (household_id, catalog, option_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_household_param_catalog ON household_param_options (household_id, catalog);

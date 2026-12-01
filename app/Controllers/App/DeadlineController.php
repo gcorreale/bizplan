@@ -14,6 +14,7 @@ use App\Core\View;
 use App\Models\Deadline;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Models\HouseholdParam;
 
 final class DeadlineController
 {
@@ -552,9 +553,7 @@ final class DeadlineController
             'installment_number' => $installmentNumber,
             'installment_total' => $installmentTotal,
             'recipient' => mb_substr($request->string('recipient'), 0, 160),
-            'recipient_type' => array_key_exists($request->string('recipient_type'), deadline_recipient_types())
-                ? $request->string('recipient_type')
-                : '',
+            'recipient_type' => $this->resolveRecipientType($request, $uid),
             'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
             'payer_mode' => $payerMode,
             'payer_user_id' => $payerUserId,
@@ -671,6 +670,25 @@ final class DeadlineController
         }
 
         return $out;
+    }
+
+    private function resolveRecipientType(Request $request, int $uid): string
+    {
+        $hid = Household::ensure($uid);
+        $types = deadline_recipient_types($hid);
+        $type = $request->string('recipient_type');
+        $other = mb_substr(trim($request->string('recipient_type_other')), 0, 120);
+        if ($type === 'altro') {
+            if ($other === '') {
+                Validator::fail($request, ['recipient_type_other' => 'Indica il tipo destinatario.']);
+            }
+            return HouseholdParam::addCustom($hid, HouseholdParam::CATALOG_RECIPIENT_TYPES, $other);
+        }
+        if ($type !== '' && !array_key_exists($type, $types)) {
+            return '';
+        }
+
+        return $type;
     }
 
     private function backTo(Request $request, string $fallback = '/app/scadenze'): string

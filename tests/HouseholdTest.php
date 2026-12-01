@@ -83,6 +83,71 @@ final class HouseholdTest extends DatabaseTestCase
         $this->assertTrue(Household::isOwner($guest));
     }
 
+    public function testDetachClearsPersonAccessLink(): void
+    {
+        $owner = $this->user('Ada', 'ada-clear@example.test');
+        $guest = $this->user('Bea', 'bea-clear@example.test');
+        $hid = Household::ensure($owner);
+        Household::ensure($guest);
+        $invite = Household::invite($owner, 'bea-clear@example.test');
+        Household::acceptToken($guest, $invite['token']);
+
+        \App\Models\HouseholdPerson::syncFromMembers($owner);
+        $person = \App\Core\Database::fetch(
+            'SELECT id, user_id FROM household_people WHERE household_id = ? AND user_id = ? LIMIT 1',
+            [$hid, $guest]
+        );
+        $this->assertNotNull($person);
+
+        Household::detach($owner, $guest);
+
+        $this->assertSame([$owner], Household::memberIds($owner));
+        $after = \App\Core\Database::fetch(
+            'SELECT user_id FROM household_people WHERE id = ? LIMIT 1',
+            [(int) $person['id']]
+        );
+        $this->assertNotNull($after);
+        $this->assertTrue($after['user_id'] === null || (int) $after['user_id'] === 0);
+    }
+
+    public function testDetachClearsStalePersonAccessWithoutMembership(): void
+    {
+        $owner = $this->user('Ada', 'ada-stale@example.test');
+        $ghost = $this->user('Ghost', 'ghost-stale@example.test');
+        $hid = Household::ensure($owner);
+        Household::ensure($ghost);
+
+        $personId = \App\Models\HouseholdPerson::createPerson($hid, $owner, [
+            'first_name' => 'Ghost',
+            'last_name' => 'User',
+            'email' => 'ghost-stale@example.test',
+            'phone' => '',
+            'address' => '',
+            'postal_code' => '',
+            'city' => '',
+            'province' => '',
+            'birth_date' => '',
+            'notes' => '',
+            'role_id' => 0,
+            'add_to_contacts' => false,
+        ]);
+        \App\Core\Database::execute(
+            'UPDATE household_people SET user_id = ? WHERE id = ?',
+            [$ghost, $personId]
+        );
+
+        $this->assertSame([$owner], Household::memberIds($owner));
+        Household::detach($owner, $ghost);
+        $after = \App\Core\Database::fetch(
+            'SELECT user_id FROM household_people WHERE id = ? LIMIT 1',
+            [$personId]
+        );
+        $this->assertNotNull($after);
+        $this->assertTrue($after['user_id'] === null || (int) $after['user_id'] === 0);
+        $this->assertSame([$owner], Household::memberIds($owner));
+        $this->assertSame([$ghost], Household::memberIds($ghost));
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

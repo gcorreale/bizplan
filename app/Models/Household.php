@@ -373,13 +373,43 @@ final class Household
     {
         $houseId = self::ensure($actorId);
         $ids = self::memberIds($actorId);
-        if (!in_array($targetId, $ids, true) || count($ids) < 2) {
+
+        // Collegamento anagrafica orfano: badge «Accesso» senza riga in household_users.
+        if (!in_array($targetId, $ids, true)) {
+            if ($targetId !== $actorId && !self::isOwner($actorId)) {
+                throw new RuntimeException('Solo il referente può rimuovere un componente.');
+            }
+            if (self::clearPersonAccess($houseId, $targetId)) {
+                return;
+            }
             throw new RuntimeException('Impossibile separare questo componente.');
+        }
+
+        if (count($ids) < 2) {
+            throw new RuntimeException('Sei l\'unico con accesso in azienda: non puoi uscire.');
         }
         if ($targetId !== $actorId && !self::isOwner($actorId)) {
             throw new RuntimeException('Solo il referente può rimuovere un componente.');
         }
         self::leaveHousehold($targetId, $houseId);
+    }
+
+    /** Scollega l'account dalla scheda componente dell'azienda (senza cancellare l'anagrafica). */
+    public static function clearPersonAccess(int $houseId, int $userId): bool
+    {
+        $row = Database::fetch(
+            'SELECT id FROM household_people WHERE household_id = ? AND user_id = ? LIMIT 1',
+            [$houseId, $userId]
+        );
+        if ($row === null) {
+            return false;
+        }
+        Database::execute(
+            'UPDATE household_people SET user_id = NULL, updated_at = ? WHERE household_id = ? AND user_id = ?',
+            [date('Y-m-d H:i:s'), $houseId, $userId]
+        );
+
+        return true;
     }
 
     /** @param array<string, mixed> $invite */
@@ -464,6 +494,7 @@ final class Household
             'DELETE FROM household_users WHERE user_id = ? AND household_id = ?',
             [$userId, $houseId]
         );
+        self::clearPersonAccess($houseId, $userId);
         $user = User::find($userId);
         $newId = Database::insert(
             'INSERT INTO households (name) VALUES (?)',

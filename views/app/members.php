@@ -273,6 +273,7 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
             $name = HouseholdPerson::displayName($person);
             $isMe = (int) ($person['user_id'] ?? 0) === (int) ($authUser['id'] ?? 0);
             $isReferente = ($person['membership_role'] ?? '') === 'owner';
+            $hasAccess = (int) ($person['user_id'] ?? 0) > 0 && trim((string) ($person['membership_role'] ?? '')) !== '';
             $active = (int) ($person['is_active'] ?? 1) === 1;
             $roleLabel = $isReferente
               ? 'Referente'
@@ -291,7 +292,7 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
                   <?php if ($isMe): ?><span class="family-you">Tu</span><?php endif; ?>
                   <span class="family-role<?= $isReferente ? ' is-owner' : '' ?>"><?= e($roleLabel) ?></span>
                   <?php if (!$active): ?><span class="family-role">Disattivo</span><?php endif; ?>
-                  <?php if ((int) ($person['user_id'] ?? 0) > 0): ?><span class="family-role">Accesso</span><?php endif; ?>
+                  <?php if ($hasAccess): ?><span class="family-role">Accesso</span><?php endif; ?>
                 </div>
                 <p class="muted">
                   <?php if (trim((string) ($person['email'] ?? '')) !== ''): ?><?= e((string) $person['email']) ?><?php endif; ?>
@@ -306,7 +307,7 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
               <div class="family-actions">
                 <a class="btn btn-ghost btn-sm" href="/app/azienda/componenti/<?= (int) $person['id'] ?>/modifica"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
                 <?php if ($isOwner): ?>
-                  <?php if ((int) ($person['user_id'] ?? 0) > 0): ?>
+                  <?php if ($hasAccess): ?>
                     <a class="btn btn-ghost btn-sm" href="/app/azienda/componenti/<?= (int) $person['id'] ?>/password"><?= icon('shield', 'btn-icon') ?> Reset password</a>
                   <?php endif; ?>
                   <?php if ($active): ?>
@@ -322,16 +323,20 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
                 <?php if ((int) ($person['contact_id'] ?? 0) > 0): ?>
                   <a class="btn btn-ghost btn-sm" href="/app/rubrica/<?= (int) $person['contact_id'] ?>"><?= icon('book', 'btn-icon') ?> Rubrica</a>
                 <?php endif; ?>
-                <?php if ((int) ($person['user_id'] ?? 0) > 0 && count($people) > 0): ?>
-                  <?php if ($isMe && (int) ($person['user_id'] ?? 0) > 0): ?>
+                <?php if ($hasAccess): ?>
+                  <?php if ($isMe): ?>
                     <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['user_id'] ?>/elimina" data-confirm="Uscire dall'azienda condivisa?">
                       <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('logout', 'btn-icon') ?> Esci</button>
                     </form>
-                  <?php elseif ($isOwner && !$isMe && (int) ($person['user_id'] ?? 0) > 0): ?>
+                  <?php elseif ($isOwner): ?>
                     <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['user_id'] ?>/elimina" data-confirm="Interrompere la condivisione con questo utente?">
                       <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Rimuovi accesso</button>
                     </form>
                   <?php endif; ?>
+                <?php elseif ($isOwner && (int) ($person['user_id'] ?? 0) > 0): ?>
+                    <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['user_id'] ?>/elimina" data-confirm="Scollegare l'account da questa scheda?">
+                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Scollega accesso</button>
+                    </form>
                 <?php endif; ?>
               </div>
             </article>

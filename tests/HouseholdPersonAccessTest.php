@@ -60,6 +60,53 @@ final class HouseholdPersonAccessTest extends DatabaseTestCase
         $this->assertSame(1, (int) ($user['must_change_password'] ?? 0));
     }
 
+    public function testOwnerCanRemoveProvisionedAccess(): void
+    {
+        $owner = $this->user('Ada', 'ada-rm@example.test');
+        $hid = Household::ensure($owner);
+        HouseholdRole::ensureDefaults($hid);
+        $personId = HouseholdPerson::createPerson($hid, $owner, [
+            'first_name' => 'Luca',
+            'last_name' => 'Rossi',
+            'email' => 'luca.rm@example.test',
+            'phone' => '',
+            'address' => '',
+            'postal_code' => '',
+            'city' => '',
+            'province' => '',
+            'birth_date' => '',
+            'notes' => '',
+            'role_id' => 0,
+            'add_to_contacts' => false,
+            'create_access' => true,
+            'username' => 'luca.rm',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+        $person = HouseholdPerson::findInHousehold($personId, $hid);
+        $this->assertNotNull($person);
+        $uid = (int) ($person['user_id'] ?? 0);
+        $this->assertGreaterThan(0, $uid);
+
+        Household::detach($owner, $uid);
+
+        $this->assertSame([$owner], Household::memberIds($owner));
+        $this->assertSame([$uid], Household::memberIds($uid));
+        $after = HouseholdPerson::findInHousehold($personId, $hid);
+        $this->assertNotNull($after);
+        $this->assertSame(0, (int) ($after['user_id'] ?? 0));
+        $listed = HouseholdPerson::listed($hid);
+        $row = null;
+        foreach ($listed as $item) {
+            if ((int) $item['id'] === $personId) {
+                $row = $item;
+                break;
+            }
+        }
+        $this->assertNotNull($row);
+        $this->assertTrue(($row['membership_role'] ?? null) === null || ($row['membership_role'] ?? '') === '');
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

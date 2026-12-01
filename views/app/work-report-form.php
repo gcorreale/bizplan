@@ -185,14 +185,15 @@ if (array_key_exists('shared_with_family', $old)) {
         </ul>
       <?php endif; ?>
       <div class="field">
-        <label for="report-attachments">Carica file</label>
-        <input id="report-attachments" type="file" name="attachments[]" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip" multiple>
-        <p class="muted field-hint">PDF, immagini, Office o ZIP. Su telefono puoi scegliere anche la fotocamera.</p>
-      </div>
-      <div class="field">
-        <label for="report-camera">Scatta foto</label>
-        <input id="report-camera" type="file" name="camera" accept="image/*" capture="environment">
-        <p class="muted field-hint">Apre direttamente la fotocamera dove il dispositivo lo consente.</p>
+        <label for="report-attachments">Carica file o foto</label>
+        <input
+          id="report-attachments"
+          type="file"
+          name="attachments[]"
+          accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip"
+          multiple
+        >
+        <p class="muted field-hint">Da PC o smartphone: scegli file dal dispositivo oppure scatta una foto. PDF, immagini, Office o ZIP · più file insieme.</p>
       </div>
     </div>
 

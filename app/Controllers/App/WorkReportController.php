@@ -173,18 +173,6 @@ final class WorkReportController
                 Session::flash('warn', $e->getMessage());
             }
         }
-        foreach ($this->uploadedFiles($request, 'camera') as $file) {
-            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-                continue;
-            }
-            try {
-                $stored = Uploader::document($file, 'work-reports', 10485760);
-                WorkReport::addAttachment($reportId, $userId, $stored);
-                $this->mirrorAttachmentToFiles($userId, $stored, $shared, $reportId);
-            } catch (\RuntimeException $e) {
-                Session::flash('warn', $e->getMessage());
-            }
-        }
     }
 
     /** @param array{path:string,mime:string,size:int,original:string} $stored */

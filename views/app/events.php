@@ -175,7 +175,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     <?php if ($vista === 'elenco' && $perPage !== 25): ?>
       <input type="hidden" name="per_page" value="<?= (int) $perPage ?>">
     <?php endif; ?>
-    <div class="deadline-search-layout">
+    <div class="deadline-search-layout cal-filters-layout">
       <div class="deadline-search-row cal-filters-row">
         <div class="field" style="margin:0">
           <label for="cal-chi">Chi</label>
@@ -208,6 +208,8 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           <label for="cal-al">Al</label>
           <input id="cal-al" type="date" name="al" value="<?= e($dateTo) ?>">
         </div>
+      </div>
+      <div class="cal-filters-toolbar">
         <div class="field cal-filter-search" style="margin:0">
           <label for="cal-q">Cerca</label>
           <input id="cal-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Titolo, luogo, destinatario..." autocomplete="off">

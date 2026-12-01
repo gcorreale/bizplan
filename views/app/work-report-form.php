@@ -184,16 +184,25 @@ if (array_key_exists('shared_with_family', $old)) {
           <?php endforeach; ?>
         </ul>
       <?php endif; ?>
-      <div class="field">
-        <label for="report-attachments">Carica file o foto</label>
+      <div class="upload-dropzone report-upload" data-upload-form>
         <input
+          class="upload-input"
           id="report-attachments"
           type="file"
           name="attachments[]"
-          accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip"
+          accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.png,.jpg,.jpeg,.webp,.gif"
           multiple
+          data-upload-input
         >
-        <p class="muted field-hint">Da PC o smartphone: scegli file dal dispositivo oppure scatta una foto. PDF, immagini, Office o ZIP · più file insieme.</p>
+        <label class="upload-panel" for="report-attachments" data-upload-panel>
+          <span class="upload-icon"><?= icon('folder') ?></span>
+          <strong>Trascina qui o clicca per scegliere</strong>
+          <span
+            class="muted"
+            data-upload-hint
+            data-upload-empty="PDF, immagini, Office o ZIP · più file · anche foto da smartphone"
+          >PDF, immagini, Office o ZIP · più file · anche foto da smartphone</span>
+        </label>
       </div>
     </div>
 

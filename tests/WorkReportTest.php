@@ -195,8 +195,9 @@ final class WorkReportTest extends DatabaseTestCase
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('enctype="multipart/form-data"', $html);
         $this->assertStringContainsString('name="attachments[]"', $html);
-        $this->assertStringContainsString('Carica file o foto', $html);
-        $this->assertStringContainsString('scatta una foto', $html);
+        $this->assertStringContainsString('upload-panel', $html);
+        $this->assertStringContainsString('Trascina qui o clicca per scegliere', $html);
+        $this->assertStringContainsString('data-upload-form', $html);
         $this->assertStringNotContainsString('name="camera"', $html);
         $this->assertStringNotContainsString('capture="environment"', $html);
         $this->assertStringNotContainsString('Scatta foto', $html);

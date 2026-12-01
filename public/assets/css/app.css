@@ -1829,6 +1829,8 @@ a.contact-abc-item:hover {
 
 .upload-hero { overflow: hidden; }
 .upload-dropzone { display: grid; gap: 16px; margin-top: 8px; }
+.report-upload { margin-top: 10px; position: relative; }
+.report-attachments { margin: 0 0 12px; padding-left: 18px; }
 .upload-input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
 .upload-panel {
   display: grid; place-items: center; gap: 8px; text-align: center;

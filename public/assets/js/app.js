@@ -1795,15 +1795,22 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     const panel = form.querySelector('[data-upload-panel]');
     const hint = form.querySelector('[data-upload-hint]');
     if (!(input instanceof HTMLInputElement) || !(panel instanceof HTMLElement)) return;
+    const emptyHint = (hint instanceof HTMLElement && hint.getAttribute('data-upload-empty'))
+      || 'PDF, Office, immagini, testo o ZIP · max 20 MB';
 
     const setName = () => {
-      const file = input.files && input.files[0];
+      const files = input.files ? Array.from(input.files) : [];
       if (hint instanceof HTMLElement) {
-        hint.textContent = file
-          ? file.name + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB'
-          : 'PDF, Office, immagini, testo o ZIP · max 20 MB';
+        if (files.length === 0) {
+          hint.textContent = emptyHint;
+        } else if (files.length === 1) {
+          hint.textContent = files[0].name + ' · ' + Math.max(1, Math.round(files[0].size / 1024)) + ' KB';
+        } else {
+          const totalKb = Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1024));
+          hint.textContent = files.length + ' file selezionati · ' + totalKb + ' KB';
+        }
       }
-      panel.classList.toggle('is-drag', !!file);
+      panel.classList.toggle('is-drag', files.length > 0);
     };
     input.addEventListener('change', setName);
 

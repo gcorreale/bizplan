@@ -2287,9 +2287,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     if (input) input.placeholder = 'Attendo il microfono…';
     micBusy = true;
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = pickMime();
       audioChunks = [];
       mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
@@ -2305,7 +2303,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
       resetPlaceholder();
       const name = String(err?.name || '');
       if (name === 'NotAllowedError' || name === 'SecurityError') {
-        append('Permesso microfono negato. Abilitalo nelle impostazioni del browser.', 'bot');
+        append('Il browser blocca ancora il microfono. Ricarica la pagina, poi tocca di nuovo l’icona e scegli «Consenti». Se resta bloccato, nelle impostazioni del sito (lucchetto nella barra indirizzi) imposta Microfono su Consenti.', 'bot');
       } else if (name === 'NotFoundError') {
         append('Nessun microfono trovato su questo dispositivo.', 'bot');
       } else {

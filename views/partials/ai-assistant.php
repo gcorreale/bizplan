@@ -6,13 +6,7 @@ $aiEnabled = setting('ai_enabled', '0') === '1';
     <div class="ai-panel-head">
       <div class="ai-panel-title">
         <span class="ai-panel-avatar" aria-hidden="true">
-          <span class="ai-mini-bot">
-            <span class="ai-mini-antenna"></span>
-            <span class="ai-mini-face">
-              <span class="ai-mini-eye"></span>
-              <span class="ai-mini-eye"></span>
-            </span>
-          </span>
+          <img src="/assets/img/ai-mascot.png?v=2" alt="" width="34" height="31">
         </span>
         <div>
           <strong>Assistente BizPlan</strong>
@@ -32,30 +26,12 @@ $aiEnabled = setting('ai_enabled', '0') === '1';
   </div>
 
   <button type="button" class="ai-fab" data-ai-open aria-expanded="false" aria-controls="ai-panel" aria-label="Assistente AI" title="Assistente AI">
+    <span class="ai-fab-glow" aria-hidden="true"></span>
     <span class="ai-fab-pulse" aria-hidden="true"></span>
     <span class="ai-fab-pulse ai-fab-pulse-delay" aria-hidden="true"></span>
-    <span class="ai-bot" aria-hidden="true">
-      <span class="ai-bot-shadow"></span>
-      <span class="ai-bot-antenna"><span class="ai-bot-antenna-ball"></span></span>
-      <span class="ai-bot-head">
-        <span class="ai-bot-ear ai-bot-ear-l"></span>
-        <span class="ai-bot-ear ai-bot-ear-r"></span>
-        <span class="ai-bot-face">
-          <span class="ai-bot-brow ai-bot-brow-l"></span>
-          <span class="ai-bot-brow ai-bot-brow-r"></span>
-          <span class="ai-bot-eye ai-bot-eye-l"><span class="ai-bot-pupil"></span></span>
-          <span class="ai-bot-eye ai-bot-eye-r"><span class="ai-bot-pupil"></span></span>
-          <span class="ai-bot-smile"></span>
-          <span class="ai-bot-cheek ai-bot-cheek-l"></span>
-          <span class="ai-bot-cheek ai-bot-cheek-r"></span>
-        </span>
-        <span class="ai-bot-shine"></span>
-      </span>
-      <span class="ai-bot-body">
-        <span class="ai-bot-light"></span>
-        <span class="ai-bot-arm ai-bot-arm-l"></span>
-        <span class="ai-bot-arm ai-bot-arm-r"></span>
-      </span>
+    <span class="ai-mascot-wrap" aria-hidden="true">
+      <span class="ai-mascot-shadow"></span>
+      <img class="ai-mascot-img" src="/assets/img/ai-mascot.png?v=2" alt="" width="78" height="71" decoding="async">
     </span>
   </button>
 </div>

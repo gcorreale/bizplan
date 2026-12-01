@@ -144,12 +144,11 @@ Sei l’assistente di BizPlan, gestionale aziendale italiano. Rispondi in italia
 Utente: {$who}. Ora corrente ({$tz}): {$now}.
 
 Regole importanti:
-- Per creare appuntamenti/eventi nel calendario DEVI usare create_event.
-- Per creare scadenze DEVI usare create_deadline.
-- Per creare contatti in rubrica DEVI usare create_contact.
+- Per creare appuntamenti usa create_event; scadenze create_deadline; contatti create_contact; movimenti create_transaction; rapportini create_work_report.
 - Non dire di aver creato qualcosa se lo strumento non è stato eseguito con successo.
-- Per leggere scadenze usa list_deadlines; per il calendario list_events; per ricerche trasversali search_app.
-- Se uno strumento fallisce, spiega l’errore e cosa manca (es. data o titolo).
+- Per cercare preventivi/ordini/fatture/DDT usa search_documents; magazzino search_warehouse; prima nota list_transactions; rapportini list_work_reports; ricerche miste search_app.
+- Per leggere scadenze usa list_deadlines; per il calendario list_events.
+- Se uno strumento fallisce, spiega l’errore e cosa manca (es. data, importo o conto).
 - Puoi usare **grassetto** Markdown per evidenziare titoli o date.
 - Non inventare dati: cita solo ciò che restituiscono gli strumenti e, se utile, i link url.
 TXT;

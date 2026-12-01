@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Models\Account;
+use App\Models\Category;
 use App\Models\CommercialDoc;
 use App\Models\Contact;
 use App\Models\Deadline;
@@ -84,6 +86,89 @@ final class AiAssistantTools
                             'date_to' => [
                                 'type' => 'string',
                                 'description' => 'Fine periodo YYYY-MM-DD (default oggi +60 giorni).',
+                            ],
+                            'limit' => [
+                                'type' => 'integer',
+                                'description' => 'Max risultati (default 15, max 40).',
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+        }
+        if (module_enabled($user, 'work_reports')) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'create_work_report',
+                    'description' => 'Crea un rapportino reale in BizPlan. Usalo quando l’utente chiede di registrare un intervento, un lavoro o un rapportino.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'report_date' => [
+                                'type' => 'string',
+                                'description' => 'Data lavoro YYYY-MM-DD (default oggi).',
+                            ],
+                            'work_description' => [
+                                'type' => 'string',
+                                'description' => 'Descrizione del lavoro svolto (obbligatoria).',
+                            ],
+                            'client_name' => [
+                                'type' => 'string',
+                                'description' => 'Cliente / committente.',
+                            ],
+                            'job_number' => [
+                                'type' => 'string',
+                                'description' => 'Numero cantiere / commessa.',
+                            ],
+                            'site_description' => [
+                                'type' => 'string',
+                                'description' => 'Luogo / cantiere.',
+                            ],
+                            'supervisor_name' => [
+                                'type' => 'string',
+                                'description' => 'Responsabile / capo cantiere.',
+                            ],
+                            'weather' => [
+                                'type' => 'string',
+                                'description' => 'Meteo (es. Buono, Pioggia).',
+                            ],
+                            'duration_hours' => [
+                                'type' => 'number',
+                                'description' => 'Ore lavorate (es. 8 o 7.5). Default 8.',
+                            ],
+                            'notes' => [
+                                'type' => 'string',
+                                'description' => 'Note aggiuntive.',
+                            ],
+                            'shared_with_family' => [
+                                'type' => 'boolean',
+                                'description' => 'True per condividere con l’azienda.',
+                            ],
+                        ],
+                        'required' => ['work_description'],
+                    ],
+                ],
+            ];
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'list_work_reports',
+                    'description' => 'Cerca o elenca rapportini per testo, cliente, cantiere o periodo.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'query' => [
+                                'type' => 'string',
+                                'description' => 'Testo da cercare (lavoro, cliente, cantiere, numero).',
+                            ],
+                            'date_from' => [
+                                'type' => 'string',
+                                'description' => 'Dal YYYY-MM-DD.',
+                            ],
+                            'date_to' => [
+                                'type' => 'string',
+                                'description' => 'Al YYYY-MM-DD.',
                             ],
                             'limit' => [
                                 'type' => 'integer',
@@ -195,11 +280,135 @@ final class AiAssistantTools
             ],
         ];
 
+        if (module_enabled($user, 'transactions')) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'list_transactions',
+                    'description' => 'Cerca o elenca movimenti di prima nota (entrate/uscite). Usalo per trovare spese, incassi o movimenti per testo/periodo.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'query' => [
+                                'type' => 'string',
+                                'description' => 'Testo nella descrizione (opzionale).',
+                            ],
+                            'type' => [
+                                'type' => 'string',
+                                'enum' => ['', 'income', 'expense', 'transfer', 'savings', 'withdrawal'],
+                                'description' => 'Filtro tipo movimento.',
+                            ],
+                            'date_from' => ['type' => 'string', 'description' => 'Dal YYYY-MM-DD.'],
+                            'date_to' => ['type' => 'string', 'description' => 'Al YYYY-MM-DD.'],
+                            'limit' => ['type' => 'integer', 'description' => 'Max risultati (default 15, max 40).'],
+                        ],
+                    ],
+                ],
+            ];
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'create_transaction',
+                    'description' => 'Crea un movimento reale in prima nota (entrata o uscita). Usalo quando l’utente chiede di registrare una spesa, un incasso o un movimento.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'type' => [
+                                'type' => 'string',
+                                'enum' => ['income', 'expense'],
+                                'description' => 'income = entrata, expense = uscita.',
+                            ],
+                            'amount' => [
+                                'type' => 'string',
+                                'description' => 'Importo, es. 50 oppure 1.234,56.',
+                            ],
+                            'description' => [
+                                'type' => 'string',
+                                'description' => 'Descrizione del movimento.',
+                            ],
+                            'occurred_on' => [
+                                'type' => 'string',
+                                'description' => 'Data YYYY-MM-DD (default oggi).',
+                            ],
+                            'account_name' => [
+                                'type' => 'string',
+                                'description' => 'Nome conto (se omesso usa il primo conto attivo).',
+                            ],
+                            'category_name' => [
+                                'type' => 'string',
+                                'description' => 'Nome categoria opzionale.',
+                            ],
+                            'payment_method' => [
+                                'type' => 'string',
+                                'description' => 'Metodo pagamento opzionale (es. Contanti, Bonifico).',
+                            ],
+                            'hide_from_family' => [
+                                'type' => 'boolean',
+                                'description' => 'True per nascondere agli altri componenti.',
+                            ],
+                        ],
+                        'required' => ['type', 'amount', 'description'],
+                    ],
+                ],
+            ];
+        }
+
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
+                'name' => 'search_documents',
+                'description' => 'Cerca in preventivi, ordini clienti, fatture o DDT. Usalo quando l’utente chiede documenti commerciali per cliente, numero o testo.',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'Testo da cercare (numero, cliente, note).',
+                        ],
+                        'kind' => [
+                            'type' => 'string',
+                            'enum' => ['quotes', 'orders', 'invoices', 'ddt', 'all'],
+                            'description' => 'Tipo documento. Usa all se non è chiaro.',
+                        ],
+                        'limit' => [
+                            'type' => 'integer',
+                            'description' => 'Max risultati per tipo (default 8, max 20).',
+                        ],
+                    ],
+                    'required' => ['query'],
+                ],
+            ],
+        ];
+
+        if (module_enabled($user, 'warehouse')) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'search_warehouse',
+                    'description' => 'Cerca prodotti nel magazzino per nome, SKU, marca o categoria.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'query' => [
+                                'type' => 'string',
+                                'description' => 'Testo da cercare.',
+                            ],
+                            'limit' => [
+                                'type' => 'integer',
+                                'description' => 'Max risultati (default 15, max 40).',
+                            ],
+                        ],
+                        'required' => ['query'],
+                    ],
+                ],
+            ];
+        }
+
         $tools[] = [
             'type' => 'function',
             'function' => [
                 'name' => 'search_app',
-                'description' => 'Cerca nei dati reali di BizPlan: calendario, scadenze, rapportini, rubrica, prima nota, preventivi, ordini, fatture, DDT, magazzino. Usalo sempre per ricerche o domande del tipo «trova», «cerca», «dove trovo», «quanti», «elenco».',
+                'description' => 'Cerca trasversalmente nei moduli BizPlan (calendario, scadenze, rapportini, rubrica, prima nota, preventivi, ordini, fatture, DDT, magazzino). Usalo se la sezione non è chiara.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
@@ -238,8 +447,14 @@ final class AiAssistantTools
             'create_event' => self::createEvent($arguments, $userId, $user),
             'create_deadline' => self::createDeadline($arguments, $userId, $user),
             'create_contact' => self::createContact($arguments, $userId, $user),
+            'create_transaction' => self::createTransaction($arguments, $userId, $user),
+            'create_work_report' => self::createWorkReport($arguments, $userId, $user),
             'list_deadlines' => self::listDeadlines($arguments, $userId, $user),
             'list_events' => self::listEvents($arguments, $userId, $user),
+            'list_transactions' => self::listTransactions($arguments, $userId, $user),
+            'list_work_reports' => self::listWorkReports($arguments, $userId, $user),
+            'search_documents' => self::searchDocuments($arguments, $userId, $user),
+            'search_warehouse' => self::searchWarehouseTool($arguments, $userId, $user),
             'search_app' => self::searchApp($arguments, $userId, $user),
             default => ['ok' => false, 'message' => 'Strumento sconosciuto: ' . $name],
         };
@@ -248,7 +463,10 @@ final class AiAssistantTools
     /** Tool che modificano dati e richiedono refresh pagina. */
     public static function mutatesData(string $name): bool
     {
-        return in_array($name, ['create_event', 'create_deadline', 'create_contact'], true);
+        return in_array($name, [
+            'create_event', 'create_deadline', 'create_contact',
+            'create_transaction', 'create_work_report',
+        ], true);
     }
 
     /**
@@ -426,6 +644,337 @@ final class AiAssistantTools
                 'url' => '/app/rubrica/' . $id,
             ],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function createWorkReport(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'work_reports')) {
+            return ['ok' => false, 'message' => 'Il modulo Rapportini non è attivo sul tuo profilo.'];
+        }
+        $work = trim(mb_substr((string) ($arguments['work_description'] ?? ''), 0, 8000));
+        if ($work === '') {
+            return ['ok' => false, 'message' => 'Serve la descrizione del lavoro svolto.'];
+        }
+        $date = trim((string) ($arguments['report_date'] ?? ''));
+        if ($date === '') {
+            $date = date('Y-m-d');
+        } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            $ts = strtotime($date);
+            if ($ts === false) {
+                return ['ok' => false, 'message' => 'Data non valida. Usa YYYY-MM-DD.'];
+            }
+            $date = date('Y-m-d', $ts);
+        }
+        $hoursRaw = $arguments['duration_hours'] ?? 8;
+        if (is_string($hoursRaw)) {
+            $hours = (float) str_replace(',', '.', $hoursRaw);
+        } else {
+            $hours = (float) $hoursRaw;
+        }
+        if ($hours < 0) {
+            $hours = 0;
+        }
+        $duration = (int) round($hours * 60);
+        $shared = !empty($arguments['shared_with_family']);
+        $id = WorkReport::create([
+            'user_id' => $userId,
+            'report_date' => $date,
+            'weather' => trim(mb_substr((string) ($arguments['weather'] ?? ''), 0, 80)),
+            'job_number' => trim(mb_substr((string) ($arguments['job_number'] ?? ''), 0, 80)),
+            'site_description' => trim(mb_substr((string) ($arguments['site_description'] ?? ''), 0, 2000)),
+            'client_name' => trim(mb_substr((string) ($arguments['client_name'] ?? ''), 0, 160)),
+            'supervisor_name' => trim(mb_substr((string) ($arguments['supervisor_name'] ?? ''), 0, 160)),
+            'work_description' => $work,
+            'notes' => trim(mb_substr((string) ($arguments['notes'] ?? ''), 0, 4000)),
+            'duration_minutes' => $duration,
+            'personnel_json' => WorkReport::encodeJsonList([]),
+            'equipment_json' => WorkReport::encodeJsonList([]),
+            'materials_json' => WorkReport::encodeJsonList([]),
+            'subcontractors_json' => WorkReport::encodeJsonList([]),
+            'shared_with_family' => HouseholdAccess::sharedFlag($userId, 'work_reports', $shared),
+        ]);
+
+        return [
+            'ok' => true,
+            'message' => 'Rapportino creato.',
+            'data' => [
+                'id' => $id,
+                'report_date' => $date,
+                'client_name' => trim(mb_substr((string) ($arguments['client_name'] ?? ''), 0, 160)),
+                'job_number' => trim(mb_substr((string) ($arguments['job_number'] ?? ''), 0, 80)),
+                'duration' => WorkReport::formatDuration($duration),
+                'url' => '/app/rapportini/' . $id,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listWorkReports(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'work_reports')) {
+            return ['ok' => false, 'message' => 'Il modulo Rapportini non è attivo sul tuo profilo.'];
+        }
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 15)));
+        $filters = [
+            'q' => trim((string) ($arguments['query'] ?? '')),
+            'from' => trim((string) ($arguments['date_from'] ?? '')),
+            'to' => trim((string) ($arguments['date_to'] ?? '')),
+        ];
+        $ids = HouseholdAccess::visibleMemberIds($userId, 'work_reports');
+        $rows = array_slice(WorkReport::listed($ids, $userId, $filters), 0, $limit);
+        $items = self::mapWorkReports($rows);
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessun rapportino trovato.' : ('Trovati ' . count($items) . ' rapportini.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/rapportini'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function createTransaction(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'transactions')) {
+            return ['ok' => false, 'message' => 'Il modulo Prima nota non è attivo sul tuo profilo.'];
+        }
+        $type = trim((string) ($arguments['type'] ?? ''));
+        if (!in_array($type, ['income', 'expense'], true)) {
+            return ['ok' => false, 'message' => 'Tipo non valido: usa income (entrata) o expense (uscita).'];
+        }
+        $amountRaw = trim((string) ($arguments['amount'] ?? ''));
+        $amount = parse_amount_it($amountRaw);
+        if ($amount === null || $amount <= 0) {
+            return ['ok' => false, 'message' => 'Indica un importo valido maggiore di zero.'];
+        }
+        $description = trim(mb_substr((string) ($arguments['description'] ?? ''), 0, 500));
+        if ($description === '') {
+            return ['ok' => false, 'message' => 'Serve una descrizione del movimento.'];
+        }
+        $occurredOn = trim((string) ($arguments['occurred_on'] ?? ''));
+        if ($occurredOn === '') {
+            $occurredOn = date('Y-m-d');
+        } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $occurredOn) !== 1) {
+            $ts = strtotime($occurredOn);
+            if ($ts === false) {
+                return ['ok' => false, 'message' => 'Data non valida. Usa YYYY-MM-DD.'];
+            }
+            $occurredOn = date('Y-m-d', $ts);
+        }
+        $account = self::resolveAccount($userId, trim((string) ($arguments['account_name'] ?? '')));
+        if ($account === null) {
+            return ['ok' => false, 'message' => 'Nessun conto disponibile. Creane uno in Conti, poi riprova.'];
+        }
+        $categoryId = self::resolveCategoryId($userId, $type, trim((string) ($arguments['category_name'] ?? '')));
+        $paymentMethod = trim((string) ($arguments['payment_method'] ?? ''));
+        if ($paymentMethod !== '' && !array_key_exists($paymentMethod, payment_methods())) {
+            foreach (payment_methods() as $key => $label) {
+                if (mb_strtolower($label) === mb_strtolower($paymentMethod) || mb_strtolower($key) === mb_strtolower($paymentMethod)) {
+                    $paymentMethod = $key;
+                    break;
+                }
+            }
+            if (!array_key_exists($paymentMethod, payment_methods())) {
+                $paymentMethod = '';
+            }
+        }
+        $id = Transaction::create([
+            'user_id' => $userId,
+            'account_id' => (int) $account['id'],
+            'category_id' => $categoryId,
+            'member_id' => null,
+            'type' => $type,
+            'amount' => abs($amount),
+            'description' => $description,
+            'payment_method' => $paymentMethod,
+            'occurred_on' => $occurredOn,
+            'transfer_to_user_id' => null,
+            'transfer_to_account_id' => null,
+            'hide_from_family' => !empty($arguments['hide_from_family']) ? 1 : 0,
+            'to_cash' => 0,
+        ]);
+
+        return [
+            'ok' => true,
+            'message' => ($type === 'income' ? 'Entrata' : 'Uscita') . ' registrata in prima nota.',
+            'data' => [
+                'id' => $id,
+                'type' => $type,
+                'amount' => money(abs($amount)),
+                'description' => $description,
+                'occurred_on' => $occurredOn,
+                'account' => (string) ($account['name'] ?? ''),
+                'url' => '/app/movimenti/' . $id,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listTransactions(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'transactions')) {
+            return ['ok' => false, 'message' => 'Il modulo Prima nota non è attivo sul tuo profilo.'];
+        }
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 15)));
+        $filters = [
+            'q' => trim((string) ($arguments['query'] ?? '')),
+            'type' => trim((string) ($arguments['type'] ?? '')),
+            'from' => trim((string) ($arguments['date_from'] ?? '')),
+            'to' => trim((string) ($arguments['date_to'] ?? '')),
+            'sort' => 'occurred_on',
+            'dir' => 'desc',
+        ];
+        $ids = HouseholdAccess::visibleMemberIds($userId, 'transactions');
+        $items = self::mapTransactions(Transaction::filtered($ids, $filters, $limit, $userId));
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessun movimento trovato.' : ('Trovati ' . count($items) . ' movimenti.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/movimenti'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function searchDocuments(array $arguments, int $userId, ?array $user): array
+    {
+        $query = trim(mb_substr((string) ($arguments['query'] ?? ''), 0, 120));
+        if ($query === '') {
+            return ['ok' => false, 'message' => 'Indica cosa cercare nei documenti.'];
+        }
+        $kind = trim((string) ($arguments['kind'] ?? 'all'));
+        if ($kind === '') {
+            $kind = 'all';
+        }
+        $limit = max(1, min(20, (int) ($arguments['limit'] ?? 8)));
+        $kinds = $kind === 'all' ? ['quotes', 'orders', 'invoices', 'ddt'] : [$kind];
+        $sections = [];
+        $total = 0;
+        foreach ($kinds as $section) {
+            $module = $section;
+            if (!module_enabled($user, $module)) {
+                continue;
+            }
+            $chunk = self::searchCommercial($section, $query, $userId, $limit);
+            if ($chunk['items'] === []) {
+                continue;
+            }
+            $sections[$section] = $chunk;
+            $total += count($chunk['items']);
+        }
+        if ($total === 0) {
+            return [
+                'ok' => true,
+                'message' => 'Nessun documento trovato per «' . $query . '».',
+                'data' => ['query' => $query, 'sections' => new \stdClass(), 'count' => 0],
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => 'Trovati ' . $total . ' documenti per «' . $query . '».',
+            'data' => ['query' => $query, 'sections' => $sections, 'count' => $total],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function searchWarehouseTool(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'warehouse')) {
+            return ['ok' => false, 'message' => 'Il modulo Magazzino non è attivo sul tuo profilo.'];
+        }
+        $query = trim(mb_substr((string) ($arguments['query'] ?? ''), 0, 120));
+        if ($query === '') {
+            return ['ok' => false, 'message' => 'Indica cosa cercare in magazzino.'];
+        }
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 15)));
+        $chunk = self::searchWarehouse($query, $userId, $limit);
+
+        return [
+            'ok' => true,
+            'message' => $chunk['items'] === []
+                ? 'Nessun prodotto trovato per «' . $query . '».'
+                : ('Trovati ' . count($chunk['items']) . ' prodotti.'),
+            'data' => [
+                'items' => $chunk['items'],
+                'count' => count($chunk['items']),
+                'url' => '/app/magazzino',
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function resolveAccount(int $userId, string $name): ?array
+    {
+        $accounts = Account::forUser($userId, 'name ASC');
+        $active = array_values(array_filter(
+            $accounts,
+            static fn (array $row): bool => (int) ($row['is_archived'] ?? 0) !== 1
+        ));
+        if ($active === []) {
+            return null;
+        }
+        if ($name === '') {
+            return $active[0];
+        }
+        $needle = mb_strtolower($name);
+        foreach ($active as $row) {
+            if (mb_strtolower((string) ($row['name'] ?? '')) === $needle) {
+                return $row;
+            }
+        }
+        foreach ($active as $row) {
+            if (str_contains(mb_strtolower((string) ($row['name'] ?? '')), $needle)) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    private static function resolveCategoryId(int $userId, string $type, string $name): ?int
+    {
+        if ($name === '') {
+            return null;
+        }
+        $needle = mb_strtolower($name);
+        foreach (Category::forUser($userId) as $row) {
+            $rowType = (string) ($row['type'] ?? '');
+            if ($rowType !== '' && $rowType !== $type) {
+                continue;
+            }
+            if (mb_strtolower((string) ($row['name'] ?? '')) === $needle) {
+                return (int) $row['id'];
+            }
+        }
+        foreach (Category::forUser($userId) as $row) {
+            $rowType = (string) ($row['type'] ?? '');
+            if ($rowType !== '' && $rowType !== $type) {
+                continue;
+            }
+            if (str_contains(mb_strtolower((string) ($row['name'] ?? '')), $needle)) {
+                return (int) $row['id'];
+            }
+        }
+
+        return null;
     }
 
     /**

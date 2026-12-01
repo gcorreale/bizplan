@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Core\Database;
+use App\Models\Account;
+use App\Models\CommercialDoc;
 use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Event;
+use App\Models\Household;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\WorkReport;
 use App\Services\AiAssistantTools;
@@ -218,6 +222,99 @@ final class AiAssistantToolsTest extends DatabaseTestCase
         $this->assertSame('3331122333', $c['phone']);
         $this->assertTrue(AiAssistantTools::mutatesData('create_contact'));
         $this->assertTrue(AiAssistantTools::mutatesData('create_deadline'));
+    }
+
+    public function testCreateAndListTransactions(): void
+    {
+        $uid = $this->user('Cash', 'ai-cash@example.test');
+        $user = ['id' => $uid, 'modules_json' => ''];
+        Account::create([
+            'user_id' => $uid,
+            'name' => 'Cassa',
+            'type' => 'cash',
+            'opening_balance' => 0,
+            'is_archived' => 0,
+        ]);
+
+        $created = AiAssistantTools::run('create_transaction', [
+            'type' => 'expense',
+            'amount' => '42,50',
+            'description' => 'Materiale cantiere',
+            'occurred_on' => '2026-12-01',
+        ], $uid, $user);
+        $this->assertTrue($created['ok']);
+        $row = Transaction::findOwned((int) $created['data']['id'], $uid);
+        $this->assertSame('expense', $row['type']);
+        $this->assertEqualsWithDelta(42.5, (float) $row['amount'], 0.001);
+        $this->assertSame('Materiale cantiere', $row['description']);
+
+        $listed = AiAssistantTools::run('list_transactions', [
+            'query' => 'Materiale',
+            'limit' => 10,
+        ], $uid, $user);
+        $this->assertTrue($listed['ok']);
+        $this->assertSame(1, (int) ($listed['data']['count'] ?? 0));
+        $this->assertTrue(AiAssistantTools::mutatesData('create_transaction'));
+    }
+
+    public function testCreateAndListWorkReports(): void
+    {
+        $uid = $this->user('Wr', 'ai-wr@example.test');
+        $user = ['id' => $uid, 'modules_json' => ''];
+        $created = AiAssistantTools::run('create_work_report', [
+            'work_description' => 'Montaggio quadro elettrico',
+            'client_name' => 'Acme',
+            'job_number' => 'C-77',
+            'site_description' => 'Cantiere nord',
+            'duration_hours' => 7.5,
+            'report_date' => '2026-12-02',
+        ], $uid, $user);
+        $this->assertTrue($created['ok']);
+        $row = WorkReport::findOwned((int) $created['data']['id'], $uid);
+        $this->assertSame('Montaggio quadro elettrico', $row['work_description']);
+        $this->assertSame('Acme', $row['client_name']);
+        $this->assertSame(450, (int) $row['duration_minutes']);
+
+        $listed = AiAssistantTools::run('list_work_reports', [
+            'query' => 'quadro',
+            'limit' => 10,
+        ], $uid, $user);
+        $this->assertTrue($listed['ok']);
+        $this->assertSame(1, (int) ($listed['data']['count'] ?? 0));
+        $this->assertTrue(AiAssistantTools::mutatesData('create_work_report'));
+    }
+
+    public function testSearchDocumentsFindsInvoices(): void
+    {
+        $uid = $this->user('Docs', 'ai-docs@example.test');
+        $user = ['id' => $uid, 'modules_json' => ''];
+        $hid = Household::ensure($uid);
+        CommercialDoc::create([
+            'user_id' => $uid,
+            'household_id' => $hid,
+            'kind' => 'invoice',
+            'invoice_type' => 'fiscale',
+            'number' => 'FT-ALFA-1',
+            'customer_name' => 'Cliente Alfa',
+            'customer_vat' => '',
+            'customer_address' => '',
+            'doc_date' => '2026-12-01',
+            'status' => 'bozza',
+            'currency' => 'EUR',
+            'notes' => 'Fattura prova Alfa',
+            'lines_json' => '[]',
+            'total_amount' => 0,
+            'shared_with_family' => 0,
+        ]);
+
+        $result = AiAssistantTools::run('search_documents', [
+            'query' => 'Alfa',
+            'kind' => 'invoices',
+            'limit' => 10,
+        ], $uid, $user);
+        $this->assertTrue($result['ok']);
+        $this->assertGreaterThanOrEqual(1, (int) ($result['data']['count'] ?? 0));
+        $this->assertArrayHasKey('invoices', (array) ($result['data']['sections'] ?? []));
     }
 
     private function user(string $name, string $email): int

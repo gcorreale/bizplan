@@ -59,6 +59,7 @@ final class AssistantController
 
         $reply = '';
         $toolNotes = [];
+        $refresh = false;
         for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
             $payload = [
                 'model' => $model,
@@ -97,6 +98,9 @@ final class AssistantController
                     $result = AiAssistantTools::run($name, $args, $userId, $user);
                     if (!empty($result['ok'])) {
                         $toolNotes[] = (string) ($result['message'] ?? $name);
+                        if ($name === 'create_event') {
+                            $refresh = true;
+                        }
                     }
                     $messages[] = [
                         'role' => 'tool',
@@ -125,7 +129,7 @@ final class AssistantController
             }
         }
 
-        Response::json(['ok' => true, 'reply' => $reply]);
+        Response::json(['ok' => true, 'reply' => $reply, 'refresh' => $refresh]);
     }
 
     private static function systemPrompt(?array $user): string

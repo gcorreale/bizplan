@@ -2199,6 +2199,9 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
         append((data.error) || 'Hai raggiunto il limite giornaliero. Riprova più tardi.', 'bot');
       } else {
         append((data && (data.reply || data.error)) || 'Nessuna risposta.', 'bot');
+        if (data && data.ok && data.refresh) {
+          window.setTimeout(() => { window.location.reload(); }, 700);
+        }
       }
     } catch (_) {
       append('Connessione non riuscita. Riprova.', 'bot');

@@ -215,8 +215,9 @@ final class CommercialDocController
         $this->guardModule($module);
         $uid = Auth::userId();
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
-        CommercialDoc::deleteOwned((int) $request->param('id'), $uid);
-        Session::flash('success', 'Documento eliminato.');
+        $doc = CommercialDoc::findOwned((int) $request->param('id'), $uid);
+        \App\Services\Trash::discardCommercialDoc($doc, $uid);
+        Session::flash('success', 'Documento spostato nel cestino.');
         Response::redirect($base);
     }
 

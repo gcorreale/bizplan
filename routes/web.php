@@ -28,6 +28,7 @@ use App\Controllers\App\TransactionController;
 use App\Controllers\App\AssetController;
 use App\Controllers\App\AssistantController;
 use App\Controllers\App\CommercialDocController;
+use App\Controllers\App\TrashController;
 use App\Controllers\App\WarehouseController;
 use App\Controllers\App\WorkReportController;
 use App\Controllers\BannerController;
@@ -245,6 +246,10 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/sicurezza/2fa', [ProfileController::class, 'enableTwoFactor']);
     $router->post('/sicurezza/2fa/conferma', [ProfileController::class, 'confirmTwoFactor']);
     $router->post('/sicurezza/2fa/disattiva', [ProfileController::class, 'disableTwoFactor']);
+    $router->get('/cestino', [TrashController::class, 'index']);
+    $router->post('/cestino/svuota', [TrashController::class, 'empty']);
+    $router->post('/cestino/{id}/ripristina', [TrashController::class, 'restore']);
+    $router->post('/cestino/{id}/elimina', [TrashController::class, 'destroy']);
     $router->post('/sondaggio', [AppSurveys::class, 'store']);
     $router->post('/sondaggio/dopo', [AppSurveys::class, 'later']);
 });

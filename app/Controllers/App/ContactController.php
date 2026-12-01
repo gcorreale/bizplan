@@ -169,9 +169,8 @@ final class ContactController
             Session::flash('error', 'La scheda di un collega non si elimina dalla Rubrica. Rimuovilo da Azienda.');
             Response::redirect('/app/rubrica/' . (int) $contact['id']);
         }
-        Contact::deleteNotesForContact((int) $contact['id']);
-        Contact::deleteOwned((int) $contact['id'], $uid);
-        Session::flash('success', 'Contatto eliminato.');
+        \App\Services\Trash::discardContact($contact, $uid);
+        Session::flash('success', 'Contatto spostato nel cestino.');
         Response::redirect('/app/rubrica');
     }
 

@@ -213,6 +213,9 @@ final class Database
             35 => static function (): void {
                 self::ensureHouseholdParamOptionsTable();
             },
+            36 => static function (): void {
+                self::ensureTrashItemsTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -225,6 +228,7 @@ final class Database
         self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
         self::ensureDeadlinesTable();
         self::ensureHouseholdParamOptionsTable();
+        self::ensureTrashItemsTable();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -689,6 +693,48 @@ final class Database
         self::pdo()->exec(
             'CREATE INDEX IF NOT EXISTS idx_household_param_catalog
              ON household_param_options (household_id, catalog)'
+        );
+    }
+
+    private static function ensureTrashItemsTable(): void
+    {
+        if (self::tableExists('trash_items')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS trash_items (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    user_id INT NOT NULL,
+                    entity_type VARCHAR(40) NOT NULL,
+                    entity_id INT NOT NULL,
+                    title VARCHAR(200) NOT NULL,
+                    summary VARCHAR(500) NOT NULL DEFAULT \'\',
+                    payload_json LONGTEXT NOT NULL,
+                    deleted_at TIMESTAMP NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_trash_user (user_id, deleted_at)
+                )'
+            );
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS trash_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                entity_type TEXT NOT NULL,
+                entity_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                summary TEXT NOT NULL DEFAULT \'\',
+                payload_json TEXT NOT NULL,
+                deleted_at TEXT,
+                created_at TEXT,
+                updated_at TEXT
+            )'
+        );
+        self::pdo()->exec(
+            'CREATE INDEX IF NOT EXISTS idx_trash_user ON trash_items (user_id, deleted_at)'
         );
     }
 

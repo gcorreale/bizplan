@@ -268,8 +268,8 @@ final class DeadlineController
             Session::flash('error', 'Puoi eliminare solo le scadenze di cui sei autore.');
             Response::redirect('/app/scadenze');
         }
-        Deadline::deleteOwned((int) $deadline['id'], $uid);
-        Session::flash('success', 'Scadenza eliminata.');
+        \App\Services\Trash::discardDeadline($deadline, $uid);
+        Session::flash('success', 'Scadenza spostata nel cestino.');
         Response::redirect('/app/scadenze');
     }
 
@@ -315,7 +315,7 @@ final class DeadlineController
                 if (!$isOwner) {
                     continue;
                 }
-                Deadline::deleteOwned($id, $uid);
+                \App\Services\Trash::discardDeadline($row, $uid);
                 $done++;
                 continue;
             }

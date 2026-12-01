@@ -151,10 +151,9 @@ final class WorkReportController
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
-        WorkReport::findOwned($id, $uid);
-        WorkReport::deleteAttachmentsForReport($id);
-        WorkReport::deleteOwned($id, $uid);
-        Session::flash('success', 'Rapportino eliminato.');
+        $report = WorkReport::findOwned($id, $uid);
+        \App\Services\Trash::discardWorkReport($report, $uid);
+        Session::flash('success', 'Rapportino spostato nel cestino.');
         Response::redirect('/app/rapportini');
     }
 

@@ -207,9 +207,8 @@ final class TransactionController
             Session::flash('error', 'Non puoi eliminare questo versamento: un prelievo resterebbe scoperto.');
             Response::redirect('/app/salvadanaio');
         }
-        Transaction::deleteAttachmentsForTransaction((int) $transaction['id']);
-        Transaction::deleteOwned((int) $transaction['id'], $uid);
-        Session::flash('success', 'Movimento eliminato.');
+        \App\Services\Trash::discardTransaction($transaction, $uid);
+        Session::flash('success', 'Movimento spostato nel cestino.');
         Response::redirect($this->afterMovement((string) ($transaction['type'] ?? '')));
     }
 

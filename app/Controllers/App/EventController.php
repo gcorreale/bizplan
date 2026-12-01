@@ -377,8 +377,8 @@ final class EventController
     {
         $uid = Auth::userId();
         $event = Event::findOwned((int) $request->param('id'), $uid);
-        Event::deleteOwned((int) $event['id'], $uid);
-        Session::flash('success', 'Avvenimento eliminato.');
+        \App\Services\Trash::discardEvent($event, $uid);
+        Session::flash('success', 'Avvenimento spostato nel cestino.');
         $when = strtotime((string) $event['start_at']) ?: time();
         Response::redirect('/app/avvenimenti?' . http_build_query([
             'year' => (int) date('Y', $when),

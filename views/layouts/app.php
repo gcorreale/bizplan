@@ -49,6 +49,7 @@ $links += [
     'app.invite' => ['/app/azienda', 'Azienda', 'users'],
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
+    'app.trash' => ['/app/cestino', 'Cestino', 'trash'],
 ];
 $bottom = ['app.dashboard', 'app.contacts', 'app.events', 'app.work-reports', 'app.files'];
 $bottomLabel = [
@@ -78,6 +79,7 @@ $navHints = [
     '/app/azienda' => 'Componenti, documenti, turni, dati e ruoli',
     '/app/profilo' => 'Nome, moduli e preferenze',
     '/app/sicurezza' => 'Password e verifica',
+    '/app/cestino' => 'Elementi eliminati',
 ];
 ?>
 <!doctype html>
@@ -90,7 +92,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=97">
+    <link rel="stylesheet" href="/assets/css/app.css?v=98">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

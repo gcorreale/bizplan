@@ -612,3 +612,18 @@ CREATE TABLE IF NOT EXISTS household_param_options (
 );
 
 CREATE INDEX IF NOT EXISTS idx_household_param_catalog ON household_param_options (household_id, catalog);
+
+CREATE TABLE IF NOT EXISTS trash_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL,
+    deleted_at TEXT,
+    created_at TEXT,
+    updated_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_trash_user ON trash_items (user_id, deleted_at);

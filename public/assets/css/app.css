@@ -2435,6 +2435,7 @@ a.contact-abc-item:hover {
   background:
     radial-gradient(circle at top right, color-mix(in srgb, var(--pine) 6%, transparent), transparent 40%);
 }
+.ai-bubble strong { font-weight: 700; color: inherit; }
 .ai-bubble {
   padding: 10px 12px;
   border-radius: 16px 16px 16px 6px;

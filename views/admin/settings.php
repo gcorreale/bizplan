@@ -45,10 +45,15 @@
       <div class="field"><label>URL API</label><input name="ai_api_url" value="<?= e(setting('ai_api_url', 'https://api.openai.com/v1/chat/completions')) ?>" placeholder="https://api.openai.com/v1/chat/completions"></div>
       <div class="field"><label>Modello</label><input name="ai_model" value="<?= e(setting('ai_model', 'gpt-4o-mini')) ?>" placeholder="gpt-4o-mini"></div>
       <div class="field"><label>API key (lascia vuoto per non cambiare)</label><input type="password" name="ai_api_key" autocomplete="new-password" placeholder="<?= setting('ai_api_key') !== '' ? '••••••••' : '' ?>"></div>
+      <div class="field">
+        <label>Limite messaggi al giorno (per utente)</label>
+        <input type="number" name="ai_daily_limit" min="1" max="500" step="1" value="<?= e(setting('ai_daily_limit', '40')) ?>">
+      </div>
       <div class="field" style="display:flex;align-items:flex-end">
         <label class="check"><input type="checkbox" name="clear_ai_api_key" value="1"> Cancella API key salvata</label>
       </div>
     </div>
+    <p class="muted">Oltre il limite giornaliero l’assistente risponde «riprova più tardi». L’assistente può creare appuntamenti e leggere scadenze tramite tool collegati ai dati reali.</p>
 
     <h2 style="margin-top:22px">SMTP</h2>
     <div class="grid-2">

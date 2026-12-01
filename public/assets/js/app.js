@@ -2141,10 +2141,24 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     }
   };
 
+  const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  const formatAiText = (text) => escapeHtml(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
   const append = (text, who) => {
     const bubble = document.createElement('div');
     bubble.className = 'ai-bubble' + (who === 'user' ? ' is-user' : '');
-    bubble.textContent = text;
+    if (who === 'user') {
+      bubble.textContent = text;
+    } else {
+      bubble.innerHTML = formatAiText(text);
+    }
     chat.appendChild(bubble);
     chat.scrollTop = chat.scrollHeight;
   };
@@ -2181,7 +2195,11 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     try {
       const res = await fetch('/app/assistente', { method: 'POST', body, credentials: 'same-origin' });
       const data = await res.json();
-      append((data && (data.reply || data.error)) || 'Nessuna risposta.', 'bot');
+      if (data && data.limit) {
+        append((data.error) || 'Hai raggiunto il limite giornaliero. Riprova più tardi.', 'bot');
+      } else {
+        append((data && (data.reply || data.error)) || 'Nessuna risposta.', 'bot');
+      }
     } catch (_) {
       append('Connessione non riuscita. Riprova.', 'bot');
     }

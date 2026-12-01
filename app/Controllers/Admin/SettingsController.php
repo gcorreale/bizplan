@@ -44,6 +44,7 @@ final class SettingsController
             'ai_enabled' => $request->bool('ai_enabled') ? '1' : '0',
             'ai_api_url' => mb_substr(trim($request->string('ai_api_url')), 0, 500),
             'ai_model' => mb_substr(trim($request->string('ai_model', 'gpt-4o-mini')), 0, 120),
+            'ai_daily_limit' => (string) max(1, min(500, $request->int('ai_daily_limit', 40))),
         ];
         $pass = $request->string('smtp_pass');
         if ($pass !== '') {

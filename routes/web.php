@@ -156,6 +156,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
         $router->post($commercialBase . '/{id}/elimina', [CommercialDocController::class, 'destroy']);
     }
     $router->post('/assistente', [AssistantController::class, 'ask']);
+    $router->post('/assistente/trascrivi', [AssistantController::class, 'transcribe']);
     $router->post('/azienda/turni', [MemberController::class, 'storeShift']);
     $router->post('/azienda/turni/{id}/elimina', [MemberController::class, 'destroyShift']);
     $router->post('/azienda/parametri', [MemberController::class, 'storeParam']);

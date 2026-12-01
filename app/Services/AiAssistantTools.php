@@ -98,6 +98,43 @@ final class AiAssistantTools
             $tools[] = [
                 'type' => 'function',
                 'function' => [
+                    'name' => 'create_deadline',
+                    'description' => 'Crea una scadenza reale in BizPlan. Usalo quando l’utente chiede di aggiungere una scadenza, un pagamento o un promemoria con data.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'title' => [
+                                'type' => 'string',
+                                'description' => 'Titolo della scadenza (max 120).',
+                            ],
+                            'due_on' => [
+                                'type' => 'string',
+                                'description' => 'Data scadenza YYYY-MM-DD.',
+                            ],
+                            'amount' => [
+                                'type' => 'string',
+                                'description' => 'Importo opzionale, es. 120 oppure 1.234,56.',
+                            ],
+                            'recipient' => [
+                                'type' => 'string',
+                                'description' => 'Destinatario opzionale (es. Enel, condominio).',
+                            ],
+                            'description' => [
+                                'type' => 'string',
+                                'description' => 'Note opzionali.',
+                            ],
+                            'shared_with_family' => [
+                                'type' => 'boolean',
+                                'description' => 'True per condividere con l’azienda.',
+                            ],
+                        ],
+                        'required' => ['title', 'due_on'],
+                    ],
+                ],
+            ];
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
                     'name' => 'list_deadlines',
                     'description' => 'Legge le scadenze reali dell’utente (e quelle aziendali visibili). Usalo quando chiede elenco, prossime scadenze, importi o promemoria.',
                     'parameters' => [
@@ -129,6 +166,34 @@ final class AiAssistantTools
                 ],
             ];
         }
+
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
+                'name' => 'create_contact',
+                'description' => 'Crea un contatto reale nella rubrica BizPlan. Usalo quando l’utente chiede di aggiungere una persona, un’azienda o un numero in rubrica.',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'display_as' => [
+                            'type' => 'string',
+                            'description' => 'Come memorizzare il contatto (se omesso usa nome/cognome/azienda).',
+                        ],
+                        'first_name' => ['type' => 'string', 'description' => 'Nome.'],
+                        'last_name' => ['type' => 'string', 'description' => 'Cognome.'],
+                        'company' => ['type' => 'string', 'description' => 'Ragione sociale / azienda.'],
+                        'phone' => ['type' => 'string', 'description' => 'Telefono.'],
+                        'email' => ['type' => 'string', 'description' => 'Email.'],
+                        'address' => ['type' => 'string', 'description' => 'Indirizzo.'],
+                        'notes' => ['type' => 'string', 'description' => 'Note.'],
+                        'shared_with_family' => [
+                            'type' => 'boolean',
+                            'description' => 'True per condividere con l’azienda.',
+                        ],
+                    ],
+                ],
+            ],
+        ];
 
         $tools[] = [
             'type' => 'function',
@@ -171,11 +236,19 @@ final class AiAssistantTools
     {
         return match ($name) {
             'create_event' => self::createEvent($arguments, $userId, $user),
+            'create_deadline' => self::createDeadline($arguments, $userId, $user),
+            'create_contact' => self::createContact($arguments, $userId, $user),
             'list_deadlines' => self::listDeadlines($arguments, $userId, $user),
             'list_events' => self::listEvents($arguments, $userId, $user),
             'search_app' => self::searchApp($arguments, $userId, $user),
             default => ['ok' => false, 'message' => 'Strumento sconosciuto: ' . $name],
         };
+    }
+
+    /** Tool che modificano dati e richiedono refresh pagina. */
+    public static function mutatesData(string $name): bool
+    {
+        return in_array($name, ['create_event', 'create_deadline', 'create_contact'], true);
     }
 
     /**
@@ -235,6 +308,122 @@ final class AiAssistantTools
                 'end_at' => $endAt,
                 'all_day' => $allDay,
                 'url' => '/app/avvenimenti',
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function createDeadline(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'deadlines')) {
+            return ['ok' => false, 'message' => 'Il modulo Scadenze non è attivo sul tuo profilo.'];
+        }
+        $title = trim(mb_substr((string) ($arguments['title'] ?? ''), 0, 120));
+        $dueOn = trim((string) ($arguments['due_on'] ?? ''));
+        if ($title === '') {
+            return ['ok' => false, 'message' => 'Serve un titolo per la scadenza.'];
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueOn) !== 1) {
+            $ts = strtotime($dueOn);
+            if ($ts === false) {
+                return ['ok' => false, 'message' => 'Data scadenza non valida. Usa YYYY-MM-DD.'];
+            }
+            $dueOn = date('Y-m-d', $ts);
+        }
+        $amountRaw = trim((string) ($arguments['amount'] ?? ''));
+        $amount = $amountRaw !== '' ? parse_amount_it($amountRaw) : null;
+        if ($amountRaw !== '' && $amount === null) {
+            return ['ok' => false, 'message' => 'Importo non valido.'];
+        }
+        $shared = !empty($arguments['shared_with_family']);
+        $id = Deadline::create([
+            'user_id' => $userId,
+            'title' => $title,
+            'description' => trim(mb_substr((string) ($arguments['description'] ?? ''), 0, 2000)),
+            'due_on' => $dueOn,
+            'amount' => $amount,
+            'color' => '#C45C26',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'shared_with_family' => HouseholdAccess::sharedFlag($userId, 'deadlines', $shared),
+            'remind_before_minutes' => remind_before_normalize(24 * 60),
+            'payment_method' => '',
+            'installment_number' => 1,
+            'installment_total' => 1,
+            'recipient' => trim(mb_substr((string) ($arguments['recipient'] ?? ''), 0, 160)),
+            'recipient_type' => '',
+            'cost_center' => '',
+            'payer_mode' => 'self',
+            'payer_user_id' => $userId,
+            'payer_other' => '',
+            'is_completed' => 0,
+            'prevent_auto_complete' => 0,
+        ]);
+
+        return [
+            'ok' => true,
+            'message' => 'Scadenza creata.',
+            'data' => [
+                'id' => $id,
+                'title' => $title,
+                'due_on' => $dueOn,
+                'amount' => $amount !== null ? money($amount) : null,
+                'url' => '/app/scadenze/' . $id,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function createContact(array $arguments, int $userId, ?array $user): array
+    {
+        $first = trim(mb_substr((string) ($arguments['first_name'] ?? ''), 0, 120));
+        $last = trim(mb_substr((string) ($arguments['last_name'] ?? ''), 0, 120));
+        $company = trim(mb_substr((string) ($arguments['company'] ?? ''), 0, 160));
+        $display = trim(mb_substr((string) ($arguments['display_as'] ?? ''), 0, 200));
+        if ($display === '') {
+            $display = Contact::defaultDisplayAs($first, $last, $company);
+        }
+        if ($display === '' && $first === '' && $last === '' && $company === '') {
+            return ['ok' => false, 'message' => 'Indica almeno nome, cognome, azienda o come memorizzarlo.'];
+        }
+        $email = trim(mb_substr((string) ($arguments['email'] ?? ''), 0, 190));
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return ['ok' => false, 'message' => 'Email non valida.'];
+        }
+        $shared = !empty($arguments['shared_with_family']);
+        $id = Contact::create([
+            'user_id' => $userId,
+            'first_name' => $first,
+            'last_name' => $last,
+            'company' => $company,
+            'display_as' => $display,
+            'job_title' => '',
+            'address' => trim(mb_substr((string) ($arguments['address'] ?? ''), 0, 500)),
+            'phone' => trim(mb_substr((string) ($arguments['phone'] ?? ''), 0, 60)),
+            'phone_other' => '',
+            'email' => $email,
+            'pec' => '',
+            'notes' => trim(mb_substr((string) ($arguments['notes'] ?? ''), 0, 2000)),
+            'latitude' => null,
+            'longitude' => null,
+            'shared_with_family' => HouseholdAccess::sharedFlag($userId, 'contacts', $shared),
+        ]);
+
+        return [
+            'ok' => true,
+            'message' => 'Contatto creato in rubrica.',
+            'data' => [
+                'id' => $id,
+                'display_as' => $display,
+                'phone' => trim(mb_substr((string) ($arguments['phone'] ?? ''), 0, 60)),
+                'email' => $email,
+                'url' => '/app/rubrica/' . $id,
             ],
         ];
     }

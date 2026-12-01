@@ -98,7 +98,7 @@ final class AssistantController
                     $result = AiAssistantTools::run($name, $args, $userId, $user);
                     if (!empty($result['ok'])) {
                         $toolNotes[] = (string) ($result['message'] ?? $name);
-                        if ($name === 'create_event') {
+                        if (AiAssistantTools::mutatesData($name)) {
                             $refresh = true;
                         }
                     }
@@ -144,13 +144,96 @@ Sei l’assistente di BizPlan, gestionale aziendale italiano. Rispondi in italia
 Utente: {$who}. Ora corrente ({$tz}): {$now}.
 
 Regole importanti:
-- Per creare appuntamenti/eventi nel calendario DEVI usare lo strumento create_event. Non dire di aver creato un appuntamento se lo strumento non è stato eseguito con successo.
-- Per leggere o elencare scadenze DEVI usare list_deadlines e basarti solo sui dati restituiti.
-- Per cercare in calendario, rapportini, rubrica, movimenti, preventivi, ordini, fatture, DDT o magazzino DEVI usare search_app (o list_events per il solo calendario).
+- Per creare appuntamenti/eventi nel calendario DEVI usare create_event.
+- Per creare scadenze DEVI usare create_deadline.
+- Per creare contatti in rubrica DEVI usare create_contact.
+- Non dire di aver creato qualcosa se lo strumento non è stato eseguito con successo.
+- Per leggere scadenze usa list_deadlines; per il calendario list_events; per ricerche trasversali search_app.
 - Se uno strumento fallisce, spiega l’errore e cosa manca (es. data o titolo).
 - Puoi usare **grassetto** Markdown per evidenziare titoli o date.
 - Non inventare dati: cita solo ciò che restituiscono gli strumenti e, se utile, i link url.
 TXT;
+    }
+
+    public function transcribe(Request $request): void
+    {
+        Auth::userId();
+        if (Settings::get('ai_enabled', '0') !== '1') {
+            Response::json(['ok' => false, 'error' => 'Assistente AI non configurato.'], 503);
+        }
+        $apiKey = trim(Settings::get('ai_api_key', ''));
+        $apiUrl = trim(Settings::get('ai_api_url', ''));
+        if ($apiKey === '' || $apiUrl === '') {
+            Response::json(['ok' => false, 'error' => 'Manca la chiave o l’URL API.'], 503);
+        }
+        $file = $request->file('audio');
+        if ($file === null || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            Response::json(['ok' => false, 'error' => 'Audio non ricevuto.'], 422);
+        }
+        $tmp = (string) ($file['tmp_name'] ?? '');
+        if ($tmp === '' || !is_uploaded_file($tmp)) {
+            Response::json(['ok' => false, 'error' => 'File audio non valido.'], 422);
+        }
+        $size = (int) ($file['size'] ?? 0);
+        if ($size < 800 || $size > 8_000_000) {
+            Response::json(['ok' => false, 'error' => 'Registrazione troppo corta o troppo grande.'], 422);
+        }
+        $mime = (string) ($file['type'] ?? 'audio/webm');
+        $ext = match (true) {
+            str_contains($mime, 'mp4'), str_contains($mime, 'm4a') => 'm4a',
+            str_contains($mime, 'ogg') => 'ogg',
+            str_contains($mime, 'mpeg'), str_contains($mime, 'mp3') => 'mp3',
+            str_contains($mime, 'wav') => 'wav',
+            default => 'webm',
+        };
+        $transcribeUrl = self::transcriptionEndpoint($apiUrl);
+        $cfile = new \CURLFile($tmp, $mime !== '' ? $mime : 'application/octet-stream', 'voice.' . $ext);
+        $ch = curl_init($transcribeUrl);
+        if ($ch === false) {
+            Response::json(['ok' => false, 'error' => 'Impossibile contattare l’API vocale.'], 502);
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $apiKey],
+            CURLOPT_POSTFIELDS => [
+                'file' => $cfile,
+                'model' => trim(Settings::get('ai_transcribe_model', 'whisper-1')) ?: 'whisper-1',
+                'language' => 'it',
+                'response_format' => 'json',
+            ],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 60,
+        ]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (!is_string($raw) || $raw === '') {
+            Response::json(['ok' => false, 'error' => 'Nessuna risposta dall’API vocale.'], 502);
+        }
+        $decoded = json_decode($raw, true);
+        $text = is_array($decoded) ? trim((string) ($decoded['text'] ?? '')) : '';
+        if ($text === '') {
+            Response::json([
+                'ok' => false,
+                'error' => $code >= 400
+                    ? 'Trascrizione non disponibile (' . $code . '). Verifica che l’API supporti Whisper.'
+                    : 'Non ho capito l’audio. Riprova parlando più vicino al microfono.',
+            ], 502);
+        }
+        Response::json(['ok' => true, 'text' => $text]);
+    }
+
+    private static function transcriptionEndpoint(string $chatUrl): string
+    {
+        $url = trim($chatUrl);
+        if (preg_match('#/chat/completions/?$#i', $url) === 1) {
+            return (string) preg_replace('#/chat/completions/?$#i', '/audio/transcriptions', $url);
+        }
+        if (preg_match('#/v1/?$#i', $url) === 1) {
+            return rtrim($url, '/') . '/audio/transcriptions';
+        }
+
+        return rtrim($url, '/') . '/audio/transcriptions';
     }
 
     /**

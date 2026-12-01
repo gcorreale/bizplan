@@ -189,6 +189,37 @@ final class AiAssistantToolsTest extends DatabaseTestCase
         $this->assertSame('Call fornitore', $result['data']['items'][0]['title']);
     }
 
+    public function testCreateDeadlineAndContact(): void
+    {
+        $uid = $this->user('Create', 'ai-create@example.test');
+        $user = ['id' => $uid, 'modules_json' => ''];
+
+        $deadline = AiAssistantTools::run('create_deadline', [
+            'title' => 'Bolletta luce',
+            'due_on' => '2026-12-20',
+            'amount' => '125,50',
+            'recipient' => 'Enel',
+        ], $uid, $user);
+        $this->assertTrue($deadline['ok']);
+        $row = Deadline::findOwned((int) $deadline['data']['id'], $uid);
+        $this->assertSame('Bolletta luce', $row['title']);
+        $this->assertSame('2026-12-20', $row['due_on']);
+        $this->assertEqualsWithDelta(125.5, (float) $row['amount'], 0.001);
+
+        $contact = AiAssistantTools::run('create_contact', [
+            'first_name' => 'Mario',
+            'last_name' => 'Rossi',
+            'phone' => '3331122333',
+            'email' => 'mario@example.test',
+        ], $uid, $user);
+        $this->assertTrue($contact['ok']);
+        $c = Contact::findOwned((int) $contact['data']['id'], $uid);
+        $this->assertSame('Mario Rossi', $c['display_as']);
+        $this->assertSame('3331122333', $c['phone']);
+        $this->assertTrue(AiAssistantTools::mutatesData('create_contact'));
+        $this->assertTrue(AiAssistantTools::mutatesData('create_deadline'));
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

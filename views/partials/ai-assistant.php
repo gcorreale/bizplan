@@ -16,7 +16,7 @@ $aiEnabled = setting('ai_enabled', '0') === '1';
       <button type="button" class="icon-btn" data-ai-close aria-label="Chiudi"><?= icon('close') ?></button>
     </div>
     <div class="ai-chat" data-ai-chat>
-      <div class="ai-bubble">Ciao! Dimmi pure se ti serve una mano su scadenze, fatture, turni o organizzazione. Puoi anche <strong>parlare</strong> col microfono o chiedermi di cercare nei moduli.<?= $aiEnabled ? '' : ' (configura l’API in Amministrazione per risposte complete)' ?></div>
+      <div class="ai-bubble">Ciao! Posso creare appuntamenti, scadenze e contatti, cercare nei moduli e ascoltarti: tocca il microfono, parla, poi toccalo di nuovo per inviare.<?= $aiEnabled ? '' : ' (configura l’API in Amministrazione per risposte complete)' ?></div>
     </div>
     <form class="ai-compose" data-ai-form>
       <?= csrf_field() ?>

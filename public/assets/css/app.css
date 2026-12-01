@@ -1781,6 +1781,48 @@ a.contact-abc-item:hover {
   gap: 10px;
 }
 .material-row .field-grow { grid-column: span 1; }
+.commercial-lines {
+  display: grid;
+  gap: 12px;
+}
+.commercial-line-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) minmax(52px, 0.45fr) minmax(72px, 0.7fr) minmax(96px, 0.9fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.commercial-line-row .field { margin: 0; }
+.commercial-line-unit input,
+.commercial-line-qty input,
+.commercial-line-price input {
+  text-align: right;
+}
+.commercial-line-remove {
+  width: 42px;
+  justify-self: end;
+  margin-bottom: 2px;
+}
+.doc-type-pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 70%, #fff);
+  color: var(--ink);
+}
+.doc-type-pill.is-fiscal {
+  border-color: color-mix(in srgb, var(--pine) 35%, var(--line));
+  background: color-mix(in srgb, var(--pine) 12%, #fff);
+  color: var(--pine);
+}
+.doc-type-pill.is-proforma {
+  border-color: color-mix(in srgb, var(--clay) 35%, var(--line));
+  background: color-mix(in srgb, var(--clay) 12%, #fff);
+  color: var(--clay);
+}
 .duration-row {
   display: flex; align-items: center; gap: 8px;
 }
@@ -1790,11 +1832,19 @@ a.contact-abc-item:hover {
   .biz-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .biz-panels, .report-form-card .report-hero-fields { grid-template-columns: 1fr; }
   .material-row { grid-template-columns: 1fr 1fr; }
+  .commercial-line-row {
+    grid-template-columns: minmax(0, 1fr) minmax(52px, 0.4fr) minmax(72px, 0.55fr) minmax(96px, 0.7fr) auto;
+  }
   .biz-hero { flex-direction: column; align-items: stretch; }
 }
 @media (max-width: 640px) {
   .biz-tiles { grid-template-columns: 1fr 1fr; }
   .material-row { grid-template-columns: 1fr; }
+  .commercial-line-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .commercial-line-desc { grid-column: 1 / -1; }
+  .commercial-line-remove { justify-self: start; }
 }
 
 /* Ruoli azienda + upload assets */

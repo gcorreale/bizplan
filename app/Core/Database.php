@@ -207,6 +207,9 @@ final class Database
             33 => static function (): void {
                 self::ensureTransactionAttachmentsTable();
             },
+            34 => static function (): void {
+                self::ensureCommercialDocInvoiceTypeColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -247,9 +250,18 @@ final class Database
         self::ensureHouseholdBrandingColumns();
         self::ensureUserModulesColumn();
         self::ensureCommercialDocsTable();
+        self::ensureCommercialDocInvoiceTypeColumn();
         self::ensureWorkShiftsTable();
         self::ensureHouseholdPrivacyColumn();
         Seeder::run();
+    }
+
+    private static function ensureCommercialDocInvoiceTypeColumn(): void
+    {
+        if (!self::tableExists('commercial_docs')) {
+            return;
+        }
+        self::ensureColumn('commercial_docs', 'invoice_type', "TEXT NOT NULL DEFAULT 'fiscale'");
     }
 
     private static function ensureHouseholdBrandingColumns(): void

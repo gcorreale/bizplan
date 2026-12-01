@@ -4,6 +4,7 @@ $basePath = (string) ($basePath ?? '/app/preventivi');
 $items = is_array($items ?? null) ? $items : [];
 $q = (string) ($q ?? '');
 $statusFilter = (string) ($statusFilter ?? '');
+$invoiceTypeFilter = (string) ($invoiceTypeFilter ?? '');
 $from = (string) ($from ?? '');
 $to = (string) ($to ?? '');
 $perPage = (int) ($perPage ?? 25);
@@ -11,9 +12,11 @@ $page = (int) ($page ?? 1);
 $totalPages = (int) ($totalPages ?? 1);
 $totalRows = (int) ($totalRows ?? 0);
 $currentUserId = (int) ($currentUserId ?? 0);
+$isInvoice = $kind === 'invoice';
 $queryBase = array_filter([
     'q' => $q !== '' ? $q : null,
     'stato' => $statusFilter !== '' ? $statusFilter : null,
+    'tipo' => $isInvoice && $invoiceTypeFilter !== '' ? $invoiceTypeFilter : null,
     'dal' => $from !== '' ? $from : null,
     'al' => $to !== '' ? $to : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
@@ -27,6 +30,7 @@ $pageHref = static function (int $target) use ($basePath, $queryBase): string {
     return $basePath . ($query !== [] ? '?' . http_build_query($query) : '');
 };
 $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato'];
+$hasFilters = $q !== '' || $statusFilter !== '' || ($isInvoice && $invoiceTypeFilter !== '') || $from !== '' || $to !== '' || $perPage !== 25;
 ?>
 <div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo</a>
@@ -39,6 +43,17 @@ $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confer
           <label for="doc-q">Cerca</label>
           <input id="doc-q" name="q" value="<?= e($q) ?>" placeholder="Numero, cliente, note…" autocomplete="off">
         </div>
+        <?php if ($isInvoice): ?>
+          <div class="field" style="margin:0">
+            <label for="doc-tipo">Tipo</label>
+            <select id="doc-tipo" name="tipo">
+              <option value="">Tutti</option>
+              <?php foreach (\App\Models\CommercialDoc::INVOICE_TYPES as $value => $label): ?>
+                <option value="<?= e($value) ?>" <?= $invoiceTypeFilter === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+        <?php endif; ?>
         <div class="field" style="margin:0">
           <label for="doc-stato">Stato</label>
           <select id="doc-stato" name="stato">
@@ -68,7 +83,7 @@ $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confer
         </div>
         <div class="deadline-search-actions">
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
-          <?php if ($q !== '' || $statusFilter !== '' || $from !== '' || $to !== '' || $perPage !== 25): ?>
+          <?php if ($hasFilters): ?>
             <a class="btn btn-ghost btn-sm" href="<?= e($basePath) ?>">Azzera</a>
           <?php endif; ?>
         </div>
@@ -80,12 +95,19 @@ $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confer
   <?php else: ?>
     <div class="asset-list" style="margin-top:14px">
       <?php foreach ($items as $row): ?>
+        <?php
+          $rowType = \App\Models\CommercialDoc::normalizeInvoiceType('invoice', (string) ($row['invoice_type'] ?? 'fiscale')) ?: 'fiscale';
+          $rowIsProforma = $isInvoice && $rowType === 'proforma';
+          $rowIsFiscal = $isInvoice && $rowType === 'fiscale';
+          $typeLabel = $isInvoice ? \App\Models\CommercialDoc::invoiceTypeLabel($row + ['kind' => 'invoice']) : '';
+        ?>
         <article class="asset-card">
           <div class="asset-main">
             <span class="asset-icon"><?= icon('invoice') ?></span>
             <span class="asset-copy">
               <strong><?= e(trim((string) ($row['number'] ?? '')) !== '' ? (string) $row['number'] : ('#' . (int) $row['id'])) ?> · <?= e((string) ($row['customer_name'] ?: 'Cliente')) ?></strong>
               <span class="muted">
+                <?php if ($typeLabel !== ''): ?><span class="doc-type-pill<?= $rowIsProforma ? ' is-proforma' : ' is-fiscal' ?>"><?= e($typeLabel) ?></span> · <?php endif; ?>
                 <?= e(date('d/m/Y', strtotime((string) $row['doc_date']) ?: time())) ?>
                 · <?= e($statuses[(string) ($row['status'] ?? '')] ?? (string) ($row['status'] ?? '')) ?>
                 · <?= e(money((float) ($row['total_amount'] ?? 0), (string) ($row['currency'] ?? 'EUR'))) ?>
@@ -95,6 +117,15 @@ $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confer
           <?php if ((int) ($row['user_id'] ?? 0) === $currentUserId): ?>
             <div class="row-actions">
               <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '/modifica') ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+              <?php if ($rowIsProforma): ?>
+                <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/converti') ?>">
+                  <?= csrf_field() ?>
+                  <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Creare una fattura fiscale con gli stessi dati e la nota di saldo della pro forma?"><?= icon('invoice', 'btn-icon') ?> Converti</button>
+                </form>
+              <?php endif; ?>
+              <?php if ($rowIsFiscal): ?>
+                <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '/xml') ?>"><?= icon('download', 'btn-icon') ?> XML</a>
+              <?php endif; ?>
               <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/elimina') ?>">
                 <?= csrf_field() ?>
                 <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Eliminare questo documento?"><?= icon('trash', 'btn-icon') ?> Elimina</button>

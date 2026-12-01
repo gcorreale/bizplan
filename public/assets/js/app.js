@@ -1776,6 +1776,44 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
       host.appendChild(tpl.content.cloneNode(true));
     });
   });
+  form.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-remove-row]') : null;
+    if (!target || !form.contains(target)) return;
+    const row = target.closest('[data-row]');
+    const host = row?.parentElement;
+    if (!row || !host) return;
+    if (host.querySelectorAll('[data-row]').length <= 1) {
+      row.querySelectorAll('input').forEach((input) => {
+        if (!(input instanceof HTMLInputElement)) return;
+        if (input.name === 'line_unit[]') input.value = 'n';
+        else if (input.name === 'line_qty[]') input.value = '1';
+        else input.value = '';
+      });
+      return;
+    }
+    row.remove();
+  });
+})();
+
+(() => {
+  const form = document.querySelector('[data-invoice-form]');
+  if (!(form instanceof HTMLFormElement)) return;
+  const typeSelect = form.querySelector('[data-invoice-type]');
+  const numberInput = form.querySelector('[data-invoice-number]');
+  if (!(typeSelect instanceof HTMLSelectElement) || !(numberInput instanceof HTMLInputElement)) return;
+  const suggestions = {
+    fiscale: form.getAttribute('data-suggest-fiscale') || '',
+    proforma: form.getAttribute('data-suggest-proforma') || '',
+  };
+  let lastSuggested = numberInput.value;
+  typeSelect.addEventListener('change', () => {
+    const next = suggestions[typeSelect.value] || '';
+    if (next !== '' && (numberInput.value === '' || numberInput.value === lastSuggested)) {
+      numberInput.value = next;
+      lastSuggested = next;
+    }
+    numberInput.placeholder = typeSelect.value === 'proforma' ? 'PF/2026/001' : 'FT/2026/001';
+  });
 })();
 
 (() => {

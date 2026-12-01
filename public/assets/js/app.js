@@ -2087,13 +2087,34 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
 })();
 
 (() => {
+  const dock = document.querySelector('[data-ai-dock]');
   const openBtn = document.querySelector('[data-ai-open]');
-  const dialog = document.querySelector('[data-ai-dialog]');
+  const closeBtn = document.querySelector('[data-ai-close]');
+  const panel = document.querySelector('[data-ai-panel]');
   const form = document.querySelector('[data-ai-form]');
   const chat = document.querySelector('[data-ai-chat]');
-  if (!(openBtn instanceof HTMLElement) || !(dialog instanceof HTMLDialogElement) || !(form instanceof HTMLFormElement) || !(chat instanceof HTMLElement)) {
+  if (!(dock instanceof HTMLElement) || !(openBtn instanceof HTMLElement) || !(panel instanceof HTMLElement) || !(form instanceof HTMLFormElement) || !(chat instanceof HTMLElement)) {
     return;
   }
+
+  const isOpen = () => !panel.hasAttribute('hidden');
+
+  const setOpen = (open) => {
+    if (open) {
+      panel.removeAttribute('hidden');
+      dock.classList.add('is-open');
+      openBtn.setAttribute('aria-expanded', 'true');
+      const input = form.querySelector('input[name="message"]');
+      if (input instanceof HTMLInputElement) {
+        window.setTimeout(() => input.focus(), 180);
+      }
+    } else {
+      panel.setAttribute('hidden', '');
+      dock.classList.remove('is-open');
+      openBtn.setAttribute('aria-expanded', 'false');
+    }
+  };
+
   const append = (text, who) => {
     const bubble = document.createElement('div');
     bubble.className = 'ai-bubble' + (who === 'user' ? ' is-user' : '');
@@ -2101,9 +2122,24 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     chat.appendChild(bubble);
     chat.scrollTop = chat.scrollHeight;
   };
-  openBtn.addEventListener('click', () => {
-    if (typeof dialog.showModal === 'function') dialog.showModal();
+
+  openBtn.addEventListener('click', () => setOpen(!isOpen()));
+  if (closeBtn instanceof HTMLElement) {
+    closeBtn.addEventListener('click', () => setOpen(false));
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && isOpen()) setOpen(false);
   });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!isOpen()) return;
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    if (dock.contains(target)) return;
+    setOpen(false);
+  });
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = form.querySelector('input[name="message"]');
@@ -2112,10 +2148,10 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     if (!message) return;
     append(message, 'user');
     input.value = '';
-    const token = form.querySelector('input[name="_token"]');
+    const token = form.querySelector('input[name="_csrf"]');
     const body = new FormData();
     body.set('message', message);
-    if (token instanceof HTMLInputElement) body.set('_token', token.value);
+    if (token instanceof HTMLInputElement) body.set('_csrf', token.value);
     try {
       const res = await fetch('/app/assistente', { method: 'POST', body, credentials: 'same-origin' });
       const data = await res.json();

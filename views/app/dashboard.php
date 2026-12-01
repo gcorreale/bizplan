@@ -68,18 +68,42 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
     <h2><?= e($hello) ?><?= $userName !== '' ? ' ' . e($userName) : '' ?></h2>
     <p class="lede">Oggi hai <?= (int) $appointmentsToday ?> appuntament<?= $appointmentsToday === 1 ? 'o' : 'i' ?> e <?= (int) $activeJobs ?> rapportin<?= $activeJobs === 1 ? 'o' : 'i' ?> questo mese.</p>
   </div>
-  <div class="biz-hero-actions">
+  <div class="biz-hero-actions" role="group" aria-label="Azioni rapide">
     <?php if (module_enabled($authUser ?? null, 'work_reports')): ?>
-      <a class="btn btn-accent" href="/app/rapportini/nuovo"><?= icon('clipboard', 'btn-icon') ?> Nuovo rapportino</a>
+      <a class="biz-hero-cta is-report" href="/app/rapportini/nuovo">
+        <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('clipboard', 'btn-icon') ?></span>
+        <span class="biz-hero-cta-copy">
+          <strong>Nuovo rapportino</strong>
+          <small>Registra un intervento</small>
+        </span>
+      </a>
     <?php endif; ?>
     <?php if (module_enabled($authUser ?? null, 'deadlines')): ?>
-      <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('bell', 'btn-icon') ?> Nuova scadenza</a>
+      <a class="biz-hero-cta is-deadline" href="/app/scadenze/nuova">
+        <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('bell', 'btn-icon') ?></span>
+        <span class="biz-hero-cta-copy">
+          <strong>Nuova scadenza</strong>
+          <small>Pagamenti e promemoria</small>
+        </span>
+      </a>
     <?php endif; ?>
     <?php if (module_enabled($authUser ?? null, 'events')): ?>
-      <a class="btn btn-accent" href="/app/avvenimenti?nuovo=1"><?= icon('calendar', 'btn-icon') ?> Nuovo appuntamento</a>
+      <a class="biz-hero-cta is-event" href="/app/avvenimenti?nuovo=1">
+        <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('calendar', 'btn-icon') ?></span>
+        <span class="biz-hero-cta-copy">
+          <strong>Nuovo appuntamento</strong>
+          <small>Aggiungi al calendario</small>
+        </span>
+      </a>
     <?php endif; ?>
     <?php if (module_enabled($authUser ?? null, 'transactions')): ?>
-      <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('wallet', 'btn-icon') ?> Nuovo movimento</a>
+      <a class="biz-hero-cta is-tx" href="/app/movimenti/nuovo">
+        <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('wallet', 'btn-icon') ?></span>
+        <span class="biz-hero-cta-copy">
+          <strong>Nuovo movimento</strong>
+          <small>Entrate e uscite</small>
+        </span>
+      </a>
     <?php endif; ?>
   </div>
 </section>

@@ -2127,21 +2127,34 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   const isOpen = () => !panel.hasAttribute('hidden');
   let recognition = null;
   let listening = false;
+  let micStarting = false;
+  let draftBase = '';
+  const defaultPlaceholder = 'Scrivi o parla…';
+
+  const messageInput = () => {
+    const input = form.querySelector('input[name="message"]');
+    return input instanceof HTMLInputElement ? input : null;
+  };
+
+  const resetPlaceholder = () => {
+    const input = messageInput();
+    if (input) input.placeholder = defaultPlaceholder;
+  };
 
   const setOpen = (open) => {
     if (open) {
       panel.removeAttribute('hidden');
       dock.classList.add('is-open');
       openBtn.setAttribute('aria-expanded', 'true');
-      const input = form.querySelector('input[name="message"]');
-      if (input instanceof HTMLInputElement) {
+      const input = messageInput();
+      if (input) {
         window.setTimeout(() => input.focus(), 180);
       }
     } else {
       panel.setAttribute('hidden', '');
       dock.classList.remove('is-open');
       openBtn.setAttribute('aria-expanded', 'false');
-      stopListening();
+      stopListening(true);
     }
   };
 
@@ -2176,18 +2189,51 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     micBtn.setAttribute('aria-label', on ? 'Interrompi dettatura' : 'Detta con la voce');
   };
 
-  const stopListening = () => {
-    if (recognition && listening) {
-      try { recognition.stop(); } catch (_) {}
+  const stopListening = (silent) => {
+    if (recognition && (listening || micStarting)) {
+      try { recognition.abort(); } catch (_) {
+        try { recognition.stop(); } catch (__) {}
+      }
     }
+    micStarting = false;
     setListening(false);
+    if (!silent) resetPlaceholder();
+  };
+
+  const micErrorMessage = (code) => {
+    switch (code) {
+      case 'not-allowed':
+      case 'service-not-allowed':
+        return 'Permesso microfono negato. Abilitalo nelle impostazioni del browser e riprova.';
+      case 'audio-capture':
+        return 'Nessun microfono disponibile su questo dispositivo.';
+      case 'network':
+        return 'Riconoscimento vocale non raggiungibile (serve connessione). Riprova tra poco.';
+      case 'language-not-supported':
+        return 'Questo browser non supporta l’italiano per la dettatura.';
+      default:
+        return 'Non riesco ad ascoltare. Controlla il microfono e riprova.';
+    }
+  };
+
+  const ensureMicPermission = async () => {
+    if (!window.isSecureContext) {
+      throw new Error('insecure');
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      return;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => track.stop());
   };
 
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (micBtn instanceof HTMLElement) {
-    if (!SpeechRecognition) {
+    if (!SpeechRecognition || !window.isSecureContext) {
       micBtn.classList.add('is-unsupported');
-      micBtn.title = 'Dettatura non supportata in questo browser';
+      micBtn.title = !window.isSecureContext
+        ? 'La dettatura richiede HTTPS'
+        : 'Dettatura non supportata in questo browser';
       micBtn.setAttribute('aria-disabled', 'true');
     } else {
       recognition = new SpeechRecognition();
@@ -2196,17 +2242,30 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
       recognition.continuous = false;
       recognition.maxAlternatives = 1;
 
-      recognition.addEventListener('start', () => setListening(true));
-      recognition.addEventListener('end', () => setListening(false));
-      recognition.addEventListener('error', (event) => {
+      recognition.addEventListener('start', () => {
+        micStarting = false;
+        setListening(true);
+        const input = messageInput();
+        if (input) input.placeholder = 'Ti ascolto… parla pure';
+      });
+      recognition.addEventListener('end', () => {
+        micStarting = false;
         setListening(false);
+        const input = messageInput();
+        if (input && !input.value.trim()) resetPlaceholder();
+        else if (input) input.placeholder = defaultPlaceholder;
+      });
+      recognition.addEventListener('error', (event) => {
+        micStarting = false;
+        setListening(false);
+        resetPlaceholder();
         const code = String(event?.error || '');
         if (code === 'aborted' || code === 'no-speech') return;
-        append('Non riesco ad ascoltare. Controlla il microfono e riprova.', 'bot');
+        append(micErrorMessage(code), 'bot');
       });
       recognition.addEventListener('result', (event) => {
-        const input = form.querySelector('input[name="message"]');
-        if (!(input instanceof HTMLInputElement)) return;
+        const input = messageInput();
+        if (!input) return;
         let finalText = '';
         let interim = '';
         for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -2214,31 +2273,53 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
           if (event.results[i].isFinal) finalText += chunk;
           else interim += chunk;
         }
-        if (finalText) {
-          input.value = (input.value ? (input.value.replace(/\s+$/, '') + ' ') : '') + finalText.trim();
+        if (finalText.trim()) {
+          const piece = finalText.trim();
+          input.value = draftBase ? (draftBase.replace(/\s+$/, '') + ' ' + piece) : piece;
+          draftBase = input.value;
           input.dispatchEvent(new Event('input', { bubbles: true }));
-          if (!interim) {
-            window.setTimeout(() => form.requestSubmit(), 180);
-          }
-        } else if (interim) {
-          input.placeholder = interim.trim() + '…';
+          input.placeholder = defaultPlaceholder;
+          window.setTimeout(() => {
+            if (input.value.trim()) form.requestSubmit();
+          }, 250);
+        } else if (interim.trim()) {
+          input.value = draftBase ? (draftBase.replace(/\s+$/, '') + ' ' + interim.trim()) : interim.trim();
         }
       });
 
-      micBtn.addEventListener('click', () => {
-        if (listening) {
+      micBtn.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (listening || micStarting) {
           stopListening();
           return;
         }
-        const input = form.querySelector('input[name="message"]');
-        if (input instanceof HTMLInputElement) {
-          input.placeholder = 'Ti ascolto…';
-          input.focus();
+        const input = messageInput();
+        draftBase = input ? input.value.trim() : '';
+        if (input) {
+          input.placeholder = 'Attendo il microfono…';
         }
+        micStarting = true;
         try {
+          await ensureMicPermission();
           recognition.start();
-        } catch (_) {
-          append('Microfono già in uso o non disponibile.', 'bot');
+        } catch (err) {
+          micStarting = false;
+          setListening(false);
+          resetPlaceholder();
+          if (String(err?.message || err) === 'insecure') {
+            append('La dettatura funziona solo su connessione sicura (HTTPS).', 'bot');
+          } else if (String(err?.name || '') === 'NotAllowedError') {
+            append(micErrorMessage('not-allowed'), 'bot');
+          } else if (String(err?.name || '') === 'NotFoundError') {
+            append(micErrorMessage('audio-capture'), 'bot');
+          } else {
+            try {
+              recognition.start();
+            } catch (_) {
+              append('Microfono non disponibile. Riprova o digita il messaggio.', 'bot');
+            }
+          }
         }
       });
     }
@@ -2254,7 +2335,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   });
 
   document.addEventListener('pointerdown', (event) => {
-    if (!isOpen()) return;
+    if (!isOpen() || micStarting || listening) return;
     const target = event.target;
     if (!(target instanceof Node)) return;
     if (dock.contains(target)) return;
@@ -2263,14 +2344,15 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    stopListening();
-    const input = form.querySelector('input[name="message"]');
-    if (!(input instanceof HTMLInputElement)) return;
+    stopListening(true);
+    const input = messageInput();
+    if (!input) return;
     const message = input.value.trim();
     if (!message) return;
     append(message, 'user');
     input.value = '';
-    input.placeholder = 'Scrivi o parla…';
+    draftBase = '';
+    input.placeholder = defaultPlaceholder;
     const token = form.querySelector('input[name="_csrf"]');
     const body = new FormData();
     body.set('message', message);

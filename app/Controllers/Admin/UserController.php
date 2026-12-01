@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Core\Auth;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -17,9 +18,21 @@ final class UserController
 {
     public function index(Request $request): void
     {
+        $users = array_map(static function (array $user): array {
+            $user['login_locked'] = RateLimiter::isLoginLocked(
+                'user',
+                [
+                    (string) ($user['email'] ?? ''),
+                    (string) ($user['username'] ?? ''),
+                ],
+                isset($user['last_login_ip']) ? (string) $user['last_login_ip'] : null
+            );
+            return $user;
+        }, User::all());
+
         View::render('admin.users', [
             'title' => 'Utenti',
-            'users' => User::all(),
+            'users' => $users,
         ], 'admin');
     }
 
@@ -110,6 +123,25 @@ final class UserController
             Response::redirect('/admin/utenti');
         }
         Session::flash('success', 'Utente eliminato definitivamente.');
+        Response::redirect('/admin/utenti');
+    }
+
+    public function unlock(Request $request): void
+    {
+        $user = User::find((int) $request->param('id'));
+        if ($user === null) {
+            Response::abort(404);
+        }
+        RateLimiter::clearLoginLock(
+            'user',
+            [
+                (string) ($user['email'] ?? ''),
+                (string) ($user['username'] ?? ''),
+            ],
+            isset($user['last_login_ip']) ? (string) $user['last_login_ip'] : null,
+            (int) $user['id']
+        );
+        Session::flash('success', 'Accesso sbloccato per ' . (string) $user['email'] . '.');
         Response::redirect('/admin/utenti');
     }
 

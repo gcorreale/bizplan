@@ -78,11 +78,32 @@ final class AdminUserDeleteTest extends DatabaseTestCase
             'twofa_enabled' => 0,
             'status' => 1,
             'last_login_at' => null,
+            'login_locked' => false,
         ]];
         ob_start();
         require dirname(__DIR__) . '/views/admin/users.php';
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('/admin/utenti/9/elimina', $html);
         $this->assertStringContainsString('Elimina', $html);
+        $this->assertStringContainsString('/admin/utenti/9/sblocca', $html);
+        $this->assertStringContainsString('Sblocca', $html);
+    }
+
+    public function testAdminUsersViewShowsLockedHint(): void
+    {
+        $users = [[
+            'id' => 4,
+            'name' => 'Bloccato',
+            'email' => 'locked@example.test',
+            'twofa_enabled' => 0,
+            'status' => 1,
+            'last_login_at' => '2026-01-01 10:00:00',
+            'login_locked' => true,
+        ]];
+        ob_start();
+        require dirname(__DIR__) . '/views/admin/users.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('bloccato login', $html);
+        $this->assertStringContainsString('/admin/utenti/4/sblocca', $html);
     }
 }

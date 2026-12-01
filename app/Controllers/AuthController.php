@@ -30,8 +30,8 @@ final class AuthController
 
     public function login(Request $request): void
     {
-        $this->guardLogin($request, 'user');
         $email = strtolower($request->string('email'));
+        $this->guardLogin($request, 'user', $email);
         $password = (string) $request->input('password', '');
         $user = User::findByLogin($email);
         if ($user === null || !Auth::verify($password, (string) $user['password']) || (int) $user['status'] !== 1) {
@@ -230,8 +230,8 @@ final class AuthController
 
     public function adminLogin(Request $request): void
     {
-        $this->guardLogin($request, 'admin');
         $email = strtolower($request->string('email'));
+        $this->guardLogin($request, 'admin', $email);
         $password = (string) $request->input('password', '');
         $admin = Admin::findByEmail($email);
         if ($admin === null || !Auth::verify($password, (string) $admin['password'])) {
@@ -280,7 +280,10 @@ final class AuthController
 
     private function completeUserLogin(array $user, Request $request): never
     {
-        RateLimiter::clear('login:user:' . $request->ip());
+        RateLimiter::clearLoginLock('user', [
+            (string) ($user['email'] ?? ''),
+            (string) ($user['username'] ?? ''),
+        ], $request->ip(), (int) $user['id']);
         User::updateById((int) $user['id'], [
             'last_login_at' => date('Y-m-d H:i:s'),
             'last_login_ip' => $request->ip(),
@@ -295,7 +298,9 @@ final class AuthController
 
     private function completeAdminLogin(array $admin, Request $request): never
     {
-        RateLimiter::clear('login:admin:' . $request->ip());
+        RateLimiter::clearLoginLock('admin', [
+            (string) ($admin['email'] ?? ''),
+        ], $request->ip(), (int) $admin['id']);
         Admin::updateById((int) $admin['id'], [
             'last_login_at' => date('Y-m-d H:i:s'),
             'last_login_ip' => $request->ip(),
@@ -321,16 +326,32 @@ final class AuthController
         RateLimiter::clear('2fa:' . $realm . ':ip:' . $request->ip());
     }
 
-    private function guardLogin(Request $request, string $realm): void
+    private function guardLogin(Request $request, string $realm, string $login = ''): void
     {
-        $lockKey = 'login:' . $realm . ':' . $request->ip();
-        $remaining = RateLimiter::remainingLock($lockKey);
+        $ipKey = 'login:' . $realm . ':' . $request->ip();
+        $ident = strtolower(trim($login));
+        $identKey = $ident !== '' ? 'login:' . $realm . ':ident:' . $ident : '';
+        $maxAttempts = Env::int('LOGIN_MAX_ATTEMPTS', 5);
+        $lockSeconds = Env::int('LOGIN_LOCKOUT_MINUTES', 15) * 60;
+
+        $remaining = RateLimiter::remainingLock($ipKey);
+        if ($identKey !== '') {
+            $remaining = max($remaining, RateLimiter::remainingLock($identKey));
+        }
         if ($remaining > 0) {
             Session::flash('error', 'Troppi tentativi. Riprova tra ' . (int) ceil($remaining / 60) . ' minuti.');
             Response::redirect($realm === 'admin' ? '/admin/login' : '/login');
         }
-        if (RateLimiter::tooMany($lockKey, Env::int('LOGIN_MAX_ATTEMPTS', 5), 900)) {
-            RateLimiter::lock($lockKey, Env::int('LOGIN_LOCKOUT_MINUTES', 15) * 60);
+
+        $blocked = RateLimiter::tooMany($ipKey, $maxAttempts, 900);
+        if ($identKey !== '') {
+            $blocked = RateLimiter::tooMany($identKey, $maxAttempts, 900) || $blocked;
+        }
+        if ($blocked) {
+            RateLimiter::lock($ipKey, $lockSeconds);
+            if ($identKey !== '') {
+                RateLimiter::lock($identKey, $lockSeconds, $request->ip());
+            }
             Session::flash('error', 'Account temporaneamente bloccato per troppi tentativi.');
             Response::redirect($realm === 'admin' ? '/admin/login' : '/login');
         }

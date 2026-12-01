@@ -284,6 +284,7 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->get('/utenti/{id}', [AdminUsers::class, 'edit']);
     $router->post('/utenti/{id}', [AdminUsers::class, 'update']);
     $router->post('/utenti/{id}/stato', [AdminUsers::class, 'toggle']);
+    $router->post('/utenti/{id}/sblocca', [AdminUsers::class, 'unlock']);
     $router->post('/utenti/{id}/elimina', [AdminUsers::class, 'destroy']);
     $router->get('/banner', [AdminBanners::class, 'index']);
     $router->get('/banner/nuovo', [AdminBanners::class, 'create']);

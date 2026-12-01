@@ -12,7 +12,7 @@ $when = static function (?string $value): string {
     return $ts ? date('d/m/Y H:i', $ts) : $value;
 };
 ?>
-<p><a href="/admin/newsletter">← Newsletter</a></p>
+<p><a href="/admin/newsletter?tab=storico">← Storico invii</a></p>
 <section class="card">
   <h2><?= e((string) ($newsletter['subject'] ?? '')) ?></h2>
   <p class="muted">Inviata il <?= e($when((string) ($newsletter['created_at'] ?? ''))) ?>.</p>

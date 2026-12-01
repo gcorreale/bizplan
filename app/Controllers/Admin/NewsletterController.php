@@ -20,9 +20,19 @@ final class NewsletterController
         if ($campaign !== null && $campaign['total'] === 0 && $campaign['subject'] === '') {
             $campaign = null;
         }
+        $tab = strtolower($request->string('tab', 'invio'));
+        if (!in_array($tab, ['invio', 'iscritti', 'storico'], true)) {
+            $tab = 'invio';
+        }
+        if ($campaignId > 0) {
+            $tab = 'invio';
+        }
+        $subscribers = User::newsletterRecipients();
         View::render('admin.newsletter', [
             'title' => 'Newsletter',
-            'recipients' => count(User::newsletterRecipients()),
+            'tab' => $tab,
+            'recipients' => count($subscribers),
+            'subscribers' => $subscribers,
             'campaign' => $campaign,
             'history' => NewsletterDispatch::archive(),
             'totals' => NewsletterDispatch::totals(),
@@ -53,16 +63,16 @@ final class NewsletterController
         if ($subject === '' || mb_strlen($subject) > 160) {
             Session::flash('error', 'Scrivi un oggetto, massimo 160 caratteri.');
             Session::flash('old', ['subject' => $subject, 'content' => $html]);
-            Response::redirect('/admin/newsletter');
+            Response::redirect('/admin/newsletter?tab=invio');
         }
         if ($plain === '') {
             Session::flash('error', 'Scrivi il messaggio della newsletter.');
             Session::flash('old', ['subject' => $subject, 'content' => $html]);
-            Response::redirect('/admin/newsletter');
+            Response::redirect('/admin/newsletter?tab=invio');
         }
         if (User::newsletterRecipients() === []) {
             Session::flash('error', 'Nessun utente attivo ha scelto di ricevere la newsletter.');
-            Response::redirect('/admin/newsletter');
+            Response::redirect('/admin/newsletter?tab=invio');
         }
 
         $id = NewsletterDispatch::enqueue($subject, $html);
@@ -76,7 +86,7 @@ final class NewsletterController
         } else {
             Session::flash('success', 'Newsletter inviata a ' . $status['sent'] . ' utenti.');
         }
-        Response::redirect('/admin/newsletter?invio=' . $id);
+        Response::redirect('/admin/newsletter?tab=invio&invio=' . $id);
     }
 
     public function continueSend(Request $request): void
@@ -85,7 +95,7 @@ final class NewsletterController
         $status = NewsletterDispatch::sendBatch($id);
         if ($status['subject'] === '' && $status['total'] === 0) {
             Session::flash('error', 'Invio non trovato.');
-            Response::redirect('/admin/newsletter');
+            Response::redirect('/admin/newsletter?tab=invio');
         }
         if ($status['pending'] === 0) {
             if ($status['sent'] === 0) {
@@ -96,7 +106,7 @@ final class NewsletterController
                 Session::flash('success', 'Newsletter inviata a ' . $status['sent'] . ' utenti.');
             }
         }
-        Response::redirect('/admin/newsletter?invio=' . $id);
+        Response::redirect('/admin/newsletter?tab=invio&invio=' . $id);
     }
 
     public function retry(Request $request): void
@@ -105,6 +115,6 @@ final class NewsletterController
         NewsletterDispatch::retryFailed($id);
         NewsletterDispatch::sendBatch($id);
         Session::flash('success', 'Nuovo tentativo per gli invii non riusciti.');
-        Response::redirect('/admin/newsletter?invio=' . $id);
+        Response::redirect('/admin/newsletter?tab=invio&invio=' . $id);
     }
 }

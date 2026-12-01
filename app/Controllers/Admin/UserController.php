@@ -18,6 +18,22 @@ final class UserController
 {
     public function index(Request $request): void
     {
+        $q = mb_substr($request->string('q'), 0, 120);
+        $stato = $request->string('stato', 'tutti');
+        if (!in_array($stato, ['tutti', 'attivi', 'disattivi'], true)) {
+            $stato = 'tutti';
+        }
+        $twofa = $request->string('twofa', 'tutti');
+        if (!in_array($twofa, ['tutti', 'si', 'no'], true)) {
+            $twofa = 'tutti';
+        }
+        $blocco = $request->string('blocco', 'tutti');
+        if (!in_array($blocco, ['tutti', 'bloccati', 'liberi'], true)) {
+            $blocco = 'tutti';
+        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
+        $page = max(1, $request->int('page', 1));
+
         $users = array_map(static function (array $user): array {
             $user['login_locked'] = RateLimiter::isLoginLocked(
                 'user',
@@ -28,11 +44,33 @@ final class UserController
                 isset($user['last_login_ip']) ? (string) $user['last_login_ip'] : null
             );
             return $user;
-        }, User::all());
+        }, User::filtered([
+            'q' => $q,
+            'stato' => $stato === 'tutti' ? '' : $stato,
+            'twofa' => $twofa === 'tutti' ? '' : $twofa,
+        ]));
+
+        if ($blocco === 'bloccati') {
+            $users = array_values(array_filter($users, static fn (array $u): bool => !empty($u['login_locked'])));
+        } elseif ($blocco === 'liberi') {
+            $users = array_values(array_filter($users, static fn (array $u): bool => empty($u['login_locked'])));
+        }
+
+        [$pageUsers, $page, $totalPages, $totalRows] = paginate_slice($users, $page, $perPage);
 
         View::render('admin.users', [
             'title' => 'Utenti',
-            'users' => $users,
+            'users' => $pageUsers,
+            'filters' => [
+                'q' => $q,
+                'stato' => $stato,
+                'twofa' => $twofa,
+                'blocco' => $blocco,
+                'per_page' => $perPage,
+            ],
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalRows' => $totalRows,
         ], 'admin');
     }
 
@@ -132,16 +170,69 @@ final class UserController
         if ($user === null) {
             Response::abort(404);
         }
-        RateLimiter::clearLoginLock(
-            'user',
-            [
-                (string) ($user['email'] ?? ''),
-                (string) ($user['username'] ?? ''),
-            ],
-            isset($user['last_login_ip']) ? (string) $user['last_login_ip'] : null,
-            (int) $user['id']
-        );
+        $this->clearLock($user);
         Session::flash('success', 'Accesso sbloccato per ' . (string) $user['email'] . '.');
+        Response::redirect('/admin/utenti');
+    }
+
+    public function bulk(Request $request): void
+    {
+        $azione = $request->string('azione');
+        $ids = $request->input('ids', []);
+        if (!is_array($ids)) {
+            $ids = [];
+        }
+        $ids = array_values(array_unique(array_filter(array_map(
+            static fn ($v): int => (int) $v,
+            $ids
+        ), static fn (int $id): bool => $id > 0)));
+
+        if ($ids === []) {
+            Session::flash('error', 'Seleziona almeno un utente.');
+            Response::redirect('/admin/utenti');
+        }
+        if (!in_array($azione, ['attiva', 'disattiva', 'sblocca', 'elimina'], true)) {
+            Session::flash('error', 'Azione non valida.');
+            Response::redirect('/admin/utenti');
+        }
+
+        $done = 0;
+        $errors = 0;
+        foreach ($ids as $id) {
+            $user = User::find($id);
+            if ($user === null) {
+                $errors++;
+                continue;
+            }
+            try {
+                if ($azione === 'attiva') {
+                    User::updateById($id, ['status' => 1]);
+                } elseif ($azione === 'disattiva') {
+                    User::updateById($id, ['status' => 0]);
+                } elseif ($azione === 'sblocca') {
+                    $this->clearLock($user);
+                } else {
+                    User::deleteAccount($id);
+                }
+                $done++;
+            } catch (\Throwable) {
+                $errors++;
+            }
+        }
+
+        if ($done === 0) {
+            Session::flash('error', 'Nessuna operazione completata' . ($errors > 0 ? ' (' . $errors . ' errori).' : '.'));
+        } elseif ($errors > 0) {
+            Session::flash('success', $done . ' utenti aggiornati, ' . $errors . ' non riusciti.');
+        } else {
+            $labels = [
+                'attiva' => 'riattivati',
+                'disattiva' => 'disattivati',
+                'sblocca' => 'sbloccati',
+                'elimina' => 'eliminati',
+            ];
+            Session::flash('success', $done . ' utenti ' . ($labels[$azione] ?? 'aggiornati') . '.');
+        }
         Response::redirect('/admin/utenti');
     }
 
@@ -169,5 +260,19 @@ final class UserController
         Onboarding::seedUser($id);
         Session::flash('success', 'Utente creato. Al primo accesso dovrà scegliere una nuova password.');
         Response::redirect('/admin/utenti');
+    }
+
+    /** @param array<string, mixed> $user */
+    private function clearLock(array $user): void
+    {
+        RateLimiter::clearLoginLock(
+            'user',
+            [
+                (string) ($user['email'] ?? ''),
+                (string) ($user['username'] ?? ''),
+            ],
+            isset($user['last_login_ip']) ? (string) $user['last_login_ip'] : null,
+            (int) $user['id']
+        );
     }
 }

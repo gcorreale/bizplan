@@ -87,6 +87,30 @@ final class AdminUserDeleteTest extends DatabaseTestCase
         $this->assertStringContainsString('Elimina', $html);
         $this->assertStringContainsString('/admin/utenti/9/sblocca', $html);
         $this->assertStringContainsString('Sblocca', $html);
+        $this->assertStringContainsString('/admin/utenti/massive', $html);
+        $this->assertStringContainsString('name="q"', $html);
+        $this->assertStringContainsString('Per pagina', $html);
+        $this->assertStringContainsString('data-select-all', $html);
+    }
+
+    public function testFilteredUsersByStatusAndQuery(): void
+    {
+        $active = User::create([
+            'name' => 'Attivo Rossi',
+            'email' => 'attivo-filter@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        $inactive = User::create([
+            'name' => 'Disattivo Bianchi',
+            'email' => 'disattivo-filter@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 0,
+        ]);
+        $found = User::filtered(['q' => 'Rossi', 'stato' => 'attivi']);
+        $ids = array_map(static fn (array $row): int => (int) $row['id'], $found);
+        $this->assertContains($active, $ids);
+        $this->assertNotContains($inactive, $ids);
     }
 
     public function testAdminUsersViewShowsLockedHint(): void

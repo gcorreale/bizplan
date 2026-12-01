@@ -17,6 +17,9 @@ final class NewsletterEditorTest extends TestCase
         $this->assertStringContainsString('Codice', $html);
         $this->assertStringContainsString('Blocchi', $html);
         $this->assertStringContainsString('Anteprima', $html);
+        $this->assertStringContainsString('tab=invio', $html);
+        $this->assertStringContainsString('Elenco iscritti', $html);
+        $this->assertStringContainsString('Storico invii', $html);
 
         $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
         $this->assertStringContainsString('data-page-code', $js);

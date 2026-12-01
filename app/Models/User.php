@@ -128,4 +128,41 @@ final class User extends Model
             'SELECT id, name, email FROM users WHERE status = 1 AND newsletter_opt_in = 1 ORDER BY name ASC'
         );
     }
+
+    /**
+     * @param array{q?:string,stato?:string,twofa?:string} $filters
+     * @return list<array<string, mixed>>
+     */
+    public static function filtered(array $filters = []): array
+    {
+        $sql = 'SELECT * FROM users WHERE 1=1';
+        $params = [];
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $like = '%' . mb_strtolower($q) . '%';
+            $sql .= ' AND (
+                LOWER(COALESCE(name, \'\')) LIKE ?
+                OR LOWER(COALESCE(email, \'\')) LIKE ?
+                OR LOWER(COALESCE(username, \'\')) LIKE ?
+            )';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+        }
+        $stato = (string) ($filters['stato'] ?? '');
+        if ($stato === 'attivi') {
+            $sql .= ' AND status = 1';
+        } elseif ($stato === 'disattivi') {
+            $sql .= ' AND status = 0';
+        }
+        $twofa = (string) ($filters['twofa'] ?? '');
+        if ($twofa === 'si') {
+            $sql .= ' AND twofa_enabled = 1';
+        } elseif ($twofa === 'no') {
+            $sql .= ' AND twofa_enabled = 0';
+        }
+        $sql .= ' ORDER BY name ASC, id DESC';
+
+        return Database::fetchAll($sql, $params);
+    }
 }

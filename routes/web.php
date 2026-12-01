@@ -281,6 +281,7 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->get('/utenti', [AdminUsers::class, 'index']);
     $router->get('/utenti/nuovo', [AdminUsers::class, 'create']);
     $router->post('/utenti', [AdminUsers::class, 'store']);
+    $router->post('/utenti/massive', [AdminUsers::class, 'bulk']);
     $router->get('/utenti/{id}', [AdminUsers::class, 'edit']);
     $router->post('/utenti/{id}', [AdminUsers::class, 'update']);
     $router->post('/utenti/{id}/stato', [AdminUsers::class, 'toggle']);

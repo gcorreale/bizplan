@@ -51,6 +51,7 @@ final class UserDataPortabilityTest extends DatabaseTestCase
         $wipeHtml = (string) ob_get_clean();
         $this->assertStringContainsString('Cancella dati', $wipeHtml);
         $this->assertStringContainsString('/app/dati/cancella', $wipeHtml);
+        $this->assertStringContainsString('/app/azienda?tab=dati&amp;sezione=cancella', $wipeHtml);
         $this->assertStringContainsString('data-wipe-double-confirm', $wipeHtml);
         $this->assertStringContainsString('confirm_text', $wipeHtml);
         $this->assertStringNotContainsString('Scarica il file', $wipeHtml);

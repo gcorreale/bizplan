@@ -48,7 +48,6 @@ $links += [
     'app.household-role-form' => ['/app/azienda', 'Azienda', 'users'],
     'app.invite' => ['/app/azienda', 'Azienda', 'users'],
     'app.profile' => ['/app/profilo', 'Profilo', 'user'],
-    'app.data-portability' => ['/app/dati', 'I miei dati', 'download'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
 $bottom = ['app.dashboard', 'app.contacts', 'app.events', 'app.work-reports', 'app.files'];
@@ -76,9 +75,8 @@ $navHints = [
     '/app/budget' => 'Limiti di spesa',
     '/app/conti' => 'Saldi e tipologie',
     '/app/categorie' => 'Voci di entrata e uscita',
-    '/app/azienda' => 'Componenti, documenti, turni e ruoli',
+    '/app/azienda' => 'Componenti, documenti, turni, dati e ruoli',
     '/app/profilo' => 'Nome, moduli e preferenze',
-    '/app/dati' => 'Esporta o importa i tuoi dati',
     '/app/sicurezza' => 'Password e verifica',
 ];
 ?>
@@ -171,9 +169,7 @@ $alertPayload = array_map(static function (array $row): array {
             || $sameMappedHref
             || ($pathOnly === $reqPath && $pathOnly !== '/app/azienda')
             || ($pathOnly !== '/app' && $pathOnly !== '/app/azienda' && str_starts_with($reqPath, $pathOnly . '/'))
-            || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && !in_array($reqTab, ['documenti', 'turni'], true) && ($current === 'app.members' || str_starts_with((string) $current, 'app.member') || $current === 'app.household-role-form' || $current === 'app.invite'))
-            || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && $reqTab === 'documenti' && str_contains($href, 'tab=documenti'))
-            || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && $reqTab === 'turni' && str_contains($href, 'tab=turni'));
+            || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && ($current === 'app.members' || str_starts_with((string) $current, 'app.member') || $current === 'app.household-role-form' || $current === 'app.invite'));
       ?>
         <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
           <span class="nav-icon-wrap"><?= icon($iconName) ?></span>

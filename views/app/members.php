@@ -11,7 +11,7 @@ $initialsOf = static function (string $name): string {
     return $initials !== '' ? $initials : '?';
 };
 $tabRaw = (string) ($tab ?? 'componenti');
-$tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni'], true) ? $tabRaw : 'componenti';
+$tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'dati'], true) ? $tabRaw : 'componenti';
 $filters = is_array($filters ?? null) ? $filters : [];
 $q = (string) ($filters['q'] ?? '');
 $stato = (string) ($filters['stato'] ?? '');
@@ -56,9 +56,17 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
     <?php if (company_can('shifts', 'view')): ?>
       <a class="data-io-tab<?= $tab === 'turni' ? ' is-active' : '' ?>" href="/app/azienda?tab=turni" role="tab" aria-selected="<?= $tab === 'turni' ? 'true' : 'false' ?>">Turni</a>
     <?php endif; ?>
+    <a class="data-io-tab<?= $tab === 'dati' ? ' is-active' : '' ?>" href="/app/azienda?tab=dati" role="tab" aria-selected="<?= $tab === 'dati' ? 'true' : 'false' ?>">I miei dati</a>
   </nav>
 
-  <?php if ($tab === 'documenti'): ?>
+  <?php if ($tab === 'dati'): ?>
+    <?php
+      $aziendaTab = $tab;
+      $tab = (string) ($dataTab ?? 'esporta');
+      require __DIR__ . '/data-portability.php';
+      $tab = $aziendaTab;
+    ?>
+  <?php elseif ($tab === 'documenti'): ?>
     <?php
       $kind = CompanyAsset::KIND_DOCUMENT;
       $basePath = '/app/azienda?tab=documenti';

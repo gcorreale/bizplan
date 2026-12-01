@@ -15,6 +15,7 @@ use App\Models\HouseholdAccess;
 use App\Models\HouseholdPerson;
 use App\Models\HouseholdRole;
 use App\Models\WorkShift;
+use App\Controllers\App\DataPortabilityController;
 
 final class MemberController
 {
@@ -27,7 +28,7 @@ final class MemberController
         HouseholdRole::ensureDefaults($hid);
 
         $tabRaw = $request->string('tab', 'componenti');
-        $tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni'], true) ? $tabRaw : 'componenti';
+        $tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'dati'], true) ? $tabRaw : 'componenti';
         $q = trim($request->string('q'));
         $stato = $request->string('stato');
         if (!in_array($stato, ['', 'attivi', 'disattivi'], true)) {
@@ -36,6 +37,28 @@ final class MemberController
         $roleId = $request->int('ruolo', 0);
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
+
+        if ($tab === 'dati') {
+            $panel = DataPortabilityController::panelData($request);
+            View::render('app.members', [
+                'title' => 'I miei dati',
+                'tab' => 'dati',
+                'isOwner' => Household::isOwner($uid),
+                'incoming' => [],
+                'outgoing' => [],
+                'people' => [],
+                'roles' => [],
+                'roleOptions' => [],
+                'sections' => $panel['sections'],
+                'preview' => $panel['preview'],
+                'dataTab' => $panel['dataTab'],
+                'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
+                'totalRows' => 0,
+                'totalPages' => 1,
+                'printUrl' => '/app/azienda?tab=dati',
+                'jobRoles' => [],
+            ], 'app');
+        }
 
         if ($tab === 'documenti') {
             HouseholdAccess::require($uid, 'documents', HouseholdAccess::ACTION_VIEW, '/app/azienda');

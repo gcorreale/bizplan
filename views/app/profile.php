@@ -117,7 +117,7 @@ $myInitials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string
     <p class="muted" style="margin-top:14px">
       <a href="/privacy" target="_blank" rel="noopener">Privacy globale</a>
       · <a href="/cookie">Gestisci i cookie</a>
-      · <a href="/app/dati">Esporta o importa i tuoi dati</a>
+      · <a href="/app/azienda?tab=dati">Esporta o importa i tuoi dati</a>
     </p>
   </section>
   <section class="card">

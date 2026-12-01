@@ -118,4 +118,10 @@ final class CommercialDoc extends UserScopedModel
 
         return round($sum, 2);
     }
+
+    /** @param list<int> $ids */
+    private static function inClause(array $ids): string
+    {
+        return implode(',', array_fill(0, count($ids), '?'));
+    }
 }

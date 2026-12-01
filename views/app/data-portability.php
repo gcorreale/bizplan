@@ -13,23 +13,27 @@ if (!empty($preview['exported_at'])) {
     $when = $ts ? date('d/m/Y H:i', $ts) : '';
 }
 ?>
+<?php
+$dataBase = '/app/azienda?tab=dati';
+$dataHref = static fn (string $sezione): string => $dataBase . '&sezione=' . rawurlencode($sezione);
+?>
 <div class="stack data-io">
   <nav class="data-io-tabs" role="tablist" aria-label="Gestione dati">
     <a
       class="data-io-tab<?= $tab === 'esporta' ? ' is-active' : '' ?>"
-      href="/app/dati?tab=esporta"
+      href="<?= e($dataHref('esporta')) ?>"
       role="tab"
       aria-selected="<?= $tab === 'esporta' ? 'true' : 'false' ?>"
     >Esporta</a>
     <a
       class="data-io-tab<?= $tab === 'importa' ? ' is-active' : '' ?>"
-      href="/app/dati?tab=importa"
+      href="<?= e($dataHref('importa')) ?>"
       role="tab"
       aria-selected="<?= $tab === 'importa' ? 'true' : 'false' ?>"
     >Importa</a>
     <a
       class="data-io-tab<?= $tab === 'cancella' ? ' is-active' : '' ?>"
-      href="/app/dati?tab=cancella"
+      href="<?= e($dataHref('cancella')) ?>"
       role="tab"
       aria-selected="<?= $tab === 'cancella' ? 'true' : 'false' ?>"
     >Cancella dati</a>

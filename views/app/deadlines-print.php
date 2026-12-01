@@ -7,6 +7,7 @@ $month = (string) ($month ?? date('Y-m'));
 $statusFilter = (string) ($statusFilter ?? 'aperte');
 $scopeLabel = (string) ($scopeLabel ?? 'Tutta l\'azienda');
 $shared = is_array($shared ?? null) ? $shared : [];
+$titleFilter = (string) ($titleFilter ?? '');
 $recipientFilter = (string) ($recipientFilter ?? '');
 $recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
 $payerFilter = (string) ($payerFilter ?? '');
@@ -35,6 +36,9 @@ $metaBits = [
 ];
 if ($showMonthTotal) {
     $metaBits[] = 'Mese: ' . e($monthLabel);
+}
+if ($titleFilter !== '') {
+    $metaBits[] = 'Titolo: ' . e($titleFilter);
 }
 if ($recipientFilter !== '') {
     $metaBits[] = 'Destinatario: ' . e($recipientFilter);

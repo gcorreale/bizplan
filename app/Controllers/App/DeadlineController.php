@@ -32,6 +32,7 @@ final class DeadlineController
         if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
             $month = date('Y-m');
         }
+        $titleFilter = mb_substr($request->string('titolo'), 0, 160);
         $recipient = mb_substr($request->string('destinatario'), 0, 120);
         $recipientType = $request->string('tipo_destinatario');
         if (!array_key_exists($recipientType, deadline_recipient_types())) {
@@ -47,6 +48,7 @@ final class DeadlineController
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         $listFilters = [
+            'title' => $titleFilter,
             'recipient' => $recipient,
             'recipient_type' => $recipientType,
             'payer' => $payer,
@@ -71,6 +73,7 @@ final class DeadlineController
         $printQuery = array_filter([
             'totale' => $showMonthTotal ? '1' : null,
             'mese' => $showMonthTotal ? $month : null,
+            'titolo' => $titleFilter !== '' ? $titleFilter : null,
             'destinatario' => $recipient !== '' ? $recipient : null,
             'tipo_destinatario' => $recipientType !== '' ? $recipientType : null,
             'chi_paga' => $payer !== '' ? $payer : null,
@@ -92,6 +95,7 @@ final class DeadlineController
                 'chi' => $chi,
                 'scopeLabel' => $scopeLabel,
                 'shared' => $shared,
+                'titleFilter' => $titleFilter,
                 'recipientFilter' => $recipient,
                 'recipientTypeFilter' => $recipientType,
                 'payerFilter' => $payer,
@@ -108,6 +112,7 @@ final class DeadlineController
             'month' => $month,
             'monthTotal' => $monthTotal,
             'monthOptions' => $this->monthOptions($allForMonths, $today),
+            'titleFilter' => $titleFilter,
             'recipientFilter' => $recipient,
             'recipientTypeFilter' => $recipientType,
             'payerFilter' => $payer,

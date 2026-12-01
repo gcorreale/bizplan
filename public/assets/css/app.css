@@ -356,29 +356,63 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   gap: 12px 16px;
   align-items: end;
 }
+.deadline-search-row-main {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+.deadline-search-title input {
+  min-width: 0;
+}
 .deadline-search-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px 16px;
   align-items: end;
 }
+.deadline-search-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+.deadline-search-toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+  min-width: 0;
+}
+.deadline-search-mese,
+.deadline-search-per-page {
+  min-width: 140px;
+}
 .deadline-search-totale {
   margin: 0;
-  align-self: end;
-  min-height: 42px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding-bottom: 2px;
+  height: 42px;
+  white-space: nowrap;
 }
 .deadline-search-actions {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
 }
 @media (max-width: 960px) {
-  .deadline-search-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .deadline-search-row,
+  .deadline-search-row-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .deadline-search-title { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
-  .deadline-search-row { grid-template-columns: 1fr; }
+  .deadline-search-row,
+  .deadline-search-row-main { grid-template-columns: 1fr; }
+  .deadline-search-title { grid-column: auto; }
+  .deadline-search-toolbar { align-items: stretch; }
+  .deadline-search-toolbar-left { width: 100%; }
+  .deadline-search-mese,
+  .deadline-search-per-page { flex: 1 1 140px; }
+  .deadline-search-actions { width: 100%; }
 }
 .deadline-row.is-done .deadline-main strong {
   text-decoration: line-through;

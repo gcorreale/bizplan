@@ -7,6 +7,7 @@ $showMonthTotal = !empty($showMonthTotal);
 $month = (string) ($month ?? date('Y-m'));
 $monthTotal = is_array($monthTotal ?? null) ? $monthTotal : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
 $monthOptions = is_array($monthOptions ?? null) ? $monthOptions : [];
+$titleFilter = (string) ($titleFilter ?? '');
 $recipientFilter = (string) ($recipientFilter ?? '');
 $recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
 $payerFilter = (string) ($payerFilter ?? '');
@@ -61,6 +62,7 @@ foreach ($items as $row) {
 $queryBase = array_filter([
     'totale' => $showMonthTotal ? '1' : null,
     'mese' => $showMonthTotal ? $month : null,
+    'titolo' => $titleFilter !== '' ? $titleFilter : null,
     'destinatario' => $recipientFilter !== '' ? $recipientFilter : null,
     'tipo_destinatario' => $recipientTypeFilter !== '' ? $recipientTypeFilter : null,
     'chi_paga' => $payerFilter !== '' ? $payerFilter : null,
@@ -77,7 +79,15 @@ $pageHref = static function (int $target) use ($queryBase): string {
 
     return '/app/scadenze' . ($query !== [] ? '?' . http_build_query($query) : '');
 };
-$hasFilters = $showMonthTotal || $recipientFilter !== '' || $recipientTypeFilter !== '' || $payerFilter !== '' || $amountFilter !== '' || $statusFilter !== 'aperte' || $chi !== 'famiglia';
+$hasFilters = $showMonthTotal
+    || $titleFilter !== ''
+    || $recipientFilter !== ''
+    || $recipientTypeFilter !== ''
+    || $payerFilter !== ''
+    || $amountFilter !== ''
+    || $statusFilter !== 'aperte'
+    || $chi !== 'famiglia'
+    || $perPage !== 25;
 ?>
 <div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
@@ -86,21 +96,41 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $recipientTypeFilter
 <section class="card">
   <form id="deadline-filters" class="filters deadline-search" method="get" action="/app/scadenze">
     <div class="deadline-search-layout">
+      <div class="deadline-search-row deadline-search-row-main">
+        <div class="field deadline-search-title" style="margin:0">
+          <label for="deadline-titolo">Titolo</label>
+          <input id="deadline-titolo" name="titolo" value="<?= e($titleFilter) ?>" placeholder="Cerca nel titolo…" autocomplete="off">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="deadline-destinatario">Destinatario</label>
+          <input id="deadline-destinatario" name="destinatario" value="<?= e($recipientFilter) ?>" placeholder="Cerca destinatario" autocomplete="off">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="deadline-tipo-destinatario">Tipo destinatario</label>
+          <select id="deadline-tipo-destinatario" name="tipo_destinatario">
+            <option value="">Tutti</option>
+            <?php foreach (deadline_recipient_types() as $value => $label): ?>
+              <option value="<?= e($value) ?>" <?= $recipientTypeFilter === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      </div>
       <div class="deadline-search-row">
-        <label class="check deadline-search-totale">
-          <input type="checkbox" name="totale" value="1" <?= $showMonthTotal ? 'checked' : '' ?> data-deadline-totale>
-          Totale mese
-        </label>
-        <?php if ($showMonthTotal): ?>
-          <div class="field" style="margin:0">
-            <label for="deadline-mese">Mese</label>
-            <select id="deadline-mese" name="mese" data-auto-submit>
-              <?php foreach ($monthOptions as $opt): ?>
-                <option value="<?= e($opt['value']) ?>" <?= $opt['value'] === $month ? 'selected' : '' ?>><?= e($opt['label']) ?></option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-        <?php endif; ?>
+        <div class="field" style="margin:0">
+          <label for="deadline-chi-paga">Chi paga</label>
+          <input id="deadline-chi-paga" name="chi_paga" value="<?= e($payerFilter) ?>" placeholder="Es. nonno, altro, io…" list="deadline-chi-paga-list" autocomplete="off">
+          <datalist id="deadline-chi-paga-list">
+            <option value="io"></option>
+            <option value="altro"></option>
+            <?php foreach ($shared as $person): ?>
+              <option value="<?= e((string) $person['name']) ?>"></option>
+            <?php endforeach; ?>
+          </datalist>
+        </div>
+        <div class="field" style="margin:0">
+          <label for="deadline-importo">Importo</label>
+          <input id="deadline-importo" name="importo" value="<?= e($amountFilter) ?>" inputmode="decimal" placeholder="Es. 120 oppure 1.234,56" autocomplete="off">
+        </div>
         <div class="field" style="margin:0">
           <label for="deadline-chi">Chi</label>
           <select id="deadline-chi" name="chi">
@@ -125,51 +155,39 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $recipientTypeFilter
             <option value="tutte" <?= $statusFilter === 'tutte' ? 'selected' : '' ?>>Tutte (anche completate)</option>
           </select>
         </div>
-        <div class="field" style="margin:0">
-          <label for="deadline-per-page">Risultati per pagina</label>
-          <select id="deadline-per-page" name="per_page">
-            <?php foreach (per_page_choices() as $n): ?>
-              <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </div>
       </div>
-      <div class="deadline-search-row">
-        <div class="field" style="margin:0">
-          <label for="deadline-destinatario">Destinatario</label>
-          <input id="deadline-destinatario" name="destinatario" value="<?= e($recipientFilter) ?>" placeholder="Cerca destinatario" autocomplete="off">
+      <div class="deadline-search-toolbar">
+        <div class="deadline-search-toolbar-left">
+          <label class="check deadline-search-totale">
+            <input type="checkbox" name="totale" value="1" <?= $showMonthTotal ? 'checked' : '' ?> data-deadline-totale>
+            Totale mese
+          </label>
+          <?php if ($showMonthTotal): ?>
+            <div class="field deadline-search-mese" style="margin:0">
+              <label for="deadline-mese">Mese</label>
+              <select id="deadline-mese" name="mese" data-auto-submit>
+                <?php foreach ($monthOptions as $opt): ?>
+                  <option value="<?= e($opt['value']) ?>" <?= $opt['value'] === $month ? 'selected' : '' ?>><?= e($opt['label']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+          <?php endif; ?>
+          <div class="field deadline-search-per-page" style="margin:0">
+            <label for="deadline-per-page">Risultati</label>
+            <select id="deadline-per-page" name="per_page">
+              <?php foreach (per_page_choices() as $n): ?>
+                <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
         </div>
-        <div class="field" style="margin:0">
-          <label for="deadline-tipo-destinatario">Tipo destinatario</label>
-          <select id="deadline-tipo-destinatario" name="tipo_destinatario">
-            <option value="">Tutti</option>
-            <?php foreach (deadline_recipient_types() as $value => $label): ?>
-              <option value="<?= e($value) ?>" <?= $recipientTypeFilter === $value ? 'selected' : '' ?>><?= e($label) ?></option>
-            <?php endforeach; ?>
-          </select>
+        <div class="deadline-search-actions">
+          <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
+          <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#deadline-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
+          <?php if ($hasFilters): ?>
+            <a class="btn btn-ghost btn-sm" href="/app/scadenze">Azzera</a>
+          <?php endif; ?>
         </div>
-        <div class="field" style="margin:0">
-          <label for="deadline-chi-paga">Chi paga</label>
-          <input id="deadline-chi-paga" name="chi_paga" value="<?= e($payerFilter) ?>" placeholder="Es. nonno, altro, io…" list="deadline-chi-paga-list" autocomplete="off">
-          <datalist id="deadline-chi-paga-list">
-            <option value="io"></option>
-            <option value="altro"></option>
-            <?php foreach ($shared as $person): ?>
-              <option value="<?= e((string) $person['name']) ?>"></option>
-            <?php endforeach; ?>
-          </datalist>
-        </div>
-        <div class="field" style="margin:0">
-          <label for="deadline-importo">Importo</label>
-          <input id="deadline-importo" name="importo" value="<?= e($amountFilter) ?>" inputmode="decimal" placeholder="Es. 120 oppure 1.234,56" autocomplete="off">
-        </div>
-      </div>
-      <div class="deadline-search-actions">
-        <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
-        <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#deadline-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
-        <?php if ($hasFilters): ?>
-          <a class="btn btn-ghost btn-sm" href="/app/scadenze">Azzera</a>
-        <?php endif; ?>
       </div>
     </div>
   </form>

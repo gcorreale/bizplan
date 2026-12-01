@@ -417,6 +417,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame(['Gas'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'altro']), 'title'));
         $this->assertSame(['Luce'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'io']), 'title'));
         $this->assertSame(['Mutuo Bea'], array_column(Deadline::listed($ids, $ada, true, ['payer' => 'Bea']), 'title'));
+        $this->assertSame(['Mutuo Bea'], array_column(Deadline::listed($ids, $ada, true, ['title' => 'mutuo']), 'title'));
+        $this->assertSame(['Luce'], array_column(Deadline::listed($ids, $ada, true, ['title' => 'Luce']), 'title'));
     }
 
     public function testPrintKeepsAmountAndRecipientFilters(): void
@@ -664,6 +666,9 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Dealer Auto', $html);
         $this->assertStringContainsString('Totale mese', $html);
         $this->assertStringContainsString('Debiti da pagare', $html);
+        $this->assertStringContainsString('Titolo', $html);
+        $this->assertStringContainsString('name="titolo"', $html);
+        $this->assertStringContainsString('for="deadline-titolo"', $html);
         $this->assertStringContainsString('Destinatario', $html);
         $this->assertStringContainsString('name="chi_paga"', $html);
         $this->assertStringContainsString('name="importo"', $html);
@@ -672,7 +677,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Tipo destinatario', $html);
         $this->assertStringContainsString('deadline-search-layout', $html);
         $this->assertStringContainsString('deadline-search-row', $html);
-        $this->assertStringContainsString('Risultati per pagina', $html);
+        $this->assertStringContainsString('deadline-search-toolbar', $html);
+        $this->assertStringContainsString('Risultati', $html);
         $this->assertStringContainsString('data-deadline-delete', $html);
         $this->assertStringContainsString('name="chi"', $html);
         $this->assertStringContainsString('name="stato"', $html);

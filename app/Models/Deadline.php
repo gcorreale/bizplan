@@ -35,6 +35,11 @@ final class Deadline extends UserScopedModel
              WHERE d.user_id IN (' . self::inClause($userIds) . ')
                AND (d.user_id = ? OR d.shared_with_family = 1)' . $active;
         $params = [...$userIds, $viewerId];
+        $title = trim((string) ($filters['title'] ?? ''));
+        if ($title !== '') {
+            $sql .= ' AND LOWER(COALESCE(d.title, \'\')) LIKE ?';
+            $params[] = '%' . mb_strtolower($title) . '%';
+        }
         $recipient = trim((string) ($filters['recipient'] ?? ''));
         if ($recipient !== '') {
             $sql .= ' AND LOWER(COALESCE(d.recipient, \'\')) LIKE ?';

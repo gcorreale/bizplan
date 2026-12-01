@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\App;
 
+use App\Core\App;
 use App\Core\Auth;
 use App\Core\Request;
 use App\Core\Response;
@@ -11,6 +12,7 @@ use App\Core\Session;
 use App\Core\Uploader;
 use App\Core\Validator;
 use App\Core\View;
+use App\Models\CompanyAsset;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Models\WorkReport;
@@ -35,10 +37,7 @@ final class WorkReportController
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) !== 1) {
             $to = '';
         }
-        $perPage = $request->int('per_page', 25);
-        if (!in_array($perPage, [10, 25, 50, 100], true)) {
-            $perPage = 25;
-        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         $filtered = WorkReport::listed($ids, $uid, [
             'q' => $q,
@@ -46,12 +45,7 @@ final class WorkReportController
             'to' => $to,
             'owner_ids' => $scopeIds,
         ]);
-        $totalRows = count($filtered);
-        $totalPages = max(1, (int) ceil($totalRows / $perPage));
-        if ($page > $totalPages) {
-            $page = $totalPages;
-        }
-        $items = array_slice($filtered, ($page - 1) * $perPage, $perPage);
+        [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
         View::render('app.work-reports', [
             'title' => 'Rapportini',
             'items' => $items,
@@ -166,6 +160,7 @@ final class WorkReportController
 
     private function storeAttachments(Request $request, int $reportId, int $userId): void
     {
+        $shared = $request->bool('shared_with_family');
         foreach ($this->uploadedFiles($request, 'attachments') as $file) {
             if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
                 continue;
@@ -173,6 +168,7 @@ final class WorkReportController
             try {
                 $stored = Uploader::document($file, 'work-reports', 10485760);
                 WorkReport::addAttachment($reportId, $userId, $stored);
+                $this->mirrorAttachmentToFiles($userId, $stored, $shared, $reportId);
             } catch (\RuntimeException $e) {
                 Session::flash('warn', $e->getMessage());
             }
@@ -184,10 +180,54 @@ final class WorkReportController
             try {
                 $stored = Uploader::document($file, 'work-reports', 10485760);
                 WorkReport::addAttachment($reportId, $userId, $stored);
+                $this->mirrorAttachmentToFiles($userId, $stored, $shared, $reportId);
             } catch (\RuntimeException $e) {
                 Session::flash('warn', $e->getMessage());
             }
         }
+    }
+
+    /** @param array{path:string,mime:string,size:int,original:string} $stored */
+    private function mirrorAttachmentToFiles(int $userId, array $stored, bool $shared, int $reportId): void
+    {
+        $sourcePath = (string) ($stored['path'] ?? '');
+        if ($sourcePath === '' || !str_starts_with($sourcePath, '/uploads/')) {
+            return;
+        }
+        $sourceFull = App::path('public' . $sourcePath);
+        if (!is_file($sourceFull)) {
+            return;
+        }
+        $ext = pathinfo($sourceFull, PATHINFO_EXTENSION);
+        $dir = App::path('public/uploads/files');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        $name = bin2hex(random_bytes(12)) . ($ext !== '' ? '.' . $ext : '');
+        $destFull = $dir . DIRECTORY_SEPARATOR . $name;
+        if (!@copy($sourceFull, $destFull)) {
+            return;
+        }
+        $hid = Household::ensure($userId);
+        $title = mb_substr((string) ($stored['original'] ?? 'Allegato rapportino'), 0, 200);
+        CompanyAsset::create([
+            'user_id' => $userId,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_FILE,
+            'title' => $title !== '' ? $title : 'Allegato rapportino #' . $reportId,
+            'original_name' => mb_substr((string) ($stored['original'] ?? ''), 0, 240),
+            'path' => '/uploads/files/' . $name,
+            'mime' => mb_substr((string) ($stored['mime'] ?? ''), 0, 120),
+            'size_bytes' => (int) ($stored['size'] ?? 0),
+            'share_mode' => $shared && HouseholdAccess::can($userId, 'files', HouseholdAccess::ACTION_EDIT) ? 'company' : 'private',
+            'supplier' => '',
+            'category' => 'Rapportini',
+            'cost_center' => '',
+            'description' => 'Caricato dal rapportino #' . $reportId,
+            'invoice_number' => '',
+            'document_date' => date('Y-m-d'),
+            'currency' => 'EUR',
+        ]);
     }
 
     /** @return list<array<string, mixed>> */

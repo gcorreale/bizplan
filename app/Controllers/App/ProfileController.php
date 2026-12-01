@@ -29,10 +29,14 @@ final class ProfileController
 
     public function show(Request $request): void
     {
+        $uid = Auth::userId();
         View::render('app.profile', [
             'title' => 'Profilo',
-            'shared' => Household::members(Auth::userId()),
-            'branding' => Household::branding(Auth::userId()),
+            'shared' => Household::members($uid),
+            'branding' => Household::branding($uid),
+            'modules' => user_modules(Auth::user()),
+            'moduleLabels' => app_modules(),
+            'isOwner' => Household::isOwner($uid),
         ], 'app');
     }
 
@@ -104,6 +108,10 @@ final class ProfileController
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
+        $moduleFlags = [];
+        foreach (array_keys(app_modules()) as $key) {
+            $moduleFlags[$key] = $request->bool('module_' . $key);
+        }
         $payload = [
             'name' => $request->string('name'),
             'email' => $email,
@@ -112,6 +120,7 @@ final class ProfileController
             'share_balance' => $request->bool('share_balance') ? 1 : 0,
             'show_balance' => $request->bool('show_balance') ? 1 : 0,
             'piggy_enabled' => $request->bool('piggy_enabled') ? 1 : 0,
+            'modules_json' => json_encode($moduleFlags, JSON_UNESCAPED_UNICODE) ?: '{}',
         ];
         if ($request->bool('newsletter') && (int) ($user['newsletter_opt_in'] ?? 0) !== 1) {
             $payload['newsletter_opt_in_at'] = date('Y-m-d H:i:s');
@@ -157,6 +166,9 @@ final class ProfileController
                 'UPDATE household_people SET photo_path = ?, updated_at = ? WHERE user_id = ?',
                 [(string) $payload['photo_path'], date('Y-m-d H:i:s'), (int) $user['id']]
             );
+        }
+        if (Household::isOwner((int) $user['id'])) {
+            $branding['privacy_text'] = mb_substr(trim($request->string('privacy_text')), 0, 20000);
         }
         Household::updateBranding((int) $user['id'], $branding);
         Session::flash('success', $mustChange ? 'Password aggiornata. Ora puoi usare BizPlan.' : 'Profilo aggiornato.');

@@ -37,6 +37,19 @@
     <label><input type="checkbox" name="force_2fa" <?= setting('force_2fa') === '1' ? 'checked' : '' ?>> Forza 2FA per gli utenti</label>
     <label><input type="checkbox" name="analytics_enabled" <?= setting('analytics_enabled') === '1' ? 'checked' : '' ?>> Traccia le visite pubbliche</label>
     <label><input type="checkbox" name="maintenance" <?= setting('maintenance') === '1' ? 'checked' : '' ?>> Manutenzione (flag)</label>
+
+    <h2 style="margin-top:22px">Assistente AI</h2>
+    <p class="muted">Collega un’API compatibile OpenAI (Chat Completions). L’icona robottino compare nell’area personale.</p>
+    <label><input type="checkbox" name="ai_enabled" <?= setting('ai_enabled') === '1' ? 'checked' : '' ?>> Abilita assistente AI</label>
+    <div class="grid-2">
+      <div class="field"><label>URL API</label><input name="ai_api_url" value="<?= e(setting('ai_api_url', 'https://api.openai.com/v1/chat/completions')) ?>" placeholder="https://api.openai.com/v1/chat/completions"></div>
+      <div class="field"><label>Modello</label><input name="ai_model" value="<?= e(setting('ai_model', 'gpt-4o-mini')) ?>" placeholder="gpt-4o-mini"></div>
+      <div class="field"><label>API key (lascia vuoto per non cambiare)</label><input type="password" name="ai_api_key" autocomplete="new-password" placeholder="<?= setting('ai_api_key') !== '' ? '••••••••' : '' ?>"></div>
+      <div class="field" style="display:flex;align-items:flex-end">
+        <label class="check"><input type="checkbox" name="clear_ai_api_key" value="1"> Cancella API key salvata</label>
+      </div>
+    </div>
+
     <h2 style="margin-top:22px">SMTP</h2>
     <div class="grid-2">
       <div class="field"><label>Host</label><input name="smtp_host" value="<?= e(setting('smtp_host')) ?>"></div>

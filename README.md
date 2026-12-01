@@ -1,6 +1,6 @@
 # BizPlan
 
-Gestionale web per **azienda**: calendario, movimenti, budget, conti, scadenze, rubrica, documenti, magazzino e colleghi. Il referente invita un account già registrato; i dati condivisi si sommano dopo l’accettazione. I conti restano di chi li ha creati. Ogni visitatore può scegliere il tema chiaro o scuro. Esiste un’area amministrazione per logo, icona, colori, SMTP, pagine, template, banner, sondaggi, cookie, visite e SEO.
+Gestionale web per **azienda**: calendario, rapportini, scadenze, prima nota, magazzino, preventivi, ordini clienti, fatture, DDT, turni, files, documenti aziendali e colleghi. Dal profilo si attivano o disattivano i moduli del menu. Il referente invita un account già registrato; i dati condivisi si sommano dopo l’accettazione. I conti restano di chi li ha creati. Ogni visitatore può scegliere il tema chiaro o scuro. Esiste un’area amministrazione per logo, icona, colori, SMTP, API assistente AI, pagine, template, banner, sondaggi, cookie, visite e SEO.
 
 > Il codice deriva da FamilyPlan: in produzione tipica il path è `/www/wwwroot/bizplan.it/src` (utente PHP `www`).
 
@@ -206,7 +206,7 @@ Poi apri il sito una volta: le migrazioni partono da sole e aggiungono tabelle e
 
 Non sovrascrivere `.env`, `database/*.sqlite` né i file in `public/uploads` e `storage`.
 
-Dopo questo aggiornamento non servono comandi SQL. Al primo accesso partono le migrazioni (schema v28: anagrafica componenti, ruoli custom e permessi sul contenuto condiviso). Se la pagina resta vecchia, ricarica PHP.
+Dopo questo aggiornamento non servono comandi SQL. Al primo accesso partono le migrazioni (schema v32: moduli profilo, preventivi/ordini/fatture/DDT, turni, privacy aziendale, assistente AI). Se la pagina resta vecchia, ricarica PHP.
 
 Un backup di soli conti e movimenti sta sotto i 2 MB. Se nel file ci sono documenti o file, l’upload può essere più grande: nel virtual host già in uso alza il limite a 64 MB e, in PHP, `upload_max_filesize` e `post_max_size` a `64M`, poi ricarica PHP. I file di esempio in `deploy/apache.conf` e `deploy/nginx.conf` lo fanno solo per `/app/dati/anteprima`. Su aaPanel le impostazioni PHP si cambiano dal pannello, non sovrascrivendo `public/.user.ini` se il pannello lo protegge.
 
@@ -217,15 +217,17 @@ Su un server già in produzione, dopo questo aggiornamento:
 - gli utenti già esistenti non devono cambiare password; chi viene creato o reimpostato dall'admin sì, al primo accesso
 - la newsletter si invia a gruppi da 5. Tieni aperta la pagina admin finché la coda è vuota, oppure lancia `php bin/newsletter-send.php`
 
-Su **aaPanel**, per FamilyPlan il codice è in `/www/wwwroot/familyplan.it/src` e l’utente PHP è `www`, non `www-data`. Prima del pull fai il backup, poi aggiorna. Il pull non tocca `.env`:
+Su **aaPanel**, per BizPlan il codice è tipicamente in `/www/wwwroot/bizplan.it/src` (utente PHP `www`). Prima del pull fai il backup, poi aggiorna. Il pull non tocca `.env`:
 
 ```bash
-cd /www/wwwroot/familyplan.it/src
-php -r '$db = new PDO("sqlite:database/familyplan.sqlite"); $db->exec("VACUUM INTO '\''/www/backup/familyplan-backup.sqlite'\''");'
-git -c safe.directory=/www/wwwroot/familyplan.it/src pull
+cd /www/wwwroot/bizplan.it/src
+# SQLite:
+php -r '$db = new PDO("sqlite:database/familyplan.sqlite"); $db->exec("VACUUM INTO '\''/www/backup/bizplan-backup.sqlite'\''");'
+# oppure, se usi MySQL, dump con mysqldump prima del pull
+git -c safe.directory=/www/wwwroot/bizplan.it/src pull origin main
 ```
 
-Crea `/www/backup` se non c’è, e dai a `www` il permesso di scriverci. Dopo il pull apri il sito una volta, così partono le migrazioni. Se la pagina resta vecchia, ricarica PHP dal pannello.
+Crea `/www/backup` se non c’è, e dai a `www` il permesso di scriverci. Dopo il pull apri il sito una volta, così partono le migrazioni. Se la pagina resta vecchia, ricarica PHP dal pannello. In **Parametri** puoi abilitare l’assistente AI (URL, modello, API key).
 
 `safe.directory` serve perché il repository appartiene a un altro utente di sistema. Non eseguire `chown` su `public/.user.ini`: aaPanel lo protegge.
 
@@ -285,7 +287,7 @@ Conti e record restano del singolo utente. Dopo l'accettazione di un invito, inc
 
 Il menu è in tre riquadri colorati, senza titoli: Dashboard, Visite, SEO, Utenti, Statistiche, Sondaggi e Newsletter; poi Banner, Pagine, Template e Cookie; poi Aspetto, Parametri e Account. Esci sta sotto.
 
-- Parametri: nome sito, tagline, timezone, versione mostrata in fondo al menu (per esempio V. 1.1), pagina About con lo stesso editor a blocchi delle pagine, registrazioni, 2FA obbligatoria, SMTP e invio di prova
+- Parametri: nome sito, tagline, timezone, versione mostrata in fondo al menu (per esempio V. 1.1), pagina About con lo stesso editor a blocchi delle pagine, registrazioni, 2FA obbligatoria, assistente AI (URL API compatibile OpenAI, modello e chiave), SMTP e invio di prova
 - Aspetto: logo (altezza da 24 a 150 px, titolo visibile o nascosto), icona, colori (incluso il testo dei pulsanti) e font per tutti gli utenti
 - Newsletter in HTML, con lo stesso editor a blocchi delle pagine (testo formattato, immagini, slide e video). Parte solo verso gli utenti attivi che hanno accettato la newsletter, a gruppi di 5 per non andare in timeout. Se l'invio SMTP fallisce, dalla stessa pagina si può riprovare. In alto si vede quante newsletter sono partite e quante email sono state consegnate. L'archivio elenca ogni invio; il dettaglio mostra il messaggio partito e l'esito di ogni destinatario
 - Pagine: elenco con icone e pagina separata. Editor a blocchi con barra a icone (grassetto, corsivo, sottolineato, barrato, link, allineamento, elenco puntato o numerato). Si possono inserire immagini, slide e video (YouTube, Vimeo o file MP4/WebM), con anteprima nel template scelto
@@ -310,7 +312,7 @@ Mitigazioni applicate in applicazione e, in produzione, da web server:
 | Sessioni | `HttpOnly`, `SameSite=Strict`, regeneration, `use_strict_mode` |
 | 2FA | TOTP RFC 6238 + backup codes hashati. Dopo la password, al massimo 5 codici ogni 15 minuti |
 | Azienda | Invito con accettazione. Solo il referente aggiunge, rimuove e gestisce ruoli |
-| Ruoli | Permessi vedere/modificare sul condiviso (Rubrica, Calendario, Rapportini, Documenti, Files, Scadenze, Prima nota, Magazzino). Dati personali sempre accessibili; referente bypass |
+| Ruoli | Permessi vedere/modificare sul condiviso (Rubrica, Calendario, Rapportini, Documenti aziendali, Files, Scadenze, Prima nota, Magazzino, Preventivi, Ordini, Fatture, DDT, Turni). Dati personali sempre accessibili; referente bypass |
 | Rate limit | Per IP e lockout login (5 tentativi / 15 min) |
 | Freno globale | 429 se il traffico esplode (mitigazione flood) |
 | Header | CSP (`script-src 'self'`), HSTS (HTTPS), `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy` |

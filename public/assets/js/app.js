@@ -1930,3 +1930,43 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   flag.addEventListener('change', sync);
   sync();
 })();
+
+(() => {
+  const openBtn = document.querySelector('[data-ai-open]');
+  const dialog = document.querySelector('[data-ai-dialog]');
+  const form = document.querySelector('[data-ai-form]');
+  const chat = document.querySelector('[data-ai-chat]');
+  if (!(openBtn instanceof HTMLElement) || !(dialog instanceof HTMLDialogElement) || !(form instanceof HTMLFormElement) || !(chat instanceof HTMLElement)) {
+    return;
+  }
+  const append = (text, who) => {
+    const bubble = document.createElement('div');
+    bubble.className = 'ai-bubble' + (who === 'user' ? ' is-user' : '');
+    bubble.textContent = text;
+    chat.appendChild(bubble);
+    chat.scrollTop = chat.scrollHeight;
+  };
+  openBtn.addEventListener('click', () => {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = form.querySelector('input[name="message"]');
+    if (!(input instanceof HTMLInputElement)) return;
+    const message = input.value.trim();
+    if (!message) return;
+    append(message, 'user');
+    input.value = '';
+    const token = form.querySelector('input[name="_token"]');
+    const body = new FormData();
+    body.set('message', message);
+    if (token instanceof HTMLInputElement) body.set('_token', token.value);
+    try {
+      const res = await fetch('/app/assistente', { method: 'POST', body, credentials: 'same-origin' });
+      const data = await res.json();
+      append((data && (data.reply || data.error)) || 'Nessuna risposta.', 'bot');
+    } catch (_) {
+      append('Connessione non riuscita. Riprova.', 'bot');
+    }
+  });
+})();

@@ -224,7 +224,7 @@ final class Deadline extends UserScopedModel
              ORDER BY d.due_on ASC, d.id ASC',
             [...$userIds, $viewerId, $until]
         );
-        $now = time();
+        $now = strtotime($today . ' 12:00:00') ?: time();
         $out = [];
         foreach ($rows as $row) {
             $due = strtotime((string) $row['due_on'] . ' 00:00:00') ?: 0;

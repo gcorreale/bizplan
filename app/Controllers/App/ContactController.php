@@ -28,10 +28,7 @@ final class ContactController
         [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $q = mb_substr($request->string('q'), 0, 120);
         $letter = Contact::normalizeLetter($request->string('lettera'));
-        $perPage = $request->int('per_page', 25);
-        if (!in_array($perPage, [10, 25, 50, 100], true)) {
-            $perPage = 25;
-        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         $scoped = Contact::listed($scopeIds, $uid, $q);
         $letters = Contact::lettersPresent($scoped);
@@ -41,12 +38,7 @@ final class ContactController
                 $scoped,
                 static fn (array $row): bool => Contact::letterOf(Contact::sortLabel($row)) === $letter
             ));
-        $totalRows = count($filtered);
-        $totalPages = max(1, (int) ceil($totalRows / $perPage));
-        if ($page > $totalPages) {
-            $page = $totalPages;
-        }
-        $items = array_slice($filtered, ($page - 1) * $perPage, $perPage);
+        [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
         View::render('app.contacts', [
             'title' => 'Clienti',
             'items' => $items,

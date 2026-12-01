@@ -25,11 +25,16 @@ final class HouseholdAccess
             'contacts' => 'Rubrica',
             'events' => 'Calendario',
             'work_reports' => 'Rapportini',
-            'documents' => 'Documenti',
+            'documents' => 'Documenti aziendali',
             'files' => 'Files',
             'deadlines' => 'Scadenze',
             'transactions' => 'Prima nota',
             'warehouse' => 'Magazzino',
+            'quotes' => 'Preventivi',
+            'orders' => 'Ordini clienti',
+            'invoices' => 'Fatture',
+            'ddt' => 'DDT',
+            'shifts' => 'Turni',
         ];
     }
 
@@ -196,6 +201,10 @@ final class HouseholdAccess
             '/app/scadenze' => 'deadlines',
             '/app/movimenti' => 'transactions',
             '/app/magazzino' => 'warehouse',
+            '/app/preventivi' => 'quotes',
+            '/app/ordini' => 'orders',
+            '/app/fatture' => 'invoices',
+            '/app/ddt' => 'ddt',
             default => null,
         };
     }

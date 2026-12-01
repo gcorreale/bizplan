@@ -11,8 +11,7 @@ $links = [
     'app.work-reports' => ['/app/rapportini', 'Rapportini', 'clipboard'],
     'app.work-report-show' => ['/app/rapportini', 'Rapportini', 'clipboard'],
     'app.work-report-form' => ['/app/rapportini', 'Rapportini', 'clipboard'],
-    'app.documents' => ['/app/documenti', 'Documenti', 'page'],
-    'app.files' => ['/app/file', 'File', 'folder'],
+    'app.files' => ['/app/file', 'Files', 'folder'],
     'app.deadlines' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.deadline-form' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.transactions' => ['/app/movimenti', 'Prima nota', 'wallet'],
@@ -31,6 +30,12 @@ if ((int) ($authUser['piggy_enabled'] ?? 0) === 1) {
 $links += [
     'app.warehouse' => ['/app/magazzino', 'Magazzino', 'boxes'],
     'app.warehouse-product' => ['/app/magazzino', 'Magazzino', 'boxes'],
+    'app.quotes' => ['/app/preventivi', 'Preventivi', 'invoice'],
+    'app.commercial-docs' => ['/app/preventivi', 'Preventivi', 'invoice'],
+    'app.commercial-doc-form' => ['/app/preventivi', 'Preventivi', 'invoice'],
+    'app.orders' => ['/app/ordini', 'Ordini clienti', 'cart'],
+    'app.invoices' => ['/app/fatture', 'Fatture', 'invoice'],
+    'app.ddt' => ['/app/ddt', 'DDT', 'page'],
     'app.budgets' => ['/app/budget', 'Budget', 'budget'],
     'app.accounts' => ['/app/conti', 'Conti', 'bank'],
     'app.account-form' => ['/app/conti', 'Conti', 'bank'],
@@ -46,30 +51,33 @@ $links += [
     'app.data-portability' => ['/app/dati', 'I miei dati', 'download'],
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
 ];
-$bottom = ['app.dashboard', 'app.contacts', 'app.events', 'app.work-reports', 'app.documents'];
+$bottom = ['app.dashboard', 'app.contacts', 'app.events', 'app.work-reports', 'app.files'];
 $bottomLabel = [
     'app.dashboard' => 'Dashboard',
     'app.contacts' => 'Rubrica',
     'app.events' => 'Calendario',
     'app.work-reports' => 'Rapporti',
-    'app.documents' => 'Documenti',
+    'app.files' => 'Files',
 ];
 $navHints = [
     '/app' => 'Riepilogo di oggi',
     '/app/rubrica' => 'Contatti e note',
     '/app/avvenimenti' => 'Calendario e promemoria',
     '/app/rapportini' => 'Ore e attività',
-    '/app/documenti' => 'Documenti aziendali',
-    '/app/file' => 'Allegati condivisi',
+    '/app/file' => 'Allegati e foto',
     '/app/scadenze' => 'Promemoria e rate',
     '/app/movimenti' => 'Prima nota: entrate e uscite',
     '/app/salvadanaio' => 'Versamenti e prelievi',
     '/app/magazzino' => 'Prodotti, carichi e giacenze',
+    '/app/preventivi' => 'Offerte ai clienti',
+    '/app/ordini' => 'Ordini ricevuti',
+    '/app/fatture' => 'Fatture emesse',
+    '/app/ddt' => 'Documenti di trasporto',
     '/app/budget' => 'Limiti di spesa',
     '/app/conti' => 'Saldi e tipologie',
     '/app/categorie' => 'Voci di entrata e uscita',
-    '/app/azienda' => 'Componenti, ruoli e inviti',
-    '/app/profilo' => 'Nome e preferenze',
+    '/app/azienda' => 'Componenti, documenti, turni e ruoli',
+    '/app/profilo' => 'Nome, moduli e preferenze',
     '/app/dati' => 'Esporta o importa i tuoi dati',
     '/app/sicurezza' => 'Password e verifica',
 ];
@@ -84,7 +92,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=79">
+    <link rel="stylesheet" href="/assets/css/app.css?v=81">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -141,16 +149,31 @@ $alertPayload = array_map(static function (array $row): array {
     <nav class="side-nav">
       <?php
       $seen = [];
+      $reqPath = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '');
+      $reqTab = (string) ($_GET['tab'] ?? '');
       foreach ($links as $key => [$href, $label, $iconName]):
         if (isset($seen[$href])) {
             continue;
         }
         $seen[$href] = true;
-        $section = \App\Models\HouseholdAccess::sectionForPath($href);
+        $pathOnly = explode('?', $href, 2)[0];
+        $section = \App\Models\HouseholdAccess::sectionForPath($pathOnly);
         if ($section !== null && !company_can($section, 'view')) {
             continue;
         }
-        $active = ($current === $key) || (isset($links[$current]) && $links[$current][0] === $href);
+        $moduleKey = module_for_path($pathOnly);
+        if ($moduleKey !== null && !module_enabled($authUser ?? null, $moduleKey)) {
+            continue;
+        }
+        $sameMappedHref = isset($links[$current]) && $links[$current][0] === $href
+            && !in_array($current, ['app.commercial-docs', 'app.commercial-doc-form'], true);
+        $active = ($current === $key)
+            || $sameMappedHref
+            || ($pathOnly === $reqPath && $pathOnly !== '/app/azienda')
+            || ($pathOnly !== '/app' && $pathOnly !== '/app/azienda' && str_starts_with($reqPath, $pathOnly . '/'))
+            || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && !in_array($reqTab, ['documenti', 'turni'], true) && ($current === 'app.members' || str_starts_with((string) $current, 'app.member') || $current === 'app.household-role-form' || $current === 'app.invite'))
+            || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && $reqTab === 'documenti' && str_contains($href, 'tab=documenti'))
+            || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && $reqTab === 'turni' && str_contains($href, 'tab=turni'));
       ?>
         <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
           <span class="nav-icon-wrap"><?= icon($iconName) ?></span>
@@ -169,6 +192,8 @@ $alertPayload = array_map(static function (array $row): array {
       <?php $appVersion = trim(setting('app_version')); ?>
       <?php if ($appVersion !== ''): ?><span><?= e($appVersion) ?></span><?php endif; ?>
       <a class="<?= ($current === 'app.about') ? 'is-active' : '' ?>" href="/app/about">About</a>
+      <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+      <a href="/cookie">Cookie</a>
     </div>
   </aside>
 
@@ -241,7 +266,13 @@ $alertPayload = array_map(static function (array $row): array {
   </div>
 
   <nav class="bottom-nav" aria-label="Navigazione principale">
-    <?php foreach ($bottom as $key): [$href, $label, $iconName] = $links[$key]; ?>
+    <?php foreach ($bottom as $key):
+      [$href, $label, $iconName] = $links[$key];
+      $bottomModule = module_for_path(explode('?', $href, 2)[0]);
+      if ($bottomModule !== null && !module_enabled($authUser ?? null, $bottomModule)) {
+          continue;
+      }
+    ?>
       <a class="<?= ($current === $key || (isset($links[$current]) && $links[$current][0] === $href)) ? 'is-active' : '' ?>" href="<?= e($href) ?>">
         <?= icon($iconName) ?>
         <span><?= e($bottomLabel[$key] ?? $label) ?></span>
@@ -253,8 +284,9 @@ $alertPayload = array_map(static function (array $row): array {
     </button>
   </nav>
 </div>
+<?php require __DIR__ . '/../partials/ai-assistant.php'; ?>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=48"></script>
+<script src="/assets/js/app.js?v=50"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

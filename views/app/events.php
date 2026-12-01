@@ -34,14 +34,11 @@ $monthLabel = ($monthNames[(int) $month] ?? '') . ' ' . (int) $year;
 $isCurrentMonth = (int) $year === (int) date('Y') && (int) $month === (int) date('n');
 $todayDay = $isCurrentMonth ? (int) date('j') : 0;
 $selectedDay = (int) ($selectedDay ?? 0);
-$chi = $chi ?? 'io';
+$chi = $chi ?? 'famiglia';
 $tipo = (string) ($tipo ?? 'tutti');
 $vista = (string) ($vista ?? 'griglia');
 $q = trim((string) ($q ?? ''));
 $perPage = (int) ($perPage ?? 25);
-if (!in_array($perPage, [10, 25, 50, 100], true)) {
-    $perPage = 25;
-}
 $page = max(1, (int) ($page ?? 1));
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
 $currentUserId = (int) ($currentUserId ?? 0);
@@ -113,13 +110,12 @@ usort($listItems, static function (array $a, array $b): int {
     return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
 });
 $listTotalRows = count($listItems);
-$listTotalPages = max(1, (int) ceil($listTotalRows / $perPage));
-if ($page > $listTotalPages) {
-    $page = $listTotalPages;
+if ($vista === 'elenco') {
+    [$pagedListItems, $page, $listTotalPages, $listTotalRows] = paginate_slice($listItems, $page, $perPage);
+} else {
+    $pagedListItems = $listItems;
+    $listTotalPages = 1;
 }
-$pagedListItems = $vista === 'elenco'
-    ? array_slice($listItems, ($page - 1) * $perPage, $perPage)
-    : $listItems;
 $listQueryBase = array_filter([
     'year' => (string) (int) $year,
     'month' => (string) (int) $month,
@@ -137,7 +133,7 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
 
     return '/app/avvenimenti?' . http_build_query($query);
 };
-$hasSearchFilters = $chi !== 'io' || $tipo !== 'tutti' || $q !== '';
+$hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $q !== '';
 $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
 ?>
 <section class="card calendar-toolbar">
@@ -186,7 +182,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
       <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
       <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#cal-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
       <?php if ($hasSearchFilters): ?>
-        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'io', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
       <?php endif; ?>
     </div>
   </form>
@@ -201,7 +197,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
       <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Mese successivo</a>
     </div>
   </div>
-  <?php if ($chi !== 'io'): ?>
+  <?php if ($chi !== 'famiglia'): ?>
     <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con l'azienda” sì. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
   <?php endif; ?>
   <?php if ($vista === 'elenco'): ?>
@@ -214,8 +210,8 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
       <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
       <label for="cal-per-page">Per pagina</label>
       <select id="cal-per-page" name="per_page" data-auto-submit>
-        <?php foreach ([10, 25, 50, 100] as $n): ?>
-          <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
+        <?php foreach (per_page_choices() as $n): ?>
+          <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
         <?php endforeach; ?>
       </select>
     </form>

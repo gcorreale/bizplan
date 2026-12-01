@@ -41,10 +41,20 @@ final class SettingsController
             'smtp_from_name' => $request->string('smtp_from_name'),
             'app_version' => self::versionLabel($request->string('app_version')),
             'about_text' => self::aboutText($request->string('about_text')),
+            'ai_enabled' => $request->bool('ai_enabled') ? '1' : '0',
+            'ai_api_url' => mb_substr(trim($request->string('ai_api_url')), 0, 500),
+            'ai_model' => mb_substr(trim($request->string('ai_model', 'gpt-4o-mini')), 0, 120),
         ];
         $pass = $request->string('smtp_pass');
         if ($pass !== '') {
             $pairs['smtp_pass'] = $pass;
+        }
+        $aiKey = trim($request->string('ai_api_key'));
+        if ($aiKey !== '') {
+            $pairs['ai_api_key'] = mb_substr($aiKey, 0, 500);
+        }
+        if ($request->bool('clear_ai_api_key')) {
+            $pairs['ai_api_key'] = '';
         }
         Settings::putMany($pairs);
         Session::flash('success', 'Impostazioni salvate.');

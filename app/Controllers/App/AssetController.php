@@ -18,17 +18,20 @@ final class AssetController
 {
     public function documents(Request $request): void
     {
-        $this->index($request, CompanyAsset::KIND_DOCUMENT, 'documents', 'Documenti aziendali', '/app/documenti');
+        if ($request->string('embed') !== '1' && $request->string('tab') !== 'documenti') {
+            Response::redirect('/app/azienda?tab=documenti');
+        }
+        $this->index($request, CompanyAsset::KIND_DOCUMENT, 'documents', 'Documenti aziendali', '/app/azienda?tab=documenti');
     }
 
     public function files(Request $request): void
     {
-        $this->index($request, CompanyAsset::KIND_FILE, 'files', 'File', '/app/file');
+        $this->index($request, CompanyAsset::KIND_FILE, 'files', 'Files', '/app/file');
     }
 
     public function storeDocument(Request $request): void
     {
-        $this->store($request, CompanyAsset::KIND_DOCUMENT, 'documents', '/app/documenti');
+        $this->store($request, CompanyAsset::KIND_DOCUMENT, 'documents', '/app/azienda?tab=documenti');
     }
 
     public function storeFile(Request $request): void
@@ -38,7 +41,7 @@ final class AssetController
 
     public function updateDocument(Request $request): void
     {
-        $this->updateShare($request, 'documents', '/app/documenti');
+        $this->updateShare($request, 'documents', '/app/azienda?tab=documenti');
     }
 
     public function updateFile(Request $request): void
@@ -48,7 +51,7 @@ final class AssetController
 
     public function destroyDocument(Request $request): void
     {
-        $this->destroy($request, 'documents', '/app/documenti');
+        $this->destroy($request, 'documents', '/app/azienda?tab=documenti');
     }
 
     public function destroyFile(Request $request): void

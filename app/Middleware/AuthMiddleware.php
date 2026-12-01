@@ -27,5 +27,18 @@ final class AuthMiddleware
         if (Settings::get('force_2fa') === '1' && empty($user['twofa_enabled']) && !str_starts_with($request->path(), '/app/sicurezza')) {
             Response::redirect('/app/sicurezza');
         }
+        $module = module_for_path($request->path());
+        if ($module === null) {
+            foreach (['/app/preventivi', '/app/ordini', '/app/fatture', '/app/ddt', '/app/avvenimenti', '/app/rapportini', '/app/scadenze', '/app/movimenti', '/app/salvadanaio', '/app/magazzino'] as $prefix) {
+                if ($request->path() === $prefix || str_starts_with($request->path(), $prefix . '/')) {
+                    $module = module_for_path($prefix);
+                    break;
+                }
+            }
+        }
+        if ($module !== null && !module_enabled($user, $module)) {
+            Session::flash('error', 'Questo modulo è disattivato nel tuo profilo.');
+            Response::redirect('/app');
+        }
     }
 }

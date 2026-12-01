@@ -26,6 +26,8 @@ use App\Controllers\App\ProfileController;
 use App\Controllers\App\SurveyController as AppSurveys;
 use App\Controllers\App\TransactionController;
 use App\Controllers\App\AssetController;
+use App\Controllers\App\AssistantController;
+use App\Controllers\App\CommercialDocController;
 use App\Controllers\App\WarehouseController;
 use App\Controllers\App\WorkReportController;
 use App\Controllers\BannerController;
@@ -141,6 +143,17 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/documenti', [AssetController::class, 'storeDocument']);
     $router->post('/documenti/{id}/condividi', [AssetController::class, 'updateDocument']);
     $router->post('/documenti/{id}/elimina', [AssetController::class, 'destroyDocument']);
+    foreach (['/preventivi', '/ordini', '/fatture', '/ddt'] as $commercialBase) {
+        $router->get($commercialBase, [CommercialDocController::class, 'index']);
+        $router->get($commercialBase . '/nuovo', [CommercialDocController::class, 'create']);
+        $router->post($commercialBase, [CommercialDocController::class, 'store']);
+        $router->get($commercialBase . '/{id}/modifica', [CommercialDocController::class, 'edit']);
+        $router->post($commercialBase . '/{id}', [CommercialDocController::class, 'update']);
+        $router->post($commercialBase . '/{id}/elimina', [CommercialDocController::class, 'destroy']);
+    }
+    $router->post('/assistente', [AssistantController::class, 'ask']);
+    $router->post('/azienda/turni', [MemberController::class, 'storeShift']);
+    $router->post('/azienda/turni/{id}/elimina', [MemberController::class, 'destroyShift']);
     $router->get('/magazzino', [WarehouseController::class, 'index']);
     $router->get('/magazzino/prodotti/nuovo', [WarehouseController::class, 'createProduct']);
     $router->post('/magazzino/prodotti', [WarehouseController::class, 'storeProduct']);

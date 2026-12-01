@@ -25,7 +25,7 @@ final class EventController
             Household::members($uid),
             static fn (array $m): bool => in_array((int) $m['id'], $ids, true)
         ));
-        [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'io'), $uid, $shared, $ids);
+        [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $year = $request->int('year', (int) date('Y'));
         $month = $request->int('month', (int) date('n'));
         $start = sprintf('%04d-%02d-01 00:00:00', $year, $month);
@@ -45,10 +45,7 @@ final class EventController
         if (!in_array($vista, ['griglia', 'elenco'], true)) {
             $vista = 'griglia';
         }
-        $perPage = $request->int('per_page', 25);
-        if (!in_array($perPage, [10, 25, 50, 100], true)) {
-            $perPage = 25;
-        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         $q = mb_substr(trim($request->string('q')), 0, 120);
         $events = $tipo === 'scadenze' ? [] : Event::inRange($scopeIds, $start, $end, $uid);

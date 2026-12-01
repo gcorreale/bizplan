@@ -8,9 +8,6 @@ $q = trim((string) ($q ?? ''));
 $from = (string) ($from ?? '');
 $to = (string) ($to ?? '');
 $perPage = (int) ($perPage ?? 25);
-if (!in_array($perPage, [10, 25, 50, 100], true)) {
-    $perPage = 25;
-}
 $page = max(1, (int) ($page ?? 1));
 $totalRows = (int) ($totalRows ?? count($items));
 $totalPages = max(1, (int) ($totalPages ?? 1));
@@ -75,8 +72,8 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
       <div class="field">
         <label for="report-per-page">Per pagina</label>
         <select id="report-per-page" name="per_page">
-          <?php foreach ([10, 25, 50, 100] as $n): ?>
-            <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
+          <?php foreach (per_page_choices() as $n): ?>
+            <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
           <?php endforeach; ?>
         </select>
       </div>

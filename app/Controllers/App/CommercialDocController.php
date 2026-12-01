@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\App;
+
+use App\Core\Auth;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\Validator;
+use App\Core\View;
+use App\Models\CommercialDoc;
+use App\Models\Household;
+use App\Models\HouseholdAccess;
+
+final class CommercialDocController
+{
+    public function index(Request $request): void
+    {
+        [$kind, $base, $title, $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, '/app');
+        $scopeIds = HouseholdAccess::visibleMemberIds($uid, $section);
+        $q = mb_substr($request->string('q'), 0, 120);
+        $status = mb_substr($request->string('stato'), 0, 40);
+        $from = $request->string('dal');
+        $to = $request->string('al');
+        $perPage = normalize_per_page($request->input('per_page', 25));
+        $page = max(1, $request->int('page', 1));
+        $filtered = CommercialDoc::listed($kind, $scopeIds, $uid, [
+            'q' => $q,
+            'status' => $status,
+            'from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) ? $from : '',
+            'to' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) ? $to : '',
+        ]);
+        [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
+        View::render('app.commercial-docs', [
+            'title' => $title,
+            'kind' => $kind,
+            'basePath' => $base,
+            'items' => $items,
+            'q' => $q,
+            'statusFilter' => $status,
+            'from' => $from,
+            'to' => $to,
+            'perPage' => $perPage,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalRows' => $totalRows,
+            'currentUserId' => $uid,
+        ], 'app');
+    }
+
+    public function create(Request $request): void
+    {
+        [$kind, $base, $title, $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        HouseholdAccess::require(Auth::userId(), $section, HouseholdAccess::ACTION_EDIT, $base);
+        View::render('app.commercial-doc-form', [
+            'title' => 'Nuovo · ' . $title,
+            'kind' => $kind,
+            'basePath' => $base,
+            'doc' => null,
+            'lines' => [['description' => '', 'unit' => 'n', 'qty' => '1', 'price' => '']],
+        ], 'app');
+    }
+
+    public function store(Request $request): void
+    {
+        [$kind, $base, , $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
+        $payload = $this->payload($request, $kind, $uid);
+        CommercialDoc::create($payload);
+        Session::flash('success', 'Documento creato.');
+        Response::redirect($base);
+    }
+
+    public function edit(Request $request): void
+    {
+        [$kind, $base, $title, $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, $base);
+        $doc = CommercialDoc::findOwned($request->int('id'), $uid);
+        View::render('app.commercial-doc-form', [
+            'title' => 'Modifica · ' . $title,
+            'kind' => $kind,
+            'basePath' => $base,
+            'doc' => $doc,
+            'lines' => CommercialDoc::decodeLines($doc['lines_json'] ?? '[]') ?: [['description' => '', 'unit' => 'n', 'qty' => '1', 'price' => '']],
+        ], 'app');
+    }
+
+    public function update(Request $request): void
+    {
+        [$kind, $base, , $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
+        $id = $request->int('id');
+        CommercialDoc::findOwned($id, $uid);
+        $payload = $this->payload($request, $kind, $uid);
+        unset($payload['user_id'], $payload['household_id'], $payload['kind']);
+        CommercialDoc::updateById($id, $payload);
+        Session::flash('success', 'Documento aggiornato.');
+        Response::redirect($base);
+    }
+
+    public function destroy(Request $request): void
+    {
+        [$kind, $base, , $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
+        CommercialDoc::deleteOwned($request->int('id'), $uid);
+        Session::flash('success', 'Documento eliminato.');
+        Response::redirect($base);
+    }
+
+    /** @return array{0:string,1:string,2:string,3:string,4:string} */
+    private function resolve(Request $request): array
+    {
+        $path = $request->path();
+        foreach (CommercialDoc::PATHS as $kind => $base) {
+            if ($path === $base || str_starts_with($path, $base . '/')) {
+                return [
+                    $kind,
+                    $base,
+                    CommercialDoc::KINDS[$kind],
+                    CommercialDoc::SECTIONS[$kind],
+                    CommercialDoc::MODULES[$kind],
+                ];
+            }
+        }
+        Response::abort(404);
+
+        return ['', '', '', '', ''];
+    }
+
+    private function guardModule(string $module): void
+    {
+        if (!module_enabled(Auth::user(), $module)) {
+            Session::flash('error', 'Modulo disattivato nel profilo.');
+            Response::redirect('/app');
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(Request $request, string $kind, int $uid): array
+    {
+        $errors = Validator::validate($request->all(), [
+            'doc_date' => 'required',
+            'customer_name' => 'max:200',
+        ]);
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        $lines = [];
+        $descriptions = $request->input('line_description');
+        $units = $request->input('line_unit');
+        $qtys = $request->input('line_qty');
+        $prices = $request->input('line_price');
+        if (is_array($descriptions)) {
+            foreach ($descriptions as $i => $desc) {
+                $desc = trim((string) $desc);
+                if ($desc === '') {
+                    continue;
+                }
+                $qtyRaw = is_array($qtys) ? (string) ($qtys[$i] ?? '1') : '1';
+                $priceRaw = is_array($prices) ? (string) ($prices[$i] ?? '') : '';
+                $qty = parse_amount_it($qtyRaw) ?? (float) str_replace(',', '.', $qtyRaw);
+                $price = $priceRaw === '' ? 0.0 : (parse_amount_it($priceRaw) ?? 0.0);
+                $lines[] = [
+                    'description' => mb_substr($desc, 0, 500),
+                    'unit' => mb_substr(trim((string) (is_array($units) ? ($units[$i] ?? 'n') : 'n')), 0, 20),
+                    'qty' => $qty,
+                    'price' => $price,
+                ];
+            }
+        }
+        if ($lines === []) {
+            Validator::fail($request, ['lines' => 'Aggiungi almeno una riga.']);
+        }
+
+        return [
+            'user_id' => $uid,
+            'household_id' => Household::ensure($uid),
+            'kind' => $kind,
+            'number' => mb_substr(trim($request->string('number')), 0, 80),
+            'doc_date' => $request->string('doc_date'),
+            'customer_name' => mb_substr(trim($request->string('customer_name')), 0, 200),
+            'customer_vat' => mb_substr(trim($request->string('customer_vat')), 0, 40),
+            'customer_address' => mb_substr(trim($request->string('customer_address')), 0, 2000),
+            'status' => in_array($request->string('status', 'bozza'), ['bozza', 'inviato', 'confermato', 'pagato', 'annullato'], true)
+                ? $request->string('status', 'bozza')
+                : 'bozza',
+            'currency' => array_key_exists($request->string('currency', 'EUR'), document_currencies())
+                ? $request->string('currency', 'EUR')
+                : 'EUR',
+            'notes' => mb_substr($request->string('notes'), 0, 4000),
+            'lines_json' => CommercialDoc::encodeLines($lines),
+            'total_amount' => CommercialDoc::sumLines($lines),
+            'shared_with_family' => HouseholdAccess::sharedFlag($uid, CommercialDoc::SECTIONS[$kind], $request->bool('shared_with_family')),
+        ];
+    }
+}

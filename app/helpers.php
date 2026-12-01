@@ -18,6 +18,110 @@ function company_can(string $section, string $action = 'view'): bool
     return \App\Models\HouseholdAccess::canCurrent($section, $action);
 }
 
+/** @return list<int> 0 = Tutti */
+function per_page_choices(): array
+{
+    return [10, 25, 50, 100, 200, 0];
+}
+
+function per_page_label(int $n): string
+{
+    return $n === 0 ? 'Tutti' : (string) $n;
+}
+
+function normalize_per_page(mixed $raw, int $default = 25): int
+{
+    if (is_string($raw) && strtolower(trim($raw)) === 'tutti') {
+        return 0;
+    }
+    $n = (int) $raw;
+    if ($n === 0 || in_array($n, [10, 25, 50, 100, 200], true)) {
+        return $n;
+    }
+
+    return $default;
+}
+
+/**
+ * @param list<mixed> $items
+ * @return array{0:list<mixed>,1:int,2:int,3:int} [slice, page, totalPages, totalRows]
+ */
+function paginate_slice(array $items, int $page, int $perPage): array
+{
+    $totalRows = count($items);
+    if ($perPage <= 0) {
+        return [$items, 1, 1, $totalRows];
+    }
+    $totalPages = max(1, (int) ceil($totalRows / $perPage));
+    $page = max(1, min($page, $totalPages));
+
+    return [array_slice($items, ($page - 1) * $perPage, $perPage), $page, $totalPages, $totalRows];
+}
+
+/** @return array<string, string> moduli attivabili dal profilo */
+function app_modules(): array
+{
+    return [
+        'events' => 'Calendario',
+        'work_reports' => 'Rapportini',
+        'deadlines' => 'Scadenze',
+        'transactions' => 'Prima nota',
+        'warehouse' => 'Magazzino',
+        'quotes' => 'Preventivi',
+        'orders' => 'Ordini clienti',
+        'invoices' => 'Fatture',
+        'ddt' => 'DDT',
+    ];
+}
+
+/** @return array<string, bool> */
+function user_modules(?array $user): array
+{
+    $defaults = [];
+    foreach (array_keys(app_modules()) as $key) {
+        $defaults[$key] = true;
+    }
+    $raw = (string) ($user['modules_json'] ?? '');
+    if ($raw === '') {
+        return $defaults;
+    }
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        return $defaults;
+    }
+    foreach ($defaults as $key => $_) {
+        if (array_key_exists($key, $decoded)) {
+            $defaults[$key] = !empty($decoded[$key]);
+        }
+    }
+
+    return $defaults;
+}
+
+function module_enabled(?array $user, string $module): bool
+{
+    $mods = user_modules($user);
+
+    return !empty($mods[$module]);
+}
+
+/** Mappa path menu → chiave modulo profilo (null = sempre visibile). */
+function module_for_path(string $path): ?string
+{
+    return match ($path) {
+        '/app/avvenimenti' => 'events',
+        '/app/rapportini' => 'work_reports',
+        '/app/scadenze' => 'deadlines',
+        '/app/movimenti', '/app/salvadanaio' => 'transactions',
+        '/app/magazzino' => 'warehouse',
+        '/app/preventivi' => 'quotes',
+        '/app/ordini' => 'orders',
+        '/app/fatture' => 'invoices',
+        '/app/ddt' => 'ddt',
+        default => null,
+    };
+}
+
 function csrf_field(): string
 {
     return Csrf::field();
@@ -508,6 +612,9 @@ function icon(string $name, string $class = 'nav-icon'): string
         'map-pin' => '<path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11z"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/>',
         'folder' => '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2h6.5A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/>',
         'boxes' => '<path d="M3.5 8 12 4.5 20.5 8 12 11.5 3.5 8z"/><path d="M3.5 8v7.5L12 19l8.5-3.5V8"/><path d="M12 11.5V19"/><path d="M8 6.2v3.2M16 6.2v3.2"/>',
+        'robot' => '<rect x="7" y="9" width="10" height="9" rx="2"/><path d="M12 5v4M9 7h6"/><circle cx="10" cy="13" r="1" fill="currentColor"/><circle cx="14" cy="13" r="1" fill="currentColor"/><path d="M10 16h4M6 12H4.5M19.5 12H18M9 20l-1.5 1.5M15 20l1.5 1.5"/>',
+        'invoice' => '<path d="M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15l-2.2-1.4L14 20l-2-1.4L10 20l-2.3-1.4L5.5 20V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
+        'shifts' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M13 14h3M8 17h8"/>',
     ];
     $body = $paths[$name] ?? $paths['spark'];
     return '<svg class="' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';

@@ -196,12 +196,12 @@ final class Household
         );
     }
 
-    /** @return array{id:int,name:string,logo_path:string,company_email:string} */
+    /** @return array{id:int,name:string,logo_path:string,company_email:string,privacy_text:string} */
     public static function branding(int $userId): array
     {
         $hid = self::ensure($userId);
         $row = Database::fetch(
-            'SELECT id, name, logo_path, company_email FROM households WHERE id = ? LIMIT 1',
+            'SELECT id, name, logo_path, company_email, privacy_text FROM households WHERE id = ? LIMIT 1',
             [$hid]
         );
 
@@ -210,16 +210,17 @@ final class Household
             'name' => (string) ($row['name'] ?? 'Azienda'),
             'logo_path' => (string) ($row['logo_path'] ?? ''),
             'company_email' => (string) ($row['company_email'] ?? ''),
+            'privacy_text' => (string) ($row['privacy_text'] ?? ''),
         ];
     }
 
-    /** @param array{logo_path?:string,company_email?:string,name?:string} $payload */
+    /** @param array{logo_path?:string,company_email?:string,name?:string,privacy_text?:string} $payload */
     public static function updateBranding(int $userId, array $payload): void
     {
         $hid = self::ensure($userId);
         $fields = [];
         $params = [];
-        foreach (['logo_path', 'company_email', 'name'] as $key) {
+        foreach (['logo_path', 'company_email', 'name', 'privacy_text'] as $key) {
             if (!array_key_exists($key, $payload)) {
                 continue;
             }

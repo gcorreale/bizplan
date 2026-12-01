@@ -1,4 +1,5 @@
 <?php
+use App\Models\CompanyAsset;
 use App\Models\HouseholdPerson;
 
 $initialsOf = static function (string $name): string {
@@ -9,7 +10,8 @@ $initialsOf = static function (string $name): string {
 
     return $initials !== '' ? $initials : '?';
 };
-$tab = ($tab ?? 'componenti') === 'ruoli' ? 'ruoli' : 'componenti';
+$tabRaw = (string) ($tab ?? 'componenti');
+$tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni'], true) ? $tabRaw : 'componenti';
 $filters = is_array($filters ?? null) ? $filters : [];
 $q = (string) ($filters['q'] ?? '');
 $stato = (string) ($filters['stato'] ?? '');
@@ -21,27 +23,139 @@ $totalPages = (int) ($totalPages ?? 1);
 $people = is_array($people ?? null) ? $people : [];
 $roles = is_array($roles ?? null) ? $roles : [];
 $roleOptions = is_array($roleOptions ?? null) ? $roleOptions : [];
+$shifts = is_array($shifts ?? null) ? $shifts : [];
+$shiftMonth = (string) ($shiftMonth ?? date('Y-m'));
 $printUrl = (string) ($printUrl ?? '/app/azienda?stampa=1');
 $isOwner = !empty($isOwner);
+$canEditShifts = !empty($canEditShifts);
 $hasFilters = $q !== '' || $stato !== '' || ($tab === 'componenti' && $ruolo > 0);
-$queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, $perPage): string {
+$queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, $perPage, $shiftMonth): string {
     $params = array_filter([
         'tab' => $tab !== 'componenti' ? $tab : null,
         'q' => $q !== '' ? $q : null,
         'stato' => $stato !== '' ? $stato : null,
         'ruolo' => ($tab === 'componenti' && $ruolo > 0) ? $ruolo : null,
         'per_page' => $perPage !== 25 ? $perPage : null,
+        'mese' => $tab === 'turni' ? $shiftMonth : null,
         ...$extra,
     ], static fn ($v) => $v !== null && $v !== '');
 
     return $params === [] ? '/app/azienda' : '/app/azienda?' . http_build_query($params);
 };
+$prevMonth = (new DateTimeImmutable($shiftMonth . '-01'))->modify('-1 month')->format('Y-m');
+$nextMonth = (new DateTimeImmutable($shiftMonth . '-01'))->modify('+1 month')->format('Y-m');
+$monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
 ?>
 <div class="stack">
   <nav class="data-io-tabs" role="tablist" aria-label="Sezioni azienda">
     <a class="data-io-tab<?= $tab === 'componenti' ? ' is-active' : '' ?>" href="/app/azienda?tab=componenti" role="tab" aria-selected="<?= $tab === 'componenti' ? 'true' : 'false' ?>">Componenti</a>
     <a class="data-io-tab<?= $tab === 'ruoli' ? ' is-active' : '' ?>" href="/app/azienda?tab=ruoli" role="tab" aria-selected="<?= $tab === 'ruoli' ? 'true' : 'false' ?>">Ruoli</a>
+    <?php if (company_can('documents', 'view')): ?>
+      <a class="data-io-tab<?= $tab === 'documenti' ? ' is-active' : '' ?>" href="/app/azienda?tab=documenti" role="tab" aria-selected="<?= $tab === 'documenti' ? 'true' : 'false' ?>">Documenti aziendali</a>
+    <?php endif; ?>
+    <?php if (company_can('shifts', 'view')): ?>
+      <a class="data-io-tab<?= $tab === 'turni' ? ' is-active' : '' ?>" href="/app/azienda?tab=turni" role="tab" aria-selected="<?= $tab === 'turni' ? 'true' : 'false' ?>">Turni</a>
+    <?php endif; ?>
   </nav>
+
+  <?php if ($tab === 'documenti'): ?>
+    <?php
+      $kind = CompanyAsset::KIND_DOCUMENT;
+      $basePath = '/app/azienda?tab=documenti';
+      $items = is_array($items ?? null) ? $items : [];
+      $members = is_array($members ?? null) ? $members : [];
+      $currentUserId = (int) ($currentUserId ?? 0);
+      $canEditShared = !empty($canEditShared);
+      require __DIR__ . '/assets.php';
+    ?>
+  <?php elseif ($tab === 'turni'): ?>
+    <section class="card shifts-board">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Pianificazione</p>
+          <h2>Turni · <?= e($monthLabel) ?></h2>
+          <p class="muted">Assegna orari al personale in modo chiaro e veloce.</p>
+        </div>
+        <div class="row-actions">
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => $prevMonth, 'page' => null])) ?>">← Prec</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => date('Y-m'), 'page' => null])) ?>">Oggi</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => $nextMonth, 'page' => null])) ?>">Succ →</a>
+        </div>
+      </div>
+
+      <?php if ($canEditShifts): ?>
+        <form class="form shifts-form" method="post" action="/app/azienda/turni">
+          <?= csrf_field() ?>
+          <div class="grid-2">
+            <div class="field">
+              <label for="shift-person">Componente</label>
+              <select id="shift-person" name="person_id">
+                <option value="0">—</option>
+                <?php foreach ($people as $person): ?>
+                  <option value="<?= (int) $person['id'] ?>"><?= e(HouseholdPerson::displayName($person)) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="field">
+              <label for="shift-date">Data</label>
+              <input id="shift-date" type="date" name="shift_date" required value="<?= e($shiftMonth . '-01') ?>">
+            </div>
+            <div class="field">
+              <label for="shift-start">Inizio</label>
+              <input id="shift-start" type="time" name="start_time" value="09:00" required>
+            </div>
+            <div class="field">
+              <label for="shift-end">Fine</label>
+              <input id="shift-end" type="time" name="end_time" value="18:00" required>
+            </div>
+            <div class="field">
+              <label for="shift-label">Etichetta</label>
+              <input id="shift-label" name="label" maxlength="160" placeholder="Es. Mattina, Copertura cassa…">
+            </div>
+            <div class="field">
+              <label for="shift-color">Colore</label>
+              <input id="shift-color" type="color" name="color" value="#1F5C45">
+            </div>
+            <div class="field field-span">
+              <label for="shift-notes">Note</label>
+              <input id="shift-notes" name="notes" maxlength="2000" placeholder="Opzionale">
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit"><?= icon('plus', 'btn-icon') ?> Aggiungi turno</button>
+        </form>
+      <?php endif; ?>
+
+      <?php if ($shifts === []): ?>
+        <p class="muted" style="margin-top:18px">Nessun turno in questo mese.</p>
+      <?php else: ?>
+        <div class="shifts-list">
+          <?php foreach ($shifts as $shift): ?>
+            <article class="shift-card" style="--shift-color: <?= e((string) ($shift['color'] ?? '#1F5C45')) ?>">
+              <div class="shift-when">
+                <strong><?= e((string) $shift['shift_date']) ?></strong>
+                <span><?= e((string) $shift['start_time']) ?>–<?= e((string) $shift['end_time']) ?></span>
+              </div>
+              <div class="shift-main">
+                <strong><?= e((string) ($shift['person_name'] ?? 'Turno')) ?></strong>
+                <?php if (trim((string) ($shift['label'] ?? '')) !== ''): ?>
+                  <span class="shift-label"><?= e((string) $shift['label']) ?></span>
+                <?php endif; ?>
+                <?php if (trim((string) ($shift['notes'] ?? '')) !== ''): ?>
+                  <p class="muted"><?= e((string) $shift['notes']) ?></p>
+                <?php endif; ?>
+              </div>
+              <?php if ($canEditShifts): ?>
+                <form method="post" action="/app/azienda/turni/<?= (int) $shift['id'] ?>/elimina" data-confirm="Eliminare questo turno?">
+                  <?= csrf_field() ?>
+                  <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                </form>
+              <?php endif; ?>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </section>
+  <?php elseif ($tab === 'componenti' || $tab === 'ruoli'): ?>
 
   <?php if (!empty($incoming)): ?>
     <section class="card">
@@ -105,8 +219,8 @@ $queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, 
         <div class="field" style="margin:0">
           <label for="azienda-per-page">Per pagina</label>
           <select id="azienda-per-page" name="per_page">
-            <?php foreach ([10, 25, 50, 100] as $n): ?>
-              <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
+            <?php foreach (per_page_choices() as $n): ?>
+              <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
             <?php endforeach; ?>
           </select>
         </div>
@@ -309,5 +423,6 @@ $queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, 
         </nav>
       <?php endif; ?>
     </section>
+  <?php endif; ?>
   <?php endif; ?>
 </div>

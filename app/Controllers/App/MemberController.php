@@ -9,9 +9,12 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\Models\CompanyAsset;
 use App\Models\Household;
+use App\Models\HouseholdAccess;
 use App\Models\HouseholdPerson;
 use App\Models\HouseholdRole;
+use App\Models\WorkShift;
 
 final class MemberController
 {
@@ -23,18 +26,76 @@ final class MemberController
         HouseholdPerson::syncFromMembers($uid);
         HouseholdRole::ensureDefaults($hid);
 
-        $tab = $request->string('tab', 'componenti') === 'ruoli' ? 'ruoli' : 'componenti';
+        $tabRaw = $request->string('tab', 'componenti');
+        $tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni'], true) ? $tabRaw : 'componenti';
         $q = trim($request->string('q'));
         $stato = $request->string('stato');
         if (!in_array($stato, ['', 'attivi', 'disattivi'], true)) {
             $stato = '';
         }
         $roleId = $request->int('ruolo', 0);
-        $perPage = $request->int('per_page', 25);
-        if (!in_array($perPage, [10, 25, 50, 100], true)) {
-            $perPage = 25;
-        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
+
+        if ($tab === 'documenti') {
+            HouseholdAccess::require($uid, 'documents', HouseholdAccess::ACTION_VIEW, '/app/azienda');
+            $canViewShared = HouseholdAccess::can($uid, 'documents', HouseholdAccess::ACTION_VIEW);
+            $members = $canViewShared ? Household::members($uid) : array_values(array_filter(
+                Household::members($uid),
+                static fn (array $m): bool => (int) $m['id'] === $uid
+            ));
+            $ids = array_map(static fn (array $m): int => (int) $m['id'], $members);
+            $items = CompanyAsset::listed(CompanyAsset::KIND_DOCUMENT, $uid, $hid, $ids);
+            View::render('app.members', [
+                'title' => 'Documenti aziendali',
+                'tab' => 'documenti',
+                'isOwner' => Household::isOwner($uid),
+                'incoming' => [],
+                'outgoing' => [],
+                'people' => [],
+                'roles' => [],
+                'roleOptions' => [],
+                'kind' => CompanyAsset::KIND_DOCUMENT,
+                'basePath' => '/app/azienda?tab=documenti',
+                'items' => $items,
+                'members' => $members,
+                'currentUserId' => $uid,
+                'canEditShared' => HouseholdAccess::can($uid, 'documents', HouseholdAccess::ACTION_EDIT),
+                'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
+                'totalRows' => count($items),
+                'totalPages' => 1,
+                'printUrl' => '/app/azienda?tab=documenti',
+                'jobRoles' => [],
+            ], 'app');
+        }
+
+        if ($tab === 'turni') {
+            HouseholdAccess::require($uid, 'shifts', HouseholdAccess::ACTION_VIEW, '/app/azienda');
+            $month = $request->string('mese', date('Y-m'));
+            if (preg_match('/^\d{4}-\d{2}$/', $month) !== 1) {
+                $month = date('Y-m');
+            }
+            $shifts = WorkShift::forMonth($hid, $month);
+            View::render('app.members', [
+                'title' => 'Turni',
+                'tab' => 'turni',
+                'isOwner' => Household::isOwner($uid),
+                'incoming' => [],
+                'outgoing' => [],
+                'people' => HouseholdPerson::listed($hid, '', 'attivi', 0),
+                'roles' => [],
+                'roleOptions' => [],
+                'shifts' => $shifts,
+                'shiftMonth' => $month,
+                'currentUserId' => $uid,
+                'canEditShifts' => HouseholdAccess::can($uid, 'shifts', HouseholdAccess::ACTION_EDIT),
+                'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
+                'totalRows' => count($shifts),
+                'totalPages' => 1,
+                'printUrl' => '/app/azienda?tab=turni&mese=' . rawurlencode($month),
+                'jobRoles' => [],
+            ], 'app');
+        }
 
         if ($tab === 'ruoli') {
             $roles = HouseholdRole::listed($hid, $q, $stato);
@@ -45,12 +106,7 @@ final class MemberController
                     'filters' => compact('q', 'stato'),
                 ], '');
             }
-            $totalRows = count($roles);
-            $totalPages = max(1, (int) ceil($totalRows / $perPage));
-            if ($page > $totalPages) {
-                $page = $totalPages;
-            }
-            $slice = array_slice($roles, ($page - 1) * $perPage, $perPage);
+            [$slice, $page, $totalPages, $totalRows] = paginate_slice($roles, $page, $perPage);
             $printQuery = array_filter([
                 'tab' => 'ruoli',
                 'q' => $q !== '' ? $q : null,
@@ -88,12 +144,7 @@ final class MemberController
                 'roleOptions' => HouseholdRole::activeForSelect($hid),
             ], '');
         }
-        $totalRows = count($people);
-        $totalPages = max(1, (int) ceil($totalRows / $perPage));
-        if ($page > $totalPages) {
-            $page = $totalPages;
-        }
-        $slice = array_slice($people, ($page - 1) * $perPage, $perPage);
+        [$slice, $page, $totalPages, $totalRows] = paginate_slice($people, $page, $perPage);
         $printQuery = array_filter([
             'tab' => 'componenti',
             'q' => $q !== '' ? $q : null,
@@ -546,6 +597,71 @@ final class MemberController
             'is_active' => $request->string('is_active') === '1',
             'permissions' => $permissions,
         ];
+    }
+
+    public function storeShift(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'shifts', HouseholdAccess::ACTION_EDIT, '/app/azienda?tab=turni');
+        $hid = Household::ensure($uid);
+        $date = $request->string('shift_date');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            Session::flash('error', 'Data turno non valida.');
+            Response::redirect('/app/azienda?tab=turni');
+        }
+        $personId = $request->int('person_id', 0);
+        $userId = 0;
+        if ($personId > 0) {
+            $person = HouseholdPerson::findInHousehold($personId, $hid);
+            if ($person === null) {
+                Session::flash('error', 'Componente non trovato.');
+                Response::redirect('/app/azienda?tab=turni&mese=' . rawurlencode(substr($date, 0, 7)));
+            }
+            $userId = (int) ($person['user_id'] ?? 0);
+        }
+        $start = $request->string('start_time', '09:00');
+        $end = $request->string('end_time', '18:00');
+        if (preg_match('/^\d{2}:\d{2}$/', $start) !== 1) {
+            $start = '09:00';
+        }
+        if (preg_match('/^\d{2}:\d{2}$/', $end) !== 1) {
+            $end = '18:00';
+        }
+        $color = $request->string('color', '#1F5C45');
+        if (preg_match('/^#[0-9A-Fa-f]{6}$/', $color) !== 1) {
+            $color = '#1F5C45';
+        }
+        WorkShift::create([
+            'household_id' => $hid,
+            'person_id' => $personId > 0 ? $personId : null,
+            'user_id' => $userId > 0 ? $userId : null,
+            'created_by' => $uid,
+            'shift_date' => $date,
+            'start_time' => $start,
+            'end_time' => $end,
+            'label' => mb_substr(trim($request->string('label')), 0, 160),
+            'color' => $color,
+            'notes' => mb_substr(trim($request->string('notes')), 0, 2000),
+        ]);
+        Session::flash('success', 'Turno aggiunto.');
+        Response::redirect('/app/azienda?tab=turni&mese=' . rawurlencode(substr($date, 0, 7)));
+    }
+
+    public function destroyShift(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'shifts', HouseholdAccess::ACTION_EDIT, '/app/azienda?tab=turni');
+        $hid = Household::ensure($uid);
+        $id = (int) $request->param('id');
+        $row = WorkShift::find($id);
+        if ($row === null || (int) ($row['household_id'] ?? 0) !== $hid) {
+            Session::flash('error', 'Turno non trovato.');
+            Response::redirect('/app/azienda?tab=turni');
+        }
+        $month = substr((string) ($row['shift_date'] ?? date('Y-m')), 0, 7);
+        WorkShift::deleteById($id);
+        Session::flash('success', 'Turno eliminato.');
+        Response::redirect('/app/azienda?tab=turni&mese=' . rawurlencode($month));
     }
 
     /** @return list<array<string, mixed>> */

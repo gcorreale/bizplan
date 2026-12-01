@@ -63,7 +63,7 @@ $robots = Settings::get('seo_robots', 'index,follow');
   <div class="wrap site-footer">
     <?php require __DIR__ . '/../partials/install-app.php'; ?>
     <span>© <?= date('Y') ?> <?= e(Settings::get('site_name', 'BizPlan')) ?></span>
-    <span><a href="/cookie">Cookie</a></span>
+    <span><a href="/privacy">Privacy</a> · <a href="/cookie">Cookie</a></span>
   </div>
 </footer>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>

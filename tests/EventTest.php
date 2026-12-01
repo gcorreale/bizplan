@@ -157,7 +157,7 @@ final class EventTest extends DatabaseTestCase
         $this->assertSame('io', $emptyChi);
     }
 
-    public function testMonthLinksKeepTheChiFilterAndDefaultViewIsSoloIo(): void
+    public function testMonthLinksKeepTheChiFilterAndDefaultViewIsAzienda(): void
     {
         $chi = 'famiglia';
         $year = 2026;
@@ -175,6 +175,7 @@ final class EventTest extends DatabaseTestCase
         $html = (string) ob_get_clean();
 
         $this->assertStringContainsString('chi=famiglia', $html);
+        $this->assertStringContainsString('value="famiglia" selected', $html);
         $this->assertStringContainsString('year=2026&amp;month=12&amp;chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=famiglia', $html);
         $this->assertStringContainsString('id="cal-tipo"', $html);
@@ -192,6 +193,7 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('Elenco', $html);
         $this->assertStringContainsString('Griglia', $html);
         $this->assertStringContainsString('calendar-wrap', $html);
+        $this->assertStringNotContainsString('Vista attuale:', $html);
         $calendarPos = strpos($html, 'class="calendar"');
         $sheetPos = strpos($html, 'id="day-sheet"');
         $this->assertNotFalse($calendarPos);
@@ -204,7 +206,7 @@ final class EventTest extends DatabaseTestCase
         require dirname(__DIR__) . '/views/app/events.php';
         $soloHtml = (string) ob_get_clean();
         $this->assertStringContainsString('value="io" selected', $soloHtml);
-        $this->assertStringNotContainsString('Vista attuale:', $soloHtml);
+        $this->assertStringContainsString('Vista attuale:', $soloHtml);
 
         $vista = 'elenco';
         $tipo = 'scadenze';

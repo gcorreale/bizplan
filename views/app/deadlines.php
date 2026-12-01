@@ -128,8 +128,8 @@ $hasFilters = $showMonthTotal || $recipientFilter !== '' || $recipientTypeFilter
         <div class="field" style="margin:0">
           <label for="deadline-per-page">Risultati per pagina</label>
           <select id="deadline-per-page" name="per_page">
-            <?php foreach ([10, 25, 50, 100] as $n): ?>
-              <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?></option>
+            <?php foreach (per_page_choices() as $n): ?>
+              <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
             <?php endforeach; ?>
           </select>
         </div>

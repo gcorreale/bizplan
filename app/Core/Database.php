@@ -198,6 +198,12 @@ final class Database
             31 => static function (): void {
                 self::ensureDeadlineRecipientTypeColumn();
             },
+            32 => static function (): void {
+                self::ensureUserModulesColumn();
+                self::ensureCommercialDocsTable();
+                self::ensureWorkShiftsTable();
+                self::ensureHouseholdPrivacyColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -235,6 +241,10 @@ final class Database
         self::ensureHouseholdRolePermissionsColumn();
         self::ensureUserAndPeoplePhotoColumns();
         self::ensureHouseholdBrandingColumns();
+        self::ensureUserModulesColumn();
+        self::ensureCommercialDocsTable();
+        self::ensureWorkShiftsTable();
+        self::ensureHouseholdPrivacyColumn();
         Seeder::run();
     }
 
@@ -245,6 +255,123 @@ final class Database
         }
         self::ensureColumn('households', 'logo_path', "TEXT NOT NULL DEFAULT ''");
         self::ensureColumn('households', 'company_email', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static function ensureHouseholdPrivacyColumn(): void
+    {
+        if (!self::tableExists('households')) {
+            return;
+        }
+        self::ensureColumn('households', 'privacy_text', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static function ensureUserModulesColumn(): void
+    {
+        if (!self::tableExists('users')) {
+            return;
+        }
+        self::ensureColumn('users', 'modules_json', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static function ensureCommercialDocsTable(): void
+    {
+        if (self::tableExists('commercial_docs')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS commercial_docs (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    user_id INT NOT NULL,
+                    household_id INT NOT NULL,
+                    kind VARCHAR(20) NOT NULL,
+                    number VARCHAR(80) NOT NULL DEFAULT \'\',
+                    doc_date DATE NOT NULL,
+                    customer_name VARCHAR(200) NOT NULL DEFAULT \'\',
+                    customer_vat VARCHAR(40) NOT NULL DEFAULT \'\',
+                    customer_address TEXT NOT NULL,
+                    status VARCHAR(40) NOT NULL DEFAULT \'bozza\',
+                    currency VARCHAR(8) NOT NULL DEFAULT \'EUR\',
+                    notes TEXT NOT NULL,
+                    lines_json LONGTEXT NOT NULL,
+                    total_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    shared_with_family TINYINT(1) NOT NULL DEFAULT 1,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_commercial_house_kind (household_id, kind, doc_date),
+                    INDEX idx_commercial_user (user_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+            );
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS commercial_docs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                household_id INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                number TEXT NOT NULL DEFAULT \'\',
+                doc_date TEXT NOT NULL,
+                customer_name TEXT NOT NULL DEFAULT \'\',
+                customer_vat TEXT NOT NULL DEFAULT \'\',
+                customer_address TEXT NOT NULL DEFAULT \'\',
+                status TEXT NOT NULL DEFAULT \'bozza\',
+                currency TEXT NOT NULL DEFAULT \'EUR\',
+                notes TEXT NOT NULL DEFAULT \'\',
+                lines_json TEXT NOT NULL DEFAULT \'[]\',
+                total_amount REAL NOT NULL DEFAULT 0,
+                shared_with_family INTEGER NOT NULL DEFAULT 1,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_commercial_house_kind ON commercial_docs (household_id, kind, doc_date)');
+    }
+
+    private static function ensureWorkShiftsTable(): void
+    {
+        if (self::tableExists('work_shifts')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS work_shifts (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    person_id INT NULL,
+                    user_id INT NULL,
+                    created_by INT NOT NULL,
+                    shift_date DATE NOT NULL,
+                    start_time VARCHAR(8) NOT NULL DEFAULT \'09:00\',
+                    end_time VARCHAR(8) NOT NULL DEFAULT \'18:00\',
+                    label VARCHAR(160) NOT NULL DEFAULT \'\',
+                    color VARCHAR(16) NOT NULL DEFAULT \'#1F5C45\',
+                    notes TEXT NOT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_shifts_house_date (household_id, shift_date)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+            );
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS work_shifts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                household_id INTEGER NOT NULL,
+                person_id INTEGER,
+                user_id INTEGER,
+                created_by INTEGER NOT NULL,
+                shift_date TEXT NOT NULL,
+                start_time TEXT NOT NULL DEFAULT \'09:00\',
+                end_time TEXT NOT NULL DEFAULT \'18:00\',
+                label TEXT NOT NULL DEFAULT \'\',
+                color TEXT NOT NULL DEFAULT \'#1F5C45\',
+                notes TEXT NOT NULL DEFAULT \'\',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_shifts_house_date ON work_shifts (household_id, shift_date)');
     }
 
     private static function ensureWorkReportAttachmentsTable(): void

@@ -87,9 +87,38 @@ $myInitials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string
         Abilita Salvadanaio
       </label>
       <p class="muted">Se è attivo, nel menu compare Salvadanaio. Un versamento non è una spesa e viene tolto dal saldo del conto. Un prelievo lo rimette su un conto oppure lo sposta in contanti.</p>
+
+      <h3 style="margin-top:18px">Moduli</h3>
+      <p class="muted">Attiva o disattiva le sezioni del menu. Di default sono tutte attive.</p>
+      <div class="module-toggles">
+        <?php
+          $modules = is_array($modules ?? null) ? $modules : user_modules($authUser ?? null);
+          $moduleLabels = is_array($moduleLabels ?? null) ? $moduleLabels : app_modules();
+          foreach ($moduleLabels as $key => $label):
+        ?>
+          <label class="check">
+            <input type="checkbox" name="module_<?= e($key) ?>" value="1" <?= !empty($modules[$key]) ? 'checked' : '' ?>>
+            <?= e($label) ?>
+          </label>
+        <?php endforeach; ?>
+      </div>
+
+      <?php if (!empty($isOwner)): ?>
+        <h3 style="margin-top:18px">Privacy aziendale</h3>
+        <p class="muted">Testo privacy specifico della tua azienda (oltre all’informativa globale del sito).</p>
+        <div class="field">
+          <label for="privacy-text">Informativa privacy azienda</label>
+          <textarea id="privacy-text" name="privacy_text" rows="6" placeholder="Descrivi come gestisci i dati dei colleghi e dei clienti…"><?= e((string) ($branding['privacy_text'] ?? '')) ?></textarea>
+        </div>
+      <?php endif; ?>
+
       <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva profilo</button>
     </form>
-    <p class="muted" style="margin-top:14px"><a href="/app/dati">Esporta o importa i tuoi dati</a> · <a href="/cookie">Gestisci i cookie</a></p>
+    <p class="muted" style="margin-top:14px">
+      <a href="/privacy" target="_blank" rel="noopener">Privacy globale</a>
+      · <a href="/cookie">Gestisci i cookie</a>
+      · <a href="/app/dati">Esporta o importa i tuoi dati</a>
+    </p>
   </section>
   <section class="card">
     <h2>Azienda condivisa</h2>

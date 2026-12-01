@@ -44,10 +44,7 @@ final class DeadlineController
         if (!in_array($status, ['tutte', 'aperte', 'completate', 'disattivate'], true)) {
             $status = 'aperte';
         }
-        $perPage = $request->int('per_page', 25);
-        if (!in_array($perPage, [10, 25, 50, 100], true)) {
-            $perPage = 25;
-        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         $listFilters = [
             'recipient' => $recipient,
@@ -66,12 +63,7 @@ final class DeadlineController
             $listFilters['month'] = $month;
         }
         $filtered = Deadline::listed($scopeIds, $uid, true, $listFilters);
-        $totalRows = count($filtered);
-        $totalPages = max(1, (int) ceil($totalRows / $perPage));
-        if ($page > $totalPages) {
-            $page = $totalPages;
-        }
-        $items = array_slice($filtered, ($page - 1) * $perPage, $perPage);
+        [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
         $monthTotal = $showMonthTotal
             ? Deadline::monthTotal($scopeIds, $uid, $month)
             : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];

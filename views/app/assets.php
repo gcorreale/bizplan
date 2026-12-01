@@ -5,7 +5,8 @@ $items = is_array($items ?? null) ? $items : [];
 $members = is_array($members ?? null) ? $members : [];
 $currentUserId = (int) ($currentUserId ?? 0);
 $isDocuments = $kind === 'document';
-$heading = $isDocuments ? 'Documenti aziendali' : 'File';
+$heading = $isDocuments ? 'Documenti aziendali' : 'Files';
+$postPath = $isDocuments ? '/app/documenti' : '/app/file';
 $lede = $isDocuments
     ? 'Carica contratti, certificati e documenti ufficiali. Condividili con tutta l’azienda o solo con alcuni colleghi.'
     : 'Carica allegati di lavoro, foto e materiali. Scegli chi può vederli.';
@@ -24,7 +25,7 @@ $shareLabels = [
     </div>
   </div>
 
-  <form class="upload-dropzone" method="post" action="<?= e($basePath) ?>" enctype="multipart/form-data" data-upload-form>
+  <form class="upload-dropzone" method="post" action="<?= e($postPath) ?>" enctype="multipart/form-data" data-upload-form>
     <?= csrf_field() ?>
     <input class="upload-input" type="file" name="asset" id="asset-file" required data-upload-input
            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*">
@@ -137,7 +138,7 @@ $shareLabels = [
           <?php if ($mine): ?>
             <details class="asset-share">
               <summary><?= $isDocuments ? 'Dettagli' : 'Condividi' ?></summary>
-              <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/condividi') ?>">
+              <form method="post" action="<?= e($postPath . '/' . (int) $row['id'] . '/condividi') ?>">
                 <?= csrf_field() ?>
                 <div class="field">
                   <label>Titolo</label>
@@ -205,7 +206,7 @@ $shareLabels = [
                 </div>
                 <div class="row-actions">
                   <button class="btn btn-primary btn-sm" type="submit">Salva</button>
-                  <button class="btn btn-ghost btn-sm" type="submit" formaction="<?= e($basePath . '/' . (int) $row['id'] . '/elimina') ?>" data-confirm="Eliminare questo elemento?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                  <button class="btn btn-ghost btn-sm" type="submit" formaction="<?= e($postPath . '/' . (int) $row['id'] . '/elimina') ?>" data-confirm="Eliminare questo elemento?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
                 </div>
               </form>
             </details>

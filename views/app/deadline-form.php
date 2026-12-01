@@ -194,7 +194,7 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         <span class="switch-label">Attiva</span>
       </label>
       <label class="check">
-        <input type="checkbox" name="shared_with_family" value="1" <?= (string) $current('shared_with_family', '0') === '1' ? 'checked' : '' ?>>
+        <input type="checkbox" name="shared_with_family" value="1" <?= (string) $current('shared_with_family', '1') === '1' ? 'checked' : '' ?>>
         Condividi con l'azienda
       </label>
       <label class="check">

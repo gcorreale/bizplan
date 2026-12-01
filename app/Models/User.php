@@ -12,7 +12,7 @@ final class User extends Model
     protected static array $fillable = [
         'name', 'email', 'username', 'password', 'twofa_secret', 'twofa_enabled', 'twofa_backup',
         'status', 'newsletter_opt_in', 'newsletter_opt_in_at', 'must_change_password',
-        'share_balance', 'show_balance', 'piggy_enabled', 'photo_path', 'last_login_at', 'last_login_ip',
+        'share_balance', 'show_balance', 'piggy_enabled', 'modules_json', 'photo_path', 'last_login_at', 'last_login_ip',
     ];
 
     public static function findByEmail(string $email): ?array

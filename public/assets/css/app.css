@@ -13,18 +13,21 @@
   --font-sans: "Plus Jakarta Sans", "Segoe UI", sans-serif;
   --card: #fff;
   --chrome: color-mix(in srgb, var(--pine) 84%, #04110c);
+  --fs-base: 15px;
 }
 
 * { box-sizing: border-box; }
+html { font-size: var(--fs-base); }
 html, body { margin: 0; padding: 0; }
 body {
   font-family: var(--font-sans);
+  font-size: 0.95rem;
   color: var(--ink);
   background:
     radial-gradient(880px 360px at 0% -8%, color-mix(in srgb, var(--pine) 16%, transparent), transparent 60%),
     var(--paper);
   min-height: 100vh;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 a { color: var(--pine); text-decoration: none; }
 button, a, .icon-btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -41,10 +44,10 @@ button, input, select, textarea { font: inherit; }
 }
 h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -0.04em; line-height: 1.15; }
 h1 { font-size: clamp(2rem, 4vw, 3.4rem); margin: 0 0 16px; }
-.app-shell h1, .admin-shell h1 { font-size: 1.85rem; margin: 0; }
-h2 { font-size: 1.6rem; margin: 0 0 12px; }
-h3 { font-size: 1.15rem; margin: 0 0 8px; }
-.lede { font-size: 1.15rem; color: var(--muted); max-width: 42rem; }
+.app-shell h1, .admin-shell h1 { font-size: 1.7rem; margin: 0; }
+h2 { font-size: 1.45rem; margin: 0 0 12px; }
+h3 { font-size: 1.05rem; margin: 0 0 8px; }
+.lede { font-size: 1.05rem; color: var(--muted); max-width: 42rem; }
 
 .site-header, .site-footer {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -1787,20 +1790,86 @@ a.contact-abc-item:hover {
 }
 .commercial-line-row {
   display: grid;
-  grid-template-columns: minmax(0, 2.6fr) minmax(52px, 0.45fr) minmax(72px, 0.7fr) minmax(96px, 0.9fr) auto;
-  gap: 10px;
+  grid-template-columns: minmax(0, 2.4fr) minmax(84px, 0.55fr) minmax(78px, 0.55fr) minmax(96px, 0.7fr) minmax(78px, 0.55fr) minmax(104px, 0.75fr) auto;
+  gap: 8px;
   align-items: end;
 }
 .commercial-line-row .field { margin: 0; }
-.commercial-line-unit input,
+.commercial-line-unit select,
 .commercial-line-qty input,
-.commercial-line-price input {
+.commercial-line-price input,
+.commercial-line-vat input,
+.commercial-line-total input {
   text-align: right;
 }
+.commercial-line-total input {
+  background: color-mix(in srgb, var(--paper) 70%, #fff);
+  font-weight: 650;
+}
 .commercial-line-remove {
-  width: 42px;
+  width: 40px;
   justify-self: end;
   margin-bottom: 2px;
+}
+.commercial-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 75%, #fff);
+}
+.commercial-totals div {
+  display: grid;
+  gap: 2px;
+}
+.commercial-totals span {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-weight: 650;
+}
+.commercial-totals strong {
+  font-size: 1.05rem;
+}
+.doc-list {
+  display: grid;
+  gap: 12px;
+}
+.doc-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+}
+.doc-card-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.doc-card-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.doc-card-copy strong {
+  font-size: 1rem;
+}
+.doc-card-amount {
+  text-align: right;
+  display: grid;
+  gap: 2px;
+}
+.doc-card-amount strong {
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+.doc-card-actions {
+  flex-wrap: wrap;
 }
 .doc-type-pill {
   display: inline-block;
@@ -1833,8 +1902,11 @@ a.contact-abc-item:hover {
   .biz-panels, .report-form-card .report-hero-fields { grid-template-columns: 1fr; }
   .material-row { grid-template-columns: 1fr 1fr; }
   .commercial-line-row {
-    grid-template-columns: minmax(0, 1fr) minmax(52px, 0.4fr) minmax(72px, 0.55fr) minmax(96px, 0.7fr) auto;
+    grid-template-columns: minmax(0, 1.3fr) minmax(84px, 0.5fr) minmax(78px, 0.5fr) minmax(96px, 0.6fr) minmax(78px, 0.5fr) minmax(100px, 0.6fr) auto;
   }
+  .commercial-totals { grid-template-columns: 1fr; }
+  .doc-card-main { grid-template-columns: auto minmax(0, 1fr); }
+  .doc-card-amount { grid-column: 2; text-align: left; }
   .biz-hero { flex-direction: column; align-items: stretch; }
 }
 @media (max-width: 640px) {
@@ -1843,7 +1915,8 @@ a.contact-abc-item:hover {
   .commercial-line-row {
     grid-template-columns: 1fr 1fr;
   }
-  .commercial-line-desc { grid-column: 1 / -1; }
+  .commercial-line-desc,
+  .commercial-line-total { grid-column: 1 / -1; }
   .commercial-line-remove { justify-self: start; }
 }
 

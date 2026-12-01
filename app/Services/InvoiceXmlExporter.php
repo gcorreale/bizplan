@@ -81,6 +81,7 @@ final class InvoiceXmlExporter
             self::text($xml, $sede, 'Nazione', 'IT');
         }
 
+        $totals = CommercialDoc::totals($lines);
         $body = self::append($xml, $root, 'FatturaElettronicaBody');
         $datiGenerali = self::append($xml, $body, 'DatiGenerali');
         $datiDoc = self::append($xml, $datiGenerali, 'DatiGeneraliDocumento');
@@ -88,32 +89,45 @@ final class InvoiceXmlExporter
         self::text($xml, $datiDoc, 'Divisa', $currency !== '' ? $currency : 'EUR');
         self::text($xml, $datiDoc, 'Data', $date);
         self::text($xml, $datiDoc, 'Numero', $number);
-        self::text($xml, $datiDoc, 'ImportoTotaleDocumento', self::amount($total));
+        self::text($xml, $datiDoc, 'ImportoTotaleDocumento', self::amount($totals['gross']));
         if ($notes !== '') {
             self::text($xml, $datiDoc, 'Causale', mb_substr($notes, 0, 200));
         }
 
         $beni = self::append($xml, $body, 'DatiBeniServizi');
         $lineNo = 0;
+        $byRate = [];
         foreach ($lines as $row) {
             $lineNo++;
             $qty = (float) ($row['qty'] ?? 0);
             $price = (float) ($row['price'] ?? 0);
-            $lineTotal = round($qty * $price, 2);
+            $vatRate = (float) ($row['vat'] ?? 0);
+            $lineTotal = CommercialDoc::lineNet($row);
             $det = self::append($xml, $beni, 'DettaglioLinee');
             self::text($xml, $det, 'NumeroLinea', (string) $lineNo);
             self::text($xml, $det, 'Descrizione', mb_substr((string) ($row['description'] ?? 'Voce'), 0, 1000));
             self::text($xml, $det, 'Quantita', self::amount($qty));
-            self::text($xml, $det, 'UnitaMisura', mb_substr((string) ($row['unit'] ?? 'n'), 0, 10));
+            self::text($xml, $det, 'UnitaMisura', mb_substr(CommercialDoc::normalizeUnit((string) ($row['unit'] ?? 'Pz')), 0, 10));
             self::text($xml, $det, 'PrezzoUnitario', self::amount($price));
             self::text($xml, $det, 'PrezzoTotale', self::amount($lineTotal));
-            self::text($xml, $det, 'AliquotaIVA', '0.00');
+            self::text($xml, $det, 'AliquotaIVA', self::amount($vatRate));
+            $key = self::amount($vatRate);
+            if (!isset($byRate[$key])) {
+                $byRate[$key] = ['net' => 0.0, 'vat' => 0.0];
+            }
+            $byRate[$key]['net'] += $lineTotal;
+            $byRate[$key]['vat'] += CommercialDoc::lineVat($row);
         }
-        $riep = self::append($xml, $beni, 'DatiRiepilogo');
-        self::text($xml, $riep, 'AliquotaIVA', '0.00');
-        self::text($xml, $riep, 'ImponibileImporto', self::amount($total));
-        self::text($xml, $riep, 'Imposta', '0.00');
-        self::text($xml, $riep, 'EsigibilitaIVA', 'I');
+        if ($byRate === []) {
+            $byRate['0.00'] = ['net' => $totals['net'], 'vat' => 0.0];
+        }
+        foreach ($byRate as $rate => $bucket) {
+            $riep = self::append($xml, $beni, 'DatiRiepilogo');
+            self::text($xml, $riep, 'AliquotaIVA', (string) $rate);
+            self::text($xml, $riep, 'ImponibileImporto', self::amount(round((float) $bucket['net'], 2)));
+            self::text($xml, $riep, 'Imposta', self::amount(round((float) $bucket['vat'], 2)));
+            self::text($xml, $riep, 'EsigibilitaIVA', 'I');
+        }
 
         return (string) $xml->saveXML();
     }

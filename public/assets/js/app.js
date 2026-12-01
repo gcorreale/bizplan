@@ -1783,15 +1783,23 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     const host = row?.parentElement;
     if (!row || !host) return;
     if (host.querySelectorAll('[data-row]').length <= 1) {
-      row.querySelectorAll('input').forEach((input) => {
+      row.querySelectorAll('input, select').forEach((input) => {
+        if (input instanceof HTMLSelectElement) {
+          if (input.name === 'line_unit[]') input.value = 'Pz';
+          return;
+        }
         if (!(input instanceof HTMLInputElement)) return;
-        if (input.name === 'line_unit[]') input.value = 'n';
-        else if (input.name === 'line_qty[]') input.value = '1';
+        if (input.name === 'line_qty[]') input.value = '1,00';
+        else if (input.name === 'line_vat[]') input.value = '22,00';
+        else if (input.name === 'line_product_id[]') input.value = '0';
+        else if (input.hasAttribute('data-line-total')) input.value = '0,00';
         else input.value = '';
       });
+      form.dispatchEvent(new Event('commercial-recalc'));
       return;
     }
     row.remove();
+    form.dispatchEvent(new Event('commercial-recalc'));
   });
 })();
 
@@ -1813,6 +1821,108 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
       lastSuggested = next;
     }
     numberInput.placeholder = typeSelect.value === 'proforma' ? 'PF/2026/001' : 'FT/2026/001';
+  });
+})();
+
+(() => {
+  const form = document.querySelector('[data-commercial-form]');
+  if (!(form instanceof HTMLFormElement)) return;
+  const host = form.querySelector('[data-commercial-lines]');
+  if (!(host instanceof HTMLElement)) return;
+
+  const parseIt = (value) => {
+    const raw = String(value || '').trim().replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const formatIt = (value) => value.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const moneyIt = (value) => formatIt(value) + ' €';
+
+  const recalc = () => {
+    let net = 0;
+    let vat = 0;
+    host.querySelectorAll('[data-row]').forEach((row) => {
+      const qty = parseIt(row.querySelector('[data-line-qty]')?.value);
+      const price = parseIt(row.querySelector('[data-line-price]')?.value);
+      const rate = parseIt(row.querySelector('[data-line-vat]')?.value);
+      const lineNet = Math.round(qty * price * 100) / 100;
+      const lineVat = Math.round(lineNet * (rate / 100) * 100) / 100;
+      const totalInput = row.querySelector('[data-line-total]');
+      if (totalInput instanceof HTMLInputElement) totalInput.value = formatIt(lineNet);
+      net += lineNet;
+      vat += lineVat;
+    });
+    net = Math.round(net * 100) / 100;
+    vat = Math.round(vat * 100) / 100;
+    const gross = Math.round((net + vat) * 100) / 100;
+    const set = (sel, value) => {
+      const el = form.querySelector(sel);
+      if (el) el.textContent = moneyIt(value);
+    };
+    set('[data-total-net]', net);
+    set('[data-total-vat]', vat);
+    set('[data-total-gross]', gross);
+  };
+
+  form.addEventListener('input', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (target.matches('[data-line-qty], [data-line-price], [data-line-vat]')) recalc();
+  });
+  form.addEventListener('commercial-recalc', recalc);
+  form.querySelectorAll('[data-add-row]').forEach((button) => {
+    button.addEventListener('click', () => setTimeout(recalc, 0));
+  });
+
+  const pick = form.querySelector('[data-warehouse-pick]');
+  if (pick instanceof HTMLSelectElement) {
+    pick.addEventListener('change', () => {
+      const option = pick.selectedOptions[0];
+      if (!option || !option.value) return;
+      const addBtn = form.querySelector('[data-add-row="commercial-lines"]');
+      if (addBtn instanceof HTMLElement) addBtn.click();
+      const rows = host.querySelectorAll('[data-row]');
+      const row = rows[rows.length - 1];
+      if (!(row instanceof HTMLElement)) return;
+      const desc = row.querySelector('[data-line-desc]');
+      const unit = row.querySelector('[data-line-unit]');
+      const price = row.querySelector('[data-line-price]');
+      const product = row.querySelector('[data-line-product]');
+      if (desc instanceof HTMLInputElement) desc.value = option.getAttribute('data-name') || option.textContent || '';
+      if (unit instanceof HTMLSelectElement) unit.value = option.getAttribute('data-unit') || 'Pz';
+      if (price instanceof HTMLInputElement) price.value = option.getAttribute('data-price') || '';
+      if (product instanceof HTMLInputElement) product.value = option.value;
+      pick.value = '';
+      recalc();
+    });
+  }
+  recalc();
+})();
+
+(() => {
+  document.querySelectorAll('[data-email-doc]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const action = button.getAttribute('data-email-action');
+      if (!action) return;
+      const email = window.prompt('Indirizzo email del destinatario:');
+      if (email === null) return;
+      const trimmed = String(email).trim();
+      if (!trimmed) return;
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = action;
+      const csrfTpl = document.getElementById('tpl-email-doc-csrf');
+      if (csrfTpl instanceof HTMLTemplateElement) {
+        form.appendChild(csrfTpl.content.cloneNode(true));
+      }
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'email';
+      input.value = trimmed;
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    });
   });
 })();
 

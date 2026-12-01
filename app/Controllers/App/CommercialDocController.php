@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\App;
 
 use App\Core\Auth;
+use App\Core\Mailer;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -13,6 +14,7 @@ use App\Core\View;
 use App\Models\CommercialDoc;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Models\Warehouse;
 use App\Services\InvoiceXmlExporter;
 
 final class CommercialDocController
@@ -31,13 +33,36 @@ final class CommercialDocController
         $to = $request->string('al');
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
-        $filtered = CommercialDoc::listed($kind, $scopeIds, $uid, [
+        $filters = [
             'q' => $q,
             'status' => $status,
             'invoice_type' => $invoiceType,
             'from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) ? $from : '',
             'to' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) ? $to : '',
-        ]);
+        ];
+        $filtered = CommercialDoc::listed($kind, $scopeIds, $uid, $filters);
+        $printQuery = array_filter([
+            'q' => $q !== '' ? $q : null,
+            'stato' => $status !== '' ? $status : null,
+            'tipo' => $kind === 'invoice' && $invoiceType !== '' ? $invoiceType : null,
+            'dal' => $filters['from'] !== '' ? $filters['from'] : null,
+            'al' => $filters['to'] !== '' ? $filters['to'] : null,
+            'stampa' => '1',
+        ], static fn ($v) => $v !== null && $v !== '');
+        if ($request->string('stampa') === '1') {
+            View::render('app.commercial-docs-print', [
+                'title' => 'Stampa ' . $title,
+                'kind' => $kind,
+                'items' => $filtered,
+                'q' => $q,
+                'statusFilter' => $status,
+                'invoiceTypeFilter' => $invoiceType,
+                'from' => $from,
+                'to' => $to,
+            ], '');
+
+            return;
+        }
         [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
         View::render('app.commercial-docs', [
             'title' => $title,
@@ -54,6 +79,8 @@ final class CommercialDocController
             'totalPages' => $totalPages,
             'totalRows' => $totalRows,
             'currentUserId' => $uid,
+            'canEdit' => HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
+            'printUrl' => $base . '?' . http_build_query($printQuery),
         ], 'app');
     }
 
@@ -68,7 +95,7 @@ final class CommercialDocController
             ? CommercialDoc::normalizeInvoiceType('invoice', $request->string('tipo', 'fiscale'))
             : '';
         $suggested = CommercialDoc::nextNumber($hid, $kind, $invoiceType !== '' ? $invoiceType : 'fiscale');
-        View::render('app.commercial-doc-form', [
+        View::render('app.commercial-doc-form', $this->formVars([
             'title' => 'Nuovo · ' . $title,
             'kind' => $kind,
             'basePath' => $base,
@@ -77,8 +104,9 @@ final class CommercialDocController
             'suggestedNumber' => $suggested,
             'suggestedFiscal' => $kind === 'invoice' ? CommercialDoc::nextNumber($hid, 'invoice', 'fiscale') : $suggested,
             'suggestedProforma' => $kind === 'invoice' ? CommercialDoc::nextNumber($hid, 'invoice', 'proforma') : $suggested,
-            'lines' => [['description' => '', 'unit' => 'n', 'qty' => '1', 'price' => '']],
-        ], 'app');
+            'lines' => [['description' => '', 'unit' => 'Pz', 'qty' => '1', 'price' => '', 'vat' => '22']],
+            'canEdit' => true,
+        ], $uid, $kind), 'app');
     }
 
     public function store(Request $request): void
@@ -93,15 +121,55 @@ final class CommercialDocController
         Response::redirect($base);
     }
 
+    public function show(Request $request): void
+    {
+        [$kind, $base, $title, $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, $base);
+        $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section);
+        if ((string) ($doc['kind'] ?? '') !== $kind) {
+            Response::abort(404);
+        }
+        if ($request->string('stampa') === '1') {
+            View::render('app.commercial-doc-print', [
+                'title' => 'Stampa ' . $title,
+                'kind' => $kind,
+                'doc' => $doc,
+                'lines' => CommercialDoc::decodeLines($doc['lines_json'] ?? '[]'),
+            ], '');
+
+            return;
+        }
+        View::render('app.commercial-doc-show', [
+            'title' => $title,
+            'kind' => $kind,
+            'basePath' => $base,
+            'doc' => $doc,
+            'lines' => CommercialDoc::decodeLines($doc['lines_json'] ?? '[]'),
+            'canEdit' => ((int) ($doc['user_id'] ?? 0) === $uid)
+                || HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
+            'isOwner' => (int) ($doc['user_id'] ?? 0) === $uid,
+        ], 'app');
+    }
+
     public function edit(Request $request): void
     {
         [$kind, $base, $title, $section, $module] = $this->resolve($request);
         $this->guardModule($module);
         $uid = Auth::userId();
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, $base);
-        $doc = CommercialDoc::findOwned((int) $request->param('id'), $uid);
+        $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section);
+        if ((string) ($doc['kind'] ?? '') !== $kind) {
+            Response::abort(404);
+        }
+        $isOwner = (int) ($doc['user_id'] ?? 0) === $uid;
+        $canEdit = $isOwner || HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT);
+        if (!$canEdit) {
+            Response::redirect($base . '/' . (int) $doc['id']);
+        }
         $hid = (int) ($doc['household_id'] ?? Household::ensure($uid));
-        View::render('app.commercial-doc-form', [
+        View::render('app.commercial-doc-form', $this->formVars([
             'title' => 'Modifica · ' . $title,
             'kind' => $kind,
             'basePath' => $base,
@@ -113,8 +181,11 @@ final class CommercialDocController
             'suggestedNumber' => (string) ($doc['number'] ?? ''),
             'suggestedFiscal' => $kind === 'invoice' ? CommercialDoc::nextNumber($hid, 'invoice', 'fiscale') : '',
             'suggestedProforma' => $kind === 'invoice' ? CommercialDoc::nextNumber($hid, 'invoice', 'proforma') : '',
-            'lines' => CommercialDoc::decodeLines($doc['lines_json'] ?? '[]') ?: [['description' => '', 'unit' => 'n', 'qty' => '1', 'price' => '']],
-        ], 'app');
+            'lines' => CommercialDoc::decodeLines($doc['lines_json'] ?? '[]')
+                ?: [['description' => '', 'unit' => 'Pz', 'qty' => '1', 'price' => '', 'vat' => '22']],
+            'canEdit' => $canEdit,
+            'isOwner' => $isOwner,
+        ], $uid, $kind), 'app');
     }
 
     public function update(Request $request): void
@@ -124,9 +195,15 @@ final class CommercialDocController
         $uid = Auth::userId();
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
         $id = (int) $request->param('id');
-        CommercialDoc::findOwned($id, $uid);
+        $doc = CommercialDoc::findAccessible($id, $uid, $section);
+        if ((string) ($doc['kind'] ?? '') !== $kind) {
+            Response::abort(404);
+        }
         $payload = $this->payload($request, $kind, $uid);
         unset($payload['user_id'], $payload['household_id'], $payload['kind']);
+        if ((int) ($doc['user_id'] ?? 0) !== $uid) {
+            unset($payload['shared_with_family']);
+        }
         CommercialDoc::updateById($id, $payload);
         Session::flash('success', 'Documento aggiornato.');
         Response::redirect($base);
@@ -147,20 +224,33 @@ final class CommercialDocController
     {
         [$kind, $base, , $section, $module] = $this->resolve($request);
         $this->guardModule($module);
-        if ($kind !== 'invoice') {
-            Response::abort(404);
-        }
         $uid = Auth::userId();
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
-        $doc = CommercialDoc::findOwned((int) $request->param('id'), $uid);
+        if ($kind === 'invoice') {
+            HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_EDIT, $base);
+        } elseif ($kind === 'quote') {
+            if (!module_enabled(Auth::user(), 'invoices')) {
+                Session::flash('error', 'Abilita il modulo Fatture nel profilo per convertire.');
+                Response::redirect($base);
+            }
+            HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_EDIT, $base);
+        } else {
+            Response::abort(404);
+        }
+        $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section);
         try {
-            $created = CommercialDoc::convertProformaToFiscal($doc, $uid);
+            $created = $kind === 'quote'
+                ? CommercialDoc::convertQuoteToInvoice($doc, $uid)
+                : CommercialDoc::convertProformaToFiscal($doc, $uid);
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect($base);
         }
-        Session::flash('success', 'Fattura fiscale creata dalla pro forma.');
-        Response::redirect($base . '/' . (int) $created['id'] . '/modifica');
+        Session::flash(
+            'success',
+            $kind === 'quote' ? 'Fattura creata dal preventivo.' : 'Fattura fiscale creata dalla pro forma.'
+        );
+        Response::redirect('/app/fatture/' . (int) $created['id'] . '/modifica');
     }
 
     public function xml(Request $request): void
@@ -172,13 +262,46 @@ final class CommercialDocController
         }
         $uid = Auth::userId();
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, $base);
-        $doc = CommercialDoc::findOwned((int) $request->param('id'), $uid);
+        $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section);
         if (!CommercialDoc::isFiscal($doc)) {
             Session::flash('error', 'L’XML è disponibile solo per le fatture fiscali.');
             Response::redirect($base);
         }
         $body = InvoiceXmlExporter::build($doc, $uid);
         Response::download($body, InvoiceXmlExporter::filename($doc), 'application/xml; charset=UTF-8');
+    }
+
+    public function email(Request $request): void
+    {
+        [$kind, $base, $title, $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, $base);
+        $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section);
+        $to = mb_strtolower(trim($request->string('email')));
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            Session::flash('error', 'Indica un indirizzo email valido.');
+            Response::redirect($base . '/' . (int) $doc['id']);
+        }
+        $number = trim((string) ($doc['number'] ?? '')) ?: ('#' . (int) $doc['id']);
+        $customer = trim((string) ($doc['customer_name'] ?? '')) ?: 'Cliente';
+        $lines = CommercialDoc::decodeLines($doc['lines_json'] ?? '[]');
+        $totals = CommercialDoc::totals($lines);
+        $currency = (string) ($doc['currency'] ?? 'EUR');
+        $subject = $title . ' ' . $number . ' — ' . $customer;
+        $html = '<p>Ti inviamo il documento <strong>' . e($number) . '</strong> del '
+            . e(date('d/m/Y', strtotime((string) $doc['doc_date']) ?: time()))
+            . '.</p><p>Cliente: <strong>' . e($customer) . '</strong><br>'
+            . 'Totale: ' . e(money($totals['net'], $currency)) . '<br>'
+            . 'IVA: ' . e(money($totals['vat'], $currency)) . '<br>'
+            . 'Totale ivato: ' . e(money($totals['gross'], $currency)) . '</p>';
+        if (trim((string) ($doc['notes'] ?? '')) !== '') {
+            $html .= '<p>Note: ' . nl2br(e((string) $doc['notes'])) . '</p>';
+        }
+        [$fromEmail, $fromName] = Household::mailFrom($uid);
+        $ok = Mailer::send($to, $subject, $html, '', $fromEmail, $fromName);
+        Session::flash($ok ? 'success' : 'error', $ok ? 'Email inviata a ' . $to . '.' : 'Invio email non riuscito. Controlla SMTP.');
+        Response::redirect($base . '/' . (int) $doc['id']);
     }
 
     /** @return array{0:string,1:string,2:string,3:string,4:string} */
@@ -209,6 +332,37 @@ final class CommercialDocController
         }
     }
 
+    /**
+     * @param array<string, mixed> $vars
+     * @return array<string, mixed>
+     */
+    private function formVars(array $vars, int $uid, string $kind): array
+    {
+        $warehouseProducts = [];
+        $warehouseEnabled = in_array($kind, ['quote', 'invoice'], true)
+            && module_enabled(Auth::user(), 'warehouse')
+            && HouseholdAccess::can($uid, 'warehouse', HouseholdAccess::ACTION_VIEW);
+        if ($warehouseEnabled) {
+            $products = Warehouse::products(Household::ensure($uid));
+            foreach ($products as $product) {
+                if (array_key_exists('is_active', $product) && (int) $product['is_active'] !== 1) {
+                    continue;
+                }
+                $warehouseProducts[] = [
+                    'id' => (int) ($product['id'] ?? 0),
+                    'name' => (string) ($product['name'] ?? ''),
+                    'sku' => (string) ($product['sku'] ?? ''),
+                    'unit' => CommercialDoc::normalizeUnit((string) ($product['unit'] ?? 'Pz')),
+                    'price' => (float) ($product['unit_cost'] ?? 0),
+                ];
+            }
+        }
+        $vars['warehouseEnabled'] = $warehouseEnabled;
+        $vars['warehouseProducts'] = $warehouseProducts;
+
+        return $vars;
+    }
+
     /** @return array<string, mixed> */
     private function payload(Request $request, string $kind, int $uid): array
     {
@@ -224,6 +378,8 @@ final class CommercialDocController
         $units = $request->input('line_unit');
         $qtys = $request->input('line_qty');
         $prices = $request->input('line_price');
+        $vats = $request->input('line_vat');
+        $productIds = $request->input('line_product_id');
         if (is_array($descriptions)) {
             foreach ($descriptions as $i => $desc) {
                 $desc = trim((string) $desc);
@@ -232,14 +388,26 @@ final class CommercialDocController
                 }
                 $qtyRaw = is_array($qtys) ? (string) ($qtys[$i] ?? '1') : '1';
                 $priceRaw = is_array($prices) ? (string) ($prices[$i] ?? '') : '';
+                $vatRaw = is_array($vats) ? (string) ($vats[$i] ?? '22') : '22';
                 $qty = parse_amount_it($qtyRaw) ?? (float) str_replace(',', '.', $qtyRaw);
                 $price = $priceRaw === '' ? 0.0 : (parse_amount_it($priceRaw) ?? 0.0);
-                $lines[] = [
+                $vat = parse_amount_it($vatRaw);
+                if ($vat === null) {
+                    $vat = (float) str_replace(',', '.', $vatRaw);
+                }
+                $vat = max(0.0, min(100.0, $vat));
+                $productId = is_array($productIds) ? (int) ($productIds[$i] ?? 0) : 0;
+                $line = [
                     'description' => mb_substr($desc, 0, 500),
-                    'unit' => mb_substr(trim((string) (is_array($units) ? ($units[$i] ?? 'n') : 'n')), 0, 20),
+                    'unit' => CommercialDoc::normalizeUnit((string) (is_array($units) ? ($units[$i] ?? 'Pz') : 'Pz')),
                     'qty' => $qty,
                     'price' => $price,
+                    'vat' => $vat,
                 ];
+                if ($productId > 0) {
+                    $line['product_id'] = $productId;
+                }
+                $lines[] = $line;
             }
         }
         if ($lines === []) {

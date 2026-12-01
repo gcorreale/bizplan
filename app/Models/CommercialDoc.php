@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\Response;
 
 final class CommercialDoc extends UserScopedModel
 {
@@ -47,6 +48,16 @@ final class CommercialDoc extends UserScopedModel
     public const INVOICE_TYPES = [
         'fiscale' => 'Fattura fiscale',
         'proforma' => 'Pro forma',
+    ];
+
+    /** @var array<string, string> */
+    public const UNITS = [
+        'Pz' => 'Pz',
+        'Lt' => 'Lt',
+        'Kg' => 'Kg',
+        'Q.li' => 'Q.li',
+        'Mq' => 'Mq',
+        'Mc' => 'Mc',
     ];
 
     /** @return list<array<string, mixed>> */
@@ -130,6 +141,25 @@ final class CommercialDoc extends UserScopedModel
             && self::normalizeInvoiceType('invoice', (string) ($doc['invoice_type'] ?? 'fiscale')) === 'fiscale';
     }
 
+    public static function normalizeUnit(string $unit): string
+    {
+        $unit = trim($unit);
+        if (array_key_exists($unit, self::UNITS)) {
+            return $unit;
+        }
+        $map = [
+            'n' => 'Pz', 'pz' => 'Pz', 'pezzi' => 'Pz',
+            'l' => 'Lt', 'lt' => 'Lt', 'litri' => 'Lt',
+            'kg' => 'Kg',
+            'q.li' => 'Q.li', 'qli' => 'Q.li', 'q.li.' => 'Q.li',
+            'mq' => 'Mq', 'm2' => 'Mq', 'm²' => 'Mq',
+            'mc' => 'Mc', 'm3' => 'Mc', 'm³' => 'Mc',
+        ];
+        $key = mb_strtolower($unit);
+
+        return $map[$key] ?? 'Pz';
+    }
+
     public static function nextNumber(int $householdId, string $kind, string $invoiceType = 'fiscale'): string
     {
         $year = date('Y');
@@ -158,9 +188,31 @@ final class CommercialDoc extends UserScopedModel
         return $prefix . str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
     }
 
+    /** @return array<string, mixed> */
+    public static function findAccessible(int $id, int $userId, string $section): array
+    {
+        $row = Database::fetch('SELECT * FROM commercial_docs WHERE id = ? LIMIT 1', [$id]);
+        if ($row === null) {
+            Response::abort(404, 'Documento non trovato.');
+        }
+        if ((int) ($row['user_id'] ?? 0) === $userId) {
+            return $row;
+        }
+        if ((int) ($row['shared_with_family'] ?? 0) !== 1) {
+            Response::abort(404, 'Documento non trovato.');
+        }
+        if (!HouseholdAccess::can($userId, $section, HouseholdAccess::ACTION_VIEW)) {
+            Response::abort(403, 'Non hai il permesso di vedere questo documento.');
+        }
+        $members = Household::memberIds($userId);
+        if (!in_array((int) ($row['user_id'] ?? 0), $members, true)) {
+            Response::abort(404, 'Documento non trovato.');
+        }
+
+        return $row;
+    }
+
     /**
-     * Crea una fattura fiscale a partire da una pro forma.
-     *
      * @param array<string, mixed> $proforma
      * @return array<string, mixed>
      */
@@ -201,6 +253,47 @@ final class CommercialDoc extends UserScopedModel
         return self::findOwned($id, $userId);
     }
 
+    /**
+     * @param array<string, mixed> $quote
+     * @return array<string, mixed>
+     */
+    public static function convertQuoteToInvoice(array $quote, int $userId): array
+    {
+        if ((string) ($quote['kind'] ?? '') !== 'quote') {
+            throw new \RuntimeException('Solo i preventivi si possono convertire in fattura.');
+        }
+        $hid = (int) ($quote['household_id'] ?? Household::ensure($userId));
+        $quoteNumber = trim((string) ($quote['number'] ?? ''));
+        if ($quoteNumber === '') {
+            $quoteNumber = '#' . (int) ($quote['id'] ?? 0);
+        }
+        $quoteDate = (string) ($quote['doc_date'] ?? date('Y-m-d'));
+        $ts = strtotime($quoteDate) ?: time();
+        $note = 'Da preventivo n. ' . $quoteNumber . ' del ' . date('d/m/Y', $ts);
+        $notes = trim((string) ($quote['notes'] ?? ''));
+        $notes = $notes === '' ? $note : ($notes . "\n" . $note);
+
+        $id = self::create([
+            'user_id' => $userId,
+            'household_id' => $hid,
+            'kind' => 'invoice',
+            'invoice_type' => 'fiscale',
+            'number' => self::nextNumber($hid, 'invoice', 'fiscale'),
+            'doc_date' => date('Y-m-d'),
+            'customer_name' => (string) ($quote['customer_name'] ?? ''),
+            'customer_vat' => (string) ($quote['customer_vat'] ?? ''),
+            'customer_address' => (string) ($quote['customer_address'] ?? ''),
+            'status' => 'bozza',
+            'currency' => (string) ($quote['currency'] ?? 'EUR'),
+            'notes' => mb_substr($notes, 0, 4000),
+            'lines_json' => (string) ($quote['lines_json'] ?? '[]'),
+            'total_amount' => (float) ($quote['total_amount'] ?? 0),
+            'shared_with_family' => (int) ($quote['shared_with_family'] ?? 1) === 1 ? 1 : 0,
+        ]);
+
+        return self::findOwned($id, $userId);
+    }
+
     /** @return list<array<string, mixed>> */
     public static function decodeLines(mixed $json): array
     {
@@ -218,17 +311,46 @@ final class CommercialDoc extends UserScopedModel
         return json_encode(array_values($lines), JSON_UNESCAPED_UNICODE) ?: '[]';
     }
 
+    /** @param array<string, mixed> $row */
+    public static function lineNet(array $row): float
+    {
+        return round(((float) ($row['qty'] ?? 0)) * ((float) ($row['price'] ?? 0)), 2);
+    }
+
+    /** @param array<string, mixed> $row */
+    public static function lineVat(array $row): float
+    {
+        $vat = (float) ($row['vat'] ?? 0);
+
+        return round(self::lineNet($row) * ($vat / 100), 2);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $lines
+     * @return array{net:float,vat:float,gross:float}
+     */
+    public static function totals(array $lines): array
+    {
+        $net = 0.0;
+        $vat = 0.0;
+        foreach ($lines as $row) {
+            $net += self::lineNet($row);
+            $vat += self::lineVat($row);
+        }
+        $net = round($net, 2);
+        $vat = round($vat, 2);
+
+        return [
+            'net' => $net,
+            'vat' => $vat,
+            'gross' => round($net + $vat, 2),
+        ];
+    }
+
     /** @param list<array<string, mixed>> $lines */
     public static function sumLines(array $lines): float
     {
-        $sum = 0.0;
-        foreach ($lines as $row) {
-            $qty = (float) ($row['qty'] ?? 0);
-            $price = (float) ($row['price'] ?? 0);
-            $sum += $qty * $price;
-        }
-
-        return round($sum, 2);
+        return self::totals($lines)['net'];
     }
 
     /** @param list<int> $ids */

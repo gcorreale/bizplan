@@ -12,7 +12,10 @@ $page = (int) ($page ?? 1);
 $totalPages = (int) ($totalPages ?? 1);
 $totalRows = (int) ($totalRows ?? 0);
 $currentUserId = (int) ($currentUserId ?? 0);
+$canEdit = !empty($canEdit);
+$printUrl = (string) ($printUrl ?? ($basePath . '?stampa=1'));
 $isInvoice = $kind === 'invoice';
+$isQuote = $kind === 'quote';
 $queryBase = array_filter([
     'q' => $q !== '' ? $q : null,
     'stato' => $statusFilter !== '' ? $statusFilter : null,
@@ -33,10 +36,12 @@ $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confer
 $hasFilters = $q !== '' || $statusFilter !== '' || ($isInvoice && $invoiceTypeFilter !== '') || $from !== '' || $to !== '' || $perPage !== 25;
 ?>
 <div class="page-action page-action-mobile-sticky">
-  <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo</a>
+  <?php if ($canEdit): ?>
+    <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo</a>
+  <?php endif; ?>
 </div>
 <section class="card">
-  <form class="filters" method="get" action="<?= e($basePath) ?>">
+  <form class="filters" method="get" action="<?= e($basePath) ?>" id="commercial-filters">
     <div class="deadline-search-layout">
       <div class="deadline-search-row">
         <div class="field" style="margin:0">
@@ -83,6 +88,7 @@ $hasFilters = $q !== '' || $statusFilter !== '' || ($isInvoice && $invoiceTypeFi
         </div>
         <div class="deadline-search-actions">
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
+          <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#commercial-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
           <?php if ($hasFilters): ?>
             <a class="btn btn-ghost btn-sm" href="<?= e($basePath) ?>">Azzera</a>
           <?php endif; ?>
@@ -91,47 +97,74 @@ $hasFilters = $q !== '' || $statusFilter !== '' || ($isInvoice && $invoiceTypeFi
     </div>
   </form>
   <?php if ($items === []): ?>
-    <p class="muted" style="margin-top:14px">Nessun documento. <a href="<?= e($basePath) ?>/nuovo">Creane uno</a>.</p>
+    <p class="muted" style="margin-top:14px">Nessun documento. <?php if ($canEdit): ?><a href="<?= e($basePath) ?>/nuovo">Creane uno</a>.<?php endif; ?></p>
   <?php else: ?>
-    <div class="asset-list" style="margin-top:14px">
+    <div class="doc-list" style="margin-top:14px">
       <?php foreach ($items as $row): ?>
         <?php
           $rowType = \App\Models\CommercialDoc::normalizeInvoiceType('invoice', (string) ($row['invoice_type'] ?? 'fiscale')) ?: 'fiscale';
           $rowIsProforma = $isInvoice && $rowType === 'proforma';
           $rowIsFiscal = $isInvoice && $rowType === 'fiscale';
           $typeLabel = $isInvoice ? \App\Models\CommercialDoc::invoiceTypeLabel($row + ['kind' => 'invoice']) : '';
+          $isOwner = (int) ($row['user_id'] ?? 0) === $currentUserId;
+          $lines = \App\Models\CommercialDoc::decodeLines($row['lines_json'] ?? '[]');
+          $totals = \App\Models\CommercialDoc::totals($lines);
+          $currency = (string) ($row['currency'] ?? 'EUR');
+          $number = trim((string) ($row['number'] ?? '')) !== '' ? (string) $row['number'] : ('#' . (int) $row['id']);
         ?>
-        <article class="asset-card">
-          <div class="asset-main">
+        <article class="doc-card">
+          <div class="doc-card-main">
             <span class="asset-icon"><?= icon('invoice') ?></span>
-            <span class="asset-copy">
-              <strong><?= e(trim((string) ($row['number'] ?? '')) !== '' ? (string) $row['number'] : ('#' . (int) $row['id'])) ?> · <?= e((string) ($row['customer_name'] ?: 'Cliente')) ?></strong>
+            <div class="doc-card-copy">
+              <strong><?= e($number) ?> · <?= e((string) ($row['customer_name'] ?: 'Cliente')) ?></strong>
               <span class="muted">
                 <?php if ($typeLabel !== ''): ?><span class="doc-type-pill<?= $rowIsProforma ? ' is-proforma' : ' is-fiscal' ?>"><?= e($typeLabel) ?></span> · <?php endif; ?>
                 <?= e(date('d/m/Y', strtotime((string) $row['doc_date']) ?: time())) ?>
                 · <?= e($statuses[(string) ($row['status'] ?? '')] ?? (string) ($row['status'] ?? '')) ?>
-                · <?= e(money((float) ($row['total_amount'] ?? 0), (string) ($row['currency'] ?? 'EUR'))) ?>
+                · <?= e(money($totals['gross'], $currency)) ?>
+                <?php if (!empty($row['owner_name']) && !$isOwner): ?> · <?= e((string) $row['owner_name']) ?><?php endif; ?>
               </span>
-            </span>
+            </div>
+            <div class="doc-card-amount">
+              <strong><?= e(money($totals['gross'], $currency)) ?></strong>
+              <span class="muted">ivato</span>
+            </div>
           </div>
-          <?php if ((int) ($row['user_id'] ?? 0) === $currentUserId): ?>
-            <div class="row-actions">
+          <div class="row-actions doc-card-actions">
+            <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id']) ?>" title="Visualizza"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '?stampa=1') ?>" data-print-sheet title="Stampa"><?= icon('print', 'btn-icon') ?> Stampa</a>
+            <button
+              class="btn btn-ghost btn-sm"
+              type="button"
+              data-email-doc
+              data-email-action="<?= e($basePath . '/' . (int) $row['id'] . '/email') ?>"
+              title="Invia via email"
+            ><?= icon('mail', 'btn-icon') ?> Email</button>
+            <?php if ($canEdit): ?>
               <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '/modifica') ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-              <?php if ($rowIsProforma): ?>
-                <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/converti') ?>">
-                  <?= csrf_field() ?>
-                  <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Creare una fattura fiscale con gli stessi dati e la nota di saldo della pro forma?"><?= icon('invoice', 'btn-icon') ?> Converti</button>
-                </form>
-              <?php endif; ?>
-              <?php if ($rowIsFiscal): ?>
-                <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '/xml') ?>"><?= icon('download', 'btn-icon') ?> XML</a>
-              <?php endif; ?>
+            <?php endif; ?>
+            <?php if ($canEdit && $rowIsProforma): ?>
+              <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/converti') ?>">
+                <?= csrf_field() ?>
+                <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Creare una fattura fiscale con gli stessi dati e la nota di saldo della pro forma?"><?= icon('invoice', 'btn-icon') ?> Converti</button>
+              </form>
+            <?php endif; ?>
+            <?php if ($canEdit && $isQuote): ?>
+              <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/converti') ?>">
+                <?= csrf_field() ?>
+                <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Creare una fattura con i dati di questo preventivo?"><?= icon('invoice', 'btn-icon') ?> → Fattura</button>
+              </form>
+            <?php endif; ?>
+            <?php if ($rowIsFiscal): ?>
+              <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '/xml') ?>"><?= icon('download', 'btn-icon') ?> XML</a>
+            <?php endif; ?>
+            <?php if ($isOwner && $canEdit): ?>
               <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/elimina') ?>">
                 <?= csrf_field() ?>
                 <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Eliminare questo documento?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
               </form>
-            </div>
-          <?php endif; ?>
+            <?php endif; ?>
+          </div>
         </article>
       <?php endforeach; ?>
     </div>
@@ -144,3 +177,4 @@ $hasFilters = $q !== '' || $statusFilter !== '' || ($isInvoice && $invoiceTypeFi
     <?php endif; ?>
   <?php endif; ?>
 </section>
+<template id="tpl-email-doc-csrf"><?= csrf_field() ?></template>

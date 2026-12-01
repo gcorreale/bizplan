@@ -26,7 +26,26 @@ final class AssetController
 
     public function files(Request $request): void
     {
-        $this->index($request, CompanyAsset::KIND_FILE, 'files', 'Files', '/app/file');
+        $this->index($request, CompanyAsset::KIND_FILE, 'files', 'Files', '/app/file', true);
+    }
+
+    public function createFile(Request $request): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        $canViewShared = HouseholdAccess::can($uid, 'files', HouseholdAccess::ACTION_VIEW);
+        $members = $canViewShared ? Household::members($uid) : array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => (int) $m['id'] === $uid
+        ));
+        View::render('app.assets-upload', [
+            'title' => 'Carica file',
+            'kind' => CompanyAsset::KIND_FILE,
+            'basePath' => '/app/file',
+            'members' => $members,
+            'currentUserId' => $uid,
+            'canEditShared' => HouseholdAccess::can($uid, 'files', HouseholdAccess::ACTION_EDIT),
+        ], 'app');
     }
 
     public function storeDocument(Request $request): void
@@ -59,7 +78,7 @@ final class AssetController
         $this->destroy($request, 'files', '/app/file');
     }
 
-    private function index(Request $request, string $kind, string $section, string $title, string $basePath): void
+    private function index(Request $request, string $kind, string $section, string $title, string $basePath, bool $listOnly = false): void
     {
         $uid = Auth::userId();
         $hid = Household::ensure($uid);
@@ -76,14 +95,45 @@ final class AssetController
                 static fn (array $row): bool => (int) ($row['user_id'] ?? 0) === $uid
             ));
         }
+        $q = mb_substr($request->string('q'), 0, 120);
+        $share = mb_substr($request->string('condivisione'), 0, 40);
+        if ($q !== '') {
+            $needle = mb_strtolower($q);
+            $items = array_values(array_filter($items, static function (array $row) use ($needle): bool {
+                $hay = mb_strtolower(
+                    (string) ($row['title'] ?? '') . ' ' .
+                    (string) ($row['original_name'] ?? '') . ' ' .
+                    (string) ($row['description'] ?? '') . ' ' .
+                    (string) ($row['owner_name'] ?? '')
+                );
+
+                return str_contains($hay, $needle);
+            }));
+        }
+        if (in_array($share, ['private', 'company', 'selected'], true)) {
+            $items = array_values(array_filter(
+                $items,
+                static fn (array $row): bool => (string) ($row['share_mode'] ?? '') === $share
+            ));
+        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
+        $page = max(1, $request->int('page', 1));
+        [$pageItems, $page, $totalPages, $totalRows] = paginate_slice($items, $page, $perPage);
         View::render('app.assets', [
             'title' => $title,
             'kind' => $kind,
             'basePath' => $basePath,
-            'items' => $items,
+            'items' => $pageItems,
             'members' => $members,
             'currentUserId' => $uid,
             'canEditShared' => HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
+            'listOnly' => $listOnly,
+            'q' => $q,
+            'shareFilter' => $share,
+            'perPage' => $perPage,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalRows' => $totalRows,
         ], 'app');
     }
 

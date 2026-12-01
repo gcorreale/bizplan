@@ -147,10 +147,12 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
         $router->get($commercialBase, [CommercialDocController::class, 'index']);
         $router->get($commercialBase . '/nuovo', [CommercialDocController::class, 'create']);
         $router->post($commercialBase, [CommercialDocController::class, 'store']);
+        $router->get($commercialBase . '/{id}', [CommercialDocController::class, 'show']);
         $router->get($commercialBase . '/{id}/modifica', [CommercialDocController::class, 'edit']);
         $router->get($commercialBase . '/{id}/xml', [CommercialDocController::class, 'xml']);
         $router->post($commercialBase . '/{id}', [CommercialDocController::class, 'update']);
         $router->post($commercialBase . '/{id}/converti', [CommercialDocController::class, 'convert']);
+        $router->post($commercialBase . '/{id}/email', [CommercialDocController::class, 'email']);
         $router->post($commercialBase . '/{id}/elimina', [CommercialDocController::class, 'destroy']);
     }
     $router->post('/assistente', [AssistantController::class, 'ask']);
@@ -171,6 +173,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/magazzino/movimenti', [WarehouseController::class, 'storeMovement']);
     $router->post('/magazzino/movimenti/{id}/elimina', [WarehouseController::class, 'destroyMovement']);
     $router->get('/file', [AssetController::class, 'files']);
+    $router->get('/file/carica', [AssetController::class, 'createFile']);
     $router->post('/file', [AssetController::class, 'storeFile']);
     $router->post('/file/{id}/condividi', [AssetController::class, 'updateFile']);
     $router->post('/file/{id}/elimina', [AssetController::class, 'destroyFile']);

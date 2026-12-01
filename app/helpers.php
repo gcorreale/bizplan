@@ -612,7 +612,7 @@ function icon(string $name, string $class = 'nav-icon'): string
         'map-pin' => '<path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11z"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/>',
         'folder' => '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2h6.5A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/>',
         'boxes' => '<path d="M3.5 8 12 4.5 20.5 8 12 11.5 3.5 8z"/><path d="M3.5 8v7.5L12 19l8.5-3.5V8"/><path d="M12 11.5V19"/><path d="M8 6.2v3.2M16 6.2v3.2"/>',
-        'robot' => '<rect x="7" y="9" width="10" height="9" rx="2"/><path d="M12 5v4M9 7h6"/><circle cx="10" cy="13" r="1" fill="currentColor"/><circle cx="14" cy="13" r="1" fill="currentColor"/><path d="M10 16h4M6 12H4.5M19.5 12H18M9 20l-1.5 1.5M15 20l1.5 1.5"/>',
+        'robot' => '<circle cx="12" cy="3.8" r="1.35" fill="currentColor"/><path d="M12 5.2v2.1"/><rect x="6.2" y="7.4" width="11.6" height="10.4" rx="4.2"/><circle cx="9.4" cy="12" r="1.55" fill="currentColor"/><circle cx="14.6" cy="12" r="1.55" fill="currentColor"/><circle cx="9.85" cy="11.55" r="0.45" fill="#fff"/><circle cx="15.05" cy="11.55" r="0.45" fill="#fff"/><path d="M9.6 15.1c.7.9 1.5 1.35 2.4 1.35s1.7-.45 2.4-1.35"/><path d="M4.8 12.2c.6-.35 1.15-.35 1.7 0M17.5 12.2c.55-.35 1.1-.35 1.7 0"/><path d="M9.2 20.2c.55.55 1.2.9 2.8.9s2.25-.35 2.8-.9"/>',
         'invoice' => '<path d="M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15l-2.2-1.4L14 20l-2-1.4L10 20l-2.3-1.4L5.5 20V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
         'shifts' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M13 14h3M8 17h8"/>',
     ];

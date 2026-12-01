@@ -257,7 +257,7 @@ $hasFilters = $showMonthTotal
         <div>
           <strong><?= e($row['title']) ?></strong>
           <p class="muted">
-            <?= e(date('d/m/Y', strtotime((string) $row['due_on']) ?: time())) ?>
+            <span class="deadline-date"><?= e(date('d/m/Y', strtotime((string) $row['due_on']) ?: time())) ?></span>
             <span class="deadline-eta is-<?= e($status) ?>"><?= e(deadline_days_label($days)) ?></span>
             <?php if ($row['amount'] !== null && $row['amount'] !== ''): ?> · <?= e(money((float) $row['amount'])) ?><?php endif; ?>
             <?php if ($pay !== ''): ?> · <?= e($pay) ?><?php endif; ?>
@@ -347,7 +347,7 @@ $hasFilters = $showMonthTotal
             <div class="deadline-main">
               <strong><?= e($row['title']) ?></strong>
               <p class="muted">
-                <?= e($dueLabel) ?>
+                <span class="deadline-date"><?= e($dueLabel) ?></span>
                 <?php if (!$completed): ?>
                   <span class="deadline-eta is-<?= e($status) ?>"><?= e(deadline_days_label($days)) ?></span>
                 <?php endif; ?>

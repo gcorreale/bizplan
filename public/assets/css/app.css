@@ -330,6 +330,7 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 }
 .deadline-amount-col strong { font-size: 0.98rem; white-space: nowrap; }
 .deadline-main .row-actions, .deadline-row .row-actions { flex-wrap: wrap; }
+.deadline-date { font-weight: 700; color: var(--ink); }
 @media (max-width: 720px) {
   .deadline-amount-col { min-width: 4.5rem; font-size: 0.9rem; }
 }

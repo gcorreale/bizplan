@@ -93,6 +93,26 @@ final class UserController
         Response::redirect('/admin/utenti');
     }
 
+    public function destroy(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        $user = User::find($id);
+        if ($user === null) {
+            Response::abort(404);
+        }
+        try {
+            User::deleteAccount($id);
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/admin/utenti');
+        } catch (\Throwable $exception) {
+            Session::flash('error', 'Impossibile eliminare l\'utente: ' . $exception->getMessage());
+            Response::redirect('/admin/utenti');
+        }
+        Session::flash('success', 'Utente eliminato definitivamente.');
+        Response::redirect('/admin/utenti');
+    }
+
     public function store(Request $request): void
     {
         $errors = Validator::validate($request->all(), [

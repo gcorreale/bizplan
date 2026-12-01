@@ -412,6 +412,31 @@ final class Household
         return true;
     }
 
+    /**
+     * Rimuove l'utente dall'azienda senza creare una nuova azienda
+     * (usato in eliminazione account admin).
+     */
+    public static function expel(int $userId): void
+    {
+        $row = Database::fetch(
+            'SELECT household_id FROM household_users WHERE user_id = ? LIMIT 1',
+            [$userId]
+        );
+        Database::execute(
+            'UPDATE household_people SET user_id = NULL, updated_at = ? WHERE user_id = ?',
+            [date('Y-m-d H:i:s'), $userId]
+        );
+        if ($row === null) {
+            return;
+        }
+        $houseId = (int) $row['household_id'];
+        Database::execute(
+            'DELETE FROM household_users WHERE user_id = ? AND household_id = ?',
+            [$userId, $houseId]
+        );
+        self::ensureOwner($houseId);
+    }
+
     /** @param array<string, mixed> $invite */
     private static function acceptInvite(int $userId, array $invite): void
     {

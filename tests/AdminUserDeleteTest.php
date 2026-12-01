@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Core\Database;
+use App\Models\Account;
+use App\Models\Category;
+use App\Models\Household;
+use App\Models\HouseholdPerson;
+use App\Models\User;
+use App\Services\Onboarding;
+
+final class AdminUserDeleteTest extends DatabaseTestCase
+{
+    public function testDeleteAccountRemovesUserAndOperationalData(): void
+    {
+        $owner = User::create([
+            'name' => 'Owner',
+            'email' => 'owner-del@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        $hid = Household::ensure($owner);
+
+        $target = User::create([
+            'name' => 'Carmela',
+            'email' => 'carmela-del@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        Onboarding::seedUser($target);
+        Household::attachMember($target, $hid);
+        HouseholdPerson::syncFromMembers($owner);
+
+        Account::create([
+            'user_id' => $target,
+            'name' => 'Conto',
+            'type' => 'checking',
+            'opening_balance' => 10,
+            'balance_adjustment' => 0,
+            'currency' => 'EUR',
+            'color' => '#000000',
+            'is_archived' => 0,
+        ]);
+        Category::create([
+            'user_id' => $target,
+            'name' => 'Extra',
+            'type' => 'expense',
+            'color' => '#111111',
+        ]);
+
+        $this->assertContains($target, Household::memberIds($owner));
+        $this->assertNotNull(User::find($target));
+
+        User::deleteAccount($target);
+
+        $this->assertNull(User::find($target));
+        $this->assertSame([$owner], Household::memberIds($owner));
+        $this->assertSame([], Database::fetchAll('SELECT id FROM accounts WHERE user_id = ?', [$target]));
+        $this->assertSame([], Database::fetchAll('SELECT id FROM categories WHERE user_id = ?', [$target]));
+        $people = Database::fetchAll(
+            'SELECT user_id FROM household_people WHERE household_id = ? AND first_name = ?',
+            [$hid, 'Carmela']
+        );
+        foreach ($people as $person) {
+            $this->assertTrue($person['user_id'] === null || (int) $person['user_id'] === 0);
+        }
+    }
+
+    public function testAdminUsersViewHasDeleteAction(): void
+    {
+        $users = [[
+            'id' => 9,
+            'name' => 'Demo',
+            'email' => 'demo@example.test',
+            'twofa_enabled' => 0,
+            'status' => 1,
+            'last_login_at' => null,
+        ]];
+        ob_start();
+        require dirname(__DIR__) . '/views/admin/users.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('/admin/utenti/9/elimina', $html);
+        $this->assertStringContainsString('Elimina', $html);
+    }
+}

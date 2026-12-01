@@ -1201,7 +1201,7 @@ final class Database
         self::pdo()->exec($sql);
     }
 
-    private static function tableExists(string $table): bool
+    public static function tableExists(string $table): bool
     {
         if (!preg_match('/^[a-z_]+$/', $table)) {
             return false;

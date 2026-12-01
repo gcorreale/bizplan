@@ -21,6 +21,9 @@
           <form method="post" action="/admin/utenti/<?= (int) $user['id'] ?>/stato"><?= csrf_field() ?>
             <button class="btn btn-ghost btn-sm" type="submit"><?= (int) $user['status'] ? 'Disattiva' : 'Riattiva' ?></button>
           </form>
+          <form method="post" action="/admin/utenti/<?= (int) $user['id'] ?>/elimina" data-confirm="Eliminare definitivamente <?= e((string) $user['name']) ?>? L'account e i suoi dati operativi verranno cancellati."><?= csrf_field() ?>
+            <button class="btn btn-ghost btn-sm" type="submit">Elimina</button>
+          </form>
         </td>
       </tr>
     <?php endforeach; ?>

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\App;
 use App\Core\Database;
+use App\Core\Response;
 
 final class Transaction extends UserScopedModel
 {
@@ -670,5 +672,84 @@ final class Transaction extends UserScopedModel
             ' AND ' . $prefix . 'category_id IN (SELECT id FROM categories WHERE LOWER(name) = LOWER(?))',
             [$category],
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function attachments(int $transactionId): array
+    {
+        return Database::fetchAll(
+            'SELECT * FROM transaction_attachments WHERE transaction_id = ? ORDER BY id ASC',
+            [$transactionId]
+        );
+    }
+
+    /**
+     * @param array{path:string,mime:string,size:int,original:string} $file
+     */
+    public static function addAttachment(int $transactionId, int $userId, array $file): int
+    {
+        return Database::insert(
+            'INSERT INTO transaction_attachments (transaction_id, user_id, original_name, path, mime, size_bytes)
+             VALUES (?, ?, ?, ?, ?, ?)',
+            [
+                $transactionId,
+                $userId,
+                mb_substr((string) ($file['original'] ?? 'file'), 0, 240),
+                (string) $file['path'],
+                mb_substr((string) ($file['mime'] ?? ''), 0, 120),
+                (int) ($file['size'] ?? 0),
+            ]
+        );
+    }
+
+    public static function deleteAttachmentOwned(int $attachmentId, int $userId): void
+    {
+        $row = Database::fetch(
+            'SELECT id, path FROM transaction_attachments WHERE id = ? AND user_id = ? LIMIT 1',
+            [$attachmentId, $userId]
+        );
+        if ($row === null) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        Database::execute('DELETE FROM transaction_attachments WHERE id = ? AND user_id = ?', [$attachmentId, $userId]);
+        self::unlinkUpload((string) ($row['path'] ?? ''));
+    }
+
+    public static function deleteAttachmentsForTransaction(int $transactionId): void
+    {
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM transaction_attachments WHERE transaction_id = ?',
+            [$transactionId]
+        );
+        Database::execute('DELETE FROM transaction_attachments WHERE transaction_id = ?', [$transactionId]);
+        foreach ($rows as $row) {
+            self::unlinkUpload((string) ($row['path'] ?? ''));
+        }
+    }
+
+    public static function deleteAttachmentsForUser(int $userId): void
+    {
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM transaction_attachments WHERE user_id = ?',
+            [$userId]
+        );
+        Database::execute('DELETE FROM transaction_attachments WHERE user_id = ?', [$userId]);
+        foreach ($rows as $row) {
+            self::unlinkUpload((string) ($row['path'] ?? ''));
+        }
+    }
+
+    private static function unlinkUpload(string $path): void
+    {
+        if (!str_starts_with($path, '/uploads/')) {
+            return;
+        }
+        $full = App::path('public' . $path);
+        $real = realpath($full);
+        $root = realpath(App::path('public/uploads'));
+        if ($real === false || $root === false || !is_file($real) || !str_starts_with($real, $root . DIRECTORY_SEPARATOR)) {
+            return;
+        }
+        @unlink($real);
     }
 }

@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\Controllers\App;
 
+use App\Core\App;
 use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Uploader;
 use App\Core\Validator;
 use App\Core\View;
 use App\Core\Xlsx;
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\CompanyAsset;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Models\Transaction;
@@ -113,6 +116,7 @@ final class TransactionController
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
+            'attachments' => [],
         ], 'app');
     }
 
@@ -123,7 +127,8 @@ final class TransactionController
         if ($this->isPiggyType((string) $data['type'])) {
             $this->guardPiggy($request, $uid, $data);
         }
-        Transaction::create(['user_id' => $uid, ...$data]);
+        $id = Transaction::create(['user_id' => $uid, ...$data]);
+        $this->storeAttachments($request, $id, $uid);
         Session::flash('success', 'Movimento registrato.');
         Response::redirect($this->afterMovement((string) $data['type']));
     }
@@ -165,6 +170,7 @@ final class TransactionController
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
+            'attachments' => Transaction::attachments((int) $transaction['id']),
         ], 'app');
     }
 
@@ -176,7 +182,18 @@ final class TransactionController
         if ($this->isPiggyType((string) $data['type']) || $this->isPiggyType((string) ($transaction['type'] ?? ''))) {
             $this->guardPiggy($request, $uid, $data, (int) $transaction['id']);
         }
-        Transaction::updateById((int) $transaction['id'], $data);
+        $id = (int) $transaction['id'];
+        Transaction::updateById($id, $data);
+        $this->storeAttachments($request, $id, $uid);
+        $remove = $request->input('remove_attachments');
+        if (is_array($remove)) {
+            foreach ($remove as $attachmentId) {
+                $aid = (int) $attachmentId;
+                if ($aid > 0) {
+                    Transaction::deleteAttachmentOwned($aid, $uid);
+                }
+            }
+        }
         Session::flash('success', 'Movimento aggiornato.');
         Response::redirect($this->afterMovement((string) $data['type']));
     }
@@ -190,6 +207,7 @@ final class TransactionController
             Session::flash('error', 'Non puoi eliminare questo versamento: un prelievo resterebbe scoperto.');
             Response::redirect('/app/salvadanaio');
         }
+        Transaction::deleteAttachmentsForTransaction((int) $transaction['id']);
         Transaction::deleteOwned((int) $transaction['id'], $uid);
         Session::flash('success', 'Movimento eliminato.');
         Response::redirect($this->afterMovement((string) ($transaction['type'] ?? '')));
@@ -477,5 +495,89 @@ final class TransactionController
     private static function categoryColor(string $value): string
     {
         return preg_match('/^#[0-9A-Fa-f]{6}$/', $value) ? $value : '#D4784A';
+    }
+
+    private function storeAttachments(Request $request, int $transactionId, int $userId): void
+    {
+        $shared = !$request->bool('hide_from_family');
+        foreach ($this->uploadedFiles($request, 'attachments') as $file) {
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            try {
+                $stored = Uploader::document($file, 'transactions', 10485760);
+                Transaction::addAttachment($transactionId, $userId, $stored);
+                $this->mirrorAttachmentToFiles($userId, $stored, $shared, $transactionId);
+            } catch (\RuntimeException $e) {
+                Session::flash('warn', $e->getMessage());
+            }
+        }
+    }
+
+    /** @param array{path:string,mime:string,size:int,original:string} $stored */
+    private function mirrorAttachmentToFiles(int $userId, array $stored, bool $shared, int $transactionId): void
+    {
+        $sourcePath = (string) ($stored['path'] ?? '');
+        if ($sourcePath === '' || !str_starts_with($sourcePath, '/uploads/')) {
+            return;
+        }
+        $sourceFull = App::path('public' . $sourcePath);
+        if (!is_file($sourceFull)) {
+            return;
+        }
+        $ext = pathinfo($sourceFull, PATHINFO_EXTENSION);
+        $dir = App::path('public/uploads/files');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        $name = bin2hex(random_bytes(12)) . ($ext !== '' ? '.' . $ext : '');
+        $destFull = $dir . DIRECTORY_SEPARATOR . $name;
+        if (!@copy($sourceFull, $destFull)) {
+            return;
+        }
+        $hid = Household::ensure($userId);
+        $title = mb_substr((string) ($stored['original'] ?? 'Allegato movimento'), 0, 200);
+        CompanyAsset::create([
+            'user_id' => $userId,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_FILE,
+            'title' => $title !== '' ? $title : 'Allegato movimento #' . $transactionId,
+            'original_name' => mb_substr((string) ($stored['original'] ?? ''), 0, 240),
+            'path' => '/uploads/files/' . $name,
+            'mime' => mb_substr((string) ($stored['mime'] ?? ''), 0, 120),
+            'size_bytes' => (int) ($stored['size'] ?? 0),
+            'share_mode' => $shared && HouseholdAccess::can($userId, 'files', HouseholdAccess::ACTION_EDIT) ? 'company' : 'private',
+            'supplier' => '',
+            'category' => 'Prima nota',
+            'cost_center' => '',
+            'description' => 'Caricato dal movimento #' . $transactionId,
+            'invoice_number' => '',
+            'document_date' => date('Y-m-d'),
+            'currency' => 'EUR',
+        ]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function uploadedFiles(Request $request, string $key): array
+    {
+        $file = $request->file($key);
+        if ($file === null) {
+            return [];
+        }
+        if (!isset($file['name']) || !is_array($file['name'])) {
+            return [$file];
+        }
+        $out = [];
+        foreach ($file['name'] as $i => $name) {
+            $out[] = [
+                'name' => $name,
+                'type' => $file['type'][$i] ?? '',
+                'tmp_name' => $file['tmp_name'][$i] ?? '',
+                'error' => $file['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+                'size' => $file['size'][$i] ?? 0,
+            ];
+        }
+
+        return $out;
     }
 }

@@ -102,6 +102,31 @@ final class TransactionsViewTest extends TestCase
         $this->assertStringContainsString('>Trasferimenti</th>', $html);
     }
 
+    public function testFormAllowsFileAndPhotoUpload(): void
+    {
+        $transaction = null;
+        $planned = false;
+        $piggyEnabled = false;
+        $presetType = '';
+        $accounts = [];
+        $categories = [];
+        $peers = [];
+        $peerAccounts = [];
+        $attachments = [];
+        $authUser = ['name' => 'Giuseppe'];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/transaction-form.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('enctype="multipart/form-data"', $html);
+        $this->assertStringContainsString('name="attachments[]"', $html);
+        $this->assertStringContainsString('upload-panel', $html);
+        $this->assertStringContainsString('Trascina qui o clicca per scegliere', $html);
+        $this->assertStringContainsString('data-upload-form', $html);
+        $this->assertStringContainsString('anche foto da smartphone', $html);
+        $this->assertStringNotContainsString('name="camera"', $html);
+        $this->assertStringNotContainsString('capture="environment"', $html);
+    }
+
     /** @param list<array<string, mixed>> $items */
     private function render(array $items, bool $piggyEnabled): string
     {

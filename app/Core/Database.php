@@ -204,6 +204,9 @@ final class Database
                 self::ensureWorkShiftsTable();
                 self::ensureHouseholdPrivacyColumn();
             },
+            33 => static function (): void {
+                self::ensureTransactionAttachmentsTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -232,6 +235,7 @@ final class Database
         self::ensureContactNotesTable();
         self::ensureWorkReportsTable();
         self::ensureWorkReportAttachmentsTable();
+        self::ensureTransactionAttachmentsTable();
         self::ensureColumn('household_users', 'job_role', "TEXT NOT NULL DEFAULT 'collaboratore'");
         self::ensureColumn('contacts', 'linked_user_id', 'INTEGER');
         self::ensureCompanyAssetsTables();
@@ -410,6 +414,44 @@ final class Database
         );
         self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_work_report_attachments_report ON work_report_attachments (work_report_id, id)');
         self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_work_report_attachments_user ON work_report_attachments (user_id, id)');
+    }
+
+    private static function ensureTransactionAttachmentsTable(): void
+    {
+        if (self::tableExists('transaction_attachments')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS transaction_attachments (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    transaction_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                    path VARCHAR(255) NOT NULL,
+                    mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                    size_bytes INT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec('CREATE INDEX idx_transaction_attachments_tx ON transaction_attachments (transaction_id, id)');
+            self::pdo()->exec('CREATE INDEX idx_transaction_attachments_user ON transaction_attachments (user_id, id)');
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS transaction_attachments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                transaction_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                original_name TEXT NOT NULL DEFAULT \'\',
+                path TEXT NOT NULL,
+                mime TEXT NOT NULL DEFAULT \'\',
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_transaction_attachments_tx ON transaction_attachments (transaction_id, id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_transaction_attachments_user ON transaction_attachments (user_id, id)');
     }
 
     private static function ensureUserAndPeoplePhotoColumns(): void

@@ -573,6 +573,7 @@ final class UserDataPortability
         $budgets = in_array('budgets', $keys, true);
 
         if ($transactions || $accounts) {
+            \App\Models\Transaction::deleteAttachmentsForUser($userId);
             $removed = Database::execute('DELETE FROM transactions WHERE user_id = ?', [$userId]);
             if ($accounts && !$transactions && $removed > 0) {
                 $warnings[] = 'Sostituendo i conti sono stati cancellati anche ' . $removed . ' movimenti collegati.';

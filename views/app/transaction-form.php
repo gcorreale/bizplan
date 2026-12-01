@@ -27,12 +27,13 @@ if (!$editing && $defaultType === 'savings') {
 $backHref = in_array($selectedType, ['savings', 'withdrawal'], true) ? '/app/salvadanaio' : '/app/movimenti';
 $backLabel = in_array($selectedType, ['savings', 'withdrawal'], true) ? '← Salvadanaio' : '← Prima nota';
 $accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($selectedType === 'savings' ? 'Conto da cui esce' : 'Conto');
+$attachments = is_array($attachments ?? null) ? $attachments : [];
 ?>
 <section class="card">
   <p><a href="<?= e($backHref) ?>"><?= e($backLabel) ?></a></p>
   <h2><?= e($heading) ?></h2>
   <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti dell'azienda e non entra in entrate, uscite o budget. Un versamento nel salvadanaio non è un’uscita: viene tolto dal saldo del conto scelto. Un prelievo lo rimette su un conto, oppure lo sposta in contanti senza farlo rientrare in nessun conto.</p>
-  <form class="form" method="post" action="<?= $editing ? '/app/movimenti/' . (int) $transaction['id'] : '/app/movimenti' ?>" data-transfer-form data-transfer-account-selected="<?= e((string) $current('transfer_to_account_id')) ?>">
+  <form class="form" method="post" action="<?= $editing ? '/app/movimenti/' . (int) $transaction['id'] : '/app/movimenti' ?>" enctype="multipart/form-data" data-transfer-form data-transfer-account-selected="<?= e((string) $current('transfer_to_account_id')) ?>">
     <?= csrf_field() ?>
     <div class="grid-2">
       <div class="field">
@@ -116,6 +117,41 @@ $accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($sel
       </div>
       <div class="field"><label>Data</label><input type="date" name="occurred_on" required value="<?= e($current('occurred_on', $planned ? ($plannedDate ?? date('Y-m-d')) : date('Y-m-d'))) ?>"></div>
       <div class="field"><label>Descrizione</label><input name="description" value="<?= e($current('description')) ?>"></div>
+    </div>
+    <?php if ($attachments !== []): ?>
+      <ul class="report-attachments">
+        <?php foreach ($attachments as $file): ?>
+          <li>
+            <a href="<?= e((string) ($file['path'] ?? '')) ?>" target="_blank" rel="noopener">
+              <?= e((string) ($file['original_name'] ?? 'file')) ?>
+            </a>
+            <label class="check">
+              <input type="checkbox" name="remove_attachments[]" value="<?= (int) ($file['id'] ?? 0) ?>">
+              Rimuovi
+            </label>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+    <div class="upload-dropzone report-upload" data-upload-form>
+      <input
+        class="upload-input"
+        id="tx-attachments"
+        type="file"
+        name="attachments[]"
+        accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.png,.jpg,.jpeg,.webp,.gif"
+        multiple
+        data-upload-input
+      >
+      <label class="upload-panel" for="tx-attachments" data-upload-panel>
+        <span class="upload-icon"><?= icon('folder') ?></span>
+        <strong>Trascina qui o clicca per scegliere</strong>
+        <span
+          class="muted"
+          data-upload-hint
+          data-upload-empty="PDF, immagini, Office o ZIP · più file · anche foto da smartphone"
+        >PDF, immagini, Office o ZIP · più file · anche foto da smartphone</span>
+      </label>
     </div>
     <label class="check">
       <input type="checkbox" name="hide_from_family" value="1" <?= (string) $current('hide_from_family', '0') === '1' ? 'checked' : '' ?>>

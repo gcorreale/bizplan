@@ -16,11 +16,14 @@ $aiEnabled = setting('ai_enabled', '0') === '1';
       <button type="button" class="icon-btn" data-ai-close aria-label="Chiudi"><?= icon('close') ?></button>
     </div>
     <div class="ai-chat" data-ai-chat>
-      <div class="ai-bubble">Ciao! Dimmi pure se ti serve una mano su scadenze, fatture, turni o organizzazione.<?= $aiEnabled ? '' : ' (configura l’API in Amministrazione per risposte complete)' ?></div>
+      <div class="ai-bubble">Ciao! Dimmi pure se ti serve una mano su scadenze, fatture, turni o organizzazione. Puoi anche <strong>parlare</strong> col microfono o chiedermi di cercare nei moduli.<?= $aiEnabled ? '' : ' (configura l’API in Amministrazione per risposte complete)' ?></div>
     </div>
     <form class="ai-compose" data-ai-form>
       <?= csrf_field() ?>
-      <input type="text" name="message" maxlength="2000" placeholder="Scrivi una domanda…" autocomplete="off" required>
+      <div class="ai-compose-field">
+        <input type="text" name="message" maxlength="2000" placeholder="Scrivi o parla…" autocomplete="off" required>
+        <button type="button" class="ai-mic" data-ai-mic aria-pressed="false" title="Parla" aria-label="Detta con la voce"><?= icon('mic', 'btn-icon') ?></button>
+      </div>
       <button class="btn btn-primary btn-sm" type="submit">Invia</button>
     </form>
   </div>

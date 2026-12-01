@@ -2460,9 +2460,43 @@ a.contact-abc-item:hover {
   margin: 0;
   background: color-mix(in srgb, var(--card) 88%, var(--sand));
 }
+.ai-compose-field {
+  position: relative;
+  min-width: 0;
+}
 .ai-compose input[type="text"] {
+  width: 100%;
   border-radius: 999px;
   min-height: 40px;
+  padding-right: 44px;
+}
+.ai-mic {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--pine) 10%, transparent);
+  color: var(--pine);
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.ai-mic:hover { background: color-mix(in srgb, var(--pine) 16%, transparent); }
+.ai-mic.is-listening {
+  background: color-mix(in srgb, var(--clay) 22%, transparent);
+  color: var(--clay);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--clay) 18%, transparent);
+  animation: ai-mic-pulse 1.1s ease-in-out infinite;
+}
+.ai-mic.is-unsupported { opacity: 0.35; cursor: not-allowed; }
+@keyframes ai-mic-pulse {
+  0%, 100% { transform: translateY(-50%) scale(1); }
+  50% { transform: translateY(-50%) scale(1.06); }
 }
 @keyframes ai-panel-in {
   from { opacity: 0; transform: translateY(10px) scale(0.96); }

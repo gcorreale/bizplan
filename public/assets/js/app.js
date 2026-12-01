@@ -2119,11 +2119,14 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   const panel = document.querySelector('[data-ai-panel]');
   const form = document.querySelector('[data-ai-form]');
   const chat = document.querySelector('[data-ai-chat]');
+  const micBtn = document.querySelector('[data-ai-mic]');
   if (!(dock instanceof HTMLElement) || !(openBtn instanceof HTMLElement) || !(panel instanceof HTMLElement) || !(form instanceof HTMLFormElement) || !(chat instanceof HTMLElement)) {
     return;
   }
 
   const isOpen = () => !panel.hasAttribute('hidden');
+  let recognition = null;
+  let listening = false;
 
   const setOpen = (open) => {
     if (open) {
@@ -2138,6 +2141,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
       panel.setAttribute('hidden', '');
       dock.classList.remove('is-open');
       openBtn.setAttribute('aria-expanded', 'false');
+      stopListening();
     }
   };
 
@@ -2163,6 +2167,83 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     chat.scrollTop = chat.scrollHeight;
   };
 
+  const setListening = (on) => {
+    listening = on;
+    if (!(micBtn instanceof HTMLElement)) return;
+    micBtn.classList.toggle('is-listening', on);
+    micBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    micBtn.title = on ? 'Interrompi' : 'Parla';
+    micBtn.setAttribute('aria-label', on ? 'Interrompi dettatura' : 'Detta con la voce');
+  };
+
+  const stopListening = () => {
+    if (recognition && listening) {
+      try { recognition.stop(); } catch (_) {}
+    }
+    setListening(false);
+  };
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (micBtn instanceof HTMLElement) {
+    if (!SpeechRecognition) {
+      micBtn.classList.add('is-unsupported');
+      micBtn.title = 'Dettatura non supportata in questo browser';
+      micBtn.setAttribute('aria-disabled', 'true');
+    } else {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'it-IT';
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.addEventListener('start', () => setListening(true));
+      recognition.addEventListener('end', () => setListening(false));
+      recognition.addEventListener('error', (event) => {
+        setListening(false);
+        const code = String(event?.error || '');
+        if (code === 'aborted' || code === 'no-speech') return;
+        append('Non riesco ad ascoltare. Controlla il microfono e riprova.', 'bot');
+      });
+      recognition.addEventListener('result', (event) => {
+        const input = form.querySelector('input[name="message"]');
+        if (!(input instanceof HTMLInputElement)) return;
+        let finalText = '';
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const chunk = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) finalText += chunk;
+          else interim += chunk;
+        }
+        if (finalText) {
+          input.value = (input.value ? (input.value.replace(/\s+$/, '') + ' ') : '') + finalText.trim();
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          if (!interim) {
+            window.setTimeout(() => form.requestSubmit(), 180);
+          }
+        } else if (interim) {
+          input.placeholder = interim.trim() + '…';
+        }
+      });
+
+      micBtn.addEventListener('click', () => {
+        if (listening) {
+          stopListening();
+          return;
+        }
+        const input = form.querySelector('input[name="message"]');
+        if (input instanceof HTMLInputElement) {
+          input.placeholder = 'Ti ascolto…';
+          input.focus();
+        }
+        try {
+          recognition.start();
+        } catch (_) {
+          append('Microfono già in uso o non disponibile.', 'bot');
+        }
+      });
+    }
+  }
+
   openBtn.addEventListener('click', () => setOpen(!isOpen()));
   if (closeBtn instanceof HTMLElement) {
     closeBtn.addEventListener('click', () => setOpen(false));
@@ -2182,12 +2263,14 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    stopListening();
     const input = form.querySelector('input[name="message"]');
     if (!(input instanceof HTMLInputElement)) return;
     const message = input.value.trim();
     if (!message) return;
     append(message, 'user');
     input.value = '';
+    input.placeholder = 'Scrivi o parla…';
     const token = form.querySelector('input[name="_csrf"]');
     const body = new FormData();
     body.set('message', message);

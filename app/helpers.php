@@ -605,6 +605,7 @@ function icon(string $name, string $class = 'nav-icon'): string
         'download' => '<path d="M12 4v11"/><path d="m8 11 4 4 4-4"/><path d="M5 19h14"/>',
         'book' => '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v16H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 5.5V21.5"/><path d="M9 7h6M9 11h6"/>',
         'phone' => '<path d="M7.5 4.5h3L12 8l-2 1.5a10 10 0 0 0 4.5 4.5L16 12l3.5 1.5v3A2 2 0 0 1 17.5 19 13.5 13.5 0 0 1 5 6.5 2 2 0 0 1 7.5 4.5z"/>',
+        'mic' => '<path d="M12 3.5a3 3 0 0 1 3 3V12a3 3 0 0 1-6 0V6.5a3 3 0 0 1 3-3z"/><path d="M7 11.5a5 5 0 0 0 10 0M12 16.5v3.5M9.5 20h5"/>',
         'map-pin' => '<path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11z"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/>',
         'folder' => '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2h6.5A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/>',
         'boxes' => '<path d="M3.5 8 12 4.5 20.5 8 12 11.5 3.5 8z"/><path d="M3.5 8v7.5L12 19l8.5-3.5V8"/><path d="M12 11.5V19"/><path d="M8 6.2v3.2M16 6.2v3.2"/>',

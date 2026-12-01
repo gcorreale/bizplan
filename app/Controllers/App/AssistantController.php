@@ -146,9 +146,10 @@ Utente: {$who}. Ora corrente ({$tz}): {$now}.
 Regole importanti:
 - Per creare appuntamenti/eventi nel calendario DEVI usare lo strumento create_event. Non dire di aver creato un appuntamento se lo strumento non è stato eseguito con successo.
 - Per leggere o elencare scadenze DEVI usare list_deadlines e basarti solo sui dati restituiti.
+- Per cercare in calendario, rapportini, rubrica, movimenti, preventivi, ordini, fatture, DDT o magazzino DEVI usare search_app (o list_events per il solo calendario).
 - Se uno strumento fallisce, spiega l’errore e cosa manca (es. data o titolo).
 - Puoi usare **grassetto** Markdown per evidenziare titoli o date.
-- Non inventare dati di calendario o scadenze.
+- Non inventare dati: cita solo ciò che restituiscono gli strumenti e, se utile, i link url.
 TXT;
     }
 

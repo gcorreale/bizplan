@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Core\Database;
+use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\User;
+use App\Models\WorkReport;
 use App\Services\AiAssistantTools;
 
 final class AiAssistantToolsTest extends DatabaseTestCase
@@ -110,7 +112,81 @@ final class AiAssistantToolsTest extends DatabaseTestCase
         $tools = AiAssistantTools::definitions($user);
         $names = array_map(static fn (array $t): string => (string) ($t['function']['name'] ?? ''), $tools);
         $this->assertNotContains('create_event', $names);
+        $this->assertNotContains('list_events', $names);
         $this->assertContains('list_deadlines', $names);
+        $this->assertContains('search_app', $names);
+    }
+
+    public function testSearchAppFindsAcrossModules(): void
+    {
+        $uid = $this->user('Search', 'ai-search@example.test');
+        $user = ['id' => $uid, 'name' => 'Search', 'modules_json' => ''];
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Sopralluogo Alfa',
+            'start_at' => '2026-12-20 10:00:00',
+            'shared_with_family' => 0,
+        ]);
+        Contact::create([
+            'user_id' => $uid,
+            'first_name' => 'Alfa',
+            'last_name' => 'Cliente',
+            'display_as' => 'Cliente Alfa',
+            'phone' => '3330001111',
+            'shared_with_family' => 0,
+        ]);
+        WorkReport::create([
+            'user_id' => $uid,
+            'report_date' => '2026-12-01',
+            'weather' => 'Buono',
+            'job_number' => 'ALFA-9',
+            'site_description' => 'Cantiere Alfa',
+            'client_name' => 'Cliente Alfa',
+            'supervisor_name' => 'Search',
+            'work_description' => 'Verifica impianti Alfa',
+            'notes' => '',
+            'duration_minutes' => 120,
+            'personnel_json' => '[]',
+            'equipment_json' => '[]',
+            'materials_json' => '[]',
+            'subcontractors_json' => '[]',
+            'shared_with_family' => 0,
+        ]);
+
+        $result = AiAssistantTools::run('search_app', [
+            'query' => 'Alfa',
+            'section' => 'all',
+            'limit' => 10,
+        ], $uid, $user);
+
+        $this->assertTrue($result['ok']);
+        $this->assertGreaterThanOrEqual(3, (int) ($result['data']['count'] ?? 0));
+        $sections = $result['data']['sections'] ?? [];
+        $this->assertArrayHasKey('events', (array) $sections);
+        $this->assertArrayHasKey('contacts', (array) $sections);
+        $this->assertArrayHasKey('work_reports', (array) $sections);
+        $this->assertSame('Sopralluogo Alfa', $sections['events']['items'][0]['title']);
+    }
+
+    public function testListEventsFindsByQuery(): void
+    {
+        $uid = $this->user('Eve', 'ai-listevents@example.test');
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Call fornitore',
+            'start_at' => date('Y-m-d H:i:s', strtotime('+2 days') ?: time()),
+            'shared_with_family' => 0,
+        ]);
+        $result = AiAssistantTools::run('list_events', [
+            'query' => 'fornitore',
+            'limit' => 5,
+        ], $uid, ['id' => $uid, 'modules_json' => '']);
+
+        $this->assertTrue($result['ok']);
+        $this->assertSame(1, (int) ($result['data']['count'] ?? 0));
+        $this->assertSame('Call fornitore', $result['data']['items'][0]['title']);
     }
 
     private function user(string $name, string $email): int

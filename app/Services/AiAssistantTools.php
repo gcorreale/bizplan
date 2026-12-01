@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Database;
+use App\Models\CommercialDoc;
+use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\HouseholdAccess;
+use App\Models\Transaction;
+use App\Models\Warehouse;
+use App\Models\WorkReport;
 
 /**
- * Tool OpenAI-compatible usati dall’assistente: crea eventi e legge scadenze reali.
+ * Tool OpenAI-compatible usati dall’assistente: crea eventi e cerca nei moduli BizPlan.
  */
 final class AiAssistantTools
 {
@@ -59,6 +65,34 @@ final class AiAssistantTools
                     ],
                 ],
             ];
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'list_events',
+                    'description' => 'Cerca o elenca appuntamenti nel calendario. Usalo per trovare eventi per testo o periodo.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'query' => [
+                                'type' => 'string',
+                                'description' => 'Testo da cercare in titolo, luogo o descrizione.',
+                            ],
+                            'date_from' => [
+                                'type' => 'string',
+                                'description' => 'Inizio periodo YYYY-MM-DD (default oggi −30 giorni).',
+                            ],
+                            'date_to' => [
+                                'type' => 'string',
+                                'description' => 'Fine periodo YYYY-MM-DD (default oggi +60 giorni).',
+                            ],
+                            'limit' => [
+                                'type' => 'integer',
+                                'description' => 'Max risultati (default 15, max 40).',
+                            ],
+                        ],
+                    ],
+                ],
+            ];
         }
         if (module_enabled($user, 'deadlines')) {
             $tools[] = [
@@ -96,6 +130,36 @@ final class AiAssistantTools
             ];
         }
 
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
+                'name' => 'search_app',
+                'description' => 'Cerca nei dati reali di BizPlan: calendario, scadenze, rapportini, rubrica, prima nota, preventivi, ordini, fatture, DDT, magazzino. Usalo sempre per ricerche o domande del tipo «trova», «cerca», «dove trovo», «quanti», «elenco».',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'Testo da cercare (obbligatorio).',
+                        ],
+                        'section' => [
+                            'type' => 'string',
+                            'enum' => [
+                                'all', 'events', 'deadlines', 'work_reports', 'contacts',
+                                'transactions', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse',
+                            ],
+                            'description' => 'Sezione da cercare. Usa all se non è chiaro.',
+                        ],
+                        'limit' => [
+                            'type' => 'integer',
+                            'description' => 'Max risultati per sezione (default 8, max 20).',
+                        ],
+                    ],
+                    'required' => ['query'],
+                ],
+            ],
+        ];
+
         return $tools;
     }
 
@@ -108,6 +172,8 @@ final class AiAssistantTools
         return match ($name) {
             'create_event' => self::createEvent($arguments, $userId, $user),
             'list_deadlines' => self::listDeadlines($arguments, $userId, $user),
+            'list_events' => self::listEvents($arguments, $userId, $user),
+            'search_app' => self::searchApp($arguments, $userId, $user),
             default => ['ok' => false, 'message' => 'Strumento sconosciuto: ' . $name],
         };
     }
@@ -208,6 +274,7 @@ final class AiAssistantTools
                 'recipient' => trim((string) ($row['recipient'] ?? '')),
                 'is_completed' => (int) ($row['is_completed'] ?? 0) === 1,
                 'is_active' => (int) ($row['is_active'] ?? 0) === 1,
+                'url' => '/app/scadenze/' . (int) ($row['id'] ?? 0),
             ];
         }
 
@@ -216,6 +283,378 @@ final class AiAssistantTools
             'message' => $items === [] ? 'Nessuna scadenza trovata con questi filtri.' : ('Trovate ' . count($items) . ' scadenze.'),
             'data' => ['items' => $items, 'count' => count($items)],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listEvents(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'events')) {
+            return ['ok' => false, 'message' => 'Il modulo Calendario non è attivo sul tuo profilo.'];
+        }
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 15)));
+        $query = trim((string) ($arguments['query'] ?? ''));
+        $from = trim((string) ($arguments['date_from'] ?? ''));
+        $to = trim((string) ($arguments['date_to'] ?? ''));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
+            $from = date('Y-m-d', strtotime('-30 days') ?: time());
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+            $to = date('Y-m-d', strtotime('+60 days') ?: time());
+        }
+        $ids = HouseholdAccess::visibleMemberIds($userId, 'events');
+        $items = self::searchEvents($ids, $userId, $query, $from . ' 00:00:00', $to . ' 23:59:59', $limit);
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessun appuntamento trovato.' : ('Trovati ' . count($items) . ' appuntamenti.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/avvenimenti'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function searchApp(array $arguments, int $userId, ?array $user): array
+    {
+        $query = trim(mb_substr((string) ($arguments['query'] ?? ''), 0, 120));
+        if ($query === '') {
+            return ['ok' => false, 'message' => 'Indica cosa cercare.'];
+        }
+        $section = trim((string) ($arguments['section'] ?? 'all'));
+        if ($section === '') {
+            $section = 'all';
+        }
+        $limit = max(1, min(20, (int) ($arguments['limit'] ?? 8)));
+        $sections = $section === 'all'
+            ? ['events', 'deadlines', 'work_reports', 'contacts', 'transactions', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse']
+            : [$section];
+
+        $results = [];
+        $total = 0;
+        foreach ($sections as $key) {
+            $chunk = self::searchSection($key, $query, $userId, $user, $limit);
+            if ($chunk === null || $chunk['items'] === []) {
+                continue;
+            }
+            $results[$key] = $chunk;
+            $total += count($chunk['items']);
+        }
+
+        if ($total === 0) {
+            return [
+                'ok' => true,
+                'message' => 'Nessun risultato per «' . $query . '».',
+                'data' => ['query' => $query, 'sections' => new \stdClass(), 'count' => 0],
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => 'Trovati ' . $total . ' risultati per «' . $query . '».',
+            'data' => ['query' => $query, 'sections' => $results, 'count' => $total],
+        ];
+    }
+
+    /**
+     * @return array{label:string,url:string,items:list<array<string,mixed>>}|null
+     */
+    private static function searchSection(string $section, string $query, int $userId, ?array $user, int $limit): ?array
+    {
+        $moduleMap = [
+            'events' => 'events',
+            'deadlines' => 'deadlines',
+            'work_reports' => 'work_reports',
+            'contacts' => null,
+            'transactions' => 'transactions',
+            'quotes' => 'quotes',
+            'orders' => 'orders',
+            'invoices' => 'invoices',
+            'ddt' => 'ddt',
+            'warehouse' => 'warehouse',
+        ];
+        if (!array_key_exists($section, $moduleMap)) {
+            return null;
+        }
+        $module = $moduleMap[$section];
+        if ($module !== null && !module_enabled($user, $module)) {
+            return null;
+        }
+
+        return match ($section) {
+            'events' => [
+                'label' => 'Calendario',
+                'url' => '/app/avvenimenti',
+                'items' => self::searchEvents(
+                    HouseholdAccess::visibleMemberIds($userId, 'events'),
+                    $userId,
+                    $query,
+                    date('Y-m-d', strtotime('-180 days') ?: time()) . ' 00:00:00',
+                    date('Y-m-d', strtotime('+180 days') ?: time()) . ' 23:59:59',
+                    $limit
+                ),
+            ],
+            'deadlines' => [
+                'label' => 'Scadenze',
+                'url' => '/app/scadenze',
+                'items' => self::mapDeadlines(array_slice(
+                    Deadline::listed(
+                        HouseholdAccess::visibleMemberIds($userId, 'deadlines'),
+                        $userId,
+                        true,
+                        ['title' => $query, 'status' => '']
+                    ),
+                    0,
+                    $limit
+                )),
+            ],
+            'work_reports' => [
+                'label' => 'Rapportini',
+                'url' => '/app/rapportini',
+                'items' => self::mapWorkReports(array_slice(
+                    WorkReport::listed(
+                        HouseholdAccess::visibleMemberIds($userId, 'work_reports'),
+                        $userId,
+                        ['q' => $query]
+                    ),
+                    0,
+                    $limit
+                )),
+            ],
+            'contacts' => [
+                'label' => 'Rubrica',
+                'url' => '/app/rubrica',
+                'items' => self::mapContacts(array_slice(
+                    Contact::listed(
+                        HouseholdAccess::visibleMemberIds($userId, 'contacts'),
+                        $userId,
+                        $query
+                    ),
+                    0,
+                    $limit
+                )),
+            ],
+            'transactions' => [
+                'label' => 'Prima nota',
+                'url' => '/app/movimenti',
+                'items' => self::mapTransactions(
+                    Transaction::filtered(
+                        HouseholdAccess::visibleMemberIds($userId, 'transactions'),
+                        ['q' => $query],
+                        $limit,
+                        $userId
+                    )
+                ),
+            ],
+            'quotes', 'orders', 'invoices', 'ddt' => self::searchCommercial($section, $query, $userId, $limit),
+            'warehouse' => self::searchWarehouse($query, $userId, $limit),
+            default => null,
+        };
+    }
+
+    /**
+     * @param list<int> $userIds
+     * @return list<array<string, mixed>>
+     */
+    private static function searchEvents(array $userIds, int $viewerId, string $query, string $from, string $to, int $limit): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        $sql = 'SELECT e.*, u.name AS owner_name
+             FROM events e
+             LEFT JOIN users u ON u.id = e.user_id
+             WHERE e.user_id IN (' . implode(',', array_fill(0, count($userIds), '?')) . ')
+               AND (e.user_id = ? OR e.shared_with_family = 1)
+               AND e.start_at >= ? AND e.start_at <= ?';
+        $params = [...$userIds, $viewerId, $from, $to];
+        $needle = trim($query);
+        if ($needle !== '') {
+            $like = '%' . mb_strtolower($needle) . '%';
+            $sql .= ' AND (
+                LOWER(COALESCE(e.title, \'\')) LIKE ?
+                OR LOWER(COALESCE(e.location, \'\')) LIKE ?
+                OR LOWER(COALESCE(e.description, \'\')) LIKE ?
+            )';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+        }
+        $sql .= ' ORDER BY e.start_at ASC LIMIT ' . (int) $limit;
+        $rows = Database::fetchAll($sql, $params);
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'title' => (string) ($row['title'] ?? ''),
+                'start_at' => (string) ($row['start_at'] ?? ''),
+                'location' => trim((string) ($row['location'] ?? '')),
+                'url' => '/app/avvenimenti/' . (int) ($row['id'] ?? 0),
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function mapDeadlines(array $rows): array
+    {
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'title' => (string) ($row['title'] ?? ''),
+                'due_on' => (string) ($row['due_on'] ?? ''),
+                'amount' => ($row['amount'] !== null && $row['amount'] !== '') ? money((float) $row['amount']) : null,
+                'url' => '/app/scadenze/' . (int) ($row['id'] ?? 0),
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function mapWorkReports(array $rows): array
+    {
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'date' => (string) ($row['report_date'] ?? ''),
+                'client' => trim((string) ($row['client_name'] ?? '')),
+                'job' => trim((string) ($row['job_number'] ?? '')),
+                'work' => trim(mb_substr((string) ($row['work_description'] ?? ''), 0, 120)),
+                'url' => '/app/rapportini/' . (int) ($row['id'] ?? 0),
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function mapContacts(array $rows): array
+    {
+        $items = [];
+        foreach ($rows as $row) {
+            $label = trim((string) ($row['display_as'] ?? ''));
+            if ($label === '') {
+                $label = trim((string) ($row['company'] ?? ''));
+            }
+            if ($label === '') {
+                $label = trim((string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? ''));
+            }
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'name' => $label,
+                'phone' => trim((string) ($row['phone'] ?? '')),
+                'email' => trim((string) ($row['email'] ?? '')),
+                'url' => '/app/rubrica/' . (int) ($row['id'] ?? 0),
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function mapTransactions(array $rows): array
+    {
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'date' => (string) ($row['occurred_on'] ?? ''),
+                'description' => trim((string) ($row['description'] ?? '')),
+                'type' => (string) ($row['type'] ?? ''),
+                'amount' => money((float) ($row['amount'] ?? 0)),
+                'url' => '/app/movimenti/' . (int) ($row['id'] ?? 0),
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return array{label:string,url:string,items:list<array<string,mixed>>}
+     */
+    private static function searchCommercial(string $section, string $query, int $userId, int $limit): array
+    {
+        $kind = match ($section) {
+            'quotes' => 'quote',
+            'orders' => 'order',
+            'invoices' => 'invoice',
+            'ddt' => 'ddt',
+            default => 'quote',
+        };
+        $labels = [
+            'quotes' => ['Preventivi', '/app/preventivi'],
+            'orders' => ['Ordini clienti', '/app/ordini'],
+            'invoices' => ['Fatture', '/app/fatture'],
+            'ddt' => ['DDT', '/app/ddt'],
+        ];
+        [$label, $url] = $labels[$section] ?? ['Documenti', '/app'];
+        $ids = HouseholdAccess::visibleMemberIds($userId, $section);
+        $rows = array_slice(CommercialDoc::listed($kind, $ids, $userId, ['q' => $query]), 0, $limit);
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'number' => (string) ($row['number'] ?? ''),
+                'customer' => trim((string) ($row['customer_name'] ?? '')),
+                'date' => (string) ($row['doc_date'] ?? ''),
+                'status' => (string) ($row['status'] ?? ''),
+                'url' => $url . '/' . (int) ($row['id'] ?? 0),
+            ];
+        }
+
+        return ['label' => $label, 'url' => $url, 'items' => $items];
+    }
+
+    /**
+     * @return array{label:string,url:string,items:list<array<string,mixed>>}
+     */
+    private static function searchWarehouse(string $query, int $userId, int $limit): array
+    {
+        $hid = Warehouse::householdId($userId);
+        $needle = mb_strtolower($query);
+        $items = [];
+        foreach (Warehouse::products($hid) as $row) {
+            $hay = mb_strtolower(
+                trim((string) ($row['name'] ?? '')) . ' '
+                . trim((string) ($row['sku'] ?? '')) . ' '
+                . trim((string) ($row['brand_name'] ?? '')) . ' '
+                . trim((string) ($row['category_name'] ?? ''))
+            );
+            if ($needle !== '' && !str_contains($hay, $needle)) {
+                continue;
+            }
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'name' => (string) ($row['name'] ?? ''),
+                'sku' => trim((string) ($row['sku'] ?? '')),
+                'stock' => Warehouse::formatQty((float) ($row['stock'] ?? Warehouse::stockOf((int) ($row['id'] ?? 0)))),
+                'url' => '/app/magazzino',
+            ];
+            if (count($items) >= $limit) {
+                break;
+            }
+        }
+
+        return ['label' => 'Magazzino', 'url' => '/app/magazzino', 'items' => $items];
     }
 
     private static function normalizeDateTime(string $raw, bool $allDay, bool $required): ?string

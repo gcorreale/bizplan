@@ -421,6 +421,69 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame(['Luce'], array_column(Deadline::listed($ids, $ada, true, ['title' => 'Luce']), 'title'));
     }
 
+    public function testSharedDeadlineShowsActionsForEditorAndDuplicateInstallmentsForm(): void
+    {
+        [$ada, $bea] = $this->family();
+        $id = Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Polizza condivisa',
+            'due_on' => '2026-11-18',
+            'amount' => 285,
+            'payment_method' => 'installments',
+            'installment_number' => 1,
+            'installment_total' => 12,
+            'is_active' => 1,
+            'is_completed' => 0,
+            'shared_with_family' => 1,
+        ]);
+        $accessible = Deadline::findAccessible($id, $bea, \App\Models\HouseholdAccess::ACTION_VIEW);
+        $this->assertSame('Polizza condivisa', $accessible['title']);
+
+        $items = [$accessible + ['owner_name' => 'Ada']];
+        $alerts = [];
+        $today = '2026-12-01';
+        $currentUserId = $bea;
+        $authUser = ['id' => $bea];
+        $showMonthTotal = false;
+        $month = '2026-12';
+        $monthTotal = ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
+        $monthOptions = [];
+        $titleFilter = '';
+        $recipientFilter = '';
+        $recipientTypeFilter = '';
+        $payerFilter = '';
+        $amountFilter = '';
+        $statusFilter = 'aperte';
+        $perPage = 25;
+        $page = 1;
+        $totalRows = 1;
+        $totalPages = 1;
+        $chi = 'famiglia';
+        $scopeLabel = 'Tutta l\'azienda';
+        $shared = [['id' => $ada, 'name' => 'Ada'], ['id' => $bea, 'name' => 'Bea']];
+        $canEditDeadlines = true;
+        $printUrl = '/app/scadenze?stampa=1';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadlines.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('/completa', $html);
+        $this->assertStringContainsString('Modifica', $html);
+        $this->assertStringContainsString('Duplica', $html);
+        $this->assertStringContainsString('Completata', $html);
+
+        $deadline = $accessible;
+        $old = [];
+        $errors = [];
+        $backTo = '/app/scadenze';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadline-duplicate.php';
+        $dup = (string) ob_get_clean();
+        $this->assertStringContainsString('name="installment_number"', $dup);
+        $this->assertStringContainsString('name="installment_total"', $dup);
+        $this->assertStringContainsString('name="installment_cadence"', $dup);
+        $this->assertStringContainsString('name="create_series"', $dup);
+    }
+
     public function testPrintKeepsAmountAndRecipientFilters(): void
     {
         [$ada] = $this->family();
@@ -655,6 +718,7 @@ final class DeadlineTest extends DatabaseTestCase
         $chi = 'famiglia';
         $scopeLabel = 'Tutta l\'azienda';
         $shared = [['id' => 7, 'name' => 'Giuseppe'], ['id' => 8, 'name' => 'Ada']];
+        $canEditDeadlines = true;
         $printUrl = '/app/scadenze?destinatario=Dealer&importo=120&stato=tutte&chi=famiglia&stampa=1';
         ob_start();
         require dirname(__DIR__) . '/views/app/deadlines.php';

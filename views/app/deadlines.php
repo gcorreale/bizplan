@@ -20,6 +20,7 @@ $totalPages = max(1, (int) ($totalPages ?? 1));
 $chi = (string) ($chi ?? 'famiglia');
 $scopeLabel = (string) ($scopeLabel ?? 'Tutta l\'azienda');
 $shared = is_array($shared ?? null) ? $shared : [];
+$canEditDeadlines = !empty($canEditDeadlines);
 $printUrl = (string) ($printUrl ?? '/app/scadenze?stampa=1');
 $soon = (new DateTimeImmutable($today))->modify('+7 days')->format('Y-m-d');
 $statusOf = static function (array $row) use ($today, $soon): string {
@@ -54,9 +55,15 @@ $monthNames = month_names_it();
 [$my, $mm] = array_map('intval', explode('-', $month . '-01'));
 $monthLabel = ($monthNames[$mm] ?? $month) . ' ' . $my;
 $mineCount = 0;
+$manageCount = 0;
 foreach ($items as $row) {
-    if ((int) ($row['user_id'] ?? 0) === $currentUserId) {
+    $rowMine = (int) ($row['user_id'] ?? 0) === $currentUserId;
+    $rowShared = (int) ($row['shared_with_family'] ?? 0) === 1;
+    if ($rowMine) {
         $mineCount++;
+    }
+    if ($rowMine || ($rowShared && $canEditDeadlines)) {
+        $manageCount++;
     }
 }
 $queryBase = array_filter([
@@ -239,7 +246,11 @@ $hasFilters = $showMonthTotal
             <?php if (trim((string) ($row['recipient'] ?? '')) !== ''): ?> · <?= e((string) $row['recipient']) ?><?php endif; ?>
           </p>
         </div>
-        <?php if ((int) $row['user_id'] === $currentUserId): ?>
+        <?php
+          $alertMine = (int) $row['user_id'] === $currentUserId;
+          $alertShared = (int) ($row['shared_with_family'] ?? 0) === 1;
+          if ($alertMine || ($alertShared && $canEditDeadlines)):
+        ?>
           <form method="post" action="/app/scadenze/<?= (int) $row['id'] ?>/silenzia">
             <?= csrf_field() ?>
             <button class="alert-bell is-ringing" type="submit" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
@@ -271,17 +282,21 @@ $hasFilters = $showMonthTotal
   <?php else: ?>
     <form method="post" action="/app/scadenze/massive" data-deadline-bulk>
       <?= csrf_field() ?>
-      <?php if ($mineCount > 0): ?>
+      <?php if ($manageCount > 0): ?>
         <div class="deadline-bulk-bar">
           <label class="check">
             <input type="checkbox" data-deadline-select-all>
             Seleziona tutte
           </label>
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="completa" data-confirm="Segnare come completate le scadenze selezionate?"><?= icon('check', 'btn-icon') ?> Completa</button>
-          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le scadenze selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
-          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle scadenze selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>
+          <?php if ($mineCount > 0): ?>
+            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le scadenze selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
+            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle scadenze selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>
+          <?php endif; ?>
           <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="annulla" data-confirm="Disattivare le scadenze selezionate?"><?= icon('close', 'btn-icon') ?> Annulla</button>
-          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?" data-deadline-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
+          <?php if ($mineCount > 0): ?>
+            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?" data-deadline-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
+          <?php endif; ?>
           <span class="deadline-bulk-sum muted" data-deadline-sum-out hidden></span>
         </div>
       <?php endif; ?>
@@ -289,6 +304,8 @@ $hasFilters = $showMonthTotal
         <?php foreach ($items as $row):
           $status = $statusOf($row);
           $mine = (int) $row['user_id'] === $currentUserId;
+          $sharedRow = (int) ($row['shared_with_family'] ?? 0) === 1;
+          $canManage = $mine || ($sharedRow && $canEditDeadlines);
           $dueLabel = date('d/m/Y', strtotime((string) $row['due_on']) ?: time());
           $days = deadline_days_left((string) $row['due_on'], $today);
           $pay = deadline_payment_label($row);
@@ -301,7 +318,7 @@ $hasFilters = $showMonthTotal
           $payerLabel = deadline_payer_label($row, $currentUserId, $shared);
         ?>
           <li class="deadline-row is-<?= e($status) ?>">
-            <?php if ($mine): ?>
+            <?php if ($canManage): ?>
               <label class="deadline-pick">
                 <input type="checkbox" name="ids[]" value="<?= (int) $row['id'] ?>" data-deadline-pick data-amount="<?= $amountVal !== null ? e((string) $amountVal) : '' ?>">
               </label>
@@ -328,7 +345,7 @@ $hasFilters = $showMonthTotal
                 <?php if ($costCenter !== ''): ?> · CdC: <?= e($costCenter) ?><?php endif; ?>
                 <?php if ($payerLabel !== ''): ?> · Paga: <?= e($payerLabel) ?><?php endif; ?>
                 <?php if (!empty($row['owner_name']) && (int) $row['user_id'] !== $currentUserId): ?> · <?= e($row['owner_name']) ?><?php endif; ?>
-                <?php if ((int) ($row['shared_with_family'] ?? 0) === 1 && $mine): ?> · Condivisa<?php endif; ?>
+                <?php if ($sharedRow): ?> · Condivisa<?php endif; ?>
               </p>
               <?php if (!empty($row['description'])): ?><p><?= e($row['description']) ?></p><?php endif; ?>
             </div>
@@ -339,13 +356,13 @@ $hasFilters = $showMonthTotal
                 <span class="muted">—</span>
               <?php endif; ?>
             </div>
-            <?php if ($mine && $active && !$completed && (int) ($row['alert_muted'] ?? 0) === 0 && in_array($status, ['past', 'today', 'soon'], true)): ?>
+            <?php if ($canManage && $active && !$completed && (int) ($row['alert_muted'] ?? 0) === 0 && in_array($status, ['past', 'today', 'soon'], true)): ?>
               <button class="alert-bell is-ringing" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/silenzia" formmethod="post" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
-            <?php elseif ($mine && (int) ($row['alert_muted'] ?? 0) === 1 && $active && !$completed): ?>
+            <?php elseif ($canManage && (int) ($row['alert_muted'] ?? 0) === 1 && $active && !$completed): ?>
               <span class="alert-bell is-muted" title="Allarme disattivato" aria-hidden="true"><?= icon('bell-off', 'nav-icon') ?></span>
             <?php endif; ?>
-            <?php if ($mine): ?>
-              <div class="row-actions">
+            <div class="row-actions">
+              <?php if ($canManage): ?>
                 <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scadenza' : 'Segna come completata' ?>">
                   <?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?>
                 </button>
@@ -356,9 +373,14 @@ $hasFilters = $showMonthTotal
                   <span class="switch-ui" aria-hidden="true"></span>
                   <span class="switch-label"><?= $active ? 'Attiva' : 'Off' ?></span>
                 </label>
-                <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
-              </div>
-            <?php endif; ?>
+                <?php if ($mine): ?>
+                  <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                <?php endif; ?>
+              <?php else: ?>
+                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
+                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+              <?php endif; ?>
+            </div>
           </li>
         <?php endforeach; ?>
       </ul>

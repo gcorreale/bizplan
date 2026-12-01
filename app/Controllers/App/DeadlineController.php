@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\App;
 
 use App\Core\Auth;
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -125,6 +126,7 @@ final class DeadlineController
             'chi' => $chi,
             'scopeLabel' => $scopeLabel,
             'shared' => $shared,
+            'canEditDeadlines' => HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT),
             'printUrl' => '/app/scadenze?' . http_build_query($printQuery),
         ], 'app');
     }
@@ -157,19 +159,22 @@ final class DeadlineController
     public function edit(Request $request): void
     {
         $uid = Auth::userId();
-        $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
+        $canEdit = ((int) ($deadline['user_id'] ?? 0) === $uid)
+            || HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT);
         View::render('app.deadline-form', [
             'title' => 'Modifica scadenza',
             'deadline' => $deadline,
             'people' => Household::members($uid),
             'currentUserId' => $uid,
+            'canEditDeadline' => $canEdit,
         ], 'app');
     }
 
     public function update(Request $request): void
     {
         $uid = Auth::userId();
-        $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         [$payload] = $this->payload($request, false, $uid);
         $today = date('Y-m-d');
         if ((string) ($payload['due_on'] ?? '') >= $today) {
@@ -183,7 +188,7 @@ final class DeadlineController
     public function toggle(Request $request): void
     {
         $uid = Auth::userId();
-        $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         $active = (int) ($deadline['is_active'] ?? 0) === 1 ? 0 : 1;
         Deadline::updateById((int) $deadline['id'], [
             'is_active' => $active,
@@ -196,7 +201,7 @@ final class DeadlineController
     public function complete(Request $request): void
     {
         $uid = Auth::userId();
-        $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         $done = (int) ($deadline['is_completed'] ?? 0) === 1;
         if ($done) {
             $due = (string) ($deadline['due_on'] ?? '');
@@ -221,15 +226,18 @@ final class DeadlineController
         $uid = Auth::userId();
         $id = (int) $request->param('id');
         if ($id > 0) {
-            $deadline = Deadline::findOwned($id, $uid);
+            $deadline = Deadline::findAccessible($id, $uid, HouseholdAccess::ACTION_EDIT);
             Deadline::updateById((int) $deadline['id'], ['alert_muted' => 1]);
             Session::flash('success', 'Allarme disattivato per questa scadenza.');
             Response::redirect($this->backTo($request, '/app/scadenze'));
         }
         $ids = Household::memberIds($uid);
         $today = date('Y-m-d');
+        $canEditShared = HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT);
         foreach (Deadline::alerting($ids, $uid, $today) as $row) {
-            if ((int) $row['user_id'] !== $uid) {
+            $mine = (int) $row['user_id'] === $uid;
+            $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+            if (!$mine && !($shared && $canEditShared)) {
                 continue;
             }
             Deadline::updateById((int) $row['id'], ['alert_muted' => 1]);
@@ -241,7 +249,12 @@ final class DeadlineController
     public function destroy(Request $request): void
     {
         $uid = Auth::userId();
-        Deadline::deleteOwned((int) $request->param('id'), $uid);
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
+        if ((int) ($deadline['user_id'] ?? 0) !== $uid) {
+            Session::flash('error', 'Puoi eliminare solo le scadenze di cui sei autore.');
+            Response::redirect('/app/scadenze');
+        }
+        Deadline::deleteOwned((int) $deadline['id'], $uid);
         Session::flash('success', 'Scadenza eliminata.');
         Response::redirect('/app/scadenze');
     }
@@ -266,13 +279,28 @@ final class DeadlineController
             Session::flash('error', 'Seleziona almeno una scadenza.');
             Response::redirect('/app/scadenze');
         }
+        $canEditShared = HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT);
         $done = 0;
         foreach ($ids as $id) {
             $row = Deadline::owned($id, $uid);
+            if ($row === null && $canEditShared) {
+                $candidate = Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$id]);
+                if (
+                    is_array($candidate)
+                    && (int) ($candidate['shared_with_family'] ?? 0) === 1
+                    && in_array((int) ($candidate['user_id'] ?? 0), Household::memberIds($uid), true)
+                ) {
+                    $row = $candidate;
+                }
+            }
             if ($row === null) {
                 continue;
             }
+            $isOwner = (int) ($row['user_id'] ?? 0) === $uid;
             if ($azione === 'elimina') {
+                if (!$isOwner) {
+                    continue;
+                }
                 Deadline::deleteOwned($id, $uid);
                 $done++;
                 continue;
@@ -286,6 +314,9 @@ final class DeadlineController
                 continue;
             }
             if ($azione === 'condividi') {
+                if (!$isOwner) {
+                    continue;
+                }
                 Deadline::updateById($id, [
                     'shared_with_family' => HouseholdAccess::sharedFlag($uid, 'deadlines', true),
                 ]);
@@ -293,6 +324,9 @@ final class DeadlineController
                 continue;
             }
             if ($azione === 'nascondi') {
+                if (!$isOwner) {
+                    continue;
+                }
                 Deadline::updateById($id, ['shared_with_family' => 0]);
                 $done++;
                 continue;
@@ -317,7 +351,7 @@ final class DeadlineController
     public function duplicateForm(Request $request): void
     {
         $uid = Auth::userId();
-        $deadline = Deadline::findOwned((int) $request->param('id'), $uid);
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
         View::render('app.deadline-duplicate', [
             'title' => 'Duplica scadenza',
             'deadline' => $deadline,
@@ -328,13 +362,51 @@ final class DeadlineController
     public function duplicate(Request $request): void
     {
         $uid = Auth::userId();
-        $source = Deadline::findOwned((int) $request->param('id'), $uid);
+        $source = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
         $dueOn = $request->string('due_on');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueOn)) {
             Validator::fail($request, ['due_on' => 'Scegli una data valida.']);
         }
+
+        $paymentMethod = (string) ($source['payment_method'] ?? '');
+        $installmentNumber = $source['installment_number'] ?? null;
+        $installmentTotal = $source['installment_total'] ?? null;
+        $cadence = '';
+        $amountMode = 'repeat';
+        $createSeries = false;
+
+        if ($paymentMethod === 'installments') {
+            $totRaw = trim((string) $request->input('installment_total', (string) ($installmentTotal ?? '1')));
+            if ($totRaw === '' || !ctype_digit($totRaw) || (int) $totRaw < 1 || (int) $totRaw > 200) {
+                Validator::fail($request, ['installment_total' => 'Indica quante rate sono in totale (1–200).']);
+            }
+            $installmentTotal = (int) $totRaw;
+
+            $numRaw = trim((string) $request->input('installment_number', '1'));
+            if ($numRaw === '' || !ctype_digit($numRaw) || (int) $numRaw < 1) {
+                Validator::fail($request, ['installment_number' => 'Indica il numero della rata.']);
+            }
+            $installmentNumber = (int) $numRaw;
+            if ($installmentNumber > $installmentTotal) {
+                Validator::fail($request, ['installment_number' => 'Il numero rata non può superare il totale.']);
+            }
+
+            $cadence = $request->string('installment_cadence', 'monthly');
+            if ($installmentTotal > 1 && !array_key_exists($cadence, installment_cadences())) {
+                Validator::fail($request, ['installment_cadence' => 'Scegli la cadenza delle rate.']);
+            }
+            if ($installmentTotal === 1) {
+                $cadence = '';
+            }
+            $amountMode = $request->string('amount_mode', 'repeat');
+            if (!in_array($amountMode, ['repeat', 'divide'], true)) {
+                Validator::fail($request, ['amount_mode' => 'Scegli se ripetere o dividere l’importo.']);
+            }
+            $createSeries = $request->bool('create_series')
+                || ($installmentNumber === 1 && $installmentTotal > 1 && $cadence !== '');
+        }
+
         $copy = [
-            'user_id' => $uid,
             'title' => (string) $source['title'],
             'description' => (string) ($source['description'] ?? ''),
             'due_on' => $dueOn,
@@ -342,11 +414,15 @@ final class DeadlineController
             'color' => (string) ($source['color'] ?? '#C45C26'),
             'is_active' => 1,
             'alert_muted' => 0,
-            'shared_with_family' => (int) ($source['shared_with_family'] ?? 0),
+            'shared_with_family' => HouseholdAccess::sharedFlag(
+                $uid,
+                'deadlines',
+                (int) ($source['shared_with_family'] ?? 0) === 1
+            ),
             'remind_before_minutes' => remind_before_normalize($source['remind_before_minutes'] ?? 0),
-            'payment_method' => (string) ($source['payment_method'] ?? ''),
-            'installment_number' => $source['installment_number'] ?? null,
-            'installment_total' => $source['installment_total'] ?? null,
+            'payment_method' => $paymentMethod,
+            'installment_number' => $installmentNumber,
+            'installment_total' => $installmentTotal,
             'installment_group_id' => '',
             'recipient' => (string) ($source['recipient'] ?? ''),
             'recipient_type' => (string) ($source['recipient_type'] ?? ''),
@@ -357,8 +433,17 @@ final class DeadlineController
             'is_completed' => 0,
             'prevent_auto_complete' => 0,
         ];
-        Deadline::create($copy);
-        Session::flash('success', 'Scadenza duplicata.');
+
+        if ($paymentMethod === 'installments' && $createSeries) {
+            $created = $this->createInstallmentSeries($uid, $copy, $cadence, $amountMode);
+            Session::flash(
+                'success',
+                $created === 1 ? 'Scadenza duplicata.' : ('Serie duplicata: create ' . $created . ' rate.')
+            );
+        } else {
+            Deadline::create(['user_id' => $uid, ...$copy]);
+            Session::flash('success', 'Scadenza duplicata.');
+        }
         Response::redirect($this->backTo($request, '/app/scadenze'));
     }
 

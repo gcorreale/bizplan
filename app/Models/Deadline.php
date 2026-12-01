@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\Response;
 
 final class Deadline extends UserScopedModel
 {
@@ -16,6 +17,34 @@ final class Deadline extends UserScopedModel
         'recipient', 'recipient_type', 'cost_center', 'payer_mode', 'payer_user_id', 'payer_other',
         'is_completed', 'prevent_auto_complete',
     ];
+
+    /**
+     * Propria oppure condivisa in azienda con permesso view/edit sul ruolo.
+     *
+     * @return array<string, mixed>
+     */
+    public static function findAccessible(int $id, int $userId, string $action = HouseholdAccess::ACTION_VIEW): array
+    {
+        $row = Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$id]);
+        if ($row === null) {
+            Response::abort(404, 'Scadenza non trovata.');
+        }
+        if ((int) ($row['user_id'] ?? 0) === $userId) {
+            return $row;
+        }
+        if ((int) ($row['shared_with_family'] ?? 0) !== 1) {
+            Response::abort(404, 'Scadenza non trovata.');
+        }
+        if (!HouseholdAccess::can($userId, 'deadlines', $action)) {
+            Response::abort(403, 'Non hai il permesso su questa scadenza condivisa.');
+        }
+        $members = Household::memberIds($userId);
+        if (!in_array((int) ($row['user_id'] ?? 0), $members, true)) {
+            Response::abort(404, 'Scadenza non trovata.');
+        }
+
+        return $row;
+    }
 
     /**
      * @param list<int> $userIds

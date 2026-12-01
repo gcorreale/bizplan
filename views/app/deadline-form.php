@@ -30,12 +30,14 @@ if (array_key_exists('payer_choice', $old)) {
 $isActive = (string) $current('is_active', '1') === '1';
 $isCompleted = (string) $current('is_completed', '0') === '1';
 $amountMode = (string) $current('amount_mode', 'repeat');
+$canEditDeadline = !empty($canEditDeadline ?? true);
+$readOnly = $editing && !$canEditDeadline;
 ?>
 <section class="card">
   <p><a href="/app/scadenze">← Tutte le scadenze</a></p>
   <div class="section-head">
-    <h2><?= $editing ? 'Modifica scadenza' : 'Nuova scadenza' ?></h2>
-    <?php if ($editing): ?>
+    <h2><?= $editing ? ($readOnly ? 'Dettaglio scadenza' : 'Modifica scadenza') : 'Nuova scadenza' ?></h2>
+    <?php if ($editing && $canEditDeadline): ?>
       <form method="post" action="/app/scadenze/<?= (int) $deadline['id'] ?>/completa">
         <?= csrf_field() ?>
         <input type="hidden" name="to" value="/app/scadenze/<?= (int) $deadline['id'] ?>">
@@ -49,13 +51,13 @@ $amountMode = (string) $current('amount_mode', 'repeat');
   <?php if ($editing && $isCompleted): ?>
     <p class="chip" style="display:inline-flex;margin-bottom:12px">Completata</p>
   <?php endif; ?>
-  <form class="form deadline-form" method="post" action="<?= $editing ? '/app/scadenze/' . (int) $deadline['id'] : '/app/scadenze' ?>">
+  <form class="form deadline-form" method="post" action="<?= $editing ? '/app/scadenze/' . (int) $deadline['id'] : '/app/scadenze' ?>"<?= $readOnly ? ' onsubmit="return false;"' : '' ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="is_active_present" value="1">
     <div class="grid-2 deadline-form-grid">
       <div class="field">
         <label for="deadline-title">Titolo</label>
-        <input id="deadline-title" name="title" required maxlength="120" value="<?= e($current('title')) ?>">
+        <input id="deadline-title" name="title" required maxlength="120" value="<?= e($current('title')) ?>"<?= $readOnly ? ' readonly' : '' ?>>
         <?php if (!empty($errors['title'])): ?><span class="field-error"><?= e($errors['title']) ?></span><?php endif; ?>
       </div>
       <div class="field">
@@ -202,6 +204,10 @@ $amountMode = (string) $current('amount_mode', 'repeat');
         Allarme disattivato
       </label>
     </div>
-    <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Crea' ?></button>
+    <?php if (!$readOnly): ?>
+      <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Crea' ?></button>
+    <?php else: ?>
+      <p class="muted">Hai solo permesso di visualizzazione su questa scadenza condivisa.</p>
+    <?php endif; ?>
   </form>
 </section>

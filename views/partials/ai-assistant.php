@@ -31,7 +31,7 @@ $aiEnabled = setting('ai_enabled', '0') === '1';
     <span class="ai-fab-pulse ai-fab-pulse-delay" aria-hidden="true"></span>
     <span class="ai-mascot-wrap" aria-hidden="true">
       <span class="ai-mascot-shadow"></span>
-      <img class="ai-mascot-img" src="/assets/img/ai-mascot.png?v=2" alt="" width="78" height="71" decoding="async">
+      <img class="ai-mascot-img" src="/assets/img/ai-mascot.png?v=2" alt="" width="104" height="94" decoding="async">
     </span>
   </button>
 </div>

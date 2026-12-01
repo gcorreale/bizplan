@@ -2225,8 +2225,8 @@ a.contact-abc-item:hover {
 }
 .ai-fab {
   position: relative;
-  width: 84px;
-  height: 84px;
+  width: 112px;
+  height: 112px;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -2267,8 +2267,8 @@ a.contact-abc-item:hover {
 .ai-mascot-wrap {
   position: relative;
   z-index: 1;
-  width: 78px;
-  height: 74px;
+  width: 104px;
+  height: 98px;
   display: grid;
   place-items: center;
   transform-style: preserve-3d;
@@ -2276,10 +2276,10 @@ a.contact-abc-item:hover {
 }
 .ai-mascot-shadow {
   position: absolute;
-  left: 18px;
-  right: 18px;
+  left: 22px;
+  right: 22px;
   bottom: 2px;
-  height: 10px;
+  height: 12px;
   border-radius: 50%;
   background: rgba(22, 50, 92, 0.28);
   filter: blur(3px);
@@ -2288,10 +2288,10 @@ a.contact-abc-item:hover {
 .ai-mascot-img {
   position: relative;
   z-index: 1;
-  width: 78px;
+  width: 104px;
   height: auto;
   display: block;
-  filter: drop-shadow(0 8px 14px rgba(22, 50, 92, 0.28));
+  filter: drop-shadow(0 10px 16px rgba(22, 50, 92, 0.28));
   transform-origin: 35% 70%;
   animation: ai-mascot-wave 2.4s ease-in-out infinite;
   user-select: none;

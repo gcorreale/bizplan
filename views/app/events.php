@@ -151,70 +151,76 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     <?php if ($vista === 'elenco' && $perPage !== 25): ?>
       <input type="hidden" name="per_page" value="<?= (int) $perPage ?>">
     <?php endif; ?>
-    <div class="field">
-      <label for="cal-chi">Chi</label>
-      <select id="cal-chi" name="chi">
-        <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
-        <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta l'azienda</option>
-        <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
-        <?php foreach ($shared as $person):
-          if ((int) $person['id'] === $currentUserId) {
-              continue;
-          }
-        ?>
-          <option value="<?= (int) $person['id'] ?>" <?= $chi === (string) $person['id'] ? 'selected' : '' ?>><?= e($person['name']) ?></option>
-        <?php endforeach; ?>
-      </select>
-    </div>
-    <div class="field">
-      <label for="cal-tipo">Tipo</label>
-      <select id="cal-tipo" name="tipo">
-        <option value="tutti" <?= $tipo === 'tutti' ? 'selected' : '' ?>>Eventi e scadenze</option>
-        <option value="eventi" <?= $tipo === 'eventi' ? 'selected' : '' ?>>Solo eventi</option>
-        <option value="scadenze" <?= $tipo === 'scadenze' ? 'selected' : '' ?>>Solo scadenze</option>
-      </select>
-    </div>
-    <div class="field cal-filter-search">
-      <label for="cal-q">Cerca</label>
-      <input id="cal-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Titolo, luogo, destinatario..." autocomplete="off">
-    </div>
-    <div class="cal-filter-actions">
-      <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
-      <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#cal-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
-      <?php if ($hasSearchFilters): ?>
-        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
-      <?php endif; ?>
+    <div class="deadline-search-layout">
+      <div class="deadline-search-row cal-filters-row">
+        <div class="field" style="margin:0">
+          <label for="cal-chi">Chi</label>
+          <select id="cal-chi" name="chi">
+            <option value="io" <?= $chi === 'io' ? 'selected' : '' ?>>Solo io</option>
+            <option value="famiglia" <?= $chi === 'famiglia' ? 'selected' : '' ?>>Tutta l'azienda</option>
+            <option value="altri" <?= $chi === 'altri' ? 'selected' : '' ?>>Tutti tranne me</option>
+            <?php foreach ($shared as $person):
+              if ((int) $person['id'] === $currentUserId) {
+                  continue;
+              }
+            ?>
+              <option value="<?= (int) $person['id'] ?>" <?= $chi === (string) $person['id'] ? 'selected' : '' ?>><?= e($person['name']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="field" style="margin:0">
+          <label for="cal-tipo">Tipo</label>
+          <select id="cal-tipo" name="tipo">
+            <option value="tutti" <?= $tipo === 'tutti' ? 'selected' : '' ?>>Eventi e scadenze</option>
+            <option value="eventi" <?= $tipo === 'eventi' ? 'selected' : '' ?>>Solo eventi</option>
+            <option value="scadenze" <?= $tipo === 'scadenze' ? 'selected' : '' ?>>Solo scadenze</option>
+          </select>
+        </div>
+        <div class="field cal-filter-search" style="margin:0">
+          <label for="cal-q">Cerca</label>
+          <input id="cal-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Titolo, luogo, destinatario..." autocomplete="off">
+        </div>
+        <div class="deadline-search-actions cal-filter-actions">
+          <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
+          <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#cal-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
+          <?php if ($hasSearchFilters): ?>
+            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'q' => ''])) ?>">Azzera</a>
+          <?php endif; ?>
+        </div>
+      </div>
     </div>
   </form>
   <div class="cal-toolbar-row">
-    <div class="cal-view-toggle" role="group" aria-label="Vista calendario">
-      <a class="btn btn-sm<?= $vista === 'griglia' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'griglia'])) ?>"><?= icon('grid', 'btn-icon') ?> Griglia</a>
-      <a class="btn btn-sm<?= $vista === 'elenco' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'elenco'])) ?>"><?= icon('list', 'btn-icon') ?> Elenco</a>
+    <div class="cal-toolbar-left">
+      <div class="cal-view-toggle" role="group" aria-label="Vista calendario">
+        <a class="btn btn-sm<?= $vista === 'griglia' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'griglia'])) ?>"><?= icon('grid', 'btn-icon') ?> Griglia</a>
+        <a class="btn btn-sm<?= $vista === 'elenco' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'elenco'])) ?>"><?= icon('list', 'btn-icon') ?> Elenco</a>
+      </div>
+      <?php if ($vista === 'elenco'): ?>
+        <form class="cal-per-page" method="get" action="/app/avvenimenti">
+          <input type="hidden" name="year" value="<?= (int) $year ?>">
+          <input type="hidden" name="month" value="<?= (int) $month ?>">
+          <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
+          <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
+          <input type="hidden" name="vista" value="elenco">
+          <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
+          <label for="cal-per-page">Per pagina</label>
+          <select id="cal-per-page" name="per_page" data-auto-submit>
+            <?php foreach (per_page_choices() as $n): ?>
+              <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </form>
+      <?php endif; ?>
     </div>
     <div class="row-actions cal-month-nav">
-      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Mese precedente</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
       <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
-      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Mese successivo</a>
+      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Succ</a>
     </div>
   </div>
   <?php if ($chi !== 'famiglia'): ?>
-    <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con l'azienda” sì. Passa il mouse o tocca un appuntamento per vedere di chi è.</p>
-  <?php endif; ?>
-  <?php if ($vista === 'elenco'): ?>
-    <form class="cal-per-page" method="get" action="/app/avvenimenti">
-      <input type="hidden" name="year" value="<?= (int) $year ?>">
-      <input type="hidden" name="month" value="<?= (int) $month ?>">
-      <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
-      <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
-      <input type="hidden" name="vista" value="elenco">
-      <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
-      <label for="cal-per-page">Per pagina</label>
-      <select id="cal-per-page" name="per_page" data-auto-submit>
-        <?php foreach (per_page_choices() as $n): ?>
-          <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
-        <?php endforeach; ?>
-      </select>
-    </form>
+    <p class="cal-scope">Vista attuale: <?= e($scopeLabel) ?>. Gli avvenimenti privati degli altri non compaiono; quelli con “Condividi avvenimento con l'azienda” sì.</p>
   <?php endif; ?>
 </section>
 

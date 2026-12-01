@@ -95,6 +95,70 @@ final class HouseholdPeopleTest extends DatabaseTestCase
         $this->assertSame($owner, (int) ($people[0]['user_id'] ?? 0));
     }
 
+    public function testDeleteInactiveImportedPerson(): void
+    {
+        $owner = $this->user('Ada Owner', 'ada-del@example.test');
+        $hid = Household::ensure($owner);
+        HouseholdRole::ensureDefaults($hid);
+        $id = HouseholdPerson::createPerson($hid, $owner, [
+            'first_name' => 'Carmela',
+            'last_name' => 'Gidari',
+            'email' => 'carmela.del@example.test',
+            'phone' => '',
+            'address' => '',
+            'postal_code' => '',
+            'city' => 'Botricello',
+            'province' => '',
+            'birth_date' => '',
+            'notes' => 'importato',
+            'role_id' => 0,
+            'add_to_contacts' => false,
+        ]);
+        HouseholdPerson::setActive($id, $hid, false);
+        $this->assertNotNull(HouseholdPerson::findInHousehold($id, $hid));
+
+        HouseholdPerson::deletePerson($id, $hid, $owner);
+
+        $this->assertNull(HouseholdPerson::findInHousehold($id, $hid));
+        $this->assertSame([$owner], Household::memberIds($owner));
+    }
+
+    public function testDeletePersonWithAccessDetachesUser(): void
+    {
+        $owner = $this->user('Ada Owner', 'ada-del2@example.test');
+        $hid = Household::ensure($owner);
+        HouseholdRole::ensureDefaults($hid);
+        $id = HouseholdPerson::createPerson($hid, $owner, [
+            'first_name' => 'Luca',
+            'last_name' => 'Neri',
+            'email' => 'luca.del2@example.test',
+            'phone' => '',
+            'address' => '',
+            'postal_code' => '',
+            'city' => '',
+            'province' => '',
+            'birth_date' => '',
+            'notes' => '',
+            'role_id' => 0,
+            'add_to_contacts' => false,
+            'create_access' => true,
+            'username' => 'luca.del2',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+        $person = HouseholdPerson::findInHousehold($id, $hid);
+        $this->assertNotNull($person);
+        $uid = (int) ($person['user_id'] ?? 0);
+        $this->assertGreaterThan(0, $uid);
+        $this->assertContains($uid, Household::memberIds($owner));
+
+        HouseholdPerson::deletePerson($id, $hid, $owner);
+
+        $this->assertNull(HouseholdPerson::findInHousehold($id, $hid));
+        $this->assertSame([$owner], Household::memberIds($owner));
+        $this->assertSame([$uid], Household::memberIds($uid));
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

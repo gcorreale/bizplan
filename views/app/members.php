@@ -338,6 +338,11 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
                       <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Scollega accesso</button>
                     </form>
                 <?php endif; ?>
+                <?php if ($isOwner && !$isMe && !$isReferente): ?>
+                  <form class="family-action" method="post" action="/app/azienda/componenti/<?= (int) $person['id'] ?>/elimina" data-confirm="Rimuovere questo componente dall'azienda? La scheda verrà eliminata; un eventuale account resta autonomo.">
+                    <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                  </form>
+                <?php endif; ?>
               </div>
             </article>
           <?php endforeach; ?>

@@ -372,6 +372,24 @@ final class MemberController
         $this->toggleActive($request, false);
     }
 
+    public function destroyPerson(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può eliminare un componente.');
+            Response::redirect('/app/azienda');
+        }
+        $hid = Household::ensure($uid);
+        try {
+            HouseholdPerson::deletePerson((int) $request->param('id'), $hid, $uid);
+        } catch (\RuntimeException $exception) {
+            Session::flash('error', $exception->getMessage());
+            Response::redirect('/app/azienda');
+        }
+        Session::flash('success', 'Componente rimosso dall\'azienda. Eventuale account resta autonomo.');
+        Response::redirect('/app/azienda');
+    }
+
     public function destroyDocument(Request $request): void
     {
         $uid = Auth::userId();

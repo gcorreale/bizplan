@@ -195,6 +195,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/azienda/componenti/{id}/password', [MemberController::class, 'resetPassword']);
     $router->post('/azienda/componenti/{id}/attiva', [MemberController::class, 'activate']);
     $router->post('/azienda/componenti/{id}/disattiva', [MemberController::class, 'deactivate']);
+    $router->post('/azienda/componenti/{id}/elimina', [MemberController::class, 'destroyPerson']);
     $router->post('/azienda/componenti/{id}/documenti/{docId}/elimina', [MemberController::class, 'destroyDocument']);
     $router->get('/azienda/ruoli/nuovo', [MemberController::class, 'createRole']);
     $router->post('/azienda/ruoli', [MemberController::class, 'storeRole']);
@@ -219,6 +220,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/famiglia/componenti/{id}/password', [MemberController::class, 'resetPassword']);
     $router->post('/famiglia/componenti/{id}/attiva', [MemberController::class, 'activate']);
     $router->post('/famiglia/componenti/{id}/disattiva', [MemberController::class, 'deactivate']);
+    $router->post('/famiglia/componenti/{id}/elimina', [MemberController::class, 'destroyPerson']);
     $router->post('/famiglia/componenti/{id}/documenti/{docId}/elimina', [MemberController::class, 'destroyDocument']);
     $router->get('/famiglia/ruoli/nuovo', [MemberController::class, 'createRole']);
     $router->post('/famiglia/ruoli', [MemberController::class, 'storeRole']);

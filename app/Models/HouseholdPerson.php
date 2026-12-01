@@ -436,6 +436,42 @@ final class HouseholdPerson extends Model
         self::updateById($id, ['is_active' => $active ? 1 : 0]);
     }
 
+    /**
+     * Rimuove la scheda componente dall'azienda.
+     * Se ha ancora accesso piattaforma, lo scollega (i dati dell'account restano).
+     */
+    public static function deletePerson(int $id, int $householdId, int $actorId): void
+    {
+        $row = self::findInHousehold($id, $householdId);
+        if ($row === null) {
+            throw new RuntimeException('Componente non trovato.');
+        }
+        if (($row['membership_role'] ?? '') === 'owner') {
+            throw new RuntimeException('Non puoi eliminare il referente dall\'azienda.');
+        }
+        $linkedUser = (int) ($row['user_id'] ?? 0);
+        if ($linkedUser > 0) {
+            if ($linkedUser === $actorId) {
+                throw new RuntimeException('Non puoi eliminare la tua scheda mentre sei in azienda.');
+            }
+            if (in_array($linkedUser, Household::memberIds($actorId), true)) {
+                Household::detach($actorId, $linkedUser);
+            } else {
+                Household::clearPersonAccess($householdId, $linkedUser);
+            }
+        }
+
+        $docs = self::documents($id);
+        foreach ($docs as $doc) {
+            self::deleteDocument((int) $doc['id'], $id, $householdId);
+        }
+        Database::execute(
+            'UPDATE work_shifts SET person_id = NULL WHERE household_id = ? AND person_id = ?',
+            [$householdId, $id]
+        );
+        self::deleteById($id);
+    }
+
     /** @return list<array<string, mixed>> */
     public static function documents(int $personId): array
     {

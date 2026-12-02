@@ -95,6 +95,18 @@ final class Settings
             'cookie_profiling_text' => 'Permette i sondaggi brevi nell\'area personale, per capire come usi BizPlan.',
             'app_version' => 'V. 1.0',
             'about_text' => '<p>BizPlan riunisce clienti, appuntamenti, rapportini, spese e budget dell\'azienda in un unico spazio.</p><p>Ogni persona ha il proprio account. Il referente invita gli altri: calendario, spese e budget si condividono solo dopo che l\'invito viene accettato. I conti restano di chi li ha creati.</p>',
+            'auth_visual_from' => '',
+            'auth_visual_to' => '#0e2b20',
+            'auth_visual_image' => '',
+            'auth_login_eyebrow' => 'BizPlan',
+            'auth_login_title' => 'Bentornato nella tua casa digitale.',
+            'auth_login_text' => 'Ogni dato resta visibile solo a te. Attiva la 2FA per un livello in più.',
+            'auth_register_eyebrow' => 'BizPlan',
+            'auth_register_title' => 'Crea lo spazio della tua famiglia.',
+            'auth_register_text' => 'Registrazione gratuita. Potrai attivare l\'autenticazione a due fattori dal primo accesso.',
+            'auth_forgot_eyebrow' => 'BizPlan',
+            'auth_forgot_title' => 'Recupera l\'accesso.',
+            'auth_forgot_text' => 'Ti inviamo un link valido per un\'ora. Non indichiamo se l\'email è registrata.',
         ];
     }
 }

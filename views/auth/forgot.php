@@ -1,11 +1,5 @@
 <div class="auth-shell">
-  <div class="auth-visual">
-    <div>
-      <p class="eyebrow">BizPlan</p>
-      <h1>Recupera l'accesso.</h1>
-    </div>
-    <p>Ti inviamo un link valido per un'ora. Non indichiamo se l'email è registrata.</p>
-  </div>
+  <?php $authPanel = 'forgot'; $authShowBanner = false; require dirname(__DIR__) . '/partials/auth-visual.php'; ?>
   <div class="auth-form">
     <div class="auth-card">
       <h2>Password dimenticata</h2>

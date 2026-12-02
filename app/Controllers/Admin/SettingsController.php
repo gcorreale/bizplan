@@ -106,33 +106,72 @@ final class SettingsController
 
     public function appearance(Request $request): void
     {
-        View::render('admin.appearance', ['title' => 'Aspetto e colori'], 'admin');
+        $tab = self::appearanceTab($request->string('tab', 'marchio'));
+        View::render('admin.appearance', [
+            'title' => 'Aspetto e colori',
+            'tab' => $tab,
+        ], 'admin');
     }
 
     public function saveAppearance(Request $request): void
     {
-        $heading = self::font($request->string('font_heading'), 'Plus Jakarta Sans');
-        $body = self::font($request->string('font_body'), 'Plus Jakarta Sans');
-        Settings::putMany([
-            'color_primary' => self::color($request->string('color_primary'), '#1F5C45'),
-            'color_button_text' => self::color($request->string('color_button_text'), '#FFFFFF'),
-            'color_accent' => self::color($request->string('color_accent'), '#D4784A'),
-            'color_bg' => self::color($request->string('color_bg'), '#F6F7F9'),
-            'color_ink' => self::color($request->string('color_ink'), '#14221C'),
-            'color_muted' => self::color($request->string('color_muted'), '#5C6B63'),
-            'font_heading' => $heading,
-            'font_body' => $body,
-            'logo_height' => (string) self::logoHeight($request->string('logo_height')),
-            'show_brand_title' => $request->bool('show_brand_title') ? '1' : '0',
-        ]);
+        $tab = self::appearanceTab($request->string('appearance_tab', 'marchio'));
         try {
-            self::storeBrand($request);
+            if ($tab === 'auth') {
+                Settings::putMany(self::authAppearancePairs($request));
+                self::storeAuthVisual($request);
+                Session::flash('success', 'Grafica login e registrati aggiornata.');
+            } else {
+                $heading = self::font($request->string('font_heading'), 'Plus Jakarta Sans');
+                $body = self::font($request->string('font_body'), 'Plus Jakarta Sans');
+                Settings::putMany([
+                    'color_primary' => self::color($request->string('color_primary'), '#1F5C45'),
+                    'color_button_text' => self::color($request->string('color_button_text'), '#FFFFFF'),
+                    'color_accent' => self::color($request->string('color_accent'), '#D4784A'),
+                    'color_bg' => self::color($request->string('color_bg'), '#F6F7F9'),
+                    'color_ink' => self::color($request->string('color_ink'), '#14221C'),
+                    'color_muted' => self::color($request->string('color_muted'), '#5C6B63'),
+                    'font_heading' => $heading,
+                    'font_body' => $body,
+                    'logo_height' => (string) self::logoHeight($request->string('logo_height')),
+                    'show_brand_title' => $request->bool('show_brand_title') ? '1' : '0',
+                ]);
+                self::storeBrand($request);
+                Session::flash('success', 'Aspetto aggiornato per tutti gli utenti.');
+            }
         } catch (\RuntimeException $exception) {
             Session::flash('error', $exception->getMessage());
-            Response::redirect('/admin/aspetto');
+            Response::redirect('/admin/aspetto?tab=' . rawurlencode($tab));
         }
-        Session::flash('success', 'Aspetto aggiornato per tutti gli utenti.');
-        Response::redirect('/admin/aspetto');
+        Response::redirect('/admin/aspetto?tab=' . rawurlencode($tab));
+    }
+
+    private static function appearanceTab(string $value): string
+    {
+        return $value === 'auth' ? 'auth' : 'marchio';
+    }
+
+    /** @return array<string, string> */
+    private static function authAppearancePairs(Request $request): array
+    {
+        $clip = static function (string $value, int $max): string {
+            $value = trim(preg_replace("/\r\n?/", "\n", $value) ?? $value);
+            return mb_strlen($value) > $max ? mb_substr($value, 0, $max) : $value;
+        };
+
+        return [
+            'auth_visual_from' => self::color($request->string('auth_visual_from'), Settings::get('color_primary', '#1F5C45')),
+            'auth_visual_to' => self::color($request->string('auth_visual_to'), '#0e2b20'),
+            'auth_login_eyebrow' => $clip($request->string('auth_login_eyebrow'), 80),
+            'auth_login_title' => $clip($request->string('auth_login_title'), 160),
+            'auth_login_text' => $clip($request->string('auth_login_text'), 500),
+            'auth_register_eyebrow' => $clip($request->string('auth_register_eyebrow'), 80),
+            'auth_register_title' => $clip($request->string('auth_register_title'), 160),
+            'auth_register_text' => $clip($request->string('auth_register_text'), 500),
+            'auth_forgot_eyebrow' => $clip($request->string('auth_forgot_eyebrow'), 80),
+            'auth_forgot_title' => $clip($request->string('auth_forgot_title'), 160),
+            'auth_forgot_text' => $clip($request->string('auth_forgot_text'), 500),
+        ];
     }
 
     private static function storeBrand(Request $request): void
@@ -152,6 +191,17 @@ final class SettingsController
         if ($favicon && ($favicon['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
             Settings::put('favicon_path', Uploader::image($favicon, 'logo'));
             \App\Core\AppIcon::clearCache();
+        }
+    }
+
+    private static function storeAuthVisual(Request $request): void
+    {
+        if ($request->bool('remove_auth_visual_image')) {
+            Settings::put('auth_visual_image', '');
+        }
+        $image = $request->file('auth_visual_image');
+        if ($image && ($image['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            Settings::put('auth_visual_image', Uploader::image($image, 'auth', 4194304));
         }
     }
 

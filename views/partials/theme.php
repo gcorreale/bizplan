@@ -9,6 +9,14 @@ $logoHeight = (int) Settings::get('logo_height', '32');
 if ($logoHeight < 24 || $logoHeight > 150) {
     $logoHeight = 32;
 }
+$authFrom = trim(Settings::get('auth_visual_from', ''));
+if ($authFrom === '' || !preg_match('/^#[0-9A-Fa-f]{6}$/', $authFrom)) {
+    $authFrom = Settings::get('color_primary', '#1F5C45');
+}
+$authTo = trim(Settings::get('auth_visual_to', '#0e2b20'));
+if ($authTo === '' || !preg_match('/^#[0-9A-Fa-f]{6}$/', $authTo)) {
+    $authTo = '#0e2b20';
+}
 $fontQuery = $fh === $fb
     ? $family($fh, '400;500;600;700') . '&display=swap'
     : $family($fh, '500;600;700') . '&' . $family($fb, '400;500;600;700') . '&display=swap';
@@ -27,6 +35,8 @@ $fontQuery = $fh === $fb
     --sand: color-mix(in srgb, var(--paper) 78%, var(--pine));
     --line: color-mix(in srgb, var(--ink) 12%, transparent);
     --logo-height: <?= $logoHeight ?>px;
+    --auth-from: <?= e($authFrom) ?>;
+    --auth-to: <?= e($authTo) ?>;
     --font-serif: "<?= e($fh) ?>", "Segoe UI", sans-serif;
     --font-sans: "<?= e($fb) ?>", "Segoe UI", sans-serif;
   }

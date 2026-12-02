@@ -6,15 +6,19 @@ namespace App\Core;
 
 final class Mailer
 {
+    /**
+     * @param array{host?:string,port?:int,user?:string,pass?:string,encryption?:string}|null $smtp
+     */
     public static function send(
         string $to,
         string $subject,
         string $html,
         string $text = '',
         ?string $fromEmail = null,
-        ?string $fromName = null
+        ?string $fromName = null,
+        ?array $smtp = null
     ): bool {
-        $host = Settings::get('smtp_host', '');
+        $cfg = self::resolveSmtp($smtp);
         $from = $fromEmail !== null && $fromEmail !== ''
             ? $fromEmail
             : Settings::get('smtp_from_email', Settings::get('contact_email', 'noreply@localhost'));
@@ -26,11 +30,52 @@ final class Mailer
             $text = trim(html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8'));
         }
 
-        if ($host === '') {
+        if ($cfg['host'] === '') {
             return self::native($to, $subject, $html, $from, $name);
         }
 
-        return self::smtp($to, $subject, $html, $text, $from, $name);
+        return self::smtp($to, $subject, $html, $text, $from, $name, $cfg);
+    }
+
+    /**
+     * Invia usando SMTP/from dell'azienda se presenti, altrimenti quelli di sistema.
+     */
+    public static function sendForUser(
+        int $userId,
+        string $to,
+        string $subject,
+        string $html,
+        string $text = ''
+    ): bool {
+        [$fromEmail, $fromName] = \App\Models\Household::mailFrom($userId);
+        $smtp = \App\Models\Household::mailSmtp($userId);
+
+        return self::send($to, $subject, $html, $text, $fromEmail, $fromName, $smtp);
+    }
+
+    /**
+     * @param array{host?:string,port?:int,user?:string,pass?:string,encryption?:string}|null $smtp
+     * @return array{host:string,port:int,user:string,pass:string,encryption:string}
+     */
+    private static function resolveSmtp(?array $smtp): array
+    {
+        if (is_array($smtp) && trim((string) ($smtp['host'] ?? '')) !== '') {
+            return [
+                'host' => trim((string) $smtp['host']),
+                'port' => (int) ($smtp['port'] ?? 587),
+                'user' => (string) ($smtp['user'] ?? ''),
+                'pass' => (string) ($smtp['pass'] ?? ''),
+                'encryption' => strtolower((string) ($smtp['encryption'] ?? 'tls')),
+            ];
+        }
+
+        return [
+            'host' => Settings::get('smtp_host', ''),
+            'port' => (int) Settings::get('smtp_port', '587'),
+            'user' => Settings::get('smtp_user', ''),
+            'pass' => Settings::get('smtp_pass', ''),
+            'encryption' => strtolower(Settings::get('smtp_encryption', 'tls')),
+        ];
     }
 
     private static function native(string $to, string $subject, string $html, string $from, string $fromName): bool
@@ -44,19 +89,23 @@ final class Mailer
         return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $html, implode("\r\n", $headers));
     }
 
+    /**
+     * @param array{host:string,port:int,user:string,pass:string,encryption:string} $cfg
+     */
     private static function smtp(
         string $to,
         string $subject,
         string $html,
         string $text,
         string $from,
-        string $fromName
+        string $fromName,
+        array $cfg
     ): bool {
-        $host = Settings::get('smtp_host', 'localhost');
-        $port = (int) Settings::get('smtp_port', '587');
-        $user = Settings::get('smtp_user', '');
-        $pass = Settings::get('smtp_pass', '');
-        $enc = strtolower(Settings::get('smtp_encryption', 'tls'));
+        $host = $cfg['host'];
+        $port = $cfg['port'] > 0 ? $cfg['port'] : 587;
+        $user = $cfg['user'];
+        $pass = $cfg['pass'];
+        $enc = strtolower($cfg['encryption']);
 
         $remote = ($enc === 'ssl' ? 'ssl://' : '') . $host . ':' . $port;
         $errno = 0;

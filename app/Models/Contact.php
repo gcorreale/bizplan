@@ -11,7 +11,7 @@ final class Contact extends UserScopedModel
     protected static string $table = 'contacts';
     protected static array $fillable = [
         'user_id', 'linked_user_id', 'first_name', 'last_name', 'company', 'display_as', 'job_title',
-        'address', 'phone', 'phone_other', 'email', 'pec', 'notes',
+        'address', 'phone', 'phone_other', 'email', 'pec', 'notes', 'birth_date',
         'latitude', 'longitude', 'shared_with_family',
     ];
 
@@ -73,6 +73,38 @@ final class Contact extends UserScopedModel
         }
 
         return trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
+    }
+
+    public static function birthDateOf(array $row): string
+    {
+        $raw = trim((string) ($row['birth_date'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) !== 1) {
+            return '';
+        }
+
+        return $raw;
+    }
+
+    public static function isBirthdayToday(array $row, ?string $today = null): bool
+    {
+        $birth = self::birthDateOf($row);
+        if ($birth === '') {
+            return false;
+        }
+        $today ??= date('Y-m-d');
+
+        return substr($birth, 5) === substr($today, 5);
+    }
+
+    public static function birthDayLabel(array $row): string
+    {
+        $birth = self::birthDateOf($row);
+        if ($birth === '') {
+            return '';
+        }
+        $ts = strtotime($birth);
+
+        return $ts ? date('d/m', $ts) : '';
     }
 
     public static function normalizeLetter(string $letter): string

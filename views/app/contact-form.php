@@ -73,6 +73,11 @@ $sharedOn = (string) $current('shared_with_family', '0') === '1';
         <input id="contact-pec" type="email" name="pec" maxlength="190" value="<?= e($current('pec')) ?>">
         <?php if (!empty($errors['pec'])): ?><span class="field-error"><?= e($errors['pec']) ?></span><?php endif; ?>
       </div>
+      <div class="field">
+        <label for="contact-birth">Data di nascita</label>
+        <input id="contact-birth" type="date" name="birth_date" value="<?= e((string) $current('birth_date')) ?>">
+        <?php if (!empty($errors['birth_date'])): ?><span class="field-error"><?= e($errors['birth_date']) ?></span><?php endif; ?>
+      </div>
       <div class="field field-span">
         <label for="contact-notes">Note</label>
         <textarea id="contact-notes" name="notes" rows="3" maxlength="2000"><?= e($current('notes')) ?></textarea>

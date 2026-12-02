@@ -494,7 +494,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
                 </p>
                 <?php if (!empty($event['description'])): ?><p><?= e($event['description']) ?></p><?php endif; ?>
               </div>
-              <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+              <?php if (!$isDeadline || (int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
               <div class="row-actions">
                 <?php if ($isDeadline): ?>
                   <?php if (in_array($tone, ['past', 'today', 'soon'], true) && (int) ($event['alert_muted'] ?? 0) === 0): ?>
@@ -516,12 +516,15 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
                     </label>
                   </form>
                 <?php else: ?>
-                  <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                  <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
-                  <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
-                    <?= csrf_field() ?>
-                    <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
-                  </form>
+                  <?php require __DIR__ . '/../partials/event-share.php'; ?>
+                  <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+                    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                    <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
+                      <?= csrf_field() ?>
+                      <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                    </form>
+                  <?php endif; ?>
                 <?php endif; ?>
               </div>
               <?php endif; ?>

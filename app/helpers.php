@@ -612,6 +612,9 @@ function icon(string $name, string $class = 'nav-icon'): string
         'robot' => '<circle cx="12" cy="3.8" r="1.35" fill="currentColor"/><path d="M12 5.2v2.1"/><rect x="6.2" y="7.4" width="11.6" height="10.4" rx="4.2"/><circle cx="9.4" cy="12" r="1.55" fill="currentColor"/><circle cx="14.6" cy="12" r="1.55" fill="currentColor"/><circle cx="9.85" cy="11.55" r="0.45" fill="#fff"/><circle cx="15.05" cy="11.55" r="0.45" fill="#fff"/><path d="M9.6 15.1c.7.9 1.5 1.35 2.4 1.35s1.7-.45 2.4-1.35"/><path d="M4.8 12.2c.6-.35 1.15-.35 1.7 0M17.5 12.2c.55-.35 1.1-.35 1.7 0"/><path d="M9.2 20.2c.55.55 1.2.9 2.8.9s2.25-.35 2.8-.9"/>',
         'invoice' => '<path d="M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15l-2.2-1.4L14 20l-2-1.4L10 20l-2.3-1.4L5.5 20V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
         'shifts' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M13 14h3M8 17h8"/>',
+        'cake' => '<path d="M6 11h12v8H6z"/><path d="M6 14h12"/><path d="M9 11V8.5M12 11V7.5M15 11V8.5"/><path d="M8.5 8.2c0-1 .8-1.7 1.7-1.2.5-.8 1.6-.8 2.1 0 .9-.5 1.7.2 1.7 1.2"/><path d="M4.5 19h15"/>',
+        'share' => '<circle cx="18" cy="6" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/>',
+        'whatsapp' => '<path d="M12 4.5a7.5 7.5 0 0 0-6.5 11.2L4.5 19.5l3.9-.9A7.5 7.5 0 1 0 12 4.5z"/><path d="M9.2 9.8c.2-.4.4-.4.7-.4h.5c.2 0 .4 0 .5.4l.7 1.7c.1.2 0 .4-.1.6l-.4.5c-.1.1-.1.3 0 .4.3.5.9 1.1 1.5 1.4.2.1.4.1.5 0l.6-.5c.2-.1.4-.1.6 0l1.5.8c.3.1.4.3.3.6-.2.7-1.1 1.2-1.8 1.1-1.7-.2-3.6-1.7-4.7-3.2-1-1.3-1.6-2.8-1.5-3.6.1-.5.5-1 1.1-1.2z"/>',
     ];
     $body = $paths[$name] ?? $paths['spark'];
     return '<svg class="' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';

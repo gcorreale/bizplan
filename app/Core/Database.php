@@ -216,6 +216,10 @@ final class Database
             36 => static function (): void {
                 self::ensureTrashItemsTable();
             },
+            37 => static function (): void {
+                self::ensureHouseholdMailAndBirthdayColumns();
+                self::ensureContactBirthDateColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -229,6 +233,8 @@ final class Database
         self::ensureDeadlinesTable();
         self::ensureHouseholdParamOptionsTable();
         self::ensureTrashItemsTable();
+        self::ensureHouseholdMailAndBirthdayColumns();
+        self::ensureContactBirthDateColumn();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -279,6 +285,29 @@ final class Database
         }
         self::ensureColumn('households', 'logo_path', "TEXT NOT NULL DEFAULT ''");
         self::ensureColumn('households', 'company_email', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static function ensureHouseholdMailAndBirthdayColumns(): void
+    {
+        if (!self::tableExists('households')) {
+            return;
+        }
+        $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        self::ensureColumn('households', 'smtp_host', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('households', 'smtp_port', "TEXT NOT NULL DEFAULT '587'");
+        self::ensureColumn('households', 'smtp_user', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('households', 'smtp_pass', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('households', 'smtp_encryption', "TEXT NOT NULL DEFAULT 'tls'");
+        self::ensureColumn('households', 'smtp_from_name', "TEXT NOT NULL DEFAULT ''");
+        self::ensureColumn('households', 'show_birthdays', $flag);
+    }
+
+    private static function ensureContactBirthDateColumn(): void
+    {
+        if (!self::tableExists('contacts')) {
+            return;
+        }
+        self::ensureColumn('contacts', 'birth_date', 'TEXT');
     }
 
     private static function ensureHouseholdPrivacyColumn(): void

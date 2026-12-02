@@ -53,6 +53,7 @@ final class ContactController
             'page' => $page,
             'totalRows' => $totalRows,
             'totalPages' => $totalPages,
+            'showBirthdays' => Household::showBirthdays($uid),
         ], 'app');
     }
 
@@ -89,6 +90,7 @@ final class ContactController
             'canEdit' => Contact::mayEdit($contact, $uid),
             'isColleague' => Contact::isColleagueCard($contact),
             'canWriteNotes' => Contact::mayWriteNotes($contact, $uid),
+            'showBirthdays' => Household::showBirthdays($uid),
         ], 'app');
     }
 
@@ -227,6 +229,15 @@ final class ContactController
         if ($pec !== '' && !filter_var($pec, FILTER_VALIDATE_EMAIL)) {
             $errors['pec'] = 'Indirizzo PEC non valido.';
         }
+        $birthRaw = trim($request->string('birth_date'));
+        $birthDate = null;
+        if ($birthRaw !== '') {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthRaw) !== 1) {
+                $errors['birth_date'] = 'Data di nascita non valida.';
+            } else {
+                $birthDate = $birthRaw;
+            }
+        }
         $latRaw = trim($request->string('latitude'));
         $lngRaw = trim($request->string('longitude'));
         $latitude = null;
@@ -258,6 +269,7 @@ final class ContactController
             'email' => $email,
             'pec' => $pec,
             'notes' => mb_substr(trim($request->string('notes')), 0, 2000),
+            'birth_date' => $birthDate,
             'latitude' => $latitude,
             'longitude' => $longitude,
             'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'contacts', $request->bool('shared_with_family')),

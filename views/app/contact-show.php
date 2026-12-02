@@ -39,12 +39,23 @@ $geoNavUrl = $hasPos
     ? 'geo:' . $latStr . ',' . $lngStr . '?q=' . $coordQuery . '(' . $placeLabel . ')'
     : '';
 $hasThread = $ownerNote !== '' || $notes !== [];
+$showBirthdays = !empty($showBirthdays);
+$birthLabel = $showBirthdays ? \App\Models\Contact::birthDayLabel($contact) : '';
+$birthFull = \App\Models\Contact::birthDateOf($contact);
+$isBirthday = $showBirthdays && \App\Models\Contact::isBirthdayToday($contact);
 ?>
 <section class="card">
   <p><a href="/app/rubrica">← Rubrica</a></p>
   <div class="section-head">
     <div>
-      <h2><?= e($label !== '' ? $label : 'Contatto') ?></h2>
+      <h2>
+        <?= e($label !== '' ? $label : 'Contatto') ?>
+        <?php if ($birthLabel !== ''): ?>
+          <span class="birthday-chip<?= $isBirthday ? ' is-today' : '' ?>" title="<?= $isBirthday ? 'Compleanno oggi' : 'Compleanno' ?>">
+            <?= icon('cake', 'btn-icon') ?><?= e($birthLabel) ?>
+          </span>
+        <?php endif; ?>
+      </h2>
       <?php if ($isColleague): ?>
         <p class="muted">Collega dell'azienda · scheda Rubrica condivisa</p>
       <?php elseif ((int) ($contact['shared_with_family'] ?? 0) === 1): ?>
@@ -75,6 +86,12 @@ $hasThread = $ownerNote !== '' || $notes !== [];
     <?php endif; ?>
     <?php if (trim((string) ($contact['job_title'] ?? '')) !== ''): ?>
       <div><dt>Lavoro</dt><dd><?= e((string) $contact['job_title']) ?></dd></div>
+    <?php endif; ?>
+    <?php if ($showBirthdays && $birthFull !== ''): ?>
+      <div>
+        <dt>Compleanno</dt>
+        <dd><?= icon('cake', 'btn-icon') ?> <?= e(date('d/m/Y', strtotime($birthFull) ?: time())) ?><?= $isBirthday ? ' · oggi' : '' ?></dd>
+      </div>
     <?php endif; ?>
     <?php if (trim((string) ($contact['address'] ?? '')) !== ''): ?>
       <div><dt>Indirizzo</dt><dd><?= nl2br(e((string) $contact['address'])) ?></dd></div>

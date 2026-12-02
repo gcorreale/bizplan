@@ -222,6 +222,13 @@ CREATE TABLE IF NOT EXISTS households (
     name TEXT NOT NULL DEFAULT 'Azienda',
     logo_path TEXT NOT NULL DEFAULT '',
     company_email TEXT NOT NULL DEFAULT '',
+    smtp_host TEXT NOT NULL DEFAULT '',
+    smtp_port TEXT NOT NULL DEFAULT '587',
+    smtp_user TEXT NOT NULL DEFAULT '',
+    smtp_pass TEXT NOT NULL DEFAULT '',
+    smtp_encryption TEXT NOT NULL DEFAULT 'tls',
+    smtp_from_name TEXT NOT NULL DEFAULT '',
+    show_birthdays INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -378,6 +385,7 @@ CREATE TABLE IF NOT EXISTS contacts (
     email TEXT NOT NULL DEFAULT '',
     pec TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
+    birth_date TEXT,
     latitude REAL,
     longitude REAL,
     shared_with_family INTEGER NOT NULL DEFAULT 0,

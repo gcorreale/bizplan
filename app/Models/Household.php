@@ -182,26 +182,40 @@ final class Household
     {
         $link = App::url('/invito?token=' . $token);
         $safe = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
-        [$fromEmail, $fromName] = $fromUserId > 0 ? self::mailFrom($fromUserId) : [null, null];
+        if ($fromUserId > 0) {
+            return Mailer::sendForUser(
+                $fromUserId,
+                $email,
+                'Invito a un\'azienda su BizPlan',
+                '<p>Qualcuno ti ha invitato a condividere calendario, spese e budget su BizPlan.</p>'
+                . '<p><a href="' . $safe . '">Apri l\'invito</a></p>'
+                . '<p>Non viene condiviso nulla finché non accetti. L\'invito scade tra 7 giorni. Se non ti aspettavi questo messaggio, puoi ignorarlo.</p>'
+            );
+        }
 
         return Mailer::send(
             $email,
             'Invito a un\'azienda su BizPlan',
             '<p>Qualcuno ti ha invitato a condividere calendario, spese e budget su BizPlan.</p>'
             . '<p><a href="' . $safe . '">Apri l\'invito</a></p>'
-            . '<p>Non viene condiviso nulla finché non accetti. L\'invito scade tra 7 giorni. Se non ti aspettavi questo messaggio, puoi ignorarlo.</p>',
-            '',
-            $fromEmail,
-            $fromName
+            . '<p>Non viene condiviso nulla finché non accetti. L\'invito scade tra 7 giorni. Se non ti aspettavi questo messaggio, puoi ignorarlo.</p>'
         );
     }
 
-    /** @return array{id:int,name:string,logo_path:string,company_email:string,privacy_text:string} */
+    /**
+     * @return array{
+     *   id:int,name:string,logo_path:string,company_email:string,privacy_text:string,
+     *   smtp_host:string,smtp_port:string,smtp_user:string,smtp_pass:string,smtp_encryption:string,
+     *   smtp_from_name:string,show_birthdays:int
+     * }
+     */
     public static function branding(int $userId): array
     {
         $hid = self::ensure($userId);
         $row = Database::fetch(
-            'SELECT id, name, logo_path, company_email, privacy_text FROM households WHERE id = ? LIMIT 1',
+            'SELECT id, name, logo_path, company_email, privacy_text,
+                    smtp_host, smtp_port, smtp_user, smtp_pass, smtp_encryption, smtp_from_name, show_birthdays
+             FROM households WHERE id = ? LIMIT 1',
             [$hid]
         );
 
@@ -211,21 +225,38 @@ final class Household
             'logo_path' => (string) ($row['logo_path'] ?? ''),
             'company_email' => (string) ($row['company_email'] ?? ''),
             'privacy_text' => (string) ($row['privacy_text'] ?? ''),
+            'smtp_host' => (string) ($row['smtp_host'] ?? ''),
+            'smtp_port' => (string) ($row['smtp_port'] ?? '587'),
+            'smtp_user' => (string) ($row['smtp_user'] ?? ''),
+            'smtp_pass' => (string) ($row['smtp_pass'] ?? ''),
+            'smtp_encryption' => (string) ($row['smtp_encryption'] ?? 'tls'),
+            'smtp_from_name' => (string) ($row['smtp_from_name'] ?? ''),
+            'show_birthdays' => (int) ($row['show_birthdays'] ?? 0) === 1 ? 1 : 0,
         ];
     }
 
-    /** @param array{logo_path?:string,company_email?:string,name?:string,privacy_text?:string} $payload */
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function updateBranding(int $userId, array $payload): void
     {
         $hid = self::ensure($userId);
         $fields = [];
         $params = [];
-        foreach (['logo_path', 'company_email', 'name', 'privacy_text'] as $key) {
+        $stringKeys = [
+            'logo_path', 'company_email', 'name', 'privacy_text',
+            'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_encryption', 'smtp_from_name',
+        ];
+        foreach ($stringKeys as $key) {
             if (!array_key_exists($key, $payload)) {
                 continue;
             }
             $fields[] = $key . ' = ?';
             $params[] = (string) $payload[$key];
+        }
+        if (array_key_exists('show_birthdays', $payload)) {
+            $fields[] = 'show_birthdays = ?';
+            $params[] = (int) $payload['show_birthdays'] === 1 ? 1 : 0;
         }
         if ($fields === []) {
             return;
@@ -239,6 +270,11 @@ final class Household
         );
     }
 
+    public static function showBirthdays(int $userId): bool
+    {
+        return (int) (self::branding($userId)['show_birthdays'] ?? 0) === 1;
+    }
+
     /** @return array{0:?string,1:?string} */
     public static function mailFrom(int $userId): array
     {
@@ -247,9 +283,33 @@ final class Household
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return [null, null];
         }
-        $name = trim($branding['name']);
+        $name = trim((string) ($branding['smtp_from_name'] !== '' ? $branding['smtp_from_name'] : $branding['name']));
 
         return [$email, $name !== '' ? $name : null];
+    }
+
+    /**
+     * SMTP aziendale se configurato, altrimenti null (usa SMTP di sistema).
+     *
+     * @return array{host:string,port:int,user:string,pass:string,encryption:string}|null
+     */
+    public static function mailSmtp(int $userId): ?array
+    {
+        $branding = self::branding($userId);
+        $host = trim($branding['smtp_host']);
+        if ($host === '') {
+            return null;
+        }
+
+        return [
+            'host' => $host,
+            'port' => (int) ($branding['smtp_port'] !== '' ? $branding['smtp_port'] : 587),
+            'user' => (string) $branding['smtp_user'],
+            'pass' => (string) $branding['smtp_pass'],
+            'encryption' => in_array($branding['smtp_encryption'], ['tls', 'ssl', 'none'], true)
+                ? $branding['smtp_encryption']
+                : 'tls',
+        ];
     }
 
     /** @return list<array<string, mixed>> */

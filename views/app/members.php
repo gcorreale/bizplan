@@ -11,7 +11,7 @@ $initialsOf = static function (string $name): string {
     return $initials !== '' ? $initials : '?';
 };
 $tabRaw = (string) ($tab ?? 'componenti');
-$tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'dati'], true) ? $tabRaw : 'componenti';
+$tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'configurazione', 'dati'], true) ? $tabRaw : 'componenti';
 $filters = is_array($filters ?? null) ? $filters : [];
 $q = (string) ($filters['q'] ?? '');
 $stato = (string) ($filters['stato'] ?? '');
@@ -24,27 +24,45 @@ $people = is_array($people ?? null) ? $people : [];
 $roles = is_array($roles ?? null) ? $roles : [];
 $roleOptions = is_array($roleOptions ?? null) ? $roleOptions : [];
 $shifts = is_array($shifts ?? null) ? $shifts : [];
-$shiftMonth = (string) ($shiftMonth ?? date('Y-m'));
+$shiftGrid = is_array($shiftGrid ?? null) ? $shiftGrid : [];
+$shiftWeek = is_array($shiftWeek ?? null) ? $shiftWeek : \App\Models\WorkShift::weekMeta(date('Y-m-d'));
+$shiftMonth = (string) ($shiftMonth ?? substr((string) ($shiftWeek['start'] ?? date('Y-m-d')), 0, 7));
 $printUrl = (string) ($printUrl ?? '/app/azienda?stampa=1');
 $isOwner = !empty($isOwner);
 $canEditShifts = !empty($canEditShifts);
 $hasFilters = $q !== '' || $stato !== '' || ($tab === 'componenti' && $ruolo > 0);
-$queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, $perPage, $shiftMonth): string {
+$weekStart = (string) ($shiftWeek['start'] ?? date('Y-m-d'));
+$queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, $perPage, $weekStart): string {
     $params = array_filter([
         'tab' => $tab !== 'componenti' ? $tab : null,
         'q' => $q !== '' ? $q : null,
         'stato' => $stato !== '' ? $stato : null,
         'ruolo' => ($tab === 'componenti' && $ruolo > 0) ? $ruolo : null,
         'per_page' => $perPage !== 25 ? $perPage : null,
-        'mese' => $tab === 'turni' ? $shiftMonth : null,
+        'settimana' => $tab === 'turni' ? $weekStart : null,
         ...$extra,
     ], static fn ($v) => $v !== null && $v !== '');
 
     return $params === [] ? '/app/azienda' : '/app/azienda?' . http_build_query($params);
 };
-$prevMonth = (new DateTimeImmutable($shiftMonth . '-01'))->modify('-1 month')->format('Y-m');
-$nextMonth = (new DateTimeImmutable($shiftMonth . '-01'))->modify('+1 month')->format('Y-m');
-$monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
+$prevWeek = (new DateTimeImmutable($weekStart))->modify('-7 days')->format('Y-m-d');
+$nextWeek = (new DateTimeImmutable($weekStart))->modify('+7 days')->format('Y-m-d');
+$weekLabel = (new DateTimeImmutable((string) ($shiftWeek['start'] ?? $weekStart)))->format('d/m/Y')
+    . ' – '
+    . (new DateTimeImmutable((string) ($shiftWeek['end'] ?? $weekStart)))->format('d/m/Y');
+$fmtHours = static function (float $hours): string {
+    if ($hours <= 0) {
+        return '—';
+    }
+    $h = (int) floor($hours);
+    $m = (int) round(($hours - $h) * 60);
+    if ($m === 60) {
+        $h++;
+        $m = 0;
+    }
+
+    return $m > 0 ? sprintf('%d:%02d', $h, $m) : (string) $h;
+};
 ?>
 <div class="stack">
   <nav class="data-io-tabs" role="tablist" aria-label="Sezioni azienda">
@@ -57,10 +75,13 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
       <a class="data-io-tab<?= $tab === 'turni' ? ' is-active' : '' ?>" href="/app/azienda?tab=turni" role="tab" aria-selected="<?= $tab === 'turni' ? 'true' : 'false' ?>">Turni</a>
     <?php endif; ?>
     <a class="data-io-tab<?= $tab === 'parametri' ? ' is-active' : '' ?>" href="/app/azienda?tab=parametri" role="tab" aria-selected="<?= $tab === 'parametri' ? 'true' : 'false' ?>">Parametri</a>
+    <a class="data-io-tab<?= $tab === 'configurazione' ? ' is-active' : '' ?>" href="/app/azienda?tab=configurazione" role="tab" aria-selected="<?= $tab === 'configurazione' ? 'true' : 'false' ?>">Configurazione</a>
     <a class="data-io-tab<?= $tab === 'dati' ? ' is-active' : '' ?>" href="/app/azienda?tab=dati" role="tab" aria-selected="<?= $tab === 'dati' ? 'true' : 'false' ?>">I miei dati</a>
   </nav>
 
-  <?php if ($tab === 'parametri'): ?>
+  <?php if ($tab === 'configurazione'): ?>
+    <?php require __DIR__ . '/azienda-configurazione.php'; ?>
+  <?php elseif ($tab === 'parametri'): ?>
     <?php require __DIR__ . '/azienda-parametri.php'; ?>
   <?php elseif ($tab === 'dati'): ?>
     <?php
@@ -83,87 +104,102 @@ $monthLabel = (new DateTimeImmutable($shiftMonth . '-01'))->format('m/Y');
     <section class="card shifts-board">
       <div class="section-head">
         <div>
-          <p class="eyebrow">Pianificazione</p>
-          <h2>Turni · <?= e($monthLabel) ?></h2>
-          <p class="muted">Assegna orari al personale in modo chiaro e veloce.</p>
+          <p class="eyebrow">Programmazione settimanale</p>
+          <h2>Turni · <?= e($weekLabel) ?></h2>
+          <p class="muted">Griglia settimanale per dipendente: inizio, fine e ore (come nello storico turni).</p>
         </div>
         <div class="row-actions">
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => $prevMonth, 'page' => null])) ?>">← Prec</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => date('Y-m'), 'page' => null])) ?>">Oggi</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => $nextMonth, 'page' => null])) ?>">Succ →</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $prevWeek, 'page' => null])) ?>">← Prec</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => \App\Models\WorkShift::mondayOf(date('Y-m-d')), 'page' => null])) ?>">Oggi</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $nextWeek, 'page' => null])) ?>">Succ →</a>
         </div>
       </div>
 
-      <?php if ($canEditShifts): ?>
-        <form class="form shifts-form" method="post" action="/app/azienda/turni">
-          <?= csrf_field() ?>
-          <div class="grid-2">
-            <div class="field">
-              <label for="shift-person">Componente</label>
-              <select id="shift-person" name="person_id">
-                <option value="0">—</option>
-                <?php foreach ($people as $person): ?>
-                  <option value="<?= (int) $person['id'] ?>"><?= e(HouseholdPerson::displayName($person)) ?></option>
-                <?php endforeach; ?>
-              </select>
-            </div>
-            <div class="field">
-              <label for="shift-date">Data</label>
-              <input id="shift-date" type="date" name="shift_date" required value="<?= e($shiftMonth . '-01') ?>">
-            </div>
-            <div class="field">
-              <label for="shift-start">Inizio</label>
-              <input id="shift-start" type="time" name="start_time" value="09:00" required>
-            </div>
-            <div class="field">
-              <label for="shift-end">Fine</label>
-              <input id="shift-end" type="time" name="end_time" value="18:00" required>
-            </div>
-            <div class="field">
-              <label for="shift-label">Etichetta</label>
-              <input id="shift-label" name="label" maxlength="160" placeholder="Es. Mattina, Copertura cassa…">
-            </div>
-            <div class="field">
-              <label for="shift-color">Colore</label>
-              <input id="shift-color" type="color" name="color" value="#1F5C45">
-            </div>
-            <div class="field field-span">
-              <label for="shift-notes">Note</label>
-              <input id="shift-notes" name="notes" maxlength="2000" placeholder="Opzionale">
-            </div>
-          </div>
-          <button class="btn btn-primary" type="submit"><?= icon('plus', 'btn-icon') ?> Aggiungi turno</button>
-        </form>
-      <?php endif; ?>
-
-      <?php if ($shifts === []): ?>
-        <p class="muted" style="margin-top:18px">Nessun turno in questo mese.</p>
+      <?php if ($people === []): ?>
+        <p class="muted">Aggiungi prima i componenti attivi per pianificare i turni.</p>
       <?php else: ?>
-        <div class="shifts-list">
-          <?php foreach ($shifts as $shift): ?>
-            <article class="shift-card" style="--shift-color: <?= e((string) ($shift['color'] ?? '#1F5C45')) ?>">
-              <div class="shift-when">
-                <strong><?= e((string) $shift['shift_date']) ?></strong>
-                <span><?= e((string) $shift['start_time']) ?>–<?= e((string) $shift['end_time']) ?></span>
-              </div>
-              <div class="shift-main">
-                <strong><?= e((string) ($shift['person_name'] ?? 'Turno')) ?></strong>
-                <?php if (trim((string) ($shift['label'] ?? '')) !== ''): ?>
-                  <span class="shift-label"><?= e((string) $shift['label']) ?></span>
-                <?php endif; ?>
-                <?php if (trim((string) ($shift['notes'] ?? '')) !== ''): ?>
-                  <p class="muted"><?= e((string) $shift['notes']) ?></p>
-                <?php endif; ?>
-              </div>
-              <?php if ($canEditShifts): ?>
-                <form method="post" action="/app/azienda/turni/<?= (int) $shift['id'] ?>/elimina" data-confirm="Eliminare questo turno?">
-                  <?= csrf_field() ?>
-                  <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
-                </form>
-              <?php endif; ?>
-            </article>
-          <?php endforeach; ?>
-        </div>
+        <form class="form" method="post" action="/app/azienda/turni/settimana">
+          <?= csrf_field() ?>
+          <input type="hidden" name="week_start" value="<?= e($weekStart) ?>">
+          <div class="shifts-week-wrap">
+            <table class="shifts-week-table">
+              <thead>
+                <tr>
+                  <th class="shifts-week-name" rowspan="2">Dipendente</th>
+                  <?php foreach ($shiftWeek['labels'] as $i => $dayLabel):
+                    $d = (string) ($shiftWeek['dates'][$i] ?? '');
+                    $dayNum = $d !== '' ? (new DateTimeImmutable($d))->format('d/m') : '';
+                  ?>
+                    <th colspan="3"><?= e($dayLabel) ?><span class="muted"> · <?= e($dayNum) ?></span></th>
+                  <?php endforeach; ?>
+                  <th rowspan="2">Totali</th>
+                </tr>
+                <tr>
+                  <?php for ($i = 0; $i < 7; $i++): ?>
+                    <th>Inizio</th>
+                    <th>Fine</th>
+                    <th>Ore</th>
+                  <?php endfor; ?>
+                </tr>
+              </thead>
+              <tbody>
+                <?php
+                  $dayTotals = array_fill(0, 7, 0.0);
+                  $grand = 0.0;
+                ?>
+                <?php foreach ($people as $person):
+                  $pid = (int) $person['id'];
+                  $rowTotal = 0.0;
+                ?>
+                  <tr>
+                    <th scope="row" class="shifts-week-name"><?= e(HouseholdPerson::displayName($person)) ?></th>
+                    <?php foreach ($shiftWeek['dates'] as $di => $date):
+                      $cell = $shiftGrid[$pid][$date] ?? null;
+                      $startVal = is_array($cell) ? substr((string) ($cell['start_time'] ?? ''), 0, 5) : '';
+                      $endVal = is_array($cell) ? substr((string) ($cell['end_time'] ?? ''), 0, 5) : '';
+                      $hrs = ($startVal !== '' && $endVal !== '') ? \App\Models\WorkShift::hoursBetween($startVal, $endVal) : 0.0;
+                      $rowTotal += $hrs;
+                      $dayTotals[$di] += $hrs;
+                    ?>
+                      <td>
+                        <?php if ($canEditShifts): ?>
+                          <input class="shifts-week-input" type="time" name="start[<?= $pid ?>][<?= e($date) ?>]" value="<?= e($startVal) ?>" aria-label="Inizio <?= e($date) ?>">
+                        <?php else: ?>
+                          <?= e($startVal !== '' ? $startVal : '—') ?>
+                        <?php endif; ?>
+                      </td>
+                      <td>
+                        <?php if ($canEditShifts): ?>
+                          <input class="shifts-week-input" type="time" name="end[<?= $pid ?>][<?= e($date) ?>]" value="<?= e($endVal) ?>" aria-label="Fine <?= e($date) ?>">
+                        <?php else: ?>
+                          <?= e($endVal !== '' ? $endVal : '—') ?>
+                        <?php endif; ?>
+                      </td>
+                      <td class="shifts-week-hours"><?= e($fmtHours($hrs)) ?></td>
+                    <?php endforeach; ?>
+                    <td class="shifts-week-hours"><strong><?= e($fmtHours($rowTotal)) ?></strong></td>
+                  </tr>
+                  <?php $grand += $rowTotal; ?>
+                <?php endforeach; ?>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Ore totali</th>
+                  <?php foreach ($dayTotals as $tot): ?>
+                    <td colspan="2"></td>
+                    <td class="shifts-week-hours"><strong><?= e($fmtHours($tot)) ?></strong></td>
+                  <?php endforeach; ?>
+                  <td class="shifts-week-hours"><strong><?= e($fmtHours($grand)) ?></strong></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <?php if ($canEditShifts): ?>
+            <div class="form-actions" style="margin-top:14px">
+              <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva settimana</button>
+            </div>
+          <?php endif; ?>
+        </form>
       <?php endif; ?>
     </section>
   <?php elseif ($tab === 'componenti' || $tab === 'ruoli'): ?>

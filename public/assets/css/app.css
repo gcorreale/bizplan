@@ -2250,6 +2250,57 @@ a.contact-abc-item:hover {
   color: var(--ink); font-size: 0.75rem; font-weight: 700;
 }
 .shift-main .muted { margin: 6px 0 0; }
+.shifts-week-wrap { overflow-x: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.shifts-week-table {
+  width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 0;
+  font-size: 0.84rem;
+}
+.shifts-week-table th,
+.shifts-week-table td {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  padding: 8px 6px; text-align: center; vertical-align: middle;
+  background: color-mix(in srgb, var(--paper) 70%, #fff);
+}
+.shifts-week-table thead th {
+  background: color-mix(in srgb, var(--pine) 10%, var(--card));
+  font-weight: 700; white-space: nowrap;
+}
+.shifts-week-table .shifts-week-name {
+  text-align: left; min-width: 140px; position: sticky; left: 0; z-index: 1;
+  background: color-mix(in srgb, var(--card) 96%, var(--pine) 4%);
+  font-weight: 700;
+}
+.shifts-week-input {
+  width: 100%; min-width: 5.6rem; max-width: 7rem; padding: 4px 6px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit;
+}
+.shifts-week-hours { font-variant-numeric: tabular-nums; font-weight: 650; color: var(--ink); white-space: nowrap; }
+.shifts-week-table tfoot th,
+.shifts-week-table tfoot td { background: color-mix(in srgb, var(--pine) 8%, var(--card)); }
+.birthday-chip {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 6px;
+  padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+  color: var(--pine); background: color-mix(in srgb, var(--pine) 12%, transparent); vertical-align: middle;
+}
+.birthday-chip .btn-icon { width: 14px; height: 14px; }
+.birthday-chip.is-today {
+  color: #7a3b00; background: color-mix(in srgb, #f0b429 28%, transparent);
+}
+.share-menu { position: relative; display: inline-block; }
+.share-menu > summary { list-style: none; cursor: pointer; }
+.share-menu > summary::-webkit-details-marker { display: none; }
+.share-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
+  min-width: 160px; padding: 6px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); box-shadow: 0 10px 28px rgba(20, 40, 30, 0.12);
+  display: grid; gap: 4px;
+}
+.share-menu-item {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px;
+  color: inherit; text-decoration: none; font-weight: 650; font-size: 0.9rem;
+}
+.share-menu-item:hover { background: color-mix(in srgb, var(--pine) 10%, transparent); }
 @media (max-width: 720px) {
   .shift-card { grid-template-columns: 1fr; }
 }

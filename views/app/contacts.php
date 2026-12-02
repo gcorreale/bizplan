@@ -37,6 +37,7 @@ $letterHref = static function (string $target) use ($chi, $query, $perPage): str
     return '/app/rubrica' . ($params !== [] ? '?' . http_build_query($params) : '');
 };
 $hasFilters = $query !== '' || $letter !== '' || $chi !== 'famiglia' || $perPage !== 25;
+$showBirthdays = !empty($showBirthdays);
 $initialsOf = static function (string $name): string {
     $parts = preg_split('/\s+/', trim($name)) ?: [''];
     $first = mb_substr((string) $parts[0], 0, 1);
@@ -135,12 +136,22 @@ $initialsOf = static function (string $name): string {
         $phoneHref = $phone !== '' ? phone_href($phone) : '';
         $job = trim((string) ($row['job_title'] ?? ''));
         $company = trim((string) ($row['company'] ?? ''));
+        $birthLabel = $showBirthdays ? \App\Models\Contact::birthDayLabel($row) : '';
+        $isBirthday = $showBirthdays && \App\Models\Contact::isBirthdayToday($row);
       ?>
-        <article class="contact-card<?= $isColleague ? ' is-colleague' : '' ?>">
+        <article class="contact-card<?= $isColleague ? ' is-colleague' : '' ?><?= $isBirthday ? ' is-birthday' : '' ?>">
           <a class="contact-main" href="/app/rubrica/<?= (int) $row['id'] ?>">
             <span class="avatar" aria-hidden="true"><?= e($initialsOf($label !== '' ? $label : '?')) ?></span>
             <div>
-              <strong><?= e($label !== '' ? $label : 'Senza nome') ?><?php if ($isColleague): ?> <span class="family-role">Collega</span><?php endif; ?></strong>
+              <strong>
+                <?= e($label !== '' ? $label : 'Senza nome') ?>
+                <?php if ($isColleague): ?> <span class="family-role">Collega</span><?php endif; ?>
+                <?php if ($birthLabel !== ''): ?>
+                  <span class="birthday-chip<?= $isBirthday ? ' is-today' : '' ?>" title="<?= $isBirthday ? 'Compleanno oggi' : ('Compleanno ' . $birthLabel) ?>">
+                    <?= icon('cake', 'btn-icon') ?><?= e($birthLabel) ?>
+                  </span>
+                <?php endif; ?>
+              </strong>
               <?php if ($company !== '' && $company !== $label): ?>
                 <p class="muted"><?= e($company) ?><?= $job !== '' ? ' · ' . e($job) : '' ?></p>
               <?php elseif ($job !== ''): ?>

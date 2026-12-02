@@ -30,7 +30,7 @@ final class MemberController
         HouseholdRole::ensureDefaults($hid);
 
         $tabRaw = $request->string('tab', 'componenti');
-        $tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'dati'], true) ? $tabRaw : 'componenti';
+        $tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'configurazione', 'dati'], true) ? $tabRaw : 'componenti';
         $q = trim($request->string('q'));
         $stato = $request->string('stato');
         if (!in_array($stato, ['', 'attivi', 'disattivi'], true)) {
@@ -39,6 +39,26 @@ final class MemberController
         $roleId = $request->int('ruolo', 0);
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
+
+        if ($tab === 'configurazione') {
+            View::render('app.members', [
+                'title' => 'Configurazione',
+                'tab' => 'configurazione',
+                'isOwner' => Household::isOwner($uid),
+                'canEditConfig' => Household::isOwner($uid),
+                'config' => Household::branding($uid),
+                'incoming' => [],
+                'outgoing' => [],
+                'people' => [],
+                'roles' => [],
+                'roleOptions' => [],
+                'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
+                'totalRows' => 0,
+                'totalPages' => 1,
+                'printUrl' => '/app/azienda?tab=configurazione',
+                'jobRoles' => [],
+            ], 'app');
+        }
 
         if ($tab === 'parametri') {
             $catalogs = HouseholdParam::catalogs();
@@ -127,28 +147,47 @@ final class MemberController
 
         if ($tab === 'turni') {
             HouseholdAccess::require($uid, 'shifts', HouseholdAccess::ACTION_VIEW, '/app/azienda');
-            $month = $request->string('mese', date('Y-m'));
-            if (preg_match('/^\d{4}-\d{2}$/', $month) !== 1) {
-                $month = date('Y-m');
+            $weekRaw = $request->string('settimana', '');
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $weekRaw) !== 1) {
+                $weekRaw = date('Y-m-d');
             }
-            $shifts = WorkShift::forMonth($hid, $month);
+            $week = WorkShift::weekMeta($weekRaw);
+            $shifts = WorkShift::forWeek($hid, $week['start']);
+            $people = HouseholdPerson::listed($hid, '', 'attivi', 0);
+            $grid = [];
+            foreach ($people as $person) {
+                $pid = (int) $person['id'];
+                $grid[$pid] = array_fill_keys($week['dates'], null);
+            }
+            foreach ($shifts as $shift) {
+                $pid = (int) ($shift['person_id'] ?? 0);
+                $date = (string) ($shift['shift_date'] ?? '');
+                if ($pid < 1 || !isset($grid[$pid]) || !array_key_exists($date, $grid[$pid])) {
+                    continue;
+                }
+                if ($grid[$pid][$date] === null) {
+                    $grid[$pid][$date] = $shift;
+                }
+            }
             View::render('app.members', [
                 'title' => 'Turni',
                 'tab' => 'turni',
                 'isOwner' => Household::isOwner($uid),
                 'incoming' => [],
                 'outgoing' => [],
-                'people' => HouseholdPerson::listed($hid, '', 'attivi', 0),
+                'people' => $people,
                 'roles' => [],
                 'roleOptions' => [],
                 'shifts' => $shifts,
-                'shiftMonth' => $month,
+                'shiftWeek' => $week,
+                'shiftGrid' => $grid,
+                'shiftMonth' => substr($week['start'], 0, 7),
                 'currentUserId' => $uid,
                 'canEditShifts' => HouseholdAccess::can($uid, 'shifts', HouseholdAccess::ACTION_EDIT),
                 'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
                 'totalRows' => count($shifts),
                 'totalPages' => 1,
-                'printUrl' => '/app/azienda?tab=turni&mese=' . rawurlencode($month),
+                'printUrl' => '/app/azienda?tab=turni&settimana=' . rawurlencode($week['start']),
                 'jobRoles' => [],
             ], 'app');
         }
@@ -689,7 +728,7 @@ final class MemberController
             $person = HouseholdPerson::findInHousehold($personId, $hid);
             if ($person === null) {
                 Session::flash('error', 'Componente non trovato.');
-                Response::redirect('/app/azienda?tab=turni&mese=' . rawurlencode(substr($date, 0, 7)));
+                Response::redirect('/app/azienda?tab=turni&settimana=' . rawurlencode(WorkShift::mondayOf($date)));
             }
             $userId = (int) ($person['user_id'] ?? 0);
         }
@@ -718,7 +757,64 @@ final class MemberController
             'notes' => mb_substr(trim($request->string('notes')), 0, 2000),
         ]);
         Session::flash('success', 'Turno aggiunto.');
-        Response::redirect('/app/azienda?tab=turni&mese=' . rawurlencode(substr($date, 0, 7)));
+        $week = WorkShift::mondayOf($date);
+        Response::redirect('/app/azienda?tab=turni&settimana=' . rawurlencode($week));
+    }
+
+    public function saveWeekShifts(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'shifts', HouseholdAccess::ACTION_EDIT, '/app/azienda?tab=turni');
+        $hid = Household::ensure($uid);
+        $weekStart = $request->string('week_start');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $weekStart) !== 1) {
+            Session::flash('error', 'Settimana non valida.');
+            Response::redirect('/app/azienda?tab=turni');
+        }
+        $week = WorkShift::weekMeta($weekStart);
+        $starts = $request->input('start', []);
+        $ends = $request->input('end', []);
+        if (!is_array($starts)) {
+            $starts = [];
+        }
+        if (!is_array($ends)) {
+            $ends = [];
+        }
+        $people = HouseholdPerson::listed($hid, '', 'attivi', 0);
+        $saved = 0;
+        foreach ($people as $person) {
+            $pid = (int) $person['id'];
+            $userId = (int) ($person['user_id'] ?? 0);
+            foreach ($week['dates'] as $date) {
+                $startRaw = trim((string) ($starts[$pid][$date] ?? ''));
+                $endRaw = trim((string) ($ends[$pid][$date] ?? ''));
+                WorkShift::deleteForPersonDate($hid, $pid, $date);
+                if ($startRaw === '' || $endRaw === '') {
+                    continue;
+                }
+                if (preg_match('/^\d{2}:\d{2}$/', $startRaw) !== 1 || preg_match('/^\d{2}:\d{2}$/', $endRaw) !== 1) {
+                    continue;
+                }
+                if (WorkShift::hoursBetween($startRaw, $endRaw) <= 0) {
+                    continue;
+                }
+                WorkShift::create([
+                    'household_id' => $hid,
+                    'person_id' => $pid,
+                    'user_id' => $userId > 0 ? $userId : null,
+                    'created_by' => $uid,
+                    'shift_date' => $date,
+                    'start_time' => $startRaw,
+                    'end_time' => $endRaw,
+                    'label' => '',
+                    'color' => '#1F5C45',
+                    'notes' => '',
+                ]);
+                $saved++;
+            }
+        }
+        Session::flash('success', $saved > 0 ? ('Turni settimanali salvati (' . $saved . ').') : 'Settimana aggiornata.');
+        Response::redirect('/app/azienda?tab=turni&settimana=' . rawurlencode($week['start']));
     }
 
     public function destroyShift(Request $request): void
@@ -732,10 +828,50 @@ final class MemberController
             Session::flash('error', 'Turno non trovato.');
             Response::redirect('/app/azienda?tab=turni');
         }
-        $month = substr((string) ($row['shift_date'] ?? date('Y-m')), 0, 7);
+        $week = WorkShift::mondayOf((string) ($row['shift_date'] ?? date('Y-m-d')));
         WorkShift::deleteById($id);
         Session::flash('success', 'Turno eliminato.');
-        Response::redirect('/app/azienda?tab=turni&mese=' . rawurlencode($month));
+        Response::redirect('/app/azienda?tab=turni&settimana=' . rawurlencode($week));
+    }
+
+    public function updateConfig(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può modificare la configurazione.');
+            Response::redirect('/app/azienda?tab=configurazione');
+        }
+        $current = Household::branding($uid);
+        $email = mb_substr(trim($request->string('company_email')), 0, 190);
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Validator::fail($request, ['company_email' => 'Email non valida.']);
+        }
+        $enc = $request->string('smtp_encryption', 'tls');
+        if (!in_array($enc, ['tls', 'ssl', 'none'], true)) {
+            $enc = 'tls';
+        }
+        $payload = [
+            'company_email' => $email,
+            'smtp_from_name' => mb_substr(trim($request->string('smtp_from_name')), 0, 120),
+            'smtp_host' => mb_substr(trim($request->string('smtp_host')), 0, 190),
+            'smtp_port' => mb_substr(trim($request->string('smtp_port', '587')), 0, 10),
+            'smtp_user' => mb_substr(trim($request->string('smtp_user')), 0, 190),
+            'smtp_encryption' => $enc,
+            'show_birthdays' => $request->bool('show_birthdays') ? 1 : 0,
+        ];
+        if ($request->bool('clear_smtp_pass')) {
+            $payload['smtp_pass'] = '';
+        } else {
+            $pass = (string) $request->input('smtp_pass', '');
+            if (trim($pass) !== '') {
+                $payload['smtp_pass'] = mb_substr($pass, 0, 255);
+            } else {
+                $payload['smtp_pass'] = (string) ($current['smtp_pass'] ?? '');
+            }
+        }
+        Household::updateBranding($uid, $payload);
+        Session::flash('success', 'Configurazione salvata.');
+        Response::redirect('/app/azienda?tab=configurazione');
     }
 
     public function storeParam(Request $request): void

@@ -299,8 +299,7 @@ final class CommercialDocController
         if (trim((string) ($doc['notes'] ?? '')) !== '') {
             $html .= '<p>Note: ' . nl2br(e((string) $doc['notes'])) . '</p>';
         }
-        [$fromEmail, $fromName] = Household::mailFrom($uid);
-        $ok = Mailer::send($to, $subject, $html, '', $fromEmail, $fromName);
+        $ok = Mailer::sendForUser($uid, $to, $subject, $html);
         Session::flash($ok ? 'success' : 'error', $ok ? 'Email inviata a ' . $to . '.' : 'Invio email non riuscito. Controlla SMTP.');
         Response::redirect($base . '/' . (int) $doc['id']);
     }

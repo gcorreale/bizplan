@@ -38,15 +38,18 @@ use App\Controllers\AuthController;
 use App\Controllers\InviteController;
 use App\Controllers\CookieController;
 use App\Controllers\HomeController;
+use App\Controllers\PricingController;
 use App\Core\Router;
 use App\Middleware\AdminMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\GuestMiddleware;
+use App\Middleware\SubscriptionGateMiddleware;
 
 /** @var Router $router */
 
 $router->get('/', [HomeController::class, 'index']);
+$router->get('/prezzi', [PricingController::class, 'index']);
 $router->get('/cookie', [CookieController::class, 'show']);
 $router->get('/b/{id}', [BannerController::class, 'click']);
 $router->get('/invito', [InviteController::class, 'open']);
@@ -81,7 +84,7 @@ $router->group('', [CsrfMiddleware::class], function (Router $router): void {
     $router->post('/admin/logout', [AuthController::class, 'adminLogout']);
 });
 
-$router->group('/app', [AuthMiddleware::class], function (Router $router): void {
+$router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class], function (Router $router): void {
     $router->get('/', [DashboardController::class, 'index']);
     $router->get('/conti', [AccountController::class, 'index']);
     $router->get('/conti/nuovo', [AccountController::class, 'create']);
@@ -311,6 +314,8 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->post('/utenti/{id}/stato', [AdminUsers::class, 'toggle']);
     $router->post('/utenti/{id}/sposta', [AdminUsers::class, 'move']);
     $router->post('/utenti/{id}/sblocca', [AdminUsers::class, 'unlock']);
+    $router->post('/utenti/{id}/prova', [AdminUsers::class, 'extendTrial']);
+    $router->post('/utenti/{id}/abbonamento', [AdminUsers::class, 'activatePlan']);
     $router->post('/utenti/{id}/elimina', [AdminUsers::class, 'destroy']);
     $router->get('/profili', [AdminAccountProfiles::class, 'index']);
     $router->get('/profili/nuovo', [AdminAccountProfiles::class, 'create']);

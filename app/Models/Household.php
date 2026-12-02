@@ -224,6 +224,7 @@ final class Household
         if (!self::isOwner($actorId)) {
             throw new RuntimeException('Solo il referente può invitare un componente.');
         }
+        \App\Services\Subscription::assertCanAddMember($actorId);
         $email = strtolower(trim($email));
         $target = User::findByEmail($email);
         if ($target === null || (int) $target['status'] !== 1) {
@@ -593,6 +594,14 @@ final class Household
         $user = User::find($userId);
         if ($user === null || strtolower((string) $user['email']) !== strtolower((string) $invite['email'])) {
             throw new RuntimeException('Questo invito è per un altro account. Esci e accedi con l\'email invitata.');
+        }
+        $owner = Database::fetch(
+            'SELECT user_id FROM household_users WHERE household_id = ? AND role = ? LIMIT 1',
+            [(int) $invite['household_id'], 'owner']
+        );
+        $ownerId = (int) ($owner['user_id'] ?? 0);
+        if ($ownerId > 0) {
+            \App\Services\Subscription::assertCanAddMember($ownerId);
         }
         self::joinHousehold($userId, (int) $invite['household_id']);
         $now = date('Y-m-d H:i:s');

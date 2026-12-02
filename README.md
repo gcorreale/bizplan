@@ -4,7 +4,7 @@ Gestionale web per **azienda**: bacheca post-it, calendario, rapportini, scadenz
 
 > Il codice deriva da FamilyPlan: in produzione tipica il path è `/www/wwwroot/bizplan.it/src` (utente PHP `www`).
 
-La registrazione è gratuita. In registrazione si può scegliere, senza obbligo, di ricevere la newsletter; la scelta si cambia dal profilo. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può creare un utente da **Utenti**, modificarne nome, email, password, spazio file e profilo commerciale, e spostarlo sotto un altro utente principale.
+La registrazione apre una **prova gratuita** sul piano di default (`is_trial_default`). In registrazione si può scegliere, senza obbligo, di ricevere la newsletter; la scelta si cambia dal profilo. Gli utenti possono attivare l’**autenticazione a due fattori (TOTP)**. L’admin può creare un utente da **Utenti**, modificarne nome, email, password, spazio file, piano e stato abbonamento, e spostarlo sotto un altro utente principale. I piani pubblici sono in `/prezzi`.
 
 ## Stack
 
@@ -206,7 +206,7 @@ Poi apri il sito una volta: le migrazioni partono da sole e aggiungono tabelle e
 
 Non sovrascrivere `.env`, `database/*.sqlite` né i file in `public/uploads` e `storage`.
 
-Dopo questo aggiornamento non servono comandi SQL. Al primo accesso partono le migrazioni (schema v32: moduli profilo, preventivi/ordini/fatture/DDT, turni, privacy aziendale, assistente AI). Se la pagina resta vecchia, ricarica PHP.
+Dopo questo aggiornamento non servono comandi SQL. Al primo accesso partono le migrazioni (schema v45: piani a pagamento su `account_profiles` + stato abbonamento su `users`; gli utenti già presenti restano `subscription_status=active`). Se la pagina resta vecchia, ricarica PHP.
 
 Un backup di soli conti e movimenti sta sotto i 2 MB. Se nel file ci sono documenti o file, l’upload può essere più grande: nel virtual host già in uso alza il limite a 64 MB e, in PHP, `upload_max_filesize` e `post_max_size` a `64M`, poi ricarica PHP. I file di esempio in `deploy/apache.conf` e `deploy/nginx.conf` lo fanno solo per `/app/dati/anteprima`. Su aaPanel le impostazioni PHP si cambiano dal pannello, non sovrascrivendo `public/.user.ini` se il pannello lo protegge.
 
@@ -300,8 +300,8 @@ Il menu è in tre riquadri colorati, senza titoli: Dashboard, Visite, SEO, Utent
 - Testi e consensi cookie
 - Statistiche globali di incassi e spese, con filtri e grafici, senza dettaglio per singola persona. **Questa settimana** usa il lunedì–domenica della settimana in corso
 - Visite: mappa dei paesi, browser, sistema, dispositivo e pagine. Filtri per data, paese, browser e dispositivo. Un clic su un paese della mappa mostra solo quei visitatori. L’IP resta in hash: il paese si calcola al momento della visita, quindi le visite precedenti a questo aggiornamento non hanno un paese
-- **Utenti**: creazione, modifica di nome, email, password, soglia spazio file (default 200 MB) e profilo commerciale. Elenco a **albero** (`|-` sotto il principale), filtro principali/sotto, **Sposta sotto** un altro utente principale (o rendi principale). Disattivando/riattivando un principale si disattivano/riattivano anche le utenze sotto di lui. Una password impostata dall'admin va cambiata al primo accesso
-- **Profili commerciali** (`/admin/profili`): crea, modifica, attiva/disattiva ed elimina piani (nome, prezzo mensile, spazio file). Si assegnano agli utenti principali dalla scheda utente, per monetizzare i piani
+- **Utenti**: creazione, modifica di nome, email, password, soglia spazio file (default 200 MB), piano, stato abbonamento e scadenze. Elenco a **albero** con piano/stato/scadenza per i principali; azioni per **prolungare la prova** o **attivare un piano** manualmente. Disattivando/riattivando un principale si disattivano/riattivano anche le utenze sotto di lui. Una password impostata dall'admin va cambiata al primo accesso
+- **Piani commerciali** (`/admin/profili`): piani a pagamento (prezzo mensile/annuale, spazio file, max utenti, moduli, limite AI, prova, Stripe Price ID, badge, feature, pubblico). Si assegnano agli utenti principali. Pagina pubblica `/prezzi`. Con prova scaduta l’app resta in sola lettura (GET ok; scritture bloccate tranne profilo/sicurezza/logout)
 - 2FA dell’amministratore
 
 ## Sicurezza

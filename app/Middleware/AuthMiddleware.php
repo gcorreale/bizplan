@@ -37,7 +37,11 @@ final class AuthMiddleware
             }
         }
         if ($module !== null && !module_enabled($user, $module)) {
-            Session::flash('error', 'Questo modulo è disattivato nel tuo profilo.');
+            if (!\App\Services\Subscription::moduleAllowed($user, $module)) {
+                Session::flash('error', 'Questo modulo non è incluso nel tuo piano. Vedi i piani su /prezzi.');
+            } else {
+                Session::flash('error', 'Questo modulo è disattivato nel tuo profilo.');
+            }
             Response::redirect('/app');
         }
     }

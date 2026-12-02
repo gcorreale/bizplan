@@ -30,11 +30,13 @@ final class ProfileController
     public function show(Request $request): void
     {
         $uid = Auth::userId();
+        $user = Auth::user();
         View::render('app.profile', [
             'title' => 'Profilo',
             'shared' => Household::members($uid),
             'branding' => Household::branding($uid),
-            'modules' => user_modules(Auth::user()),
+            'modules' => user_modules($user),
+            'planModules' => plan_modules($user),
             'moduleLabels' => app_modules(),
             'isOwner' => Household::isOwner($uid),
         ], 'app');
@@ -108,8 +110,15 @@ final class ProfileController
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
+        $planMods = plan_modules($user);
+        $currentMods = user_modules($user);
         $moduleFlags = [];
         foreach (array_keys(app_modules()) as $key) {
+            if (empty($planMods[$key])) {
+                // Fuori piano: conserva la preferenza precedente (si riattiva se il piano lo include).
+                $moduleFlags[$key] = !empty($currentMods[$key]);
+                continue;
+            }
             $moduleFlags[$key] = $request->bool('module_' . $key);
         }
         $payload = [

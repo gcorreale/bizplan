@@ -96,7 +96,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=115">
+    <link rel="stylesheet" href="/assets/css/app.css?v=116">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -274,6 +274,22 @@ $alertPayload = array_map(static function (array $row): array {
     </div>
     <?php banner_slot('app_top'); ?>
     <?php
+    if (!empty($authUser['id'])) {
+        $subUid = (int) $authUser['id'];
+        $subReadOnly = \App\Services\Subscription::isReadOnly($subUid);
+        $subTrialLeft = \App\Services\Subscription::trialDaysLeft($subUid);
+        if ($subReadOnly): ?>
+          <div class="subscription-banner is-expired" role="status">
+            <p><strong>La prova è terminata:</strong> scegli un piano per continuare a salvare dati.</p>
+            <a class="btn btn-accent btn-sm" href="/prezzi">Vedi i piani</a>
+          </div>
+        <?php elseif ($subTrialLeft !== null): ?>
+          <div class="subscription-banner" role="status">
+            <p>Prova gratuita: <strong><?= (int) $subTrialLeft ?></strong> giorn<?= (int) $subTrialLeft === 1 ? 'o' : 'i' ?> rimanenti.</p>
+            <a class="btn btn-ghost btn-sm" href="/prezzi">Confronta i piani</a>
+          </div>
+        <?php endif;
+    }
     $appSurvey = null;
     if (!empty($authUser['id']) && \App\Core\Consent::allows('profiling')) {
         $appSurvey = \App\Models\Survey::pendingFor((int) $authUser['id']);

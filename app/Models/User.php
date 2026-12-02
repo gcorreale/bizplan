@@ -17,6 +17,8 @@ final class User extends Model
         'status', 'newsletter_opt_in', 'newsletter_opt_in_at', 'must_change_password',
         'share_balance', 'show_balance', 'piggy_enabled', 'modules_json', 'photo_path', 'last_login_at', 'last_login_ip',
         'storage_quota_bytes', 'account_profile_id',
+        'trial_ends_at', 'subscription_status', 'subscription_ends_at',
+        'stripe_customer_id', 'stripe_subscription_id',
     ];
 
     public static function setStatusWithDependents(int $userId, int $status): void

@@ -15,6 +15,7 @@ use App\Models\AccountProfile;
 use App\Models\Household;
 use App\Models\User;
 use App\Services\Onboarding;
+use App\Services\Subscription;
 use App\Services\StorageQuota;
 
 final class UserController
@@ -61,6 +62,14 @@ final class UserController
             $user['storage_quota'] = StorageQuota::quotaBytes((int) $user['id']);
             $pid = (int) ($user['account_profile_id'] ?? 0);
             $user['profile_name'] = $pid > 0 ? (string) ($profiles[$pid] ?? 'Profilo #' . $pid) : '';
+            $status = trim((string) ($user['subscription_status'] ?? ''));
+            if ($status === '') {
+                $status = Subscription::STATUS_ACTIVE;
+            }
+            $user['subscription_status'] = $status;
+            $user['subscription_label'] = Subscription::statusLabel($status);
+            $user['trial_ends_at'] = (string) ($user['trial_ends_at'] ?? '');
+            $user['subscription_ends_at'] = (string) ($user['subscription_ends_at'] ?? '');
             return $user;
         }, User::filtered([
             'q' => $q,
@@ -278,6 +287,15 @@ final class UserController
             $profileRaw = trim($request->string('account_profile_id'));
             $profileId = $profileRaw === '' ? null : (int) $profileRaw;
             $fields['account_profile_id'] = $profileId;
+            $subStatus = trim($request->string('subscription_status', Subscription::STATUS_ACTIVE));
+            if (!in_array($subStatus, Subscription::statuses(), true)) {
+                $subStatus = Subscription::STATUS_ACTIVE;
+            }
+            $fields['subscription_status'] = $subStatus;
+            $trialEnds = trim($request->string('trial_ends_at'));
+            $fields['trial_ends_at'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $trialEnds) === 1 ? $trialEnds : null;
+            $subEnds = trim($request->string('subscription_ends_at'));
+            $fields['subscription_ends_at'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $subEnds) === 1 ? $subEnds : null;
         }
         User::updateById((int) $user['id'], $fields);
 
@@ -285,6 +303,45 @@ final class UserController
             ? 'Utente aggiornato. Al prossimo accesso dovrà scegliere una nuova password.'
             : 'Utente aggiornato.');
         Response::redirect('/admin/utenti');
+    }
+
+    public function extendTrial(Request $request): void
+    {
+        $user = User::find((int) $request->param('id'));
+        if ($user === null) {
+            Response::abort(404);
+        }
+        if (!Household::isOwner((int) $user['id'])) {
+            Session::flash('error', 'La prova si gestisce sull’utente principale.');
+            Response::redirect('/admin/utenti/' . (int) $user['id']);
+        }
+        $days = max(1, min(365, (int) $request->input('trial_days', 14)));
+        Subscription::extendTrial((int) $user['id'], $days);
+        Session::flash('success', 'Prova prolungata di ' . $days . ' giorni.');
+        Response::redirect('/admin/utenti/' . (int) $user['id']);
+    }
+
+    public function activatePlan(Request $request): void
+    {
+        $user = User::find((int) $request->param('id'));
+        if ($user === null) {
+            Response::abort(404);
+        }
+        if (!Household::isOwner((int) $user['id'])) {
+            Session::flash('error', 'Il piano si attiva sull’utente principale.');
+            Response::redirect('/admin/utenti/' . (int) $user['id']);
+        }
+        $profileId = (int) $request->input('account_profile_id', 0);
+        $ends = trim($request->string('subscription_ends_at'));
+        $endsAt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ends) === 1 ? $ends : null;
+        try {
+            Subscription::activatePlan((int) $user['id'], $profileId, $endsAt);
+        } catch (\RuntimeException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/utenti/' . (int) $user['id']);
+        }
+        Session::flash('success', 'Piano attivato manualmente.');
+        Response::redirect('/admin/utenti/' . (int) $user['id']);
     }
 
     public function toggle(Request $request): void

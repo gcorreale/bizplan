@@ -254,7 +254,7 @@ final class AssistantController
 
     private function dailyLimitReached(int $userId): bool
     {
-        $dailyLimit = max(1, (int) Settings::get('ai_daily_limit', '40'));
+        $dailyLimit = max(1, \App\Services\Subscription::aiDailyLimit($userId));
         $dayKey = 'ai:user:' . $userId . ':' . date('Y-m-d');
 
         return RateLimiter::tooMany($dayKey, $dailyLimit, 86400);

@@ -181,13 +181,18 @@ final class DeadlineController
             Response::redirect('/app/scadenze/importa');
         }
         $msg = 'Importate ' . (int) $result['imported'] . ' scadenze.';
+        if ((int) ($result['duplicates'] ?? 0) > 0) {
+            $msg .= ' Duplicate saltate: ' . (int) $result['duplicates'] . '.';
+        }
         if ((int) $result['skipped'] > 0) {
-            $msg .= ' Saltate ' . (int) $result['skipped'] . '.';
+            $msg .= ' Non valide/vuote: ' . (int) $result['skipped'] . '.';
         }
         if ($result['errors'] !== []) {
             $msg .= ' ' . implode(' ', $result['errors']);
         }
-        Session::flash((int) $result['imported'] > 0 ? 'success' : 'error', $msg);
+        $ok = (int) $result['imported'] > 0
+            || ((int) ($result['duplicates'] ?? 0) > 0 && (int) $result['skipped'] === 0 && $result['errors'] === []);
+        Session::flash($ok ? 'success' : 'error', $msg);
         Response::redirect('/app/scadenze');
     }
 

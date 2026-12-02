@@ -1,7 +1,7 @@
 <section class="card">
   <p><a href="/app/scadenze">← Torna alle scadenze</a></p>
   <h2>Importa da Excel</h2>
-  <p class="lede">Scarica il template, compila le colonne <strong>data scad.</strong>, <strong>a favore di</strong>, <strong>descrizione</strong> e <strong>importo</strong> (le colonne «restano gg» e «restano s/do» sono ignorate), poi carica il file .xlsx.</p>
+  <p class="lede">Scarica il template, compila le colonne <strong>data scad.</strong>, <strong>a favore di</strong>, <strong>descrizione</strong> e <strong>importo</strong> (le colonne «restano gg» e «restano s/do» sono ignorate), poi carica il file .xlsx. Righe già presenti (stessa data, titolo, destinatario e importo) o ripetute nel file vengono saltate.</p>
   <p><a class="btn btn-ghost" href="/app/scadenze/template.xlsx"><?= icon('download', 'btn-icon') ?> Scarica template</a></p>
   <form class="form" method="post" action="/app/scadenze/importa" enctype="multipart/form-data" style="max-width:520px;margin-top:12px">
     <?= csrf_field() ?>

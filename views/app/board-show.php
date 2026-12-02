@@ -72,7 +72,7 @@ $readerTip = $readerCount > 0
       <?php endif; ?>
     </div>
     <?php if ($body !== ''): ?>
-      <p class="board-note-body"><?= nl2br(e($body)) ?></p>
+      <div class="board-note-body is-rich"><?= rich_text($body) ?></div>
     <?php endif; ?>
     <?php if ($attachments !== []): ?>
       <h3>Allegati</h3>

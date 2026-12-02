@@ -21,6 +21,7 @@ use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\StorageQuota;
 
 final class TransactionController
 {
@@ -504,6 +505,7 @@ final class TransactionController
                 continue;
             }
             try {
+                StorageQuota::assertCanStore($userId, (int) ($file['size'] ?? 0));
                 $stored = Uploader::document($file, 'transactions', 10485760);
                 Transaction::addAttachment($transactionId, $userId, $stored);
                 $this->mirrorAttachmentToFiles($userId, $stored, $shared, $transactionId);

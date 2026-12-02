@@ -23,6 +23,8 @@ $links = [
     'admin.users' => ['/admin/utenti', 'Utenti', 'users'],
     'admin.user-form' => ['/admin/utenti', 'Utenti', 'users'],
     'admin.user-edit' => ['/admin/utenti', 'Utenti', 'users'],
+    'admin.account-profiles' => ['/admin/profili', 'Profili', 'badge'],
+    'admin.account-profile-form' => ['/admin/profili', 'Profili', 'badge'],
     'admin.profile' => ['/admin/account', 'Account', 'badge'],
 ];
 $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
@@ -37,7 +39,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin — <?= e($title ?? 'BizPlan') ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=103">
+    <link rel="stylesheet" href="/assets/css/app.css?v=104">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

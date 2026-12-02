@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\App;
 use App\Core\Database;
+use App\Core\Response;
 
 final class Contact extends UserScopedModel
 {
@@ -371,6 +373,89 @@ final class Contact extends UserScopedModel
             $patch['last_name'] = $last;
         }
         self::updateById((int) $existing['id'], $patch);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function attachments(int $contactId): array
+    {
+        if (!Database::tableExists('contact_attachments')) {
+            return [];
+        }
+
+        return Database::fetchAll(
+            'SELECT * FROM contact_attachments WHERE contact_id = ? ORDER BY id ASC',
+            [$contactId]
+        );
+    }
+
+    /**
+     * @param array{path:string,mime:string,size:int,original:string} $file
+     */
+    public static function addAttachment(int $contactId, int $userId, array $file): int
+    {
+        return Database::insert(
+            'INSERT INTO contact_attachments (contact_id, user_id, original_name, path, mime, size_bytes, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [
+                $contactId,
+                $userId,
+                mb_substr((string) ($file['original'] ?? 'file'), 0, 240),
+                (string) $file['path'],
+                mb_substr((string) ($file['mime'] ?? ''), 0, 120),
+                (int) ($file['size'] ?? 0),
+                date('Y-m-d H:i:s'),
+            ]
+        );
+    }
+
+    public static function deleteAttachmentOwned(int $attachmentId, int $userId): void
+    {
+        $row = Database::fetch(
+            'SELECT a.*, c.user_id AS contact_owner
+             FROM contact_attachments a
+             INNER JOIN contacts c ON c.id = a.contact_id
+             WHERE a.id = ? LIMIT 1',
+            [$attachmentId]
+        );
+        if ($row === null) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        $contact = self::visibleTo((int) ($row['contact_id'] ?? 0), $userId);
+        if ($contact === null) {
+            Response::abort(403, 'Non puoi eliminare questo allegato.');
+        }
+        $uploader = (int) ($row['user_id'] ?? 0);
+        if ($uploader !== $userId && !self::mayEdit($contact, $userId)) {
+            Response::abort(403, 'Non puoi eliminare questo allegato.');
+        }
+        Database::execute('DELETE FROM contact_attachments WHERE id = ?', [$attachmentId]);
+        self::unlinkUpload((string) ($row['path'] ?? ''));
+    }
+
+    public static function deleteAttachmentsForContact(int $contactId): void
+    {
+        if (!Database::tableExists('contact_attachments')) {
+            return;
+        }
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM contact_attachments WHERE contact_id = ?',
+            [$contactId]
+        );
+        Database::execute('DELETE FROM contact_attachments WHERE contact_id = ?', [$contactId]);
+        foreach ($rows as $row) {
+            self::unlinkUpload((string) ($row['path'] ?? ''));
+        }
+    }
+
+    private static function unlinkUpload(string $path): void
+    {
+        if ($path === '' || !str_starts_with($path, '/uploads/')) {
+            return;
+        }
+        $full = App::path('public' . $path);
+        if (is_file($full)) {
+            @unlink($full);
+        }
     }
 
     /** @param list<int> $ids */

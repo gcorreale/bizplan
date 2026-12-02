@@ -16,6 +16,7 @@ use App\Models\CompanyAsset;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Models\WorkReport;
+use App\Services\StorageQuota;
 
 final class WorkReportController
 {
@@ -165,6 +166,7 @@ final class WorkReportController
                 continue;
             }
             try {
+                StorageQuota::assertCanStore($userId, (int) ($file['size'] ?? 0));
                 $stored = Uploader::document($file, 'work-reports', 10485760);
                 WorkReport::addAttachment($reportId, $userId, $stored);
                 $this->mirrorAttachmentToFiles($userId, $stored, $shared, $reportId);

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Core\Database;
 use App\Core\Uploader;
+use App\Services\StorageQuota;
 use RuntimeException;
 
 final class HouseholdPerson extends Model
@@ -602,6 +603,7 @@ final class HouseholdPerson extends Model
             if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
                 continue;
             }
+            StorageQuota::assertCanStore($actorId, (int) ($file['size'] ?? 0));
             $uploaded = Uploader::document($file, 'people');
             Database::insert(
                 'INSERT INTO household_person_documents

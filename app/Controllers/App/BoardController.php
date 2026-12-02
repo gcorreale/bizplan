@@ -13,6 +13,7 @@ use App\Core\Validator;
 use App\Core\View;
 use App\Models\BoardPost;
 use App\Models\HouseholdAccess;
+use App\Services\StorageQuota;
 
 final class BoardController
 {
@@ -201,8 +202,11 @@ final class BoardController
     private function payload(Request $request, int $userId): array
     {
         $title = mb_substr(trim($request->string('title')), 0, 200);
-        $body = mb_substr(trim($request->string('body')), 0, 8000);
-        if ($title === '' && $body === '') {
+        $body = sanitize_rich_text((string) $request->input('body', ''));
+        if (mb_strlen(strip_tags($body)) > 8000) {
+            Validator::fail($request, ['body' => 'Il testo è troppo lungo.']);
+        }
+        if ($title === '' && strip_tags($body) === '') {
             Validator::fail($request, ['body' => 'Scrivi un titolo o il testo del post-it.']);
         }
         // Default: condiviso con azienda (checkbox presente = true; assente = false).
@@ -223,6 +227,7 @@ final class BoardController
                 continue;
             }
             try {
+                StorageQuota::assertCanStore($userId, (int) ($file['size'] ?? 0));
                 $stored = Uploader::document($file, 'board', 10485760);
                 BoardPost::addAttachment($postId, $userId, $stored);
             } catch (\RuntimeException $e) {

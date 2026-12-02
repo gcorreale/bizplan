@@ -124,6 +124,58 @@ final class Household
         return array_map(static fn (array $member): int => (int) $member['id'], self::members($userId));
     }
 
+    /** Membri non-referente dell'azienda di cui $userId è owner. */
+    public static function dependentMemberIds(int $userId): array
+    {
+        if (!self::isOwner($userId)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            self::memberIds($userId),
+            static fn (int $id): bool => $id !== $userId
+        ));
+    }
+
+    /** @return array{is_owner:bool,owner_id:int,owner_name:string,dependents:int}|null */
+    public static function adminHierarchyInfo(int $userId): ?array
+    {
+        $row = Database::fetch(
+            'SELECT hu.household_id, hu.role
+             FROM household_users hu
+             WHERE hu.user_id = ? LIMIT 1',
+            [$userId]
+        );
+        if ($row === null) {
+            return [
+                'is_owner' => true,
+                'owner_id' => $userId,
+                'owner_name' => '',
+                'dependents' => 0,
+            ];
+        }
+        $hid = (int) $row['household_id'];
+        $isOwner = ($row['role'] ?? '') === 'owner';
+        $owner = Database::fetch(
+            'SELECT u.id, u.name
+             FROM household_users hu
+             JOIN users u ON u.id = hu.user_id
+             WHERE hu.household_id = ? AND hu.role = ? LIMIT 1',
+            [$hid, 'owner']
+        );
+        $dependents = (int) (Database::fetch(
+            'SELECT COUNT(*) AS c FROM household_users WHERE household_id = ? AND role <> ?',
+            [$hid, 'owner']
+        )['c'] ?? 0);
+
+        return [
+            'is_owner' => $isOwner,
+            'owner_id' => (int) ($owner['id'] ?? $userId),
+            'owner_name' => (string) ($owner['name'] ?? ''),
+            'dependents' => $dependents,
+        ];
+    }
+
     /**
      * Crea un invito. L'azienda non cambia finché l'altra persona non accetta.
      *

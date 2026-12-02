@@ -1992,6 +1992,37 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     sync();
   });
 
+  document.querySelectorAll('[data-rich-editor]').forEach((editor) => {
+    const surface = editor.querySelector('[data-rich-surface]');
+    const input = editor.querySelector('[data-rich-input]');
+    const form = editor.closest('form');
+    if (!(surface instanceof HTMLElement) || !(input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement)) {
+      return;
+    }
+    const sync = () => {
+      input.value = surface.innerHTML.trim() === '<br>' ? '' : surface.innerHTML;
+    };
+    editor.querySelectorAll('[data-rich-cmd]').forEach((btn) => {
+      btn.addEventListener('mousedown', (event) => event.preventDefault());
+      btn.addEventListener('click', () => {
+        const cmd = btn.getAttribute('data-rich-cmd') || '';
+        surface.focus();
+        if (cmd === 'createLink') {
+          const url = window.prompt('URL del link', 'https://');
+          if (!url) return;
+          document.execCommand('createLink', false, url);
+        } else {
+          document.execCommand(cmd, false);
+        }
+        sync();
+      });
+    });
+    surface.addEventListener('input', sync);
+    surface.addEventListener('blur', sync);
+    form?.addEventListener('submit', sync);
+    sync();
+  });
+
   document.querySelectorAll('[data-upload-form]').forEach((form) => {
     const input = form.querySelector('[data-upload-input]');
     const panel = form.querySelector('[data-upload-panel]');

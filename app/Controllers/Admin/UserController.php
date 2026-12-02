@@ -11,8 +11,11 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Core\View;
+use App\Models\AccountProfile;
+use App\Models\Household;
 use App\Models\User;
 use App\Services\Onboarding;
+use App\Services\StorageQuota;
 
 final class UserController
 {
@@ -31,10 +34,16 @@ final class UserController
         if (!in_array($blocco, ['tutti', 'bloccati', 'liberi'], true)) {
             $blocco = 'tutti';
         }
+        $tipo = $request->string('tipo', 'tutti');
+        if (!in_array($tipo, ['tutti', 'principali', 'sotto'], true)) {
+            $tipo = 'tutti';
+        }
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
 
-        $users = array_map(static function (array $user): array {
+        $profiles = AccountProfile::optionsMap(false);
+
+        $users = array_map(static function (array $user) use ($profiles): array {
             $user['login_locked'] = RateLimiter::isLoginLocked(
                 'user',
                 [
@@ -43,6 +52,15 @@ final class UserController
                 ],
                 isset($user['last_login_ip']) ? (string) $user['last_login_ip'] : null
             );
+            $info = Household::adminHierarchyInfo((int) $user['id']);
+            $user['is_main'] = (bool) ($info['is_owner'] ?? true);
+            $user['owner_name'] = (string) ($info['owner_name'] ?? '');
+            $user['owner_id'] = (int) ($info['owner_id'] ?? $user['id']);
+            $user['dependents'] = (int) ($info['dependents'] ?? 0);
+            $user['storage_used'] = StorageQuota::usedBytes((int) $user['id']);
+            $user['storage_quota'] = StorageQuota::quotaBytes((int) $user['id']);
+            $pid = (int) ($user['account_profile_id'] ?? 0);
+            $user['profile_name'] = $pid > 0 ? (string) ($profiles[$pid] ?? 'Profilo #' . $pid) : '';
             return $user;
         }, User::filtered([
             'q' => $q,
@@ -55,6 +73,11 @@ final class UserController
         } elseif ($blocco === 'liberi') {
             $users = array_values(array_filter($users, static fn (array $u): bool => empty($u['login_locked'])));
         }
+        if ($tipo === 'principali') {
+            $users = array_values(array_filter($users, static fn (array $u): bool => !empty($u['is_main'])));
+        } elseif ($tipo === 'sotto') {
+            $users = array_values(array_filter($users, static fn (array $u): bool => empty($u['is_main'])));
+        }
 
         [$pageUsers, $page, $totalPages, $totalRows] = paginate_slice($users, $page, $perPage);
 
@@ -66,6 +89,7 @@ final class UserController
                 'stato' => $stato,
                 'twofa' => $twofa,
                 'blocco' => $blocco,
+                'tipo' => $tipo,
                 'per_page' => $perPage,
             ],
             'page' => $page,
@@ -78,6 +102,10 @@ final class UserController
     {
         View::render('admin.user-form', [
             'title' => 'Nuovo utente',
+            'profiles' => AccountProfile::listed(true),
+            'hierarchy' => null,
+            'storageUsed' => 0,
+            'storageQuota' => StorageQuota::DEFAULT_BYTES,
         ], 'admin');
     }
 
@@ -87,9 +115,14 @@ final class UserController
         if ($user === null) {
             Response::abort(404);
         }
+        $uid = (int) $user['id'];
         View::render('admin.user-form', [
             'title' => 'Modifica utente',
             'user' => $user,
+            'profiles' => AccountProfile::listed(false),
+            'hierarchy' => Household::adminHierarchyInfo($uid),
+            'storageUsed' => StorageQuota::usedBytes($uid),
+            'storageQuota' => StorageQuota::quotaBytes($uid),
         ], 'admin');
     }
 
@@ -119,12 +152,20 @@ final class UserController
         $fields = [
             'name' => $request->string('name'),
             'email' => $email,
+            'storage_quota_bytes' => StorageQuota::parseMb($request->input('storage_quota_mb', 200), 200),
         ];
         if (trim($password) !== '') {
             $fields['password'] = Auth::hash($password);
             $fields['must_change_password'] = 1;
         }
+        $isMain = (bool) (Household::adminHierarchyInfo((int) $user['id'])['is_owner'] ?? true);
+        if ($isMain) {
+            $profileRaw = trim($request->string('account_profile_id'));
+            $profileId = $profileRaw === '' ? null : (int) $profileRaw;
+            $fields['account_profile_id'] = $profileId;
+        }
         User::updateById((int) $user['id'], $fields);
+
         Session::flash('success', trim($password) !== ''
             ? 'Utente aggiornato. Al prossimo accesso dovrà scegliere una nuova password.'
             : 'Utente aggiornato.');
@@ -137,10 +178,15 @@ final class UserController
         if ($user === null) {
             Response::abort(404);
         }
-        User::updateById((int) $user['id'], [
-            'status' => (int) $user['status'] === 1 ? 0 : 1,
-        ]);
-        Session::flash('success', (int) $user['status'] === 1 ? 'Utente disattivato.' : 'Utente riattivato.');
+        $next = (int) $user['status'] === 1 ? 0 : 1;
+        User::setStatusWithDependents((int) $user['id'], $next);
+        $msg = $next === 0 ? 'Utente disattivato.' : 'Utente riattivato.';
+        if (Household::isOwner((int) $user['id'])) {
+            $msg = $next === 0
+                ? 'Utente principale disattivato: disattivate anche le utenze sotto di lui.'
+                : 'Utente principale riattivato: riattivate anche le utenze sotto di lui.';
+        }
+        Session::flash('success', $msg);
         Response::redirect('/admin/utenti');
     }
 
@@ -206,9 +252,9 @@ final class UserController
             }
             try {
                 if ($azione === 'attiva') {
-                    User::updateById($id, ['status' => 1]);
+                    User::setStatusWithDependents($id, 1);
                 } elseif ($azione === 'disattiva') {
-                    User::updateById($id, ['status' => 0]);
+                    User::setStatusWithDependents($id, 0);
                 } elseif ($azione === 'sblocca') {
                     $this->clearLock($user);
                 } else {
@@ -250,12 +296,17 @@ final class UserController
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
+        $quota = StorageQuota::parseMb($request->input('storage_quota_mb', 200), 200);
+        $profileRaw = trim($request->string('account_profile_id'));
+        $profileId = $profileRaw !== '' ? (int) $profileRaw : null;
         $id = User::create([
             'name' => $request->string('name'),
             'email' => $email,
             'password' => Auth::hash((string) $request->input('password')),
             'status' => 1,
             'must_change_password' => 1,
+            'storage_quota_bytes' => $quota,
+            'account_profile_id' => $profileId,
         ]);
         Onboarding::seedUser($id);
         Session::flash('success', 'Utente creato. Al primo accesso dovrà scegliere una nuova password.');

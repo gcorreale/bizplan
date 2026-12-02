@@ -33,7 +33,28 @@ $colors = \App\Models\BoardPost::colors();
       </div>
       <div class="field field-span">
         <label for="board-body">Testo</label>
-        <textarea id="board-body" name="body" rows="6" maxlength="8000" placeholder="Scrivi il messaggio…"><?= e((string) $current('body')) ?></textarea>
+        <?php $bodyHtml = (string) $current('body'); ?>
+        <div class="rich-editor" data-rich-editor>
+          <div class="rich-toolbar" role="toolbar" aria-label="Formattazione testo">
+            <button type="button" class="rich-btn" data-rich-cmd="bold" title="Grassetto"><strong>B</strong></button>
+            <button type="button" class="rich-btn" data-rich-cmd="italic" title="Corsivo"><em>I</em></button>
+            <button type="button" class="rich-btn" data-rich-cmd="underline" title="Sottolineato"><span style="text-decoration:underline">U</span></button>
+            <button type="button" class="rich-btn" data-rich-cmd="insertUnorderedList" title="Elenco">• Elenco</button>
+            <button type="button" class="rich-btn" data-rich-cmd="insertOrderedList" title="Elenco numerato">1. Elenco</button>
+            <button type="button" class="rich-btn" data-rich-cmd="createLink" title="Link">Link</button>
+            <button type="button" class="rich-btn" data-rich-cmd="removeFormat" title="Rimuovi formato">Pulisci</button>
+          </div>
+          <div
+            class="rich-surface"
+            id="board-body"
+            contenteditable="true"
+            role="textbox"
+            aria-multiline="true"
+            data-rich-surface
+            data-placeholder="Scrivi il messaggio…"
+          ><?= $bodyHtml !== '' && $bodyHtml !== strip_tags($bodyHtml) ? rich_text($bodyHtml) : nl2br(e($bodyHtml)) ?></div>
+          <textarea name="body" hidden data-rich-input><?= e($bodyHtml) ?></textarea>
+        </div>
         <?php if (!empty($errors['body'])): ?><span class="field-error"><?= e($errors['body']) ?></span><?php endif; ?>
       </div>
       <div class="field">

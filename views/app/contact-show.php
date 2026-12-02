@@ -43,6 +43,9 @@ $showBirthdays = !empty($showBirthdays);
 $birthLabel = $showBirthdays ? \App\Models\Contact::birthDayLabel($contact) : '';
 $birthFull = \App\Models\Contact::birthDateOf($contact);
 $isBirthday = $showBirthdays && \App\Models\Contact::isBirthdayToday($contact);
+$attachments = is_array($attachments ?? null) ? $attachments : [];
+$storageUsed = (int) ($storageUsed ?? 0);
+$storageQuota = (int) ($storageQuota ?? 209715200);
 ?>
 <section class="card">
   <p><a href="/app/rubrica">← Rubrica</a></p>
@@ -127,6 +130,73 @@ $isBirthday = $showBirthdays && \App\Models\Contact::isBirthdayToday($contact);
       <div><dt>PEC</dt><dd><a href="mailto:<?= e($pec) ?>"><?= e($pec) ?></a></dd></div>
     <?php endif; ?>
   </dl>
+
+  <div class="contact-attachments" id="allegati">
+    <div class="section-head">
+      <h3>Allegati</h3>
+    </div>
+    <?php if ($attachments === []): ?>
+      <p class="muted">Nessun allegato.</p>
+    <?php else: ?>
+      <ul class="board-att-list">
+        <?php foreach ($attachments as $att):
+          $path = (string) ($att['path'] ?? '#');
+          $name = (string) ($att['original_name'] ?? 'File');
+          $mime = (string) ($att['mime'] ?? '');
+          $isImage = str_starts_with($mime, 'image/');
+        ?>
+          <li class="board-att-row">
+            <div class="contact-att-preview">
+              <?php if ($isImage): ?>
+                <a href="<?= e($path) ?>" target="_blank" rel="noopener" class="contact-att-thumb" title="Apri <?= e($name) ?>">
+                  <img src="<?= e($path) ?>" alt="<?= e($name) ?>" loading="lazy">
+                </a>
+              <?php endif; ?>
+              <a href="<?= e($path) ?>" target="_blank" rel="noopener">
+                <?= icon('page', 'btn-icon') ?> <?= e($name) ?>
+              </a>
+            </div>
+            <div class="row-actions">
+              <a class="btn btn-ghost btn-sm" href="<?= e($path) ?>" target="_blank" rel="noopener"><?= icon('eye', 'btn-icon') ?> Apri</a>
+              <?php if ($canEdit): ?>
+                <form method="post" action="/app/rubrica/<?= (int) $contact['id'] ?>/allegati/<?= (int) $att['id'] ?>/elimina" data-confirm="Eliminare questo allegato?">
+                  <?= csrf_field() ?>
+                  <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                </form>
+              <?php endif; ?>
+            </div>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+    <?php if ($canEdit): ?>
+      <form class="form" method="post" action="/app/rubrica/<?= (int) $contact['id'] ?>/allegati" enctype="multipart/form-data" style="margin-top:12px">
+        <?= csrf_field() ?>
+        <div class="upload-dropzone" data-upload-form>
+          <input
+            class="upload-input"
+            id="contact-show-files"
+            type="file"
+            name="attachments[]"
+            accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.png,.jpg,.jpeg,.webp,.gif"
+            multiple
+            data-upload-input
+          >
+          <label class="upload-panel" for="contact-show-files" data-upload-panel>
+            <span class="upload-icon"><?= icon('folder') ?></span>
+            <strong>Trascina qui o clicca per caricare</strong>
+            <span
+              class="muted"
+              data-upload-hint
+              data-upload-empty="PDF, Office, immagini, testo o ZIP · max 10 MB ciascuno"
+            >PDF, Office, immagini, testo o ZIP · max 10 MB ciascuno</span>
+          </label>
+        </div>
+        <p class="muted field-hint">Spazio file: <?= e(\App\Services\StorageQuota::formatBytes($storageUsed)) ?> / <?= e(\App\Services\StorageQuota::formatBytes($storageQuota)) ?></p>
+        <button class="btn btn-primary" type="submit" style="margin-top:8px">Carica allegati</button>
+      </form>
+    <?php endif; ?>
+  </div>
 
   <div class="contact-notes" id="note">
     <div class="section-head">

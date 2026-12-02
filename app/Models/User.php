@@ -16,7 +16,23 @@ final class User extends Model
         'name', 'email', 'username', 'password', 'twofa_secret', 'twofa_enabled', 'twofa_backup',
         'status', 'newsletter_opt_in', 'newsletter_opt_in_at', 'must_change_password',
         'share_balance', 'show_balance', 'piggy_enabled', 'modules_json', 'photo_path', 'last_login_at', 'last_login_ip',
+        'storage_quota_bytes', 'account_profile_id',
     ];
+
+    public static function setStatusWithDependents(int $userId, int $status): void
+    {
+        $status = $status === 1 ? 1 : 0;
+        self::updateById($userId, ['status' => $status]);
+        if (!Household::isOwner($userId)) {
+            return;
+        }
+        foreach (Household::memberIds($userId) as $memberId) {
+            if ($memberId === $userId) {
+                continue;
+            }
+            self::updateById($memberId, ['status' => $status]);
+        }
+    }
 
     /**
      * Elimina definitivamente l'account e i relativi dati operativi.

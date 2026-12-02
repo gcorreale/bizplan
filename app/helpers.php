@@ -12,6 +12,47 @@ function e(mixed $value): string
     return View::e($value);
 }
 
+/** HTML ricco limitato (grassetto, corsivo, sottolineato, elenchi, link). */
+function sanitize_rich_text(string $html): string
+{
+    $html = trim($html);
+    if ($html === '') {
+        return '';
+    }
+    $html = preg_replace('#<(script|style|iframe|object|embed)[^>]*>.*?</\1>#is', '', $html) ?? '';
+    $allowed = '<p><br><strong><b><em><i><u><ul><ol><li><a>';
+    $clean = strip_tags($html, $allowed);
+    $clean = preg_replace_callback(
+        '#<a\s+[^>]*href\s*=\s*([\'"])(.*?)\1[^>]*>#i',
+        static function (array $m): string {
+            $href = trim(html_entity_decode((string) ($m[2] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if (!preg_match('#^(https?://|/|mailto:)#i', $href)) {
+                return '<a href="#">';
+            }
+
+            return '<a href="' . e($href) . '" target="_blank" rel="noopener noreferrer">';
+        },
+        $clean
+    ) ?? $clean;
+    $clean = preg_replace('/\son\w+\s*=\s*([\'"]).*?\1/i', '', $clean) ?? $clean;
+
+    return trim($clean);
+}
+
+function rich_text(string $html): string
+{
+    $clean = sanitize_rich_text($html);
+    if ($clean === '') {
+        return '';
+    }
+    // Se è testo piano senza tag, preserva le interruzioni.
+    if ($clean === strip_tags($clean)) {
+        return nl2br(e($clean));
+    }
+
+    return $clean;
+}
+
 /** Permesso sul contenuto condiviso in azienda (ruolo componente). Il referente ha tutto. */
 function company_can(string $section, string $action = 'view'): bool
 {

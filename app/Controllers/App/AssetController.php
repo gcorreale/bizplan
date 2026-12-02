@@ -13,6 +13,7 @@ use App\Core\View;
 use App\Models\CompanyAsset;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Services\StorageQuota;
 
 final class AssetController
 {
@@ -147,6 +148,7 @@ final class AssetController
             Response::redirect($redirect);
         }
         try {
+            StorageQuota::assertCanStore($uid, (int) ($file['size'] ?? 0));
             $uploaded = Uploader::document($file, $kind === CompanyAsset::KIND_DOCUMENT ? 'documents' : 'files');
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());

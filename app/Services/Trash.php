@@ -88,6 +88,9 @@ final class Trash
     {
         $id = (int) $row['id'];
         $notes = Database::fetchAll('SELECT * FROM contact_notes WHERE contact_id = ?', [$id]);
+        $attachments = Database::tableExists('contact_attachments')
+            ? Database::fetchAll('SELECT * FROM contact_attachments WHERE contact_id = ?', [$id])
+            : [];
         $title = Contact::sortLabel($row);
         $trashId = self::discard(
             'contact',
@@ -95,9 +98,13 @@ final class Trash
             $row,
             $title !== '' ? $title : 'Contatto',
             trim((string) ($row['phone'] ?? '') . ' ' . (string) ($row['email'] ?? '')),
-            ['notes' => $notes]
+            ['notes' => $notes, 'attachments' => $attachments]
         );
         Contact::deleteNotesForContact($id);
+        // Solo metadati: i file restano fino a svuotamento cestino definitivo.
+        if (Database::tableExists('contact_attachments')) {
+            Database::execute('DELETE FROM contact_attachments WHERE contact_id = ?', [$id]);
+        }
         Contact::deleteOwned($id, $userId);
 
         return $trashId;
@@ -275,6 +282,14 @@ final class Trash
             }
             unset($note);
         }
+        if ($type === 'contact' && isset($related['attachments']) && is_array($related['attachments'])) {
+            foreach ($related['attachments'] as &$att) {
+                if ((int) ($att['contact_id'] ?? 0) === $fromId) {
+                    $att['contact_id'] = $toId;
+                }
+            }
+            unset($att);
+        }
         if ($type === 'transaction' && isset($related['attachments']) && is_array($related['attachments'])) {
             foreach ($related['attachments'] as &$att) {
                 if ((int) ($att['transaction_id'] ?? 0) === $fromId) {
@@ -306,6 +321,14 @@ final class Trash
                 $note['contact_id'] = $parentId;
                 unset($note['id'], $note['author_name']);
                 self::insertRow('contact_notes', $note, false);
+            }
+            foreach (($related['attachments'] ?? []) as $att) {
+                if (!is_array($att)) {
+                    continue;
+                }
+                $att['contact_id'] = $parentId;
+                unset($att['id']);
+                self::insertRow('contact_attachments', $att, false);
             }
         }
         if ($type === 'transaction') {

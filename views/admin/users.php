@@ -1,5 +1,5 @@
 <?php
-$filters = $filters ?? ['q' => '', 'stato' => 'tutti', 'twofa' => 'tutti', 'blocco' => 'tutti', 'per_page' => 25];
+$filters = $filters ?? ['q' => '', 'stato' => 'tutti', 'twofa' => 'tutti', 'blocco' => 'tutti', 'tipo' => 'tutti', 'per_page' => 25];
 $page = (int) ($page ?? 1);
 $totalPages = (int) ($totalPages ?? 1);
 $totalRows = (int) ($totalRows ?? count($users ?? []));
@@ -10,6 +10,7 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
         'stato' => (($overrides['stato'] ?? $filters['stato']) !== 'tutti') ? ($overrides['stato'] ?? $filters['stato']) : null,
         'twofa' => (($overrides['twofa'] ?? $filters['twofa']) !== 'tutti') ? ($overrides['twofa'] ?? $filters['twofa']) : null,
         'blocco' => (($overrides['blocco'] ?? $filters['blocco']) !== 'tutti') ? ($overrides['blocco'] ?? $filters['blocco']) : null,
+        'tipo' => (($overrides['tipo'] ?? ($filters['tipo'] ?? 'tutti')) !== 'tutti') ? ($overrides['tipo'] ?? $filters['tipo']) : null,
         'per_page' => ((int) ($overrides['per_page'] ?? $perPage) !== 25) ? (string) ($overrides['per_page'] ?? $perPage) : null,
         'page' => ((int) ($overrides['page'] ?? $page) > 1) ? (string) ($overrides['page'] ?? $page) : null,
     ], static fn ($v) => $v !== null && $v !== '');
@@ -20,14 +21,26 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
 <section class="card">
   <div class="section-head">
     <h2>Utenti</h2>
-    <a class="btn btn-primary" href="/admin/utenti/nuovo">Nuovo utente</a>
+    <div class="row-actions">
+      <a class="btn btn-ghost" href="/admin/profili">Profili account</a>
+      <a class="btn btn-primary" href="/admin/utenti/nuovo">Nuovo utente</a>
+    </div>
   </div>
+  <p class="muted" style="margin-top:0">Gli <strong>utenti principali</strong> sono i referenti azienda. Gli altri risultano <strong>sotto</strong> il loro utente principale. Disattivando un principale si disattivano anche le utenze sotto di lui (e viceversa in riattivazione).</p>
 
   <form class="form filters-bar" method="get" action="/admin/utenti" style="margin-bottom:16px">
     <div class="grid-2" style="gap:12px">
       <div class="field" style="margin:0">
         <label for="user-q">Cerca</label>
         <input id="user-q" name="q" value="<?= e((string) $filters['q']) ?>" placeholder="Nome, email o username" autocomplete="off">
+      </div>
+      <div class="field" style="margin:0">
+        <label for="user-tipo">Tipo</label>
+        <select id="user-tipo" name="tipo">
+          <option value="tutti" <?= ($filters['tipo'] ?? 'tutti') === 'tutti' ? 'selected' : '' ?>>Tutti</option>
+          <option value="principali" <?= ($filters['tipo'] ?? '') === 'principali' ? 'selected' : '' ?>>Solo principali</option>
+          <option value="sotto" <?= ($filters['tipo'] ?? '') === 'sotto' ? 'selected' : '' ?>>Solo sotto utente</option>
+        </select>
       </div>
       <div class="field" style="margin:0">
         <label for="user-stato">Stato</label>
@@ -73,8 +86,8 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
     <?= csrf_field() ?>
     <div class="deadline-bulk-bar" style="margin-bottom:12px">
       <label class="check"><input type="checkbox" data-select-all> Seleziona tutti</label>
-      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="attiva" data-confirm="Riattivare gli utenti selezionati?">Attiva</button>
-      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="disattiva" data-confirm="Disattivare gli utenti selezionati?">Disattiva</button>
+      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="attiva" data-confirm="Riattivare gli utenti selezionati? Se principali, verranno riattivate anche le utenze sotto di loro.">Attiva</button>
+      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="disattiva" data-confirm="Disattivare gli utenti selezionati? Se principali, verranno disattivate anche le utenze sotto di loro.">Disattiva</button>
       <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="sblocca" data-confirm="Sbloccare gli accessi selezionati?">Sblocca</button>
       <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente gli utenti selezionati? Operazione irreversibile.">Elimina</button>
     </div>
@@ -84,7 +97,9 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
         <tr>
           <th style="width:2.5rem"></th>
           <th>Nome</th>
+          <th>Tipo</th>
           <th>Email</th>
+          <th>Spazio</th>
           <th>2FA</th>
           <th>Stato</th>
           <th>Ultimo accesso</th>
@@ -93,14 +108,38 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
       </thead>
       <tbody>
       <?php if ($users === []): ?>
-        <tr><td colspan="7" class="muted">Nessun utente con questi filtri.</td></tr>
+        <tr><td colspan="9" class="muted">Nessun utente con questi filtri.</td></tr>
       <?php endif; ?>
       <?php foreach ($users as $user): ?>
-        <?php $locked = !empty($user['login_locked']); ?>
+        <?php
+          $locked = !empty($user['login_locked']);
+          $isMain = !empty($user['is_main']);
+          $used = (int) ($user['storage_used'] ?? 0);
+          $quota = (int) ($user['storage_quota'] ?? 0);
+        ?>
         <tr>
           <td><input type="checkbox" name="ids[]" value="<?= (int) $user['id'] ?>" data-bulk-item></td>
-          <td><?= e($user['name']) ?></td>
+          <td>
+            <?= e($user['name']) ?>
+            <?php if ($isMain && (int) ($user['dependents'] ?? 0) > 0): ?>
+              <div class="muted"><?= (int) $user['dependents'] ?> utenz<?= (int) $user['dependents'] === 1 ? 'a' : 'e' ?> sotto</div>
+            <?php endif; ?>
+            <?php if ($isMain && (string) ($user['profile_name'] ?? '') !== ''): ?>
+              <div class="muted">Profilo: <?= e((string) $user['profile_name']) ?></div>
+            <?php endif; ?>
+          </td>
+          <td>
+            <?php if ($isMain): ?>
+              <span class="admin-user-badge is-main">Principale</span>
+            <?php else: ?>
+              <span class="admin-user-badge is-sub">Sotto</span>
+              <?php if ((string) ($user['owner_name'] ?? '') !== ''): ?>
+                <div class="muted"><?= e((string) $user['owner_name']) ?></div>
+              <?php endif; ?>
+            <?php endif; ?>
+          </td>
           <td><?= e($user['email']) ?></td>
+          <td class="muted"><?= e(\App\Services\StorageQuota::formatBytes($used)) ?> / <?= e(\App\Services\StorageQuota::formatBytes($quota)) ?></td>
           <td><?= (int) $user['twofa_enabled'] ? 'sì' : 'no' ?></td>
           <td>
             <?= (int) $user['status'] ? 'attivo' : 'disattivato' ?>

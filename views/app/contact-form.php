@@ -27,7 +27,12 @@ $sharedOn = (string) $current('shared_with_family', '0') === '1';
     <p class="muted">«Memorizza come» si compila da solo con nome e cognome; puoi cambiarlo. La posizione sulla mappa è facoltativa.</p>
   <?php endif; ?>
 
-  <form class="form contact-form" method="post" action="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>" data-contact-form>
+  <?php
+  $attachments = is_array($attachments ?? null) ? $attachments : [];
+  $storageUsed = (int) ($storageUsed ?? 0);
+  $storageQuota = (int) ($storageQuota ?? 209715200);
+  ?>
+  <form class="form contact-form" method="post" action="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>" enctype="multipart/form-data" data-contact-form>
     <?= csrf_field() ?>
     <div class="grid-2 deadline-form-grid">
       <div class="field">
@@ -110,7 +115,48 @@ $sharedOn = (string) $current('shared_with_family', '0') === '1';
         <input type="hidden" name="shared_with_family" value="1">
         <p class="muted field-span">Questa scheda collega resta sempre condivisa con l'azienda.</p>
       <?php endif; ?>
+      <div class="field field-span">
+        <label for="contact-files">Allegati</label>
+        <div class="upload-dropzone" data-upload-form>
+          <input
+            class="upload-input"
+            id="contact-files"
+            type="file"
+            name="attachments[]"
+            accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.png,.jpg,.jpeg,.webp,.gif"
+            multiple
+            data-upload-input
+          >
+          <label class="upload-panel" for="contact-files" data-upload-panel>
+            <span class="upload-icon"><?= icon('folder') ?></span>
+            <strong>Trascina qui o clicca per scegliere</strong>
+            <span
+              class="muted"
+              data-upload-hint
+              data-upload-empty="PDF, Office, immagini, testo o ZIP · max 10 MB ciascuno"
+            >PDF, Office, immagini, testo o ZIP · max 10 MB ciascuno</span>
+          </label>
+        </div>
+        <p class="muted field-hint">Spazio file: <?= e(\App\Services\StorageQuota::formatBytes($storageUsed)) ?> / <?= e(\App\Services\StorageQuota::formatBytes($storageQuota)) ?></p>
+      </div>
     </div>
+
+    <?php if ($editing && $attachments !== []): ?>
+      <h3 id="allegati">Allegati già presenti</h3>
+      <ul class="board-att-list">
+        <?php foreach ($attachments as $att): ?>
+          <li class="board-att-row">
+            <a href="<?= e((string) ($att['path'] ?? '#')) ?>" target="_blank" rel="noopener"><?= e((string) ($att['original_name'] ?? 'File')) ?></a>
+            <form method="post" action="/app/rubrica/<?= (int) $contact['id'] ?>/allegati/<?= (int) $att['id'] ?>/elimina" data-confirm="Eliminare questo allegato?">
+              <?= csrf_field() ?>
+              <input type="hidden" name="from" value="modifica">
+              <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+            </form>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+
     <div class="form-actions">
       <button class="btn btn-primary" type="submit"><?= $editing ? 'Salva modifiche' : 'Salva contatto' ?></button>
       <a class="btn btn-ghost" href="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>">Annulla</a>

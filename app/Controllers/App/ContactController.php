@@ -10,9 +10,11 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Core\View;
+use App\Core\Uploader;
 use App\Models\Contact;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Services\StorageQuota;
 
 final class ContactController
 {
@@ -59,10 +61,14 @@ final class ContactController
 
     public function create(Request $request): void
     {
+        $uid = Auth::userId();
         View::render('app.contact-form', [
             'title' => 'Nuovo contatto',
             'contact' => null,
-            'currentUserId' => Auth::userId(),
+            'attachments' => [],
+            'currentUserId' => $uid,
+            'storageUsed' => StorageQuota::usedBytes($uid),
+            'storageQuota' => StorageQuota::quotaBytes($uid),
         ], 'app');
     }
 
@@ -70,9 +76,10 @@ final class ContactController
     {
         $uid = Auth::userId();
         $payload = $this->payload($request);
-        Contact::create(['user_id' => $uid, ...$payload]);
+        $id = Contact::create(['user_id' => $uid, ...$payload]);
+        $this->storeAttachments($request, $id, $uid);
         Session::flash('success', 'Contatto salvato.');
-        Response::redirect('/app/rubrica');
+        Response::redirect('/app/rubrica/' . $id);
     }
 
     public function show(Request $request): void
@@ -86,11 +93,14 @@ final class ContactController
             'title' => (string) ($contact['display_as'] !== '' ? $contact['display_as'] : 'Contatto'),
             'contact' => $contact,
             'notes' => Contact::notesFor((int) $contact['id']),
+            'attachments' => Contact::attachments((int) $contact['id']),
             'currentUserId' => $uid,
             'canEdit' => Contact::mayEdit($contact, $uid),
             'isColleague' => Contact::isColleagueCard($contact),
             'canWriteNotes' => Contact::mayWriteNotes($contact, $uid),
             'showBirthdays' => Household::showBirthdays($uid),
+            'storageUsed' => StorageQuota::usedBytes($uid),
+            'storageQuota' => StorageQuota::quotaBytes($uid),
         ], 'app');
     }
 
@@ -140,8 +150,11 @@ final class ContactController
         View::render('app.contact-form', [
             'title' => Contact::isColleagueCard($contact) ? 'Modifica collega' : 'Modifica contatto',
             'contact' => $contact,
+            'attachments' => Contact::attachments((int) $contact['id']),
             'currentUserId' => $uid,
             'isColleague' => Contact::isColleagueCard($contact),
+            'storageUsed' => StorageQuota::usedBytes($uid),
+            'storageQuota' => StorageQuota::quotaBytes($uid),
         ], 'app');
     }
 
@@ -159,8 +172,37 @@ final class ContactController
             $payload['linked_user_id'] = (int) $contact['linked_user_id'];
         }
         Contact::updateById((int) $contact['id'], $payload);
+        $this->storeAttachments($request, (int) $contact['id'], $uid);
         Session::flash('success', 'Contatto aggiornato.');
         Response::redirect('/app/rubrica/' . (int) $contact['id']);
+    }
+
+    public function storeAttachmentsOnly(Request $request): void
+    {
+        $uid = Auth::userId();
+        $contact = Contact::visibleTo((int) $request->param('id'), $uid);
+        if ($contact === null || !Contact::mayEdit($contact, $uid)) {
+            Response::abort(404, 'Contatto non trovato.');
+        }
+        $this->storeAttachments($request, (int) $contact['id'], $uid);
+        Session::flash('success', 'Allegati caricati.');
+        Response::redirect('/app/rubrica/' . (int) $contact['id'] . '#allegati');
+    }
+
+    public function destroyAttachment(Request $request): void
+    {
+        $uid = Auth::userId();
+        $contactId = (int) $request->param('id');
+        $contact = Contact::visibleTo($contactId, $uid);
+        if ($contact === null) {
+            Response::abort(404, 'Contatto non trovato.');
+        }
+        Contact::deleteAttachmentOwned((int) $request->param('attId'), $uid);
+        Session::flash('success', 'Allegato eliminato.');
+        $from = $request->string('from');
+        Response::redirect($from === 'modifica'
+            ? '/app/rubrica/' . $contactId . '/modifica'
+            : '/app/rubrica/' . $contactId . '#allegati');
     }
 
     public function destroy(Request $request): void
@@ -274,5 +316,47 @@ final class ContactController
             'longitude' => $longitude,
             'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'contacts', $request->bool('shared_with_family')),
         ];
+    }
+
+    private function storeAttachments(Request $request, int $contactId, int $userId): void
+    {
+        foreach ($this->uploadedFiles($request, 'attachments') as $file) {
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            try {
+                StorageQuota::assertCanStore($userId, (int) ($file['size'] ?? 0));
+                $stored = Uploader::document($file, 'contacts', 10485760);
+                Contact::addAttachment($contactId, $userId, $stored);
+            } catch (\RuntimeException $e) {
+                Session::flash('warn', $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function uploadedFiles(Request $request, string $key): array
+    {
+        $file = $request->file($key);
+        if ($file === null) {
+            return [];
+        }
+        if (!isset($file['name']) || !is_array($file['name'])) {
+            return [$file];
+        }
+        $out = [];
+        foreach ($file['name'] as $i => $name) {
+            $out[] = [
+                'name' => $name,
+                'type' => $file['type'][$i] ?? '',
+                'tmp_name' => $file['tmp_name'][$i] ?? '',
+                'error' => $file['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+                'size' => $file['size'][$i] ?? 0,
+            ];
+        }
+
+        return $out;
     }
 }

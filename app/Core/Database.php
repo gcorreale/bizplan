@@ -229,6 +229,10 @@ final class Database
             40 => static function (): void {
                 self::ensureBoardHiddenColumn();
             },
+            41 => static function (): void {
+                self::ensureContactAttachmentsTable();
+                self::ensureAccountProfilesAndQuota();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -247,6 +251,8 @@ final class Database
         self::ensureAiUsageTable();
         self::ensureBoardTables();
         self::ensureBoardHiddenColumn();
+        self::ensureContactAttachmentsTable();
+        self::ensureAccountProfilesAndQuota();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -465,6 +471,99 @@ final class Database
         }
         $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
         self::ensureColumn('board_posts', 'is_hidden', $flag);
+    }
+
+    private static function ensureContactAttachmentsTable(): void
+    {
+        if (self::tableExists('contact_attachments')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS contact_attachments (
+                    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                    contact_id INT UNSIGNED NOT NULL,
+                    user_id INT UNSIGNED NOT NULL,
+                    original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                    path VARCHAR(500) NOT NULL DEFAULT \'\',
+                    mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                    size_bytes INT NOT NULL DEFAULT 0,
+                    created_at DATETIME NULL,
+                    INDEX idx_contact_attachments_contact (contact_id),
+                    INDEX idx_contact_attachments_user (user_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+            );
+        } else {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS contact_attachments (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    contact_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    original_name TEXT NOT NULL DEFAULT \'\',
+                    path TEXT NOT NULL DEFAULT \'\',
+                    mime TEXT NOT NULL DEFAULT \'\',
+                    size_bytes INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT
+                )'
+            );
+            self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_contact_attachments_contact ON contact_attachments (contact_id)');
+            self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_contact_attachments_user ON contact_attachments (user_id)');
+        }
+    }
+
+    private static function ensureAccountProfilesAndQuota(): void
+    {
+        if (!self::tableExists('account_profiles')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS account_profiles (
+                        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                        name VARCHAR(120) NOT NULL DEFAULT \'\',
+                        monthly_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+                        storage_quota_bytes BIGINT NOT NULL DEFAULT 209715200,
+                        description TEXT NOT NULL,
+                        is_active TINYINT NOT NULL DEFAULT 1,
+                        created_at DATETIME NULL,
+                        updated_at DATETIME NULL
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS account_profiles (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL DEFAULT \'\',
+                        monthly_price REAL NOT NULL DEFAULT 0,
+                        storage_quota_bytes INTEGER NOT NULL DEFAULT 209715200,
+                        description TEXT NOT NULL DEFAULT \'\',
+                        is_active INTEGER NOT NULL DEFAULT 1,
+                        created_at TEXT,
+                        updated_at TEXT
+                    )'
+                );
+            }
+        }
+        if (self::tableExists('users')) {
+            $quotaType = self::driver() === 'mysql' ? 'BIGINT NOT NULL DEFAULT 209715200' : 'INTEGER NOT NULL DEFAULT 209715200';
+            $profileType = self::driver() === 'mysql' ? 'INT UNSIGNED NULL' : 'INTEGER NULL';
+            self::ensureColumn('users', 'storage_quota_bytes', $quotaType);
+            self::ensureColumn('users', 'account_profile_id', $profileType);
+        }
+        $count = (int) (self::fetch('SELECT COUNT(*) AS c FROM account_profiles')['c'] ?? 0);
+        if ($count === 0) {
+            $now = date('Y-m-d H:i:s');
+            $defaults = [
+                ['Base', 0, 209715200, 'Profilo base: 200 MB di spazio file.'],
+                ['Plus', 9.90, 1073741824, 'Profilo Plus: 1 GB di spazio file.'],
+                ['Pro', 19.90, 5368709120, 'Profilo Pro: 5 GB di spazio file.'],
+            ];
+            foreach ($defaults as [$name, $price, $bytes, $desc]) {
+                self::insert(
+                    'INSERT INTO account_profiles (name, monthly_price, storage_quota_bytes, description, is_active, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, 1, ?, ?)',
+                    [$name, $price, $bytes, $desc, $now, $now]
+                );
+            }
+        }
     }
 
     private static function ensureHouseholdPrivacyColumn(): void

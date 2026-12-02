@@ -9,9 +9,10 @@ $listOnly = !empty($listOnly) || !$isDocuments;
 $libraryMode = !empty($libraryMode) && !$isDocuments;
 $heading = $isDocuments ? 'Documenti aziendali' : 'Files';
 $postPath = $isDocuments ? '/app/documenti' : '/app/file';
+$createPath = (string) ($createPath ?? ($basePath . '/carica'));
 $lede = $isDocuments
-    ? 'Carica contratti, certificati e documenti ufficiali. Condividili con tutta l’azienda o solo con alcuni colleghi.'
-    : 'Tutti i file visibili: caricati qui, dalla Rubrica, Bacheca, Rapportini, Prima nota e Componenti.';
+    ? 'Contratti, certificati e documenti ufficiali. Visualizza, modifica o elimina; aggiungi da pagina dedicata.'
+    : 'Tutti i file visibili: caricati qui, dalla Rubrica, Bacheca, Rapportini, Prima nota e Componenti. I documenti aziendali restano solo in Azienda → Documenti.';
 $shareLabels = [
     'private' => 'Solo io',
     'company' => 'Tutta l’azienda',
@@ -43,110 +44,19 @@ $pageHref = static function (int $target) use ($basePath, $queryBase): string {
     return $basePath . ($query !== [] ? '?' . http_build_query($query) : '');
 };
 $hasFilters = $q !== '' || $shareFilter !== '' || $typeFilter !== '' || $sourceFilter !== '' || $perPage !== 25;
+$createLabel = $isDocuments ? 'Aggiungi documento aziendale' : 'Carica file';
+$listOnly = true; // elenco + pagina dedicata per il caricamento
 ?>
-<?php if (!$listOnly): ?>
-<section class="card upload-hero">
+<div class="page-action page-action-mobile-sticky">
+  <a class="btn btn-accent" href="<?= e($createPath) ?>"><?= icon('plus', 'btn-icon') ?> <?= e($createLabel) ?></a>
+</div>
+
+<section class="card" style="margin-top:0">
   <div class="section-head">
     <div>
-      <p class="eyebrow">Archivio ufficiale</p>
+      <p class="eyebrow"><?= $isDocuments ? 'Archivio ufficiale' : 'Spazio di lavoro' ?></p>
       <h2><?= e($heading) ?></h2>
       <p class="muted"><?= e($lede) ?></p>
-    </div>
-  </div>
-
-  <form class="upload-dropzone" method="post" action="<?= e($postPath) ?>" enctype="multipart/form-data" data-upload-form>
-    <?= csrf_field() ?>
-    <input class="upload-input" type="file" name="asset" id="asset-file" required data-upload-input
-           accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*">
-    <label class="upload-panel" for="asset-file" data-upload-panel>
-      <span class="upload-icon"><?= icon('page') ?></span>
-      <strong>Trascina qui o clicca per scegliere</strong>
-      <span class="muted" data-upload-hint>PDF, Office, immagini, testo o ZIP · max 20 MB</span>
-    </label>
-    <div class="upload-fields">
-      <div class="field">
-        <label for="asset-title">Titolo</label>
-        <input id="asset-title" name="title" maxlength="200" placeholder="Facoltativo: usa il nome del file">
-      </div>
-      <div class="field">
-        <label for="asset-share">Condivisione</label>
-        <select id="asset-share" name="share_mode" data-share-mode>
-          <option value="private">Solo io</option>
-          <option value="company">Tutta l’azienda</option>
-          <option value="selected">Colleghi selezionati</option>
-        </select>
-      </div>
-    </div>
-    <div class="upload-fields upload-fields-doc">
-      <div class="field">
-        <label for="asset-supplier">Fornitore</label>
-        <input id="asset-supplier" name="supplier" maxlength="200" placeholder="Es. fornitore o ragione sociale">
-      </div>
-      <div class="field">
-        <label for="asset-category">Categoria</label>
-        <input id="asset-category" name="category" maxlength="160" placeholder="Es. merci c/acquisti">
-      </div>
-      <div class="field">
-        <label for="asset-cost-center">Centro di costo <span class="muted">(opzionale)</span></label>
-        <input id="asset-cost-center" name="cost_center" maxlength="120" placeholder="(opzionale)">
-      </div>
-      <div class="field">
-        <label for="asset-description">Descrizione</label>
-        <input id="asset-description" name="description" maxlength="2000" placeholder="Breve descrizione">
-      </div>
-      <div class="field">
-        <label for="asset-invoice">N° fattura acquisto</label>
-        <input id="asset-invoice" name="invoice_number" maxlength="80" placeholder="Es. 291">
-      </div>
-      <div class="field">
-        <label for="asset-doc-date">Data</label>
-        <input id="asset-doc-date" type="date" name="document_date" value="<?= e(date('Y-m-d')) ?>">
-      </div>
-      <div class="field">
-        <label for="asset-currency">Valuta</label>
-        <select id="asset-currency" name="currency">
-          <?php foreach (document_currencies() as $code => $label): ?>
-            <option value="<?= e($code) ?>" <?= $code === 'EUR' ? 'selected' : '' ?>><?= e($label) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-    </div>
-    <div class="share-picks" data-share-picks hidden>
-      <p class="muted">Seleziona i colleghi che possono vedere questo elemento:</p>
-      <div class="share-grid">
-        <?php foreach ($members as $person):
-          if ((int) $person['id'] === $currentUserId) {
-              continue;
-          }
-        ?>
-          <label class="check">
-            <input type="checkbox" name="share_with[]" value="<?= (int) $person['id'] ?>">
-            <?= e((string) $person['name']) ?>
-          </label>
-        <?php endforeach; ?>
-      </div>
-    </div>
-    <div class="row-actions">
-      <button class="btn btn-primary" type="submit"><?= icon('plus', 'btn-icon') ?> Carica</button>
-    </div>
-  </form>
-</section>
-<?php else: ?>
-<div class="page-action page-action-mobile-sticky">
-  <a class="btn btn-accent" href="<?= e($basePath) ?>/carica"><?= icon('plus', 'btn-icon') ?> Carica file</a>
-</div>
-<?php endif; ?>
-
-<section class="card" style="margin-top:<?= $listOnly ? '0' : '18px' ?>">
-  <div class="section-head">
-    <div>
-      <?php if ($listOnly): ?>
-        <p class="eyebrow">Spazio di lavoro</p>
-        <h2><?= e($heading) ?></h2>
-        <p class="muted"><?= e($lede) ?></p>
-      <?php else: ?>
-        <h2>Archivio</h2>
-      <?php endif; ?>
     </div>
   </div>
   <?php if ($listOnly): ?>
@@ -203,7 +113,7 @@ $hasFilters = $q !== '' || $shareFilter !== '' || $typeFilter !== '' || $sourceF
     </form>
   <?php endif; ?>
   <?php if ($items === []): ?>
-    <p class="muted">Nessun elemento ancora. <?php if ($listOnly): ?><a href="<?= e($basePath) ?>/carica">Carica il primo</a>.<?php else: ?>Carica il primo qui sopra.<?php endif; ?></p>
+    <p class="muted">Nessun elemento ancora. <a href="<?= e($createPath) ?>"><?= $isDocuments ? 'Aggiungi il primo documento' : 'Carica il primo' ?></a>.</p>
   <?php else: ?>
     <div class="asset-list">
       <?php foreach ($items as $row):
@@ -261,24 +171,8 @@ $hasFilters = $q !== '' || $shareFilter !== '' || $typeFilter !== '' || $sourceF
                   <?php if ($isDocuments && trim((string) ($row['supplier'] ?? '')) !== ''): ?> · <?= e((string) $row['supplier']) ?><?php endif; ?>
                   <?php if ($isDocuments && trim((string) ($row['invoice_number'] ?? '')) !== ''): ?> · Fatt. <?= e((string) $row['invoice_number']) ?><?php endif; ?>
                   <?php if ($isDocuments && !empty($row['document_date'])): ?> · <?= e(date('d/m/Y', strtotime((string) $row['document_date']) ?: time())) ?><?php endif; ?>
-                  <?php if ($detail !== ''): ?> · <?= e($detail) ?><?php endif; ?>
-                  <?php if (!$mine && (string) ($row['owner_name'] ?? '') !== ''): ?> · di <?= e((string) $row['owner_name']) ?><?php endif; ?>
-                </span>
-              </span>
-            </a>
-            <div class="asset-actions">
-              <a class="icon-action" href="<?= e($path) ?>" target="_blank" rel="noopener" aria-label="Visualizza <?= e($title) ?>" title="Visualizza"><?= icon('eye', 'nav-icon') ?></a>
-              <a class="icon-action" href="<?= e($downloadHref) ?>"<?= str_starts_with($downloadHref, '/app/file/') ? '' : ' download="' . e($original) . '"' ?> aria-label="Scarica <?= e($title) ?>" title="Scarica"><?= icon('download', 'nav-icon') ?></a>
-              <?php if ($manageable): ?>
-                <button class="icon-action" type="button" data-asset-toggle="<?= $assetId ?>" aria-label="Modifica <?= e($title) ?>" title="Modifica"><?= icon('pencil', 'nav-icon') ?></button>
-                <form method="post" action="<?= e($postPath . '/' . $assetId . '/elimina') ?>" data-confirm="<?= $isDocuments ? 'Eliminare questo elemento?' : 'Spostare questo file nel cestino?' ?>">
-                  <?= csrf_field() ?>
-                  <button class="icon-action icon-action-danger" type="submit" aria-label="Elimina <?= e($title) ?>" title="Elimina"><?= icon('trash', 'nav-icon') ?></button>
-                </form>
-              <?php elseif ($sourceUrl !== ''): ?>
-                <a class="icon-action" href="<?= e($sourceUrl) ?>" aria-label="Apri origine <?= e($title) ?>" title="Modifica"><?= icon('pencil', 'nav-icon') ?></a>
-              <?php endif; ?>
-            </div>
+                  <?php if ($isDocuments && !empty($row['expires_on'])): ?> · Scade <?= e(date('d/m/Y', strtotime((string) $row['expires_on']) ?: time())) ?><?php endif; ?>
+                  <?php if ($isDocuments && (int) ($row['remind_expiry'] ?? 0) === 1 && !empty($row['expires_on'])): ?> · Promemoria
           </div>
           <?php if ($manageable): ?>
             <details class="asset-share" data-asset-details="<?= $assetId ?>">
@@ -334,6 +228,17 @@ $hasFilters = $q !== '' || $shareFilter !== '' || $typeFilter !== '' || $sourceF
                           <option value="<?= e($code) ?>" <?= $currency === $code ? 'selected' : '' ?>><?= e($label) ?></option>
                         <?php endforeach; ?>
                       </select>
+                    </div>
+                    <div class="field">
+                      <label>Data scadenza</label>
+                      <input type="date" name="expires_on" value="<?= e((string) ($raw['expires_on'] ?? '')) ?>">
+                    </div>
+                    <div class="field field-check">
+                      <label class="check">
+                        <input type="checkbox" name="remind_expiry" value="1" <?= (int) ($raw['remind_expiry'] ?? 1) === 1 ? 'checked' : '' ?>>
+                        Ricorda scadenza
+                      </label>
+                      <p class="muted field-hint">Crea o aggiorna la scadenza collegata (anche sul Calendario).</p>
                     </div>
                   </div>
                 <?php endif; ?>

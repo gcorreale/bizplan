@@ -2028,11 +2028,46 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     const panel = form.querySelector('[data-upload-panel]');
     const hint = form.querySelector('[data-upload-hint]');
     if (!(input instanceof HTMLInputElement) || !(panel instanceof HTMLElement)) return;
+    const titleEl = panel.querySelector('strong');
+    const emptyTitle = (titleEl instanceof HTMLElement ? titleEl.textContent.trim() : '')
+      || 'Trascina qui o clicca per scegliere';
     const emptyHint = (hint instanceof HTMLElement && hint.getAttribute('data-upload-empty'))
+      || (hint instanceof HTMLElement ? hint.textContent.trim() : '')
       || 'PDF, Office, immagini, testo o ZIP · max 20 MB';
+    if (hint instanceof HTMLElement && !hint.getAttribute('data-upload-empty')) {
+      hint.setAttribute('data-upload-empty', emptyHint);
+    }
+
+    let actions = form.querySelector('[data-upload-actions]');
+    if (!(actions instanceof HTMLElement)) {
+      actions = document.createElement('div');
+      actions.className = 'upload-actions';
+      actions.setAttribute('data-upload-actions', '');
+      actions.hidden = true;
+      actions.innerHTML = '<button type="button" class="btn btn-ghost btn-sm" data-upload-change>Cambia</button>'
+        + '<button type="button" class="btn btn-ghost btn-sm" data-upload-clear>Rimuovi</button>';
+      panel.insertAdjacentElement('afterend', actions);
+    }
+    const changeBtn = actions.querySelector('[data-upload-change]');
+    const clearBtn = actions.querySelector('[data-upload-clear]');
+
+    const clearSelection = () => {
+      input.value = '';
+      try {
+        if (typeof DataTransfer !== 'undefined') {
+          input.files = new DataTransfer().files;
+        }
+      } catch (_) {}
+      setName();
+    };
 
     const setName = () => {
       const files = input.files ? Array.from(input.files) : [];
+      if (titleEl instanceof HTMLElement) {
+        titleEl.textContent = files.length === 0
+          ? emptyTitle
+          : (files.length === 1 ? 'File selezionato' : 'File selezionati');
+      }
       if (hint instanceof HTMLElement) {
         if (files.length === 0) {
           hint.textContent = emptyHint;
@@ -2040,12 +2075,31 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
           hint.textContent = files[0].name + ' · ' + Math.max(1, Math.round(files[0].size / 1024)) + ' KB';
         } else {
           const totalKb = Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1024));
-          hint.textContent = files.length + ' file selezionati · ' + totalKb + ' KB';
+          hint.textContent = files.length + ' file · ' + totalKb + ' KB';
         }
       }
-      panel.classList.toggle('is-drag', files.length > 0);
+      panel.classList.toggle('has-file', files.length > 0);
+      panel.classList.toggle('is-drag', false);
+      actions.hidden = files.length === 0;
+      if (clearBtn instanceof HTMLButtonElement) {
+        clearBtn.textContent = files.length > 1 ? 'Rimuovi tutti' : 'Rimuovi';
+      }
     };
     input.addEventListener('change', setName);
+    if (changeBtn instanceof HTMLButtonElement) {
+      changeBtn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        input.click();
+      });
+    }
+    if (clearBtn instanceof HTMLButtonElement) {
+      clearBtn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        clearSelection();
+      });
+    }
 
     ['dragenter', 'dragover'].forEach((type) => {
       panel.addEventListener(type, (event) => {
@@ -2061,9 +2115,13 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
           setName();
         } else if (!input.files?.length) {
           panel.classList.remove('is-drag');
+        } else {
+          panel.classList.remove('is-drag');
+          panel.classList.add('has-file');
         }
       });
     });
+    setName();
   });
 })();
 

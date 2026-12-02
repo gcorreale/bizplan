@@ -96,7 +96,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=109">
+    <link rel="stylesheet" href="/assets/css/app.css?v=111">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -175,7 +175,18 @@ $alertPayload = array_map(static function (array $row): array {
             || $sameMappedHref
             || ($pathOnly === $reqPath && $pathOnly !== '/app/azienda')
             || ($pathOnly !== '/app' && $pathOnly !== '/app/azienda' && str_starts_with($reqPath, $pathOnly . '/'))
-            || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && ($current === 'app.members' || str_starts_with((string) $current, 'app.member') || $current === 'app.household-role-form' || $current === 'app.invite'));
+            || ($pathOnly === '/app/azienda' && (
+                $reqPath === '/app/azienda'
+                || str_starts_with($reqPath, '/app/documenti')
+            ) && (
+                $current === 'app.members'
+                || str_starts_with((string) $current, 'app.member')
+                || $current === 'app.household-role-form'
+                || $current === 'app.invite'
+                || $current === 'app.assets'
+                || $current === 'app.assets-upload'
+                || str_starts_with($reqPath, '/app/documenti')
+            ));
       ?>
         <?php
           $navBadge = 0;
@@ -317,7 +328,7 @@ $alertPayload = array_map(static function (array $row): array {
 </div>
 <?php require __DIR__ . '/../partials/ai-assistant.php'; ?>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=65"></script>
+<script src="/assets/js/app.js?v=67"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

@@ -155,6 +155,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/rubrica/{id}', [ContactController::class, 'update']);
     $router->post('/rubrica/{id}/elimina', [ContactController::class, 'destroy']);
     $router->get('/documenti', [AssetController::class, 'documents']);
+    $router->get('/documenti/carica', [AssetController::class, 'createDocument']);
     $router->post('/documenti', [AssetController::class, 'storeDocument']);
     $router->post('/documenti/{id}/condividi', [AssetController::class, 'updateDocument']);
     $router->post('/documenti/{id}/elimina', [AssetController::class, 'destroyDocument']);

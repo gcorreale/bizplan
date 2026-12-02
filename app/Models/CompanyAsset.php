@@ -14,6 +14,7 @@ final class CompanyAsset extends UserScopedModel
         'path', 'mime', 'size_bytes', 'share_mode', 'file_type',
         'supplier', 'category', 'cost_center', 'description',
         'invoice_number', 'document_date', 'currency',
+        'expires_on', 'remind_expiry', 'deadline_id',
     ];
 
     public const KIND_DOCUMENT = 'document';

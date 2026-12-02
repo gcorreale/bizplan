@@ -69,7 +69,7 @@ $fmtHours = static function (float $hours): string {
     <a class="data-io-tab<?= $tab === 'componenti' ? ' is-active' : '' ?>" href="/app/azienda?tab=componenti" role="tab" aria-selected="<?= $tab === 'componenti' ? 'true' : 'false' ?>">Componenti</a>
     <a class="data-io-tab<?= $tab === 'ruoli' ? ' is-active' : '' ?>" href="/app/azienda?tab=ruoli" role="tab" aria-selected="<?= $tab === 'ruoli' ? 'true' : 'false' ?>">Ruoli</a>
     <?php if (company_can('documents', 'view')): ?>
-      <a class="data-io-tab<?= $tab === 'documenti' ? ' is-active' : '' ?>" href="/app/azienda?tab=documenti" role="tab" aria-selected="<?= $tab === 'documenti' ? 'true' : 'false' ?>">Documenti aziendali</a>
+      <a class="data-io-tab<?= $tab === 'documenti' ? ' is-active' : '' ?>" href="/app/documenti" role="tab" aria-selected="<?= $tab === 'documenti' ? 'true' : 'false' ?>">Documenti aziendali</a>
     <?php endif; ?>
     <?php if (company_can('shifts', 'view')): ?>
       <a class="data-io-tab<?= $tab === 'turni' ? ' is-active' : '' ?>" href="/app/azienda?tab=turni" role="tab" aria-selected="<?= $tab === 'turni' ? 'true' : 'false' ?>">Turni</a>

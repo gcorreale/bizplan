@@ -110,8 +110,26 @@ $action = $editing
       </div>
       <div class="field field-span">
         <label for="person-docs">Documenti</label>
-        <input id="person-docs" type="file" name="documents[]" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.zip">
-        <p class="muted field-hint">Puoi selezionare più file (PDF, Office, immagini, testo, ZIP).</p>
+        <div class="upload-dropzone" data-upload-form>
+          <input
+            class="upload-input"
+            id="person-docs"
+            type="file"
+            name="documents[]"
+            multiple
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.zip"
+            data-upload-input
+          >
+          <label class="upload-panel" for="person-docs" data-upload-panel>
+            <span class="upload-icon"><?= icon('folder') ?></span>
+            <strong>Trascina qui o clicca per scegliere</strong>
+            <span
+              class="muted"
+              data-upload-hint
+              data-upload-empty="PDF, Office, immagini, testo o ZIP · più file"
+            >PDF, Office, immagini, testo o ZIP · più file</span>
+          </label>
+        </div>
       </div>
       <label class="check field-span">
         <input type="checkbox" name="add_to_contacts" value="1" <?= $addToContacts ? 'checked' : '' ?>>

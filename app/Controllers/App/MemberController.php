@@ -114,35 +114,7 @@ final class MemberController
         }
 
         if ($tab === 'documenti') {
-            HouseholdAccess::require($uid, 'documents', HouseholdAccess::ACTION_VIEW, '/app/azienda');
-            $canViewShared = HouseholdAccess::can($uid, 'documents', HouseholdAccess::ACTION_VIEW);
-            $members = $canViewShared ? Household::members($uid) : array_values(array_filter(
-                Household::members($uid),
-                static fn (array $m): bool => (int) $m['id'] === $uid
-            ));
-            $ids = array_map(static fn (array $m): int => (int) $m['id'], $members);
-            $items = CompanyAsset::listed(CompanyAsset::KIND_DOCUMENT, $uid, $hid, $ids);
-            View::render('app.members', [
-                'title' => 'Documenti aziendali',
-                'tab' => 'documenti',
-                'isOwner' => Household::isOwner($uid),
-                'incoming' => [],
-                'outgoing' => [],
-                'people' => [],
-                'roles' => [],
-                'roleOptions' => [],
-                'kind' => CompanyAsset::KIND_DOCUMENT,
-                'basePath' => '/app/azienda?tab=documenti',
-                'items' => $items,
-                'members' => $members,
-                'currentUserId' => $uid,
-                'canEditShared' => HouseholdAccess::can($uid, 'documents', HouseholdAccess::ACTION_EDIT),
-                'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
-                'totalRows' => count($items),
-                'totalPages' => 1,
-                'printUrl' => '/app/azienda?tab=documenti',
-                'jobRoles' => [],
-            ], 'app');
+            Response::redirect('/app/documenti');
         }
 
         if ($tab === 'turni') {

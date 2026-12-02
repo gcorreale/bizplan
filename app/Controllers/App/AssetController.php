@@ -12,6 +12,7 @@ use App\Core\Session;
 use App\Core\Uploader;
 use App\Core\View;
 use App\Models\CompanyAsset;
+use App\Models\Deadline;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Services\FileLibrary;
@@ -21,10 +22,36 @@ final class AssetController
 {
     public function documents(Request $request): void
     {
-        if ($request->string('embed') !== '1' && $request->string('tab') !== 'documenti') {
-            Response::redirect('/app/azienda?tab=documenti');
-        }
-        $this->index($request, CompanyAsset::KIND_DOCUMENT, 'documents', 'Documenti aziendali', '/app/azienda?tab=documenti');
+        HouseholdAccess::require(Auth::userId(), 'documents', HouseholdAccess::ACTION_VIEW, '/app/azienda');
+        $this->index(
+            $request,
+            CompanyAsset::KIND_DOCUMENT,
+            'documents',
+            'Documenti aziendali',
+            '/app/documenti',
+            true
+        );
+    }
+
+    public function createDocument(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'documents', HouseholdAccess::ACTION_EDIT, '/app/documenti');
+        $canViewShared = HouseholdAccess::can($uid, 'documents', HouseholdAccess::ACTION_VIEW);
+        $members = $canViewShared ? Household::members($uid) : array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => (int) $m['id'] === $uid
+        ));
+        View::render('app.assets-upload', [
+            'title' => 'Aggiungi documento aziendale',
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'basePath' => '/app/documenti',
+            'members' => $members,
+            'currentUserId' => $uid,
+            'canEditShared' => HouseholdAccess::can($uid, 'documents', HouseholdAccess::ACTION_EDIT),
+            'fileTypes' => [],
+            'defaultShareMode' => 'company',
+        ], 'app');
     }
 
     public function files(Request $request): void
@@ -37,6 +64,7 @@ final class AssetController
             static fn (array $m): bool => (int) $m['id'] === $uid
         ));
         $ids = array_map(static fn (array $m): int => (int) $m['id'], $members);
+        // FileLibrary elenca solo kind=file: i documenti aziendali non appaiono qui.
         $items = FileLibrary::listed($uid, $hid, $ids);
         if (!$canViewShared) {
             $items = array_values(array_filter(
@@ -123,12 +151,13 @@ final class AssetController
             'currentUserId' => $uid,
             'canEditShared' => HouseholdAccess::can($uid, 'files', HouseholdAccess::ACTION_EDIT),
             'fileTypes' => file_types($hid),
+            'defaultShareMode' => 'private',
         ], 'app');
     }
 
     public function storeDocument(Request $request): void
     {
-        $this->store($request, CompanyAsset::KIND_DOCUMENT, 'documents', '/app/azienda?tab=documenti');
+        $this->store($request, CompanyAsset::KIND_DOCUMENT, 'documents', '/app/documenti');
     }
 
     public function storeFile(Request $request): void
@@ -138,7 +167,7 @@ final class AssetController
 
     public function updateDocument(Request $request): void
     {
-        $this->updateShare($request, 'documents', '/app/azienda?tab=documenti');
+        $this->updateShare($request, 'documents', '/app/documenti');
     }
 
     public function updateFile(Request $request): void
@@ -148,7 +177,7 @@ final class AssetController
 
     public function destroyDocument(Request $request): void
     {
-        $this->destroy($request, 'documents', '/app/azienda?tab=documenti');
+        $this->destroy($request, 'documents', '/app/documenti');
     }
 
     public function destroyFile(Request $request): void
@@ -203,6 +232,7 @@ final class AssetController
                     (string) ($row['title'] ?? '') . ' ' .
                     (string) ($row['original_name'] ?? '') . ' ' .
                     (string) ($row['description'] ?? '') . ' ' .
+                    (string) ($row['supplier'] ?? '') . ' ' .
                     (string) ($row['owner_name'] ?? '')
                 );
 
@@ -222,6 +252,7 @@ final class AssetController
             'title' => $title,
             'kind' => $kind,
             'basePath' => $basePath,
+            'createPath' => $basePath . '/carica',
             'items' => $pageItems,
             'libraryMode' => false,
             'members' => $members,
@@ -234,6 +265,7 @@ final class AssetController
             'sourceFilter' => '',
             'fileTypes' => [],
             'sourceLabels' => [],
+            'defaultShareMode' => $kind === CompanyAsset::KIND_DOCUMENT ? 'company' : 'private',
             'perPage' => $perPage,
             'page' => $page,
             'totalPages' => $totalPages,
@@ -245,23 +277,27 @@ final class AssetController
     {
         $uid = Auth::userId();
         $hid = Household::ensure($uid);
+        if ($kind === CompanyAsset::KIND_DOCUMENT) {
+            HouseholdAccess::require($uid, 'documents', HouseholdAccess::ACTION_EDIT, $redirect);
+        }
         $file = $request->file('asset');
         if ($file === null) {
             Session::flash('error', 'Seleziona un file da caricare.');
-            Response::redirect($redirect);
+            Response::redirect($kind === CompanyAsset::KIND_DOCUMENT ? '/app/documenti/carica' : $redirect);
         }
         try {
             StorageQuota::assertCanStore($uid, (int) ($file['size'] ?? 0));
             $uploaded = Uploader::document($file, $kind === CompanyAsset::KIND_DOCUMENT ? 'documents' : 'files');
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect($redirect);
+            Response::redirect($kind === CompanyAsset::KIND_DOCUMENT ? '/app/documenti/carica' : $redirect);
         }
         $title = mb_substr(trim($request->string('title')), 0, 200);
         if ($title === '') {
             $title = pathinfo($uploaded['original'], PATHINFO_FILENAME) ?: $uploaded['original'];
         }
-        [$shareMode, $shareIds] = $this->sharePayload($request, $uid, $section);
+        $defaultShare = $kind === CompanyAsset::KIND_DOCUMENT ? 'company' : 'private';
+        [$shareMode, $shareIds] = $this->sharePayload($request, $uid, $section, $defaultShare);
         $meta = $kind === CompanyAsset::KIND_DOCUMENT ? $this->documentMeta($request) : [
             'supplier' => '',
             'category' => '',
@@ -270,6 +306,8 @@ final class AssetController
             'invoice_number' => '',
             'document_date' => null,
             'currency' => 'EUR',
+            'expires_on' => null,
+            'remind_expiry' => 0,
         ];
         $fileType = '';
         if ($kind === CompanyAsset::KIND_FILE) {
@@ -286,10 +324,14 @@ final class AssetController
             'size_bytes' => $uploaded['size'],
             'share_mode' => $shareMode,
             'file_type' => $fileType,
+            'deadline_id' => null,
             ...$meta,
         ]);
         if ($shareMode === 'selected') {
             CompanyAsset::replaceShares($id, $shareIds);
+        }
+        if ($kind === CompanyAsset::KIND_DOCUMENT) {
+            $this->syncDocumentDeadline($id, $uid, $title, $shareMode, $meta);
         }
         Session::flash('success', 'Caricamento completato.');
         Response::redirect($redirect);
@@ -300,14 +342,19 @@ final class AssetController
         $uid = Auth::userId();
         $id = (int) $request->param('id');
         $owned = CompanyAsset::findOwned($id, $uid);
-        [$shareMode, $shareIds] = $this->sharePayload($request, $uid, $section);
+        $defaultShare = (string) ($owned['kind'] ?? '') === CompanyAsset::KIND_DOCUMENT ? 'company' : 'private';
+        [$shareMode, $shareIds] = $this->sharePayload($request, $uid, $section, $defaultShare);
         $title = mb_substr(trim($request->string('title')), 0, 200);
         $data = ['share_mode' => $shareMode];
         if ($title !== '') {
             $data['title'] = $title;
+        } else {
+            $title = (string) ($owned['title'] ?? $owned['original_name'] ?? 'Documento');
         }
+        $meta = [];
         if ((string) ($owned['kind'] ?? '') === CompanyAsset::KIND_DOCUMENT) {
-            $data = [...$data, ...$this->documentMeta($request)];
+            $meta = $this->documentMeta($request);
+            $data = [...$data, ...$meta];
         }
         if ((string) ($owned['kind'] ?? '') === CompanyAsset::KIND_FILE) {
             $hid = Household::ensure($uid);
@@ -319,7 +366,24 @@ final class AssetController
         } else {
             CompanyAsset::replaceShares($id, []);
         }
-        Session::flash('success', 'Condivisione aggiornata.');
+        if ((string) ($owned['kind'] ?? '') === CompanyAsset::KIND_DOCUMENT) {
+            $fresh = CompanyAsset::findOwned($id, $uid);
+            $this->syncDocumentDeadline(
+                $id,
+                $uid,
+                $title,
+                $shareMode,
+                [
+                    'expires_on' => $fresh['expires_on'] ?? null,
+                    'remind_expiry' => (int) ($fresh['remind_expiry'] ?? 0),
+                    'description' => (string) ($fresh['description'] ?? ''),
+                    'supplier' => (string) ($fresh['supplier'] ?? ''),
+                    'cost_center' => (string) ($fresh['cost_center'] ?? ''),
+                ],
+                (int) ($owned['deadline_id'] ?? 0)
+            );
+        }
+        Session::flash('success', 'Documento aggiornato.');
         Response::redirect($redirect);
     }
 
@@ -333,14 +397,114 @@ final class AssetController
                 \App\Services\Trash::discardCompanyAsset($owned, $uid);
                 Session::flash('success', 'File spostato nel cestino.');
             } else {
+                $deadlineId = (int) ($owned['deadline_id'] ?? 0);
                 CompanyAsset::deleteWithShares($id, $uid);
-                Session::flash('success', 'Elemento eliminato.');
+                if ($deadlineId > 0) {
+                    $this->deleteLinkedDeadline($deadlineId, $uid);
+                }
+                Session::flash('success', 'Documento eliminato.');
             }
         } catch (\Throwable) {
             Session::flash('error', 'File non trovato.');
             Response::redirect($redirect);
         }
         Response::redirect($redirect);
+    }
+
+    /**
+     * @param array<string, mixed> $meta
+     */
+    private function syncDocumentDeadline(
+        int $assetId,
+        int $userId,
+        string $title,
+        string $shareMode,
+        array $meta,
+        int $existingDeadlineId = 0
+    ): void {
+        $owned = CompanyAsset::owned($assetId, $userId);
+        if ($owned === null) {
+            return;
+        }
+        $deadlineId = $existingDeadlineId > 0
+            ? $existingDeadlineId
+            : (int) ($owned['deadline_id'] ?? 0);
+        $remind = (int) ($meta['remind_expiry'] ?? $owned['remind_expiry'] ?? 0) === 1;
+        $expiresOn = (string) ($meta['expires_on'] ?? $owned['expires_on'] ?? '');
+        if ($expiresOn !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $expiresOn) !== 1) {
+            $expiresOn = '';
+        }
+
+        if (!$remind || $expiresOn === '') {
+            if ($deadlineId > 0) {
+                $this->deleteLinkedDeadline($deadlineId, $userId);
+                CompanyAsset::updateById($assetId, ['deadline_id' => null]);
+            }
+
+            return;
+        }
+
+        $deadlineTitle = 'Documento: ' . ($title !== '' ? $title : 'aziendale');
+        $bits = array_filter([
+            trim((string) ($meta['supplier'] ?? $owned['supplier'] ?? '')),
+            trim((string) ($meta['description'] ?? $owned['description'] ?? '')),
+        ], static fn (string $v): bool => $v !== '');
+        $description = $bits !== [] ? implode(' · ', $bits) : 'Scadenza da documento aziendale';
+        $shared = $shareMode === 'company' || $shareMode === 'selected' ? 1 : 0;
+        $payload = [
+            'title' => mb_substr($deadlineTitle, 0, 200),
+            'description' => mb_substr($description, 0, 2000),
+            'due_on' => $expiresOn,
+            'amount' => null,
+            'color' => '#C45C26',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'shared_with_family' => $shared,
+            'remind_before_minutes' => 0,
+            'payment_method' => '',
+            'recipient' => mb_substr((string) ($meta['supplier'] ?? $owned['supplier'] ?? ''), 0, 200),
+            'recipient_type' => 'altro',
+            'cost_center' => mb_substr((string) ($meta['cost_center'] ?? $owned['cost_center'] ?? ''), 0, 120),
+            'payer_mode' => 'self',
+            'payer_user_id' => null,
+            'payer_other' => '',
+            'is_completed' => 0,
+            'prevent_auto_complete' => 0,
+        ];
+
+        if ($deadlineId > 0) {
+            $existing = Deadline::owned($deadlineId, $userId);
+            if ($existing !== null) {
+                Deadline::updateById($deadlineId, $payload);
+                if ((int) ($owned['deadline_id'] ?? 0) !== $deadlineId) {
+                    CompanyAsset::updateById($assetId, ['deadline_id' => $deadlineId]);
+                }
+
+                return;
+            }
+        }
+
+        $newId = Deadline::create([
+            'user_id' => $userId,
+            ...$payload,
+        ]);
+        CompanyAsset::updateById($assetId, ['deadline_id' => $newId]);
+    }
+
+    private function deleteLinkedDeadline(int $deadlineId, int $userId): void
+    {
+        if ($deadlineId < 1) {
+            return;
+        }
+        $row = Deadline::owned($deadlineId, $userId);
+        if ($row === null) {
+            return;
+        }
+        try {
+            \App\Services\Trash::discardDeadline($row, $userId);
+        } catch (\Throwable) {
+            Deadline::deleteOwned($deadlineId, $userId);
+        }
     }
 
     private function normalizeFileType(string $raw, int $householdId): string
@@ -362,7 +526,9 @@ final class AssetController
      *   description:string,
      *   invoice_number:string,
      *   document_date:?string,
-     *   currency:string
+     *   currency:string,
+     *   expires_on:?string,
+     *   remind_expiry:int
      * }
      */
     private function documentMeta(Request $request): array
@@ -371,10 +537,18 @@ final class AssetController
         if ($date !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
             $date = '';
         }
+        $expires = trim($request->string('expires_on'));
+        if ($expires !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $expires) !== 1) {
+            $expires = '';
+        }
         $currency = strtoupper(mb_substr(trim($request->string('currency', 'EUR')), 0, 8));
         if (!array_key_exists($currency, document_currencies())) {
             $currency = 'EUR';
         }
+        // Checkbox: presente = 1, assente = 0. Default checked sul form nuovo.
+        $remind = $request->input('remind_expiry') !== null && $request->input('remind_expiry') !== ''
+            ? 1
+            : 0;
 
         return [
             'supplier' => mb_substr(trim($request->string('supplier')), 0, 200),
@@ -384,17 +558,22 @@ final class AssetController
             'invoice_number' => mb_substr(trim($request->string('invoice_number')), 0, 80),
             'document_date' => $date !== '' ? $date : null,
             'currency' => $currency,
+            'expires_on' => $expires !== '' ? $expires : null,
+            'remind_expiry' => $remind,
         ];
     }
 
     /**
      * @return array{0:string,1:list<int>}
      */
-    private function sharePayload(Request $request, int $uid, string $section): array
+    private function sharePayload(Request $request, int $uid, string $section, string $default = 'private'): array
     {
-        $mode = $request->string('share_mode', 'private');
+        $mode = $request->string('share_mode', $default);
+        if ($mode === '') {
+            $mode = $default;
+        }
         if (!in_array($mode, ['private', 'company', 'selected'], true)) {
-            $mode = 'private';
+            $mode = $default;
         }
         if ($mode !== 'private' && !HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT)) {
             $mode = 'private';

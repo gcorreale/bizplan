@@ -2127,11 +2127,19 @@ a.contact-abc-item:hover {
     color-mix(in srgb, var(--paper) 70%, #fff);
   transition: border-color .15s ease, background .15s ease, transform .15s ease;
 }
-.upload-panel:hover, .upload-panel.is-drag {
+.upload-panel:hover, .upload-panel.is-drag, .upload-panel.has-file {
   border-color: var(--pine);
   background: color-mix(in srgb, var(--pine) 10%, #fff);
   transform: translateY(-1px);
 }
+.upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: -6px;
+}
+.upload-actions[hidden] { display: none !important; }
 .upload-icon {
   width: 52px; height: 52px; border-radius: 16px;
   display: grid; place-items: center;
@@ -2147,6 +2155,17 @@ a.contact-abc-item:hover {
 .upload-fields-doc > .field {
   margin: 0;
   min-width: 0;
+}
+.field-check .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
 }
 .upload-fields-doc {
   display: grid;

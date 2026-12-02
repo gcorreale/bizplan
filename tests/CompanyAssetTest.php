@@ -7,8 +7,10 @@ namespace Tests;
 use App\Core\Database;
 use App\Models\CompanyAsset;
 use App\Models\Contact;
+use App\Models\Deadline;
 use App\Models\Household;
 use App\Models\User;
+use App\Services\FileLibrary;
 
 final class CompanyAssetTest extends DatabaseTestCase
 {
@@ -22,7 +24,10 @@ final class CompanyAssetTest extends DatabaseTestCase
             array_column($assets, 'name')
         );
         $cols = array_column(Database::fetchAll('PRAGMA table_info(company_assets)'), 'name');
-        foreach (['supplier', 'category', 'cost_center', 'description', 'invoice_number', 'document_date', 'currency', 'file_type'] as $col) {
+        foreach ([
+            'supplier', 'category', 'cost_center', 'description', 'invoice_number',
+            'document_date', 'currency', 'file_type', 'expires_on', 'remind_expiry', 'deadline_id',
+        ] as $col) {
             $this->assertContains($col, $cols);
         }
         $deadlineCols = array_column(Database::fetchAll('PRAGMA table_info(deadlines)'), 'name');
@@ -56,6 +61,49 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertSame('Bar', $row['cost_center']);
         $this->assertSame('291', $row['invoice_number']);
         $this->assertSame('2026-11-23', $row['document_date']);
+    }
+
+    public function testDocumentExpiryCreatesLinkedDeadline(): void
+    {
+        [$ada] = $this->company();
+        $hid = Household::ensure($ada);
+        $id = CompanyAsset::create([
+            'user_id' => $ada,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'title' => 'Assicurazione',
+            'original_name' => 'polizza.pdf',
+            'path' => '/uploads/documents/polizza.pdf',
+            'mime' => 'application/pdf',
+            'size_bytes' => 80,
+            'share_mode' => 'company',
+            'expires_on' => '2027-03-15',
+            'remind_expiry' => 1,
+            'deadline_id' => null,
+        ]);
+        $deadlineId = Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Documento: Assicurazione',
+            'description' => 'Scadenza da documento aziendale',
+            'due_on' => '2027-03-15',
+            'shared_with_family' => 1,
+            'is_active' => 1,
+            'is_completed' => 0,
+        ]);
+        CompanyAsset::updateById($id, ['deadline_id' => $deadlineId]);
+        $row = CompanyAsset::findOwned($id, $ada);
+        $this->assertSame('2027-03-15', $row['expires_on']);
+        $this->assertSame(1, (int) $row['remind_expiry']);
+        $this->assertSame($deadlineId, (int) $row['deadline_id']);
+        $deadline = Deadline::owned($deadlineId, $ada);
+        $this->assertNotNull($deadline);
+        $this->assertSame('2027-03-15', $deadline['due_on']);
+
+        $listed = FileLibrary::listed($ada, $hid, [$ada]);
+        foreach ($listed as $item) {
+            $this->assertNotSame(CompanyAsset::KIND_DOCUMENT, (string) (($item['raw']['kind'] ?? '')));
+            $this->assertNotSame('/uploads/documents/polizza.pdf', (string) ($item['path'] ?? ''));
+        }
     }
 
     public function testOwnerCanAssignJobRoleAndColleagueCardAppears(): void

@@ -885,6 +885,55 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .inline { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .warn-banner { background: #fff4e5; border: 1px solid #f0c48a; padding: 12px 14px; border-radius: 14px; margin-bottom: 16px; }
+.subscription-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 12px 14px; border-radius: 14px; margin-bottom: 16px;
+  border: 1px solid color-mix(in srgb, var(--clay) 35%, var(--line));
+  background: color-mix(in srgb, var(--clay) 10%, var(--card));
+  color: var(--ink);
+}
+.subscription-banner.is-expired {
+  border-color: color-mix(in srgb, #8b2e2e 40%, var(--line));
+  background: color-mix(in srgb, #fde8e4 70%, var(--card));
+}
+.subscription-banner p { margin: 0; }
+.pricing-page { padding: 32px 0 56px; }
+.pricing-hero { max-width: 40rem; margin-bottom: 28px; }
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+}
+.pricing-card {
+  position: relative;
+  padding: 20px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.pricing-card.is-current {
+  border-color: color-mix(in srgb, var(--pine) 45%, var(--line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pine) 25%, transparent);
+}
+.pricing-badge {
+  position: absolute; top: 12px; right: 12px;
+  font-size: 0.75rem; font-weight: 700;
+  padding: 4px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--pine) 12%, transparent);
+  color: var(--pine);
+}
+.pricing-price { margin: 4px 0; font-size: 1.6rem; }
+.pricing-price span { font-size: 0.95rem; font-weight: 500; color: var(--muted); }
+.pricing-features { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; }
+.module-locked {
+  opacity: 0.72;
+  gap: 4px;
+}
+.module-locked-note { font-size: 0.82rem; }
+.module-locked input { pointer-events: none; }
 
 .stat { position: relative; overflow: hidden; }
 .stat-icon {

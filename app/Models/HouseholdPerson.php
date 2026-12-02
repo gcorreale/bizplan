@@ -217,6 +217,7 @@ final class HouseholdPerson extends Model
         }
         self::storeDocuments($id, $householdId, $actorId, $files);
         if (!empty($data['create_access']) || trim((string) ($data['password'] ?? '')) !== '') {
+            \App\Services\Subscription::assertCanAddMember($actorId);
             self::provisionAccess($id, $householdId, $actorId, $data);
         }
 
@@ -278,6 +279,10 @@ final class HouseholdPerson extends Model
         }
         self::storeDocuments($id, $householdId, $actorId, $files);
         if (!empty($data['create_access']) || trim((string) ($data['password'] ?? '')) !== '' || trim((string) ($data['username'] ?? '')) !== '') {
+            $linkedUser = (int) ($row['user_id'] ?? 0);
+            if ($linkedUser < 1) {
+                \App\Services\Subscription::assertCanAddMember($actorId);
+            }
             self::provisionAccess($id, $householdId, $actorId, $data);
         }
     }

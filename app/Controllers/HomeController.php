@@ -34,7 +34,7 @@ final class HomeController
     public function show(Request $request): void
     {
         $slug = (string) $request->param('slug');
-        if (in_array($slug, ['login', 'register', 'app', 'admin', 'robots.txt', 'sitemap.xml', 'manifest.webmanifest'], true)) {
+        if (in_array($slug, ['login', 'register', 'app', 'admin', 'prezzi', 'robots.txt', 'sitemap.xml', 'manifest.webmanifest'], true)) {
             Response::abort(404);
         }
         $page = Page::publishedBySlug($slug);

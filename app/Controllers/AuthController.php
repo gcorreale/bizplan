@@ -126,8 +126,10 @@ final class AuthController
             'status' => 1,
             'newsletter_opt_in' => $request->bool('newsletter') ? 1 : 0,
             'newsletter_opt_in_at' => $request->bool('newsletter') ? date('Y-m-d H:i:s') : null,
+            'subscription_status' => \App\Services\Subscription::STATUS_NONE,
         ]);
         Onboarding::seedUser($id);
+        \App\Services\Subscription::startTrial($id);
         if ($survey !== null && $answers !== []) {
             Survey::storeResponse((int) $survey['id'], $id, $answers);
         }

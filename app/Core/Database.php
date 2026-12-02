@@ -242,6 +242,9 @@ final class Database
             44 => static function (): void {
                 self::ensureCompanyAssetReadsTable();
             },
+            45 => static function (): void {
+                self::ensurePaidPlanColumns();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -262,6 +265,7 @@ final class Database
         self::ensureBoardHiddenColumn();
         self::ensureContactAttachmentsTable();
         self::ensureAccountProfilesAndQuota();
+        self::ensurePaidPlanColumns();
         self::ensureCompanyAssetFileTypeColumn();
         self::ensureCompanyAssetExpiryColumns();
         self::ensureCompanyAssetReadsTable();
@@ -573,6 +577,70 @@ final class Database
                     'INSERT INTO account_profiles (name, monthly_price, storage_quota_bytes, description, is_active, created_at, updated_at)
                      VALUES (?, ?, ?, ?, 1, ?, ?)',
                     [$name, $price, $bytes, $desc, $now, $now]
+                );
+            }
+        }
+    }
+
+    private static function ensurePaidPlanColumns(): void
+    {
+        if (!self::tableExists('account_profiles')) {
+            self::ensureAccountProfilesAndQuota();
+        }
+        if (!self::tableExists('account_profiles')) {
+            return;
+        }
+        $mysql = self::driver() === 'mysql';
+        $flag = $mysql ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        $flagOn = $mysql ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+        $dec = $mysql ? 'DECIMAL(12,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0';
+        $int0 = $mysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        $text = "TEXT NOT NULL DEFAULT ''";
+        $varchar = static function (int $n, string $def = '') use ($mysql): string {
+            if ($mysql) {
+                return 'VARCHAR(' . $n . ') NOT NULL DEFAULT ' . self::pdo()->quote($def);
+            }
+
+            return "TEXT NOT NULL DEFAULT '" . str_replace("'", "''", $def) . "'";
+        };
+
+        self::ensureColumn('account_profiles', 'annual_price', $dec);
+        self::ensureColumn('account_profiles', 'max_users', $int0);
+        self::ensureColumn('account_profiles', 'allowed_modules_json', $text);
+        self::ensureColumn('account_profiles', 'ai_daily_limit', $int0);
+        self::ensureColumn('account_profiles', 'trial_days', $int0);
+        self::ensureColumn('account_profiles', 'stripe_price_id', $varchar(120));
+        self::ensureColumn('account_profiles', 'features_text', $text);
+        self::ensureColumn('account_profiles', 'badge', $varchar(80));
+        self::ensureColumn('account_profiles', 'sort_order', $int0);
+        self::ensureColumn('account_profiles', 'is_public', $flagOn);
+        self::ensureColumn('account_profiles', 'is_trial_default', $flag);
+
+        if (self::tableExists('users')) {
+            self::ensureColumn('users', 'trial_ends_at', $mysql ? 'DATE NULL' : 'TEXT');
+            self::ensureColumn('users', 'subscription_status', $varchar(20, 'active'));
+            self::ensureColumn('users', 'subscription_ends_at', $mysql ? 'DATE NULL' : 'TEXT');
+            self::ensureColumn('users', 'stripe_customer_id', $varchar(120));
+            self::ensureColumn('users', 'stripe_subscription_id', $varchar(120));
+            // Utenti già presenti restano attivi finché non si decide diversamente.
+            self::execute(
+                "UPDATE users SET subscription_status = 'active'
+                 WHERE subscription_status IS NULL OR TRIM(subscription_status) = '' OR subscription_status = 'none'"
+            );
+        }
+
+        // Se nessun piano è prova di default, marca il più economico attivo.
+        $hasTrial = (int) (self::fetch(
+            'SELECT COUNT(*) AS c FROM account_profiles WHERE is_trial_default = 1'
+        )['c'] ?? 0);
+        if ($hasTrial === 0) {
+            $row = self::fetch(
+                'SELECT id FROM account_profiles WHERE is_active = 1 ORDER BY monthly_price ASC, id ASC LIMIT 1'
+            );
+            if ($row !== null) {
+                self::execute(
+                    'UPDATE account_profiles SET is_trial_default = 1, trial_days = CASE WHEN trial_days < 1 THEN 14 ELSE trial_days END WHERE id = ?',
+                    [(int) $row['id']]
                 );
             }
         }

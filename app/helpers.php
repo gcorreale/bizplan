@@ -149,9 +149,18 @@ function user_modules(?array $user): array
 
 function module_enabled(?array $user, string $module): bool
 {
+    if (!\App\Services\Subscription::moduleAllowed($user, $module)) {
+        return false;
+    }
     $mods = user_modules($user);
 
     return !empty($mods[$module]);
+}
+
+/** Moduli ammessi dal piano commerciale (referente). */
+function plan_modules(?array $user): array
+{
+    return \App\Services\Subscription::planModules($user);
 }
 
 /** Mappa path menu → chiave modulo profilo (null = sempre visibile). */

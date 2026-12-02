@@ -165,7 +165,18 @@ $initialsOf = static function (string $name): string {
                   <span><?= (int) $user['dependents'] ?> sotto</span>
                 <?php endif; ?>
                 <?php if ($isMain && (string) ($user['profile_name'] ?? '') !== ''): ?>
-                  <span>Profilo <?= e((string) $user['profile_name']) ?></span>
+                  <span>Piano <?= e((string) $user['profile_name']) ?></span>
+                <?php endif; ?>
+                <?php if ($isMain): ?>
+                  <span><?= e((string) ($user['subscription_label'] ?? '')) ?></span>
+                  <?php
+                    $exp = (string) ($user['subscription_status'] ?? '') === 'trialing'
+                      ? (string) ($user['trial_ends_at'] ?? '')
+                      : (string) ($user['subscription_ends_at'] ?? '');
+                  ?>
+                  <?php if ($exp !== ''): ?>
+                    <span>scade <?= e(date('d/m/Y', strtotime($exp) ?: time())) ?></span>
+                  <?php endif; ?>
                 <?php endif; ?>
               </div>
               <div class="admin-user-space" title="Spazio file usato">

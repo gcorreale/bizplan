@@ -89,17 +89,29 @@ $myInitials = strtoupper(mb_substr((string) $parts[0], 0, 1) . mb_substr((string
       <p class="muted">Se è attivo, nel menu compare Salvadanaio. Un versamento non è una spesa e viene tolto dal saldo del conto. Un prelievo lo rimette su un conto oppure lo sposta in contanti.</p>
 
       <h3 style="margin-top:18px">Moduli</h3>
-      <p class="muted">Attiva o disattiva le sezioni del menu. Di default sono tutte attive.</p>
+      <p class="muted">Attiva o disattiva le sezioni del menu. Di default sono tutte attive. I moduli fuori piano restano bloccati.</p>
       <div class="module-toggles">
         <?php
           $modules = is_array($modules ?? null) ? $modules : user_modules($authUser ?? null);
+          $planModules = is_array($planModules ?? null) ? $planModules : plan_modules($authUser ?? null);
           $moduleLabels = is_array($moduleLabels ?? null) ? $moduleLabels : app_modules();
           foreach ($moduleLabels as $key => $label):
+            $inPlan = !empty($planModules[$key]);
         ?>
-          <label class="check">
-            <input type="checkbox" name="module_<?= e($key) ?>" value="1" <?= !empty($modules[$key]) ? 'checked' : '' ?>>
-            <?= e($label) ?>
-          </label>
+          <?php if ($inPlan): ?>
+            <label class="check">
+              <input type="checkbox" name="module_<?= e($key) ?>" value="1" <?= !empty($modules[$key]) ? 'checked' : '' ?>>
+              <?= e($label) ?>
+            </label>
+          <?php else: ?>
+            <label class="check module-locked">
+              <input type="checkbox" disabled>
+              <span>
+                <?= e($label) ?>
+                <span class="muted module-locked-note"> — non incluso nel piano · <a href="/prezzi">Vedi i piani</a></span>
+              </span>
+            </label>
+          <?php endif; ?>
         <?php endforeach; ?>
       </div>
 

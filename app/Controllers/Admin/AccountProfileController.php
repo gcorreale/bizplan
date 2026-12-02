@@ -28,7 +28,7 @@ final class AccountProfileController
             return $profile;
         }, AccountProfile::listed(false));
         View::render('admin.account-profiles', [
-            'title' => 'Profili commerciali',
+            'title' => 'Piani commerciali',
             'profiles' => $profiles,
         ], 'admin');
     }
@@ -36,20 +36,24 @@ final class AccountProfileController
     public function create(Request $request): void
     {
         View::render('admin.account-profile-form', [
-            'title' => 'Nuovo profilo commerciale',
+            'title' => 'Nuovo piano commerciale',
             'profile' => null,
+            'moduleLabels' => app_modules(),
         ], 'admin');
     }
 
     public function store(Request $request): void
     {
         $payload = $this->payload($request);
-        AccountProfile::create([
+        $id = AccountProfile::create([
             ...$payload,
             'created_at' => date('Y-m-d H:i:s'),
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
-        Session::flash('success', 'Profilo creato.');
+        if (!empty($payload['is_trial_default'])) {
+            AccountProfile::clearTrialDefaultExcept((int) $id);
+        }
+        Session::flash('success', 'Piano creato.');
         Response::redirect('/admin/profili');
     }
 
@@ -60,8 +64,9 @@ final class AccountProfileController
             Response::abort(404);
         }
         View::render('admin.account-profile-form', [
-            'title' => 'Modifica profilo commerciale',
+            'title' => 'Modifica piano commerciale',
             'profile' => $profile,
+            'moduleLabels' => app_modules(),
         ], 'admin');
     }
 
@@ -73,7 +78,10 @@ final class AccountProfileController
         }
         $payload = $this->payload($request);
         AccountProfile::updateById((int) $profile['id'], $payload);
-        Session::flash('success', 'Profilo aggiornato.');
+        if (!empty($payload['is_trial_default'])) {
+            AccountProfile::clearTrialDefaultExcept((int) $profile['id']);
+        }
+        Session::flash('success', 'Piano aggiornato.');
         Response::redirect('/admin/profili');
     }
 
@@ -85,7 +93,7 @@ final class AccountProfileController
         }
         $next = (int) ($profile['is_active'] ?? 0) === 1 ? 0 : 1;
         AccountProfile::updateById((int) $profile['id'], ['is_active' => $next]);
-        Session::flash('success', $next === 1 ? 'Profilo attivato.' : 'Profilo disattivato.');
+        Session::flash('success', $next === 1 ? 'Piano attivato.' : 'Piano disattivato.');
         Response::redirect('/admin/profili');
     }
 
@@ -96,7 +104,7 @@ final class AccountProfileController
             Response::abort(404);
         }
         AccountProfile::deleteById((int) $profile['id']);
-        Session::flash('success', 'Profilo eliminato.');
+        Session::flash('success', 'Piano eliminato.');
         Response::redirect('/admin/profili');
     }
 
@@ -106,14 +114,33 @@ final class AccountProfileController
         $name = mb_substr(trim($request->string('name')), 0, 120);
         $errors = [];
         if ($name === '') {
-            $errors['name'] = 'Indica un nome per il profilo.';
+            $errors['name'] = 'Indica un nome per il piano.';
         }
         $price = (float) str_replace(',', '.', $request->string('monthly_price', '0'));
         if ($price < 0) {
-            $errors['monthly_price'] = 'Prezzo non valido.';
+            $errors['monthly_price'] = 'Prezzo mensile non valido.';
+        }
+        $annual = (float) str_replace(',', '.', $request->string('annual_price', '0'));
+        if ($annual < 0) {
+            $errors['annual_price'] = 'Prezzo annuale non valido.';
         }
         $quotaMb = $request->input('storage_quota_mb', 200);
         $quotaBytes = StorageQuota::parseMb($quotaMb, 200);
+        $maxUsers = max(0, (int) $request->input('max_users', 0));
+        $aiLimit = max(0, (int) $request->input('ai_daily_limit', 0));
+        $trialDays = max(0, min(365, (int) $request->input('trial_days', 0)));
+        $sortOrder = (int) $request->input('sort_order', 0);
+        $modules = [];
+        $moduleKeys = array_keys(app_modules());
+        foreach ($moduleKeys as $key) {
+            if ($request->bool('module_' . $key)) {
+                $modules[] = $key;
+            }
+        }
+        // Tutti selezionati = nessun vincolo (JSON vuoto), come i piani legacy.
+        if (count($modules) === count($moduleKeys)) {
+            $modules = [];
+        }
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
@@ -121,9 +148,21 @@ final class AccountProfileController
         return [
             'name' => $name,
             'monthly_price' => round($price, 2),
+            'annual_price' => round($annual, 2),
             'storage_quota_bytes' => $quotaBytes,
             'description' => mb_substr(trim($request->string('description')), 0, 2000),
+            'max_users' => $maxUsers,
+            'allowed_modules_json' => AccountProfile::encodeAllowedModules($modules),
+            'ai_daily_limit' => $aiLimit,
+            'trial_days' => $trialDays,
+            'stripe_price_id' => mb_substr(trim($request->string('stripe_price_id')), 0, 120),
+            'features_text' => mb_substr(trim($request->string('features_text')), 0, 5000),
+            'badge' => mb_substr(trim($request->string('badge')), 0, 80),
+            'sort_order' => $sortOrder,
+            'is_public' => $request->bool('is_public') ? 1 : 0,
+            'is_trial_default' => $request->bool('is_trial_default') ? 1 : 0,
             'is_active' => $request->bool('is_active') ? 1 : 0,
+            'updated_at' => date('Y-m-d H:i:s'),
         ];
     }
 }

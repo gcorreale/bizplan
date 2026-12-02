@@ -52,6 +52,11 @@ h3 { font-size: 1.05rem; margin: 0 0 8px; }
 .site-header, .site-footer {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
+.site-footer { flex-wrap: wrap; }
+.site-footer-meta {
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
+  margin: 0; white-space: nowrap; min-width: 0;
+}
 .site-header { padding: 22px 0; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 700; }
 .brand.brand-logo-only { justify-content: center; }
@@ -1237,6 +1242,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   .wrap { width: min(1120px, calc(100% - 24px)); }
   .site-header { padding: 12px 0; gap: 10px; }
   .site-footer { flex-direction: column; align-items: flex-start; padding: 24px 0 36px; }
+  .site-footer-meta { width: 100%; justify-content: flex-start; }
   body:not(.has-app-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   body:not(.has-app-nav) .install-app {
     position: fixed;

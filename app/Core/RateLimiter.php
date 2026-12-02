@@ -8,6 +8,24 @@ final class RateLimiter
 {
     public static function tooMany(string $key, int $max, int $windowSeconds): bool
     {
+        $hits = self::hitsInWindow($key, $windowSeconds);
+        if (count($hits) >= $max) {
+            return true;
+        }
+        $hits[] = time();
+        self::writeHits($key, $hits);
+        return false;
+    }
+
+    /** Conta gli hit nella finestra senza incrementare. */
+    public static function count(string $key, int $windowSeconds): int
+    {
+        return count(self::hitsInWindow($key, $windowSeconds));
+    }
+
+    /** @return list<int> */
+    private static function hitsInWindow(string $key, int $windowSeconds): array
+    {
         $dir = App::path('storage/ratelimit');
         if (!is_dir($dir)) {
             mkdir($dir, 0750, true);
@@ -22,12 +40,19 @@ final class RateLimiter
                 $hits = array_values(array_filter($decoded, static fn ($t) => is_int($t) && $t > $now - $windowSeconds));
             }
         }
-        if (count($hits) >= $max) {
-            return true;
+
+        return $hits;
+    }
+
+    /** @param list<int> $hits */
+    private static function writeHits(string $key, array $hits): void
+    {
+        $dir = App::path('storage/ratelimit');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
         }
-        $hits[] = $now;
-        file_put_contents($file, json_encode($hits), LOCK_EX);
-        return false;
+        $file = $dir . DIRECTORY_SEPARATOR . hash('sha256', $key) . '.json';
+        file_put_contents($file, json_encode(array_values($hits)), LOCK_EX);
     }
 
     public static function hit(string $key): void

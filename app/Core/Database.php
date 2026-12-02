@@ -220,6 +220,9 @@ final class Database
                 self::ensureHouseholdMailAndBirthdayColumns();
                 self::ensureContactBirthDateColumn();
             },
+            38 => static function (): void {
+                self::ensureAiUsageTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -235,6 +238,7 @@ final class Database
         self::ensureTrashItemsTable();
         self::ensureHouseholdMailAndBirthdayColumns();
         self::ensureContactBirthDateColumn();
+        self::ensureAiUsageTable();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -308,6 +312,46 @@ final class Database
             return;
         }
         self::ensureColumn('contacts', 'birth_date', 'TEXT');
+    }
+
+    private static function ensureAiUsageTable(): void
+    {
+        if (self::tableExists('ai_usage')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS ai_usage (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    user_id INT NOT NULL DEFAULT 0,
+                    kind VARCHAR(40) NOT NULL DEFAULT \'chat\',
+                    model VARCHAR(120) NOT NULL DEFAULT \'\',
+                    prompt_tokens INT NOT NULL DEFAULT 0,
+                    completion_tokens INT NOT NULL DEFAULT 0,
+                    total_tokens INT NOT NULL DEFAULT 0,
+                    requests INT NOT NULL DEFAULT 1,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_ai_usage_day (created_at),
+                    INDEX idx_ai_usage_user (user_id, created_at)
+                )'
+            );
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS ai_usage (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL DEFAULT 0,
+                kind TEXT NOT NULL DEFAULT \'chat\',
+                model TEXT NOT NULL DEFAULT \'\',
+                prompt_tokens INTEGER NOT NULL DEFAULT 0,
+                completion_tokens INTEGER NOT NULL DEFAULT 0,
+                total_tokens INTEGER NOT NULL DEFAULT 0,
+                requests INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_day ON ai_usage (created_at)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage (user_id, created_at)');
     }
 
     private static function ensureHouseholdPrivacyColumn(): void

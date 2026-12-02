@@ -635,3 +635,18 @@ CREATE TABLE IF NOT EXISTS trash_items (
 );
 
 CREATE INDEX IF NOT EXISTS idx_trash_user ON trash_items (user_id, deleted_at);
+
+CREATE TABLE IF NOT EXISTS ai_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL DEFAULT 'chat',
+    model TEXT NOT NULL DEFAULT '',
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    total_tokens INTEGER NOT NULL DEFAULT 0,
+    requests INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_usage_day ON ai_usage (created_at);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage (user_id, created_at);

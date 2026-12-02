@@ -2301,6 +2301,25 @@ a.contact-abc-item:hover {
   color: inherit; text-decoration: none; font-weight: 650; font-size: 0.9rem;
 }
 .share-menu-item:hover { background: color-mix(in srgb, var(--pine) 10%, transparent); }
+.ai-usage-panel {
+  margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px;
+  background: color-mix(in srgb, var(--pine) 6%, var(--card));
+}
+.ai-usage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ai-usage-card {
+  padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 92%, #fff);
+}
+.ai-usage-label { margin: 0; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.ai-usage-value { margin: 4px 0 6px; font-size: 1.35rem; font-weight: 800; color: var(--ink); }
+.ai-usage-value span { font-size: 0.85rem; font-weight: 650; color: var(--muted); }
+.ai-usage-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ai-usage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ai-usage-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.9rem; }
+.ai-usage-list span { color: var(--muted); }
+@media (max-width: 900px) {
+  .ai-usage-grid, .ai-usage-split { grid-template-columns: 1fr; }
+}
 @media (max-width: 720px) {
   .shift-card { grid-template-columns: 1fr; }
 }

@@ -10,12 +10,17 @@ use App\Core\Session;
 use App\Core\Settings;
 use App\Core\Uploader;
 use App\Core\View;
+use App\Models\AiUsage;
 
 final class SettingsController
 {
     public function general(Request $request): void
     {
-        View::render('admin.settings', ['title' => 'Impostazioni generali'], 'admin');
+        View::render('admin.settings', [
+            'title' => 'Impostazioni generali',
+            'aiUsage' => AiUsage::adminStats(),
+            'aiKeyConfigured' => trim(Settings::get('ai_api_key', '')) !== '',
+        ], 'admin');
     }
 
     public function saveGeneral(Request $request): void

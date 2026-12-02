@@ -55,6 +55,78 @@
     </div>
     <p class="muted">Oltre il limite giornaliero l’assistente risponde «riprova più tardi». L’assistente può creare appuntamenti e leggere scadenze tramite tool collegati ai dati reali.</p>
 
+    <?php
+      $aiUsage = is_array($aiUsage ?? null) ? $aiUsage : [];
+      $todayU = is_array($aiUsage['today'] ?? null) ? $aiUsage['today'] : ['requests' => 0, 'prompt_tokens' => 0, 'completion_tokens' => 0, 'total_tokens' => 0];
+      $monthU = is_array($aiUsage['month'] ?? null) ? $aiUsage['month'] : ['requests' => 0, 'prompt_tokens' => 0, 'completion_tokens' => 0, 'total_tokens' => 0];
+      $allU = is_array($aiUsage['all'] ?? null) ? $aiUsage['all'] : ['requests' => 0, 'prompt_tokens' => 0, 'completion_tokens' => 0, 'total_tokens' => 0];
+      $byUser = is_array($aiUsage['by_user_today'] ?? null) ? $aiUsage['by_user_today'] : [];
+      $byKind = is_array($aiUsage['by_kind_month'] ?? null) ? $aiUsage['by_kind_month'] : [];
+      $fmt = static fn (int $n): string => number_format($n, 0, ',', '.');
+      $kindLabel = static fn (string $k): string => match ($k) {
+          'chat' => 'Chat',
+          'transcribe' => 'Trascrizione vocale',
+          default => $k,
+      };
+    ?>
+    <div class="ai-usage-panel">
+      <h3 style="margin:18px 0 8px">Utilizzo token API key BizPlan</h3>
+      <p class="muted" style="margin-top:0">
+        Stato chiave: <?= !empty($aiKeyConfigured) ? 'configurata' : 'non configurata' ?>
+        · modello <?= e(setting('ai_model', 'gpt-4o-mini')) ?>
+        · i totali si aggiornano a ogni risposta dell’assistente.
+      </p>
+      <div class="ai-usage-grid">
+        <article class="ai-usage-card">
+          <p class="ai-usage-label">Oggi</p>
+          <p class="ai-usage-value"><?= e($fmt((int) $todayU['total_tokens'])) ?> <span>token</span></p>
+          <p class="muted"><?= e($fmt((int) $todayU['requests'])) ?> richieste · prompt <?= e($fmt((int) $todayU['prompt_tokens'])) ?> · completion <?= e($fmt((int) $todayU['completion_tokens'])) ?></p>
+        </article>
+        <article class="ai-usage-card">
+          <p class="ai-usage-label">Questo mese</p>
+          <p class="ai-usage-value"><?= e($fmt((int) $monthU['total_tokens'])) ?> <span>token</span></p>
+          <p class="muted"><?= e($fmt((int) $monthU['requests'])) ?> richieste · prompt <?= e($fmt((int) $monthU['prompt_tokens'])) ?> · completion <?= e($fmt((int) $monthU['completion_tokens'])) ?></p>
+        </article>
+        <article class="ai-usage-card">
+          <p class="ai-usage-label">Totale storico</p>
+          <p class="ai-usage-value"><?= e($fmt((int) $allU['total_tokens'])) ?> <span>token</span></p>
+          <p class="muted"><?= e($fmt((int) $allU['requests'])) ?> richieste · prompt <?= e($fmt((int) $allU['prompt_tokens'])) ?> · completion <?= e($fmt((int) $allU['completion_tokens'])) ?></p>
+        </article>
+      </div>
+      <?php if ($byUser !== [] || $byKind !== []): ?>
+        <div class="ai-usage-split">
+          <?php if ($byUser !== []): ?>
+            <div>
+              <h4 style="margin:14px 0 6px">Utenti oggi</h4>
+              <ul class="ai-usage-list">
+                <?php foreach ($byUser as $row): ?>
+                  <li>
+                    <strong><?= e((string) $row['name']) ?></strong>
+                    <span><?= e($fmt((int) $row['total_tokens'])) ?> token · <?= e($fmt((int) $row['requests'])) ?> rich.</span>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+          <?php endif; ?>
+          <?php if ($byKind !== []): ?>
+            <div>
+              <h4 style="margin:14px 0 6px">Tipi (mese)</h4>
+              <ul class="ai-usage-list">
+                <?php foreach ($byKind as $row): ?>
+                  <li>
+                    <strong><?= e($kindLabel((string) $row['kind'])) ?></strong>
+                    <span><?= e($fmt((int) $row['total_tokens'])) ?> token · <?= e($fmt((int) $row['requests'])) ?> rich.</span>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+          <?php endif; ?>
+        </div>
+      <?php else: ?>
+        <p class="muted">Nessun consumo registrato finora: i token compariranno dopo le prime chat o trascrizioni.</p>
+      <?php endif; ?>
+    </div>
+
     <h2 style="margin-top:22px">SMTP</h2>
     <div class="grid-2">
       <div class="field"><label>Host</label><input name="smtp_host" value="<?= e(setting('smtp_host')) ?>"></div>

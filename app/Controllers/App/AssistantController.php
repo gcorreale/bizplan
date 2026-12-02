@@ -9,6 +9,7 @@ use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Settings;
+use App\Models\AiUsage;
 use App\Services\AiAssistantTools;
 
 final class AssistantController
@@ -74,6 +75,8 @@ final class AssistantController
             if ($decoded === null) {
                 Response::json(['ok' => false, 'error' => 'Nessuna risposta dall’API.'], 502);
             }
+            $usage = is_array($decoded['usage'] ?? null) ? $decoded['usage'] : null;
+            AiUsage::record($userId, 'chat', $model, $usage);
             $choice = is_array($decoded['choices'][0] ?? null) ? $decoded['choices'][0] : [];
             $message = is_array($choice['message'] ?? null) ? $choice['message'] : [];
             $toolCalls = $message['tool_calls'] ?? null;
@@ -219,6 +222,9 @@ TXT;
                     : 'Non ho capito l’audio. Riprova parlando più vicino al microfono.',
             ], 502);
         }
+        $whisperModel = trim(Settings::get('ai_transcribe_model', 'whisper-1')) ?: 'whisper-1';
+        $usage = is_array($decoded) && is_array($decoded['usage'] ?? null) ? $decoded['usage'] : null;
+        AiUsage::record(Auth::userId(), 'transcribe', $whisperModel, $usage);
         Response::json(['ok' => true, 'text' => $text]);
     }
 

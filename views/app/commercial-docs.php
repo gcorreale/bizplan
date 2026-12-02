@@ -36,32 +36,29 @@ $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confer
 $hasFilters = $q !== '' || $statusFilter !== '' || ($isInvoice && $invoiceTypeFilter !== '') || $from !== '' || $to !== '' || $perPage !== 25;
 $chartSeries = is_array($chartSeries ?? null) ? $chartSeries : [];
 $chartStatus = is_array($chartStatus ?? null) ? $chartStatus : [];
-$statusMax = 1.0;
-foreach ($chartStatus as $row) {
-    $statusMax = max($statusMax, (float) ($row['total'] ?? 0));
-}
+$isOrder = $kind === 'order';
+$showCharts = $isInvoice || $isOrder;
+$chartKey = $isInvoice ? 'fatture' : 'ordini';
+$chartLead = $isInvoice ? 'Andamento delle fatture filtrate' : 'Andamento degli ordini filtrati';
+$chartEmpty = $isInvoice ? 'Nessuna fattura con i filtri attuali.' : 'Nessun ordine con i filtri attuali.';
+$chartLineAria = $isInvoice ? 'Andamento importo fatture filtrate per mese' : 'Andamento importo ordini filtrati per mese';
+$chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : 'Ripartizione per stato degli ordini filtrati';
 ?>
 <div class="page-action page-action-mobile-sticky">
   <?php if ($canEdit): ?>
     <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo</a>
   <?php endif; ?>
 </div>
-<?php if ($isInvoice): ?>
-<section class="card chart-panel" data-chart-panel="fatture" style="margin-bottom:18px">
+<?php if ($showCharts): ?>
+<section class="card chart-panel" data-chart-panel="<?= e($chartKey) ?>" style="margin-bottom:18px">
   <div class="section-head chart-panel-head">
     <div>
-      <h2>Grafici</h2>
-      <p class="muted">Andamento delle fatture filtrate<?= $hasFilters ? ' (filtri attivi)' : '' ?>.</p>
+      <h2>Andamento</h2>
+      <p class="muted"><?= e($chartLead) ?><?= $hasFilters ? ' (filtri attivi)' : '' ?>.</p>
     </div>
-    <div class="field chart-visibility-field" style="margin:0">
-      <label for="chart-vis-fatture">Riquadro grafici</label>
-      <select id="chart-vis-fatture" data-chart-visibility data-chart-key="fatture">
-        <option value="show">Mostra</option>
-        <option value="hide">Nascondi</option>
-      </select>
-    </div>
+    <?php require __DIR__ . '/../partials/chart-panel-toggle.php'; ?>
   </div>
-  <div data-chart-body>
+  <div data-chart-body id="chart-body-<?= e($chartKey) ?>">
     <div class="grid-2 chart-panel-grid">
       <div>
         <h3 class="chart-subhead">Importo ivato per mese</h3>
@@ -76,7 +73,7 @@ foreach ($chartStatus as $row) {
           }
           $labelA = 'Importo ivato';
           $labelB = '';
-          $aria = 'Andamento importo fatture filtrate per mese';
+          $aria = $chartLineAria;
           $dual = false;
           $formatValue = static fn (float $v): string => money($v);
           require __DIR__ . '/../partials/line-trend-chart.php';
@@ -85,23 +82,13 @@ foreach ($chartStatus as $row) {
       <div>
         <h3 class="chart-subhead">Ripartizione per stato</h3>
         <?php if ($chartStatus === []): ?>
-          <p class="muted">Nessuna fattura con i filtri attuali.</p>
-        <?php else: ?>
-          <ul class="visit-rows chart-status-rows">
-            <?php foreach ($chartStatus as $row):
-              $total = (float) ($row['total'] ?? 0);
-              $pct = max(4, (int) round(($total / $statusMax) * 100));
-            ?>
-              <li>
-                <span class="visit-day"><?= e((string) ($row['label'] ?? '')) ?></span>
-                <span class="visit-track" role="img" aria-label="<?= e((string) ($row['label'] ?? '')) ?>: <?= e(money($total)) ?>">
-                  <span style="width: <?= $pct ?>%"></span>
-                </span>
-                <b><?= e(money($total)) ?></b>
-              </li>
-            <?php endforeach; ?>
-          </ul>
-        <?php endif; ?>
+          <p class="muted"><?= e($chartEmpty) ?></p>
+        <?php else:
+          $slices = $chartStatus;
+          $aria = $chartPieAria;
+          $formatValue = static fn (float $v): string => money($v);
+          require __DIR__ . '/../partials/pie-chart.php';
+        endif; ?>
       </div>
     </div>
   </div>

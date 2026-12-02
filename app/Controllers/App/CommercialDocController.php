@@ -81,8 +81,8 @@ final class CommercialDocController
             'currentUserId' => $uid,
             'canEdit' => HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
             'printUrl' => $base . '?' . http_build_query($printQuery),
-            'chartSeries' => $kind === 'invoice' ? $this->invoiceChartSeries($filtered) : [],
-            'chartStatus' => $kind === 'invoice' ? $this->invoiceStatusBreakdown($filtered) : [],
+            'chartSeries' => in_array($kind, ['invoice', 'order'], true) ? $this->docChartSeries($filtered) : [],
+            'chartStatus' => in_array($kind, ['invoice', 'order'], true) ? $this->docStatusBreakdown($filtered) : [],
         ], 'app');
     }
 
@@ -453,7 +453,7 @@ final class CommercialDocController
      * @param list<array<string, mixed>> $docs
      * @return list<array{label:string,a:float,b:float}>
      */
-    private function invoiceChartSeries(array $docs): array
+    private function docChartSeries(array $docs): array
     {
         $monthsIt = [1 => 'gen', 2 => 'feb', 3 => 'mar', 4 => 'apr', 5 => 'mag', 6 => 'giu', 7 => 'lug', 8 => 'ago', 9 => 'set', 10 => 'ott', 11 => 'nov', 12 => 'dic'];
         $bucket = [];
@@ -496,7 +496,7 @@ final class CommercialDocController
      * @param list<array<string, mixed>> $docs
      * @return list<array{label:string,total:float,count:int}>
      */
-    private function invoiceStatusBreakdown(array $docs): array
+    private function docStatusBreakdown(array $docs): array
     {
         $labels = [
             'bozza' => 'Bozza',

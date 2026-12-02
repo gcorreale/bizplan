@@ -1291,32 +1291,55 @@ document.querySelectorAll('form.filters select[data-auto-submit], #cal-chi').for
   });
 });
 
-document.querySelectorAll('[data-chart-visibility]').forEach((select) => {
-  if (!(select instanceof HTMLSelectElement)) return;
-  const key = select.getAttribute('data-chart-key') || 'charts';
-  const panel = select.closest('[data-chart-panel]');
+document.querySelectorAll('[data-chart-visibility]').forEach((control) => {
+  if (!(control instanceof HTMLElement)) return;
+  const key = control.getAttribute('data-chart-key') || 'charts';
+  const panel = control.closest('[data-chart-panel]');
   const body = panel instanceof HTMLElement ? panel.querySelector('[data-chart-body]') : null;
   const storageKey = 'bizplan-chart-' + key;
-  const apply = () => {
-    const hide = select.value === 'hide';
+  const isButton = control instanceof HTMLButtonElement;
+  const isSelect = control instanceof HTMLSelectElement;
+  if (!isButton && !isSelect) return;
+
+  const readSaved = () => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved === 'hide' || saved === 'show') return saved;
+    } catch (_) {}
+    return 'show';
+  };
+
+  const apply = (mode) => {
+    const hide = mode === 'hide';
     if (body instanceof HTMLElement) {
       body.hidden = hide;
     }
     if (panel instanceof HTMLElement) {
       panel.classList.toggle('is-collapsed', hide);
     }
+    if (isButton) {
+      control.setAttribute('aria-expanded', hide ? 'false' : 'true');
+      control.classList.toggle('is-collapsed', hide);
+      control.title = hide ? 'Mostra andamento' : 'Nascondi andamento';
+      control.setAttribute('aria-label', hide ? 'Mostra andamento' : 'Nascondi andamento');
+    } else if (isSelect) {
+      control.value = hide ? 'hide' : 'show';
+    }
     try {
-      localStorage.setItem(storageKey, select.value);
+      localStorage.setItem(storageKey, hide ? 'hide' : 'show');
     } catch (_) {}
   };
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved === 'hide' || saved === 'show') {
-      select.value = saved;
-    }
-  } catch (_) {}
-  select.addEventListener('change', apply);
-  apply();
+
+  apply(readSaved());
+
+  if (isButton) {
+    control.addEventListener('click', () => {
+      const next = control.getAttribute('aria-expanded') === 'false' ? 'show' : 'hide';
+      apply(next);
+    });
+  } else if (isSelect) {
+    control.addEventListener('change', () => apply(control.value === 'hide' ? 'hide' : 'show'));
+  }
 });
 
 document.querySelectorAll('[data-deadline-totale]').forEach((input) => {

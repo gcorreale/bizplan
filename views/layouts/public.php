@@ -27,7 +27,7 @@ $robots = Settings::get('seo_robots', 'index,follow');
         <meta property="og:image" content="<?= e(Settings::get('seo_og_image')) ?>">
     <?php endif; ?>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=44">
+    <link rel="stylesheet" href="/assets/css/app.css?v=45">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body>
@@ -62,8 +62,13 @@ $robots = Settings::get('seo_robots', 'index,follow');
 <footer>
   <div class="wrap site-footer">
     <?php require __DIR__ . '/../partials/install-app.php'; ?>
-    <span>© <?= date('Y') ?> <?= e(Settings::get('site_name', 'BizPlan')) ?></span>
-    <span><a href="/privacy">Privacy</a> · <a href="/cookie">Cookie</a></span>
+    <p class="site-footer-meta">
+      <span>© <?= date('Y') ?> <?= e(Settings::get('site_name', 'BizPlan')) ?></span>
+      <span aria-hidden="true">·</span>
+      <a href="/privacy">Privacy</a>
+      <span aria-hidden="true">·</span>
+      <a href="/cookie">Cookie</a>
+    </p>
   </div>
 </footer>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>

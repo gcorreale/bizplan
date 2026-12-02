@@ -57,9 +57,10 @@ final class TransactionController
                 'today' => date('Y-m-d'),
             ], '');
         }
+        $items = Transaction::filtered($ids, $filters, 300, $uid);
         View::render('app.transactions', [
             'title' => 'Prima nota',
-            'items' => Transaction::filtered($ids, $filters, 300, $uid),
+            'items' => $items,
             'shared' => $shared,
             'filters' => $filters,
             'categoryNames' => $categoryNames,
@@ -67,6 +68,8 @@ final class TransactionController
             'income' => Transaction::sumForUsers($ids, 'income', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $filters['category']),
             'expense' => Transaction::sumForUsers($ids, 'expense', $filters['from'] ?: '1970-01-01', $filters['to'] ?: '2999-12-31', $uid, $filters['category']),
             'printUrl' => '/app/movimenti?' . http_build_query($printQuery),
+            'chartSeries' => $this->transactionChartSeries($items),
+            'chartStatus' => $this->transactionTypeBreakdown($items),
         ], 'app');
     }
 
@@ -576,6 +579,104 @@ final class TransactionController
                 'tmp_name' => $file['tmp_name'][$i] ?? '',
                 'error' => $file['error'][$i] ?? UPLOAD_ERR_NO_FILE,
                 'size' => $file['size'][$i] ?? 0,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     * @return list<array{label:string,a:float,b:float}>
+     */
+    private function transactionChartSeries(array $items): array
+    {
+        $monthsIt = [1 => 'gen', 2 => 'feb', 3 => 'mar', 4 => 'apr', 5 => 'mag', 6 => 'giu', 7 => 'lug', 8 => 'ago', 9 => 'set', 10 => 'ott', 11 => 'nov', 12 => 'dic'];
+        $bucket = [];
+        foreach ($items as $row) {
+            $date = (string) ($row['occurred_on'] ?? '');
+            if (!preg_match('/^(\d{4})-(\d{2})/', $date, $m)) {
+                continue;
+            }
+            $type = (string) ($row['type'] ?? '');
+            $amount = abs((float) ($row['amount'] ?? 0));
+            if ($amount <= 0) {
+                continue;
+            }
+            $key = $m[1] . '-' . $m[2];
+            if (!isset($bucket[$key])) {
+                $monthNum = (int) $m[2];
+                $bucket[$key] = [
+                    'label' => ($monthsIt[$monthNum] ?? $m[2]) . ' ' . substr($m[1], 2),
+                    'a' => 0.0,
+                    'b' => 0.0,
+                ];
+            }
+            if ($type === 'income' || $type === 'withdrawal') {
+                $bucket[$key]['a'] += $amount;
+            } elseif ($type === 'expense' || $type === 'savings') {
+                $bucket[$key]['b'] += $amount;
+            }
+        }
+        ksort($bucket);
+        $out = [];
+        foreach ($bucket as $row) {
+            $out[] = [
+                'label' => (string) $row['label'],
+                'a' => round((float) $row['a'], 2),
+                'b' => round((float) $row['b'], 2),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     * @return list<array{label:string,total:float,count:int}>
+     */
+    private function transactionTypeBreakdown(array $items): array
+    {
+        $order = ['income', 'expense', 'transfer', 'savings', 'withdrawal'];
+        $bucket = [];
+        foreach ($items as $row) {
+            $type = (string) ($row['type'] ?? '');
+            if ($type === '') {
+                continue;
+            }
+            $amount = abs((float) ($row['amount'] ?? 0));
+            if ($amount <= 0) {
+                continue;
+            }
+            if (!isset($bucket[$type])) {
+                $bucket[$type] = [
+                    'label' => movement_label($type),
+                    'total' => 0.0,
+                    'count' => 0,
+                ];
+            }
+            $bucket[$type]['total'] += $amount;
+            $bucket[$type]['count']++;
+        }
+        $out = [];
+        foreach ($order as $key) {
+            if (!isset($bucket[$key])) {
+                continue;
+            }
+            $out[] = [
+                'label' => (string) $bucket[$key]['label'],
+                'total' => round((float) $bucket[$key]['total'], 2),
+                'count' => (int) $bucket[$key]['count'],
+            ];
+        }
+        foreach ($bucket as $key => $row) {
+            if (in_array($key, $order, true)) {
+                continue;
+            }
+            $out[] = [
+                'label' => (string) $row['label'],
+                'total' => round((float) $row['total'], 2),
+                'count' => (int) $row['count'],
             ];
         }
 

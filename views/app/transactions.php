@@ -64,6 +64,15 @@ $exportQuery = [
 ];
 $exportQuery = array_filter($exportQuery, static fn ($value) => $value !== '');
 $exportHref = '/app/movimenti/export' . ($exportQuery !== [] ? '?' . http_build_query($exportQuery) : '');
+$chartSeries = is_array($chartSeries ?? null) ? $chartSeries : [];
+$chartStatus = is_array($chartStatus ?? null) ? $chartStatus : [];
+$hasTxFilters = ($filters['type'] ?? '') !== ''
+    || ($filters['from'] ?? '') !== ''
+    || ($filters['to'] ?? '') !== ''
+    || (int) ($filters['user_id'] ?? 0) > 0
+    || ($filters['q'] ?? '') !== ''
+    || ($filters['when'] ?? '') !== ''
+    || ($filters['category'] ?? '') !== '';
 ?>
 <?php $printUrl = (string) ($printUrl ?? '/app/movimenti?stampa=1'); ?>
 <div class="page-action">
@@ -72,6 +81,49 @@ $exportHref = '/app/movimenti/export' . ($exportQuery !== [] ? '?' . http_build_
   <a class="btn btn-ghost" href="/app/movimenti/nuovo?prevista=1"><?= icon('clock', 'btn-icon') ?> Spesa futura</a>
   <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
 </div>
+<section class="card chart-panel" data-chart-panel="prima-nota" style="margin-bottom:18px">
+  <div class="section-head chart-panel-head">
+    <div>
+      <h2>Andamento</h2>
+      <p class="muted">Andamento della prima nota filtrata<?= $hasTxFilters ? ' (filtri attivi)' : '' ?>.</p>
+    </div>
+    <?php $chartKey = 'prima-nota'; require __DIR__ . '/../partials/chart-panel-toggle.php'; ?>
+  </div>
+  <div data-chart-body id="chart-body-prima-nota">
+    <div class="grid-2 chart-panel-grid">
+      <div>
+        <h3 class="chart-subhead">Entrate e uscite per mese</h3>
+        <?php
+          $points = [];
+          foreach ($chartSeries as $row) {
+              $points[] = [
+                  'label' => (string) ($row['label'] ?? ''),
+                  'a' => (float) ($row['a'] ?? 0),
+                  'b' => (float) ($row['b'] ?? 0),
+              ];
+          }
+          $labelA = 'Entrate';
+          $labelB = 'Uscite';
+          $aria = 'Andamento entrate e uscite filtrate per mese';
+          $dual = true;
+          $formatValue = static fn (float $v): string => money($v);
+          require __DIR__ . '/../partials/line-trend-chart.php';
+        ?>
+      </div>
+      <div>
+        <h3 class="chart-subhead">Ripartizione per tipo</h3>
+        <?php if ($chartStatus === []): ?>
+          <p class="muted">Nessun movimento con i filtri attuali.</p>
+        <?php else:
+          $slices = $chartStatus;
+          $aria = 'Ripartizione per tipo della prima nota filtrata';
+          $formatValue = static fn (float $v): string => money($v);
+          require __DIR__ . '/../partials/pie-chart.php';
+        endif; ?>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="card">
   <div class="section-head">
     <h2>Filtra la prima nota</h2>

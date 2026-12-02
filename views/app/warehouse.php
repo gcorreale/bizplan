@@ -18,10 +18,6 @@ $printUrl = (string) ($printUrl ?? '/app/magazzino?stampa=1');
 $chartStock = is_array($chartStock ?? null) ? $chartStock : [];
 $chartMoves = is_array($chartMoves ?? null) ? $chartMoves : [];
 $hasWarehouseFilters = !empty($hasWarehouseFilters);
-$stockMax = 1.0;
-foreach ($chartStock as $row) {
-    $stockMax = max($stockMax, (float) ($row['total'] ?? 0));
-}
 ?>
 <div class="wh-tabs" role="tablist">
   <?php foreach ($tabs as $key => $label): ?>
@@ -33,39 +29,23 @@ foreach ($chartStock as $row) {
 <section class="card chart-panel" data-chart-panel="magazzino" style="margin-bottom:18px">
   <div class="section-head chart-panel-head">
     <div>
-      <h2>Grafici</h2>
+      <h2>Andamento</h2>
       <p class="muted">Andamento<?= $hasWarehouseFilters ? ' sui filtri attivi' : '' ?>.</p>
     </div>
-    <div class="field chart-visibility-field" style="margin:0">
-      <label for="chart-vis-magazzino">Riquadro grafici</label>
-      <select id="chart-vis-magazzino" data-chart-visibility data-chart-key="magazzino">
-        <option value="show">Mostra</option>
-        <option value="hide">Nascondi</option>
-      </select>
-    </div>
+    <?php $chartKey = 'magazzino'; require __DIR__ . '/../partials/chart-panel-toggle.php'; ?>
   </div>
-  <div data-chart-body>
+  <div data-chart-body id="chart-body-magazzino">
     <div class="grid-2 chart-panel-grid">
       <div>
         <h3 class="chart-subhead">Valore giacenze per categoria</h3>
         <?php if ($chartStock === []): ?>
           <p class="muted">Nessun prodotto con i filtri attuali.</p>
-        <?php else: ?>
-          <ul class="visit-rows chart-status-rows">
-            <?php foreach ($chartStock as $row):
-              $total = (float) ($row['total'] ?? 0);
-              $pct = max(4, (int) round(($total / $stockMax) * 100));
-            ?>
-              <li>
-                <span class="visit-day"><?= e((string) ($row['label'] ?? '')) ?></span>
-                <span class="visit-track" role="img" aria-label="<?= e((string) ($row['label'] ?? '')) ?>: <?= e(money($total)) ?>">
-                  <span style="width: <?= $pct ?>%"></span>
-                </span>
-                <b><?= e(money($total)) ?></b>
-              </li>
-            <?php endforeach; ?>
-          </ul>
-        <?php endif; ?>
+        <?php else:
+          $slices = $chartStock;
+          $aria = 'Valore giacenze per categoria';
+          $formatValue = static fn (float $v): string => money($v);
+          require __DIR__ . '/../partials/pie-chart.php';
+        endif; ?>
       </div>
       <div>
         <h3 class="chart-subhead">Carichi e scarichi per mese</h3>

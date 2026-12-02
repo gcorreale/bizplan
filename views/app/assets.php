@@ -172,7 +172,27 @@ $listOnly = true; // elenco + pagina dedicata per il caricamento
                   <?php if ($isDocuments && trim((string) ($row['invoice_number'] ?? '')) !== ''): ?> · Fatt. <?= e((string) $row['invoice_number']) ?><?php endif; ?>
                   <?php if ($isDocuments && !empty($row['document_date'])): ?> · <?= e(date('d/m/Y', strtotime((string) $row['document_date']) ?: time())) ?><?php endif; ?>
                   <?php if ($isDocuments && !empty($row['expires_on'])): ?> · Scade <?= e(date('d/m/Y', strtotime((string) $row['expires_on']) ?: time())) ?><?php endif; ?>
-                  <?php if ($isDocuments && (int) ($row['remind_expiry'] ?? 0) === 1 && !empty($row['expires_on'])): ?> · Promemoria
+                  <?php if ($isDocuments && (int) ($row['remind_expiry'] ?? 0) === 1 && !empty($row['expires_on'])): ?> · Promemoria<?php endif; ?>
+                  <?php if ($detail !== ''): ?> · <?= e($detail) ?><?php endif; ?>
+                  <?php if (!$mine && (string) ($row['owner_name'] ?? '') !== ''): ?> · di <?= e((string) $row['owner_name']) ?><?php endif; ?>
+                </span>
+              </span>
+            </a>
+            <div class="asset-actions">
+              <a class="icon-action" href="<?= e($path) ?>" target="_blank" rel="noopener" aria-label="Visualizza <?= e($title) ?>" title="Visualizza"><?= icon('eye', 'nav-icon') ?></a>
+              <?php if (!$isDocuments): ?>
+                <a class="icon-action" href="<?= e($downloadHref) ?>"<?= str_starts_with($downloadHref, '/app/file/') ? '' : ' download="' . e($original) . '"' ?> aria-label="Scarica <?= e($title) ?>" title="Scarica"><?= icon('download', 'nav-icon') ?></a>
+              <?php endif; ?>
+              <?php if ($manageable): ?>
+                <button class="icon-action" type="button" data-asset-toggle="<?= $assetId ?>" aria-label="Modifica <?= e($title) ?>" title="Modifica"><?= icon('pencil', 'nav-icon') ?></button>
+                <form method="post" action="<?= e($postPath . '/' . $assetId . '/elimina') ?>" data-confirm="<?= $isDocuments ? 'Eliminare questo documento?' : 'Spostare questo file nel cestino?' ?>">
+                  <?= csrf_field() ?>
+                  <button class="icon-action icon-action-danger" type="submit" aria-label="Elimina <?= e($title) ?>" title="Elimina"><?= icon('trash', 'nav-icon') ?></button>
+                </form>
+              <?php elseif ($sourceUrl !== ''): ?>
+                <a class="icon-action" href="<?= e($sourceUrl) ?>" aria-label="Apri origine <?= e($title) ?>" title="Modifica"><?= icon('pencil', 'nav-icon') ?></a>
+              <?php endif; ?>
+            </div>
           </div>
           <?php if ($manageable): ?>
             <details class="asset-share" data-asset-details="<?= $assetId ?>">

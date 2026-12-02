@@ -136,6 +136,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/scadenze', [DeadlineController::class, 'index']);
     $router->get('/scadenze/nuova', [DeadlineController::class, 'create']);
     $router->get('/scadenze/template.xlsx', [DeadlineController::class, 'downloadTemplate']);
+    $router->get('/scadenze/importa', [DeadlineController::class, 'importForm']);
     $router->post('/scadenze/importa', [DeadlineController::class, 'import']);
     $router->post('/scadenze', [DeadlineController::class, 'store']);
     $router->post('/scadenze/silenzia', [DeadlineController::class, 'mute']);

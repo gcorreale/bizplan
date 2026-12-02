@@ -127,7 +127,7 @@ final class AdminUserDeleteTest extends DatabaseTestCase
         ob_start();
         require dirname(__DIR__) . '/views/admin/users.php';
         $html = (string) ob_get_clean();
-        $this->assertStringContainsString('bloccato login', $html);
+        $this->assertStringContainsString('Login bloccato', $html);
         $this->assertStringContainsString('/admin/utenti/4/sblocca', $html);
     }
 }

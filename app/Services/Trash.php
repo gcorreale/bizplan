@@ -206,6 +206,9 @@ final class Trash
     {
         $id = (int) $row['id'];
         $shares = Database::fetchAll('SELECT * FROM company_asset_shares WHERE asset_id = ?', [$id]);
+        $reads = Database::tableExists('company_asset_reads')
+            ? Database::fetchAll('SELECT * FROM company_asset_reads WHERE asset_id = ?', [$id])
+            : [];
         $title = trim((string) ($row['title'] ?? ''));
         if ($title === '') {
             $title = trim((string) ($row['original_name'] ?? ''));
@@ -227,10 +230,12 @@ final class Trash
             $summary,
             [
                 'shares' => $shares,
+                'reads' => $reads,
                 // path principale: eliminato solo allo svuotamento definitivo
                 'attachments' => $path !== '' ? [['path' => $path]] : [],
             ]
         );
+        CompanyAsset::deleteReadsForAsset($id);
         Database::execute('DELETE FROM company_asset_shares WHERE asset_id = ?', [$id]);
         Database::execute('DELETE FROM company_assets WHERE id = ? AND user_id = ?', [$id, $userId]);
 
@@ -407,6 +412,14 @@ final class Trash
             }
             unset($share);
         }
+        if ($type === 'company_asset' && isset($related['reads']) && is_array($related['reads'])) {
+            foreach ($related['reads'] as &$read) {
+                if ((int) ($read['asset_id'] ?? 0) === $fromId) {
+                    $read['asset_id'] = $toId;
+                }
+            }
+            unset($read);
+        }
     }
 
     /**
@@ -478,6 +491,14 @@ final class Trash
                 $share['asset_id'] = $parentId;
                 unset($share['id']);
                 self::insertRow('company_asset_shares', $share, false);
+            }
+            foreach (($related['reads'] ?? []) as $read) {
+                if (!is_array($read)) {
+                    continue;
+                }
+                $read['asset_id'] = $parentId;
+                unset($read['id'], $read['reader_name']);
+                self::insertRow('company_asset_reads', $read, false);
             }
         }
     }

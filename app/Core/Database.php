@@ -239,6 +239,9 @@ final class Database
             43 => static function (): void {
                 self::ensureCompanyAssetExpiryColumns();
             },
+            44 => static function (): void {
+                self::ensureCompanyAssetReadsTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -261,6 +264,7 @@ final class Database
         self::ensureAccountProfilesAndQuota();
         self::ensureCompanyAssetFileTypeColumn();
         self::ensureCompanyAssetExpiryColumns();
+        self::ensureCompanyAssetReadsTable();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -947,6 +951,39 @@ final class Database
         self::ensureColumn('company_assets', 'expires_on', 'TEXT');
         self::ensureColumn('company_assets', 'remind_expiry', 'INTEGER NOT NULL DEFAULT 1');
         self::ensureColumn('company_assets', 'deadline_id', 'INTEGER');
+    }
+
+    private static function ensureCompanyAssetReadsTable(): void
+    {
+        if (self::tableExists('company_asset_reads')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS company_asset_reads (
+                    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                    asset_id BIGINT UNSIGNED NOT NULL,
+                    user_id BIGINT UNSIGNED NOT NULL,
+                    read_at TIMESTAMP NULL,
+                    author_notified TINYINT NOT NULL DEFAULT 0,
+                    UNIQUE KEY uq_asset_reader (asset_id, user_id),
+                    INDEX idx_asset_reads_author (asset_id, author_notified)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+            );
+
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS company_asset_reads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                asset_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                read_at TEXT,
+                author_notified INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (asset_id, user_id)
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_asset_reads_author ON company_asset_reads (asset_id, author_notified)');
     }
 
     private static function ensureDeadlineCostCenterColumn(): void

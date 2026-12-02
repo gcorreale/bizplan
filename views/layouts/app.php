@@ -96,7 +96,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=111">
+    <link rel="stylesheet" href="/assets/css/app.css?v=113">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -198,6 +198,20 @@ $alertPayload = array_map(static function (array $row): array {
                   $navBadge = 0;
               }
               $navBadgeLabel = (int) $navBadge . ' post-it da leggere';
+          } elseif ($pathOnly === '/app/file' && !empty($authUser['id']) && company_can('files', 'view')) {
+              try {
+                  $navBadge = \App\Models\CompanyAsset::unreadCountFor(\App\Models\CompanyAsset::KIND_FILE, (int) $authUser['id']);
+              } catch (Throwable) {
+                  $navBadge = 0;
+              }
+              $navBadgeLabel = (int) $navBadge . ' file da leggere';
+          } elseif ($pathOnly === '/app/azienda' && !empty($authUser['id']) && company_can('documents', 'view')) {
+              try {
+                  $navBadge = \App\Models\CompanyAsset::unreadCountFor(\App\Models\CompanyAsset::KIND_DOCUMENT, (int) $authUser['id']);
+              } catch (Throwable) {
+                  $navBadge = 0;
+              }
+              $navBadgeLabel = (int) $navBadge . ' document' . ((int) $navBadge === 1 ? 'o' : 'i') . ' da leggere';
           } elseif ($pathOnly === '/app/cestino' && !empty($authUser['id'])) {
               try {
                   $navBadge = \App\Models\TrashItem::countForUser((int) $authUser['id']);
@@ -314,9 +328,29 @@ $alertPayload = array_map(static function (array $row): array {
       if ($bottomModule !== null && !module_enabled($authUser ?? null, $bottomModule)) {
           continue;
       }
+      $bottomBadge = 0;
+      $bottomBadgeLabel = '';
+      if (!empty($authUser['id'])) {
+          try {
+              if ($pathOnly === '/app/bacheca' && company_can('board', 'view')) {
+                  $bottomBadge = \App\Models\BoardPost::unreadCountFor((int) $authUser['id']);
+                  $bottomBadgeLabel = (int) $bottomBadge . ' post-it da leggere';
+              } elseif ($pathOnly === '/app/file' && company_can('files', 'view')) {
+                  $bottomBadge = \App\Models\CompanyAsset::unreadCountFor(\App\Models\CompanyAsset::KIND_FILE, (int) $authUser['id']);
+                  $bottomBadgeLabel = (int) $bottomBadge . ' file da leggere';
+              }
+          } catch (Throwable) {
+              $bottomBadge = 0;
+          }
+      }
     ?>
       <a class="<?= ($current === $key || (isset($links[$current]) && $links[$current][0] === $href) || ($pathOnly !== '/app' && str_starts_with((string) (parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: ''), $pathOnly . '/'))) ? 'is-active' : '' ?>" href="<?= e($href) ?>">
-        <?= icon($iconName) ?>
+        <span class="bottom-icon-wrap">
+          <?= icon($iconName) ?>
+          <?php if ($bottomBadge > 0): ?>
+            <span class="nav-badge" aria-label="<?= e($bottomBadgeLabel) ?>"><?= (int) $bottomBadge ?></span>
+          <?php endif; ?>
+        </span>
         <span><?= e($bottomLabel[$key] ?? $label) ?></span>
       </a>
     <?php endforeach; ?>

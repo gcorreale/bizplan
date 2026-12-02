@@ -46,10 +46,32 @@ $pageHref = static function (int $target) use ($basePath, $queryBase): string {
 $hasFilters = $q !== '' || $shareFilter !== '' || $typeFilter !== '' || $sourceFilter !== '' || $perPage !== 25;
 $createLabel = $isDocuments ? 'Aggiungi documento aziendale' : 'Carica file';
 $listOnly = true; // elenco + pagina dedicata per il caricamento
+$readNotices = is_array($readNotices ?? null) ? $readNotices : [];
+$readersByAsset = is_array($readersByAsset ?? null) ? $readersByAsset : [];
+$noticeBase = $isDocuments ? '/app/documenti' : '/app/file';
 ?>
 <div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="<?= e($createPath) ?>"><?= icon('plus', 'btn-icon') ?> <?= e($createLabel) ?></a>
 </div>
+
+<?php if ($readNotices !== []): ?>
+  <section class="card board-notices">
+    <h2>Letture recenti</h2>
+    <ul class="board-notice-list">
+      <?php foreach ($readNotices as $notice):
+        $when = (string) ($notice['read_at'] ?? '');
+        $whenLabel = $when !== '' ? date('d/m/Y H:i', strtotime($when) ?: time()) : '';
+      ?>
+        <li>
+          <strong><?= e((string) ($notice['reader_name'] ?? 'Un collega')) ?></strong>
+          ha letto
+          <a href="<?= e($noticeBase) ?>">«<?= e((string) ($notice['title'] ?? ($isDocuments ? 'Documento' : 'File'))) ?>»</a>
+          <?php if ($whenLabel !== ''): ?><span class="muted"> · <?= e($whenLabel) ?></span><?php endif; ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  </section>
+<?php endif; ?>
 
 <section class="card" style="margin-top:0">
   <div class="section-head">
@@ -156,13 +178,38 @@ $listOnly = true; // elenco + pagina dedicata per il caricamento
             $sharedIds = $mine ? \App\Models\CompanyAsset::sharedUserIds($assetId) : [];
             $raw = $row;
         }
+        $readers = ($mine && $assetId > 0 && in_array($mode, ['company', 'selected'], true))
+            ? (is_array($readersByAsset[$assetId] ?? null) ? $readersByAsset[$assetId] : [])
+            : [];
+        $readerNames = array_values(array_filter(array_map(
+            static fn (array $r): string => trim((string) ($r['name'] ?? '')),
+            $readers
+        ), static fn (string $n): bool => $n !== ''));
+        $readerCount = count($readerNames);
+        $readerTip = $readerCount > 0
+            ? ('Letto da: ' . implode(', ', $readerNames))
+            : 'Non ancora letto da nessuno';
       ?>
         <article class="asset-card"<?= $manageable ? ' id="asset-edit-' . $assetId . '"' : '' ?>>
           <div class="asset-row">
             <a class="asset-main" href="<?= e($path) ?>" target="_blank" rel="noopener">
               <span class="asset-icon"><?= e($ext !== '' ? $ext : 'FILE') ?></span>
               <span class="asset-copy">
-                <strong><?= e($title) ?></strong>
+                <strong class="asset-title-row">
+                  <span><?= e($title) ?></span>
+                  <?php if ($mine && in_array($mode, ['company', 'selected'], true)): ?>
+                    <span
+                      class="board-read-badge asset-read-badge<?= $readerCount === 0 ? ' is-empty' : '' ?>"
+                      tabindex="0"
+                      title="<?= e($readerTip) ?>"
+                      aria-label="<?= e($readerTip) ?>"
+                      data-tip="<?= e($readerTip) ?>"
+                    >
+                      <?= icon('eye', 'btn-icon board-ico') ?>
+                      <span class="board-read-count"><?= $readerCount ?></span>
+                    </span>
+                  <?php endif; ?>
+                </strong>
                 <span class="muted asset-meta">
                   <span class="asset-size"><?= e($sizeLabel) ?></span>
                   <?php if ($typeLabel !== ''): ?> · <?= e($typeLabel) ?><?php endif; ?>

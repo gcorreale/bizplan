@@ -111,6 +111,23 @@ final class AssetController
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         [$pageItems, $page, $totalPages, $totalRows] = paginate_slice($items, $page, $perPage);
+        $notices = CompanyAsset::pendingReadNotices($uid, CompanyAsset::KIND_FILE);
+        if ($notices !== []) {
+            CompanyAsset::markNoticesSeen($uid, CompanyAsset::KIND_FILE);
+        }
+        CompanyAsset::markListedAsRead($pageItems, $uid);
+        $readersByAsset = [];
+        foreach ($pageItems as $row) {
+            $aid = (int) ($row['asset_id'] ?? $row['id'] ?? 0);
+            if ($aid < 1 || (int) ($row['user_id'] ?? 0) !== $uid) {
+                continue;
+            }
+            $mode = (string) ($row['share_mode'] ?? 'private');
+            if (!in_array($mode, ['company', 'selected'], true)) {
+                continue;
+            }
+            $readersByAsset[$aid] = CompanyAsset::readers($aid);
+        }
         View::render('app.assets', [
             'title' => 'Files',
             'kind' => CompanyAsset::KIND_FILE,
@@ -131,6 +148,8 @@ final class AssetController
             'page' => $page,
             'totalPages' => $totalPages,
             'totalRows' => $totalRows,
+            'readNotices' => $notices,
+            'readersByAsset' => $readersByAsset,
         ], 'app');
     }
 
@@ -192,6 +211,7 @@ final class AssetController
         if ($asset === null || (string) ($asset['kind'] ?? '') !== CompanyAsset::KIND_FILE) {
             Response::abort(404, 'File non trovato.');
         }
+        CompanyAsset::markRead((int) ($asset['id'] ?? 0), $uid, (int) ($asset['user_id'] ?? 0));
         $path = (string) ($asset['path'] ?? '');
         if ($path === '' || !str_starts_with($path, '/uploads/')) {
             Response::abort(404, 'File non trovato.');
@@ -248,6 +268,26 @@ final class AssetController
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         [$pageItems, $page, $totalPages, $totalRows] = paginate_slice($items, $page, $perPage);
+        $notices = [];
+        $readersByAsset = [];
+        if ($kind === CompanyAsset::KIND_DOCUMENT || $kind === CompanyAsset::KIND_FILE) {
+            $notices = CompanyAsset::pendingReadNotices($uid, $kind);
+            if ($notices !== []) {
+                CompanyAsset::markNoticesSeen($uid, $kind);
+            }
+            CompanyAsset::markListedAsRead($pageItems, $uid);
+            foreach ($pageItems as $row) {
+                $aid = (int) ($row['id'] ?? 0);
+                if ($aid < 1 || (int) ($row['user_id'] ?? 0) !== $uid) {
+                    continue;
+                }
+                $mode = (string) ($row['share_mode'] ?? 'private');
+                if (!in_array($mode, ['company', 'selected'], true)) {
+                    continue;
+                }
+                $readersByAsset[$aid] = CompanyAsset::readers($aid);
+            }
+        }
         View::render('app.assets', [
             'title' => $title,
             'kind' => $kind,
@@ -270,6 +310,8 @@ final class AssetController
             'page' => $page,
             'totalPages' => $totalPages,
             'totalRows' => $totalRows,
+            'readNotices' => $notices,
+            'readersByAsset' => $readersByAsset,
         ], 'app');
     }
 

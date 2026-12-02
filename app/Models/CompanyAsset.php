@@ -118,6 +118,7 @@ final class CompanyAsset extends UserScopedModel
     {
         $row = self::findOwned($id, $ownerId);
         $path = (string) ($row['path'] ?? '');
+        self::deleteReadsForAsset($id);
         Database::execute('DELETE FROM company_asset_shares WHERE asset_id = ?', [$id]);
         Database::execute('DELETE FROM company_assets WHERE id = ? AND user_id = ?', [$id, $ownerId]);
         if ($path !== '' && str_starts_with($path, '/uploads/')) {
@@ -126,6 +127,184 @@ final class CompanyAsset extends UserScopedModel
                 @unlink($full);
             }
         }
+    }
+
+    public static function deleteReadsForAsset(int $assetId): void
+    {
+        if (!Database::tableExists('company_asset_reads') || $assetId < 1) {
+            return;
+        }
+        Database::execute('DELETE FROM company_asset_reads WHERE asset_id = ?', [$assetId]);
+    }
+
+    public static function unreadCountFor(string $kind, int $viewerId): int
+    {
+        if (!in_array($kind, [self::KIND_FILE, self::KIND_DOCUMENT], true)) {
+            return 0;
+        }
+        $section = $kind === self::KIND_DOCUMENT ? 'documents' : 'files';
+        if (!HouseholdAccess::can($viewerId, $section, HouseholdAccess::ACTION_VIEW)) {
+            return 0;
+        }
+        if (!Database::tableExists('company_asset_reads')) {
+            return 0;
+        }
+        $hid = Household::ensure($viewerId);
+        $row = Database::fetch(
+            'SELECT COUNT(*) AS c
+             FROM company_assets a
+             WHERE a.kind = ?
+               AND a.household_id = ?
+               AND a.user_id <> ?
+               AND (
+                 a.share_mode = \'company\'
+                 OR (a.share_mode = \'selected\' AND EXISTS (
+                   SELECT 1 FROM company_asset_shares s
+                   WHERE s.asset_id = a.id AND s.user_id = ?
+                 ))
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM company_asset_reads r
+                 WHERE r.asset_id = a.id AND r.user_id = ?
+               )',
+            [$kind, $hid, $viewerId, $viewerId, $viewerId]
+        );
+
+        return (int) ($row['c'] ?? 0);
+    }
+
+    public static function markRead(int $assetId, int $readerId, int $authorId): void
+    {
+        if ($readerId < 1 || $assetId < 1 || $readerId === $authorId) {
+            return;
+        }
+        if (!Database::tableExists('company_asset_reads')) {
+            return;
+        }
+        $existing = Database::fetch(
+            'SELECT id FROM company_asset_reads WHERE asset_id = ? AND user_id = ? LIMIT 1',
+            [$assetId, $readerId]
+        );
+        if ($existing !== null) {
+            return;
+        }
+        Database::insert(
+            'INSERT INTO company_asset_reads (asset_id, user_id, read_at, author_notified) VALUES (?, ?, ?, 0)',
+            [$assetId, $readerId, date('Y-m-d H:i:s')]
+        );
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     */
+    public static function markListedAsRead(array $items, int $viewerId): void
+    {
+        foreach ($items as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $assetId = (int) ($row['id'] ?? $row['asset_id'] ?? 0);
+            $authorId = (int) ($row['user_id'] ?? 0);
+            $mode = (string) ($row['share_mode'] ?? 'private');
+            if ($assetId < 1 || $authorId === $viewerId || $authorId < 1) {
+                continue;
+            }
+            if (!in_array($mode, ['company', 'selected'], true)) {
+                continue;
+            }
+            self::markRead($assetId, $viewerId, $authorId);
+        }
+    }
+
+    /**
+     * @return list<array{user_id:int,name:string,read_at:string}>
+     */
+    public static function readers(int $assetId): array
+    {
+        if (!Database::tableExists('company_asset_reads') || $assetId < 1) {
+            return [];
+        }
+        $rows = Database::fetchAll(
+            'SELECT r.user_id, r.read_at, u.name
+             FROM company_asset_reads r
+             LEFT JOIN users u ON u.id = r.user_id
+             WHERE r.asset_id = ?
+             ORDER BY r.read_at ASC, r.id ASC',
+            [$assetId]
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'user_id' => (int) ($row['user_id'] ?? 0),
+                'name' => trim((string) ($row['name'] ?? '')) !== ''
+                    ? (string) $row['name']
+                    : ('Utente #' . (int) ($row['user_id'] ?? 0)),
+                'read_at' => (string) ($row['read_at'] ?? ''),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<array{asset_id:int,title:string,reader_name:string,read_at:string,kind:string}>
+     */
+    public static function pendingReadNotices(int $authorId, string $kind): array
+    {
+        if (!Database::tableExists('company_asset_reads') || $authorId < 1) {
+            return [];
+        }
+        if (!in_array($kind, [self::KIND_FILE, self::KIND_DOCUMENT], true)) {
+            return [];
+        }
+        $rows = Database::fetchAll(
+            'SELECT r.asset_id, r.read_at, a.title, a.original_name, a.kind, u.name AS reader_name
+             FROM company_asset_reads r
+             INNER JOIN company_assets a ON a.id = r.asset_id
+             LEFT JOIN users u ON u.id = r.user_id
+             WHERE a.user_id = ? AND a.kind = ? AND r.author_notified = 0 AND r.user_id <> ?
+             ORDER BY r.read_at DESC, r.id DESC
+             LIMIT 30',
+            [$authorId, $kind, $authorId]
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $title = trim((string) ($row['title'] ?? ''));
+            if ($title === '') {
+                $title = trim((string) ($row['original_name'] ?? ''));
+            }
+            if ($title === '') {
+                $title = $kind === self::KIND_DOCUMENT ? 'Documento' : 'File';
+            }
+            $out[] = [
+                'asset_id' => (int) ($row['asset_id'] ?? 0),
+                'title' => $title,
+                'reader_name' => trim((string) ($row['reader_name'] ?? '')) !== ''
+                    ? (string) $row['reader_name']
+                    : 'Un collega',
+                'read_at' => (string) ($row['read_at'] ?? ''),
+                'kind' => (string) ($row['kind'] ?? $kind),
+            ];
+        }
+
+        return $out;
+    }
+
+    public static function markNoticesSeen(int $authorId, string $kind): void
+    {
+        if (!Database::tableExists('company_asset_reads') || $authorId < 1) {
+            return;
+        }
+        if (!in_array($kind, [self::KIND_FILE, self::KIND_DOCUMENT], true)) {
+            return;
+        }
+        Database::execute(
+            'UPDATE company_asset_reads
+             SET author_notified = 1
+             WHERE author_notified = 0
+               AND asset_id IN (SELECT id FROM company_assets WHERE user_id = ? AND kind = ?)',
+            [$authorId, $kind]
+        );
     }
 
     public static function formatSize(int $bytes): string

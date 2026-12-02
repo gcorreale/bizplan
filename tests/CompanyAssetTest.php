@@ -30,6 +30,8 @@ final class CompanyAssetTest extends DatabaseTestCase
         ] as $col) {
             $this->assertContains($col, $cols);
         }
+        $tables = array_column(Database::fetchAll("SELECT name FROM sqlite_master WHERE type = 'table'"), 'name');
+        $this->assertContains('company_asset_reads', $tables);
         $deadlineCols = array_column(Database::fetchAll('PRAGMA table_info(deadlines)'), 'name');
         $this->assertContains('cost_center', $deadlineCols);
     }
@@ -61,6 +63,35 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertSame('Bar', $row['cost_center']);
         $this->assertSame('291', $row['invoice_number']);
         $this->assertSame('2026-11-23', $row['document_date']);
+    }
+
+    public function testSharedFileUnreadAndMarkRead(): void
+    {
+        [$ada, $bea] = $this->company();
+        $hid = Household::ensure($ada);
+        $id = CompanyAsset::create([
+            'user_id' => $ada,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_FILE,
+            'title' => 'Manuale condiviso',
+            'original_name' => 'manuale.pdf',
+            'path' => '/uploads/files/manuale-read.pdf',
+            'mime' => 'application/pdf',
+            'size_bytes' => 40,
+            'share_mode' => 'company',
+        ]);
+        $this->assertSame(1, CompanyAsset::unreadCountFor(CompanyAsset::KIND_FILE, $bea));
+        $this->assertSame(0, CompanyAsset::unreadCountFor(CompanyAsset::KIND_FILE, $ada));
+        CompanyAsset::markRead($id, $bea, $ada);
+        $this->assertSame(0, CompanyAsset::unreadCountFor(CompanyAsset::KIND_FILE, $bea));
+        $readers = CompanyAsset::readers($id);
+        $this->assertCount(1, $readers);
+        $this->assertSame('Bea', $readers[0]['name']);
+        $notices = CompanyAsset::pendingReadNotices($ada, CompanyAsset::KIND_FILE);
+        $this->assertCount(1, $notices);
+        $this->assertSame('Bea', $notices[0]['reader_name']);
+        CompanyAsset::markNoticesSeen($ada, CompanyAsset::KIND_FILE);
+        $this->assertSame([], CompanyAsset::pendingReadNotices($ada, CompanyAsset::KIND_FILE));
     }
 
     public function testDocumentExpiryCreatesLinkedDeadline(): void

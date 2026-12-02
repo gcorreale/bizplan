@@ -11,6 +11,7 @@ $metaKeywords = $old['meta_keywords'] ?? ($page['meta_keywords'] ?? '');
 $templateId = (int) ($old['template_id'] ?? ($page['template_id'] ?? 0));
 $published = array_key_exists('is_published', $old) ? $old['is_published'] : ($page['is_published'] ?? 1);
 $isHome = array_key_exists('is_home', $old) ? $old['is_home'] : ($page['is_home'] ?? 0);
+$menuOrder = array_key_exists('menu_order', $old) ? $old['menu_order'] : ($page['menu_order'] ?? 0);
 $templatePayload = array_map(static function (array $tpl): array {
     return [
         'id' => (int) $tpl['id'],
@@ -45,6 +46,11 @@ $templatePayload = array_map(static function (array $tpl): array {
       <div class="field">
         <label>Estratto</label>
         <input name="excerpt" value="<?= e($excerpt) ?>" data-page-excerpt>
+      </div>
+      <div class="field">
+        <label>Ordine menu</label>
+        <input name="menu_order" type="number" step="1" value="<?= e((string) $menuOrder) ?>">
+        <span class="muted">Numero più basso = prima nel menu pubblico.</span>
       </div>
     </div>
     <p class="muted">Scrivi nei blocchi. Il + aggiunge titolo, testo, elenco, immagine, slide o video. La barra formatta grassetto, corsivo, sottolineato, barrato, link e allineamento.</p>

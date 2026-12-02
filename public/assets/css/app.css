@@ -879,6 +879,7 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 }
 .icon-action .nav-icon { width: 18px; height: 18px; }
 .icon-action:hover { background: var(--sand); color: var(--pine); }
+.icon-action:disabled { opacity: .35; cursor: default; pointer-events: none; }
 .cat-swatch { width: 22px; height: 22px; border-radius: 50%; display: inline-block; border: 1px solid var(--line); vertical-align: middle; }
 .icon-action-danger { border-color: transparent; background: #8b2e2e; color: #fff; }
 .icon-action-danger:hover { background: #6f2424; color: #fff; }

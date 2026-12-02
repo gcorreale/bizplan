@@ -245,6 +245,9 @@ final class Database
             45 => static function (): void {
                 self::ensurePaidPlanColumns();
             },
+            46 => static function (): void {
+                self::ensurePageMenuOrderColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -266,6 +269,7 @@ final class Database
         self::ensureContactAttachmentsTable();
         self::ensureAccountProfilesAndQuota();
         self::ensurePaidPlanColumns();
+        self::ensurePageMenuOrderColumn();
         self::ensureCompanyAssetFileTypeColumn();
         self::ensureCompanyAssetExpiryColumns();
         self::ensureCompanyAssetReadsTable();
@@ -579,6 +583,36 @@ final class Database
                     [$name, $price, $bytes, $desc, $now, $now]
                 );
             }
+        }
+    }
+
+    private static function ensurePageMenuOrderColumn(): void
+    {
+        if (!self::tableExists('pages')) {
+            return;
+        }
+        $int0 = self::driver() === 'mysql' ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        self::ensureColumn('pages', 'menu_order', $int0);
+        // Assegna un ordine iniziale alle pagine ancora a 0, in base al titolo.
+        $rows = self::fetchAll('SELECT id FROM pages WHERE menu_order = 0 ORDER BY is_home DESC, title ASC, id ASC');
+        if (count($rows) <= 1) {
+            // Una sola a 0: ok. Se molte sono a 0, rinumera solo se tutte sono 0.
+            $zeroCount = (int) (self::fetch('SELECT COUNT(*) AS c FROM pages WHERE menu_order = 0')['c'] ?? 0);
+            $total = (int) (self::fetch('SELECT COUNT(*) AS c FROM pages')['c'] ?? 0);
+            if ($zeroCount === 0 || $zeroCount < $total) {
+                return;
+            }
+        } else {
+            $zeroCount = (int) (self::fetch('SELECT COUNT(*) AS c FROM pages WHERE menu_order = 0')['c'] ?? 0);
+            $total = (int) (self::fetch('SELECT COUNT(*) AS c FROM pages')['c'] ?? 0);
+            if ($zeroCount < $total) {
+                return;
+            }
+        }
+        $n = 10;
+        foreach (self::fetchAll('SELECT id FROM pages ORDER BY is_home DESC, title ASC, id ASC') as $row) {
+            self::execute('UPDATE pages SET menu_order = ? WHERE id = ?', [$n, (int) $row['id']]);
+            $n += 10;
         }
     }
 

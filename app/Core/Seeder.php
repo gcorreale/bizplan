@@ -95,6 +95,7 @@ HTML,
                 'meta_keywords' => 'azienda, budget, clienti, rapportini',
                 'is_published' => 1,
                 'is_home' => 1,
+                'menu_order' => 10,
             ]);
             Page::create([
                 'title' => 'Privacy',
@@ -107,6 +108,7 @@ HTML,
                 'meta_keywords' => 'privacy',
                 'is_published' => 1,
                 'is_home' => 0,
+                'menu_order' => 20,
             ]);
             Page::create([
                 'title' => 'Termini di servizio',
@@ -119,6 +121,7 @@ HTML,
                 'meta_keywords' => 'termini',
                 'is_published' => 1,
                 'is_home' => 0,
+                'menu_order' => 30,
             ]);
         }
     }

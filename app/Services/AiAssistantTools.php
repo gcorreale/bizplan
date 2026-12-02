@@ -28,12 +28,14 @@ final class AiAssistantTools
     public static function definitions(?array $user): array
     {
         $tools = [];
+        $uid = (int) ($user['id'] ?? 0);
         if (module_enabled($user, 'events')) {
+            if ($uid > 0 && HouseholdAccess::can($uid, 'events', HouseholdAccess::ACTION_EDIT)) {
             $tools[] = [
                 'type' => 'function',
                 'function' => [
                     'name' => 'create_event',
-                    'description' => 'Crea un appuntamento reale nel calendario BizPlan dell’utente. Usalo sempre quando l’utente chiede di aggiungere/fissare un appuntamento o evento.',
+                    'description' => 'Propone la creazione di un appuntamento nel calendario. Verrà chiesta conferma all’utente prima del salvataggio.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
@@ -70,6 +72,7 @@ final class AiAssistantTools
                     ],
                 ],
             ];
+            }
             $tools[] = [
                 'type' => 'function',
                 'function' => [
@@ -100,11 +103,12 @@ final class AiAssistantTools
             ];
         }
         if (module_enabled($user, 'work_reports')) {
+            if ($uid > 0 && HouseholdAccess::can($uid, 'work_reports', HouseholdAccess::ACTION_EDIT)) {
             $tools[] = [
                 'type' => 'function',
                 'function' => [
                     'name' => 'create_work_report',
-                    'description' => 'Crea un rapportino reale in BizPlan. Usalo quando l’utente chiede di registrare un intervento, un lavoro o un rapportino.',
+                    'description' => 'Propone la creazione di un rapportino. Verrà chiesta conferma all’utente prima del salvataggio.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
@@ -153,6 +157,7 @@ final class AiAssistantTools
                     ],
                 ],
             ];
+            }
             $tools[] = [
                 'type' => 'function',
                 'function' => [
@@ -183,11 +188,12 @@ final class AiAssistantTools
             ];
         }
         if (module_enabled($user, 'deadlines')) {
+            if ($uid > 0 && HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT)) {
             $tools[] = [
                 'type' => 'function',
                 'function' => [
                     'name' => 'create_deadline',
-                    'description' => 'Crea una scadenza reale in BizPlan. Usalo quando l’utente chiede di aggiungere una scadenza, un pagamento o un promemoria con data.',
+                    'description' => 'Propone la creazione di una scadenza. Verrà chiesta conferma all’utente prima del salvataggio.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
@@ -220,6 +226,7 @@ final class AiAssistantTools
                     ],
                 ],
             ];
+            }
             $tools[] = [
                 'type' => 'function',
                 'function' => [
@@ -255,33 +262,35 @@ final class AiAssistantTools
             ];
         }
 
-        $tools[] = [
-            'type' => 'function',
-            'function' => [
-                'name' => 'create_contact',
-                'description' => 'Crea un contatto reale nella rubrica BizPlan. Usalo quando l’utente chiede di aggiungere una persona, un’azienda o un numero in rubrica.',
-                'parameters' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'display_as' => [
-                            'type' => 'string',
-                            'description' => 'Come memorizzare il contatto (se omesso usa nome/cognome/azienda).',
-                        ],
-                        'first_name' => ['type' => 'string', 'description' => 'Nome.'],
-                        'last_name' => ['type' => 'string', 'description' => 'Cognome.'],
-                        'company' => ['type' => 'string', 'description' => 'Ragione sociale / azienda.'],
-                        'phone' => ['type' => 'string', 'description' => 'Telefono.'],
-                        'email' => ['type' => 'string', 'description' => 'Email.'],
-                        'address' => ['type' => 'string', 'description' => 'Indirizzo.'],
-                        'notes' => ['type' => 'string', 'description' => 'Note.'],
-                        'shared_with_family' => [
-                            'type' => 'boolean',
-                            'description' => 'True per condividere con l’azienda.',
+        if ($uid > 0 && HouseholdAccess::can($uid, 'contacts', HouseholdAccess::ACTION_EDIT)) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'create_contact',
+                    'description' => 'Propone la creazione di un contatto in rubrica. Verrà chiesta conferma all’utente prima del salvataggio.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'display_as' => [
+                                'type' => 'string',
+                                'description' => 'Come memorizzare il contatto (se omesso usa nome/cognome/azienda).',
+                            ],
+                            'first_name' => ['type' => 'string', 'description' => 'Nome.'],
+                            'last_name' => ['type' => 'string', 'description' => 'Cognome.'],
+                            'company' => ['type' => 'string', 'description' => 'Ragione sociale / azienda.'],
+                            'phone' => ['type' => 'string', 'description' => 'Telefono.'],
+                            'email' => ['type' => 'string', 'description' => 'Email.'],
+                            'address' => ['type' => 'string', 'description' => 'Indirizzo.'],
+                            'notes' => ['type' => 'string', 'description' => 'Note.'],
+                            'shared_with_family' => [
+                                'type' => 'boolean',
+                                'description' => 'True per condividere con l’azienda.',
+                            ],
                         ],
                     ],
                 ],
-            ],
-        ];
+            ];
+        }
 
         if (module_enabled($user, 'transactions')) {
             $tools[] = [
@@ -308,11 +317,12 @@ final class AiAssistantTools
                     ],
                 ],
             ];
+            if ($uid > 0 && HouseholdAccess::can($uid, 'transactions', HouseholdAccess::ACTION_EDIT)) {
             $tools[] = [
                 'type' => 'function',
                 'function' => [
                     'name' => 'create_transaction',
-                    'description' => 'Crea un movimento reale in prima nota (entrata o uscita). Usalo quando l’utente chiede di registrare una spesa, un incasso o un movimento.',
+                    'description' => 'Propone un movimento in prima nota (entrata o uscita). Verrà chiesta conferma all’utente prima del salvataggio.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
@@ -354,6 +364,7 @@ final class AiAssistantTools
                     ],
                 ],
             ];
+            }
         }
 
         $tools[] = [
@@ -525,12 +536,57 @@ final class AiAssistantTools
 
     /**
      * @param array<string, mixed> $arguments
+     */
+    public static function summarizeAction(string $name, array $arguments): string
+    {
+        return match ($name) {
+            'create_event' => 'Appuntamento «' . trim(mb_substr((string) ($arguments['title'] ?? ''), 0, 80)) . '»'
+                . (trim((string) ($arguments['start_at'] ?? '')) !== '' ? ' il ' . trim((string) $arguments['start_at']) : ''),
+            'create_deadline' => 'Scadenza «' . trim(mb_substr((string) ($arguments['title'] ?? ''), 0, 80)) . '»'
+                . (trim((string) ($arguments['due_on'] ?? '')) !== '' ? ' entro il ' . trim((string) $arguments['due_on']) : ''),
+            'create_contact' => 'Contatto «' . trim(mb_substr((string) (
+                ($arguments['display_as'] ?? '') !== ''
+                    ? $arguments['display_as']
+                    : trim(((string) ($arguments['first_name'] ?? '')) . ' ' . ((string) ($arguments['last_name'] ?? '')) . ' ' . ((string) ($arguments['company'] ?? '')))
+            ), 0, 80)) . '»',
+            'create_transaction' => (((string) ($arguments['type'] ?? '') === 'income') ? 'Entrata' : 'Uscita')
+                . ' di ' . trim((string) ($arguments['amount'] ?? ''))
+                . (trim((string) ($arguments['description'] ?? '')) !== '' ? ' («' . trim(mb_substr((string) $arguments['description'], 0, 60)) . '»)' : ''),
+            'create_work_report' => 'Rapportino'
+                . (trim((string) ($arguments['client_name'] ?? '')) !== '' ? ' per «' . trim(mb_substr((string) $arguments['client_name'], 0, 60)) . '»' : '')
+                . (trim((string) ($arguments['work_description'] ?? '')) !== '' ? ': ' . trim(mb_substr((string) $arguments['work_description'], 0, 80)) : ''),
+            default => $name,
+        };
+    }
+
+    /**
+     * @return array{ok:bool,message:string}|null null se il permesso c’è
+     */
+    private static function denyUnlessCanEdit(int $userId, ?array $user, string $section, ?string $module = null): ?array
+    {
+        if ($module !== null && !module_enabled($user, $module)) {
+            $labels = app_modules();
+            $label = $labels[$module] ?? $module;
+
+            return ['ok' => false, 'message' => 'Il modulo ' . $label . ' non è attivo sul tuo profilo.'];
+        }
+        if (!HouseholdAccess::can($userId, $section, HouseholdAccess::ACTION_EDIT)) {
+            $label = HouseholdAccess::sections()[$section] ?? $section;
+
+            return ['ok' => false, 'message' => 'Non hai il permesso di modificare ' . $label . '.'];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
      * @return array{ok:bool,message:string,data?:mixed}
      */
     private static function createEvent(array $arguments, int $userId, ?array $user): array
     {
-        if (!module_enabled($user, 'events')) {
-            return ['ok' => false, 'message' => 'Il modulo Calendario non è attivo sul tuo profilo.'];
+        if ($deny = self::denyUnlessCanEdit($userId, $user, 'events', 'events')) {
+            return $deny;
         }
         $title = trim(mb_substr((string) ($arguments['title'] ?? ''), 0, 120));
         if ($title === '') {
@@ -590,8 +646,8 @@ final class AiAssistantTools
      */
     private static function createDeadline(array $arguments, int $userId, ?array $user): array
     {
-        if (!module_enabled($user, 'deadlines')) {
-            return ['ok' => false, 'message' => 'Il modulo Scadenze non è attivo sul tuo profilo.'];
+        if ($deny = self::denyUnlessCanEdit($userId, $user, 'deadlines', 'deadlines')) {
+            return $deny;
         }
         $title = trim(mb_substr((string) ($arguments['title'] ?? ''), 0, 120));
         $dueOn = trim((string) ($arguments['due_on'] ?? ''));
@@ -654,6 +710,9 @@ final class AiAssistantTools
      */
     private static function createContact(array $arguments, int $userId, ?array $user): array
     {
+        if ($deny = self::denyUnlessCanEdit($userId, $user, 'contacts')) {
+            return $deny;
+        }
         $first = trim(mb_substr((string) ($arguments['first_name'] ?? ''), 0, 120));
         $last = trim(mb_substr((string) ($arguments['last_name'] ?? ''), 0, 120));
         $company = trim(mb_substr((string) ($arguments['company'] ?? ''), 0, 160));
@@ -706,8 +765,8 @@ final class AiAssistantTools
      */
     private static function createWorkReport(array $arguments, int $userId, ?array $user): array
     {
-        if (!module_enabled($user, 'work_reports')) {
-            return ['ok' => false, 'message' => 'Il modulo Rapportini non è attivo sul tuo profilo.'];
+        if ($deny = self::denyUnlessCanEdit($userId, $user, 'work_reports', 'work_reports')) {
+            return $deny;
         }
         $work = trim(mb_substr((string) ($arguments['work_description'] ?? ''), 0, 8000));
         if ($work === '') {
@@ -878,8 +937,8 @@ final class AiAssistantTools
      */
     private static function createTransaction(array $arguments, int $userId, ?array $user): array
     {
-        if (!module_enabled($user, 'transactions')) {
-            return ['ok' => false, 'message' => 'Il modulo Prima nota non è attivo sul tuo profilo.'];
+        if ($deny = self::denyUnlessCanEdit($userId, $user, 'transactions', 'transactions')) {
+            return $deny;
         }
         $type = trim((string) ($arguments['type'] ?? ''));
         if (!in_array($type, ['income', 'expense'], true)) {

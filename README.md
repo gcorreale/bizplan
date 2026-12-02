@@ -318,7 +318,7 @@ Mitigazioni applicate in applicazione e, in produzione, da web server:
 | Ruoli | Permessi vedere/modificare sul condiviso (Rubrica, Calendario, Rapportini, Documenti aziendali, Files, Scadenze, Prima nota, Magazzino, Preventivi, Ordini, Fatture, DDT, Turni, Bacheca). Dati personali sempre accessibili; referente bypass |
 | Rate limit | Per IP e lockout login (5 tentativi / 15 min) |
 | Freno globale | 429 se il traffico esplode (mitigazione flood) |
-| Header | CSP (`script-src 'self'`), HSTS (HTTPS), `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy` |
+| Header | CSP (`script-src 'self'`), HSTS (HTTPS), `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy` (`camera=(self)`, `microphone=(self)`) |
 | XSS | Escape in vista; upload SVG senza script; stampa senza script inline |
 | SQL | PDO prepared statements |
 | Isolation | Modelli `UserScopedModel` + filtro membri visibili per sezione |

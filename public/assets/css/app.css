@@ -3205,6 +3205,13 @@ a.contact-abc-item:hover {
   max-width: 90%;
   border-radius: 16px 16px 6px 16px;
 }
+.ai-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+  margin-top: 2px;
+}
 .ai-compose {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

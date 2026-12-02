@@ -16,8 +16,10 @@ final class SettingsController
 {
     public function general(Request $request): void
     {
+        $tab = self::settingsTab($request->string('tab', 'generale'));
         View::render('admin.settings', [
             'title' => 'Impostazioni generali',
+            'tab' => $tab,
             'aiUsage' => AiUsage::adminStats(),
             'aiKeyConfigured' => trim(Settings::get('ai_api_key', '')) !== '',
         ], 'admin');
@@ -25,36 +27,41 @@ final class SettingsController
 
     public function saveGeneral(Request $request): void
     {
-        $encryption = $request->string('smtp_encryption', 'tls');
-        if (!in_array($encryption, ['tls', 'ssl', 'none'], true)) {
-            $encryption = 'tls';
-        }
+        $tab = self::settingsTab($request->string('settings_tab', 'generale'));
+        $pairs = match ($tab) {
+            'about' => [
+                'about_text' => self::aboutText($request->string('about_text')),
+            ],
+            'opzioni' => [
+                'registration_open' => $request->bool('registration_open') ? '1' : '0',
+                'force_2fa' => $request->bool('force_2fa') ? '1' : '0',
+                'maintenance' => $request->bool('maintenance') ? '1' : '0',
+                'analytics_enabled' => $request->bool('analytics_enabled') ? '1' : '0',
+            ],
+            'ai' => self::aiPairs($request),
+            'smtp' => self::smtpPairs($request),
+            default => [
+                'site_name' => $request->string('site_name', 'FamilyPlan'),
+                'site_tagline' => $request->string('site_tagline'),
+                'contact_email' => $request->string('contact_email'),
+                'timezone' => $request->string('timezone', 'Europe/Rome'),
+                'app_version' => self::versionLabel($request->string('app_version')),
+            ],
+        };
+        Settings::putMany($pairs);
+        Session::flash('success', 'Impostazioni salvate.');
+        Response::redirect('/admin/impostazioni?tab=' . rawurlencode($tab));
+    }
+
+    /** @return array<string, string> */
+    private static function aiPairs(Request $request): array
+    {
         $pairs = [
-            'site_name' => $request->string('site_name', 'FamilyPlan'),
-            'site_tagline' => $request->string('site_tagline'),
-            'contact_email' => $request->string('contact_email'),
-            'timezone' => $request->string('timezone', 'Europe/Rome'),
-            'registration_open' => $request->bool('registration_open') ? '1' : '0',
-            'force_2fa' => $request->bool('force_2fa') ? '1' : '0',
-            'maintenance' => $request->bool('maintenance') ? '1' : '0',
-            'analytics_enabled' => $request->bool('analytics_enabled') ? '1' : '0',
-            'smtp_host' => $request->string('smtp_host'),
-            'smtp_port' => $request->string('smtp_port', '587'),
-            'smtp_user' => $request->string('smtp_user'),
-            'smtp_encryption' => $encryption,
-            'smtp_from_email' => $request->string('smtp_from_email'),
-            'smtp_from_name' => $request->string('smtp_from_name'),
-            'app_version' => self::versionLabel($request->string('app_version')),
-            'about_text' => self::aboutText($request->string('about_text')),
             'ai_enabled' => $request->bool('ai_enabled') ? '1' : '0',
             'ai_api_url' => mb_substr(trim($request->string('ai_api_url')), 0, 500),
             'ai_model' => mb_substr(trim($request->string('ai_model', 'gpt-4o-mini')), 0, 120),
             'ai_daily_limit' => (string) max(1, min(500, $request->int('ai_daily_limit', 40))),
         ];
-        $pass = $request->string('smtp_pass');
-        if ($pass !== '') {
-            $pairs['smtp_pass'] = $pass;
-        }
         $aiKey = trim($request->string('ai_api_key'));
         if ($aiKey !== '') {
             $pairs['ai_api_key'] = mb_substr($aiKey, 0, 500);
@@ -62,9 +69,39 @@ final class SettingsController
         if ($request->bool('clear_ai_api_key')) {
             $pairs['ai_api_key'] = '';
         }
-        Settings::putMany($pairs);
-        Session::flash('success', 'Impostazioni salvate.');
-        Response::redirect('/admin/impostazioni');
+
+        return $pairs;
+    }
+
+    /** @return array<string, string> */
+    private static function smtpPairs(Request $request): array
+    {
+        $encryption = $request->string('smtp_encryption', 'tls');
+        if (!in_array($encryption, ['tls', 'ssl', 'none'], true)) {
+            $encryption = 'tls';
+        }
+        $pairs = [
+            'smtp_host' => $request->string('smtp_host'),
+            'smtp_port' => $request->string('smtp_port', '587'),
+            'smtp_user' => $request->string('smtp_user'),
+            'smtp_encryption' => $encryption,
+            'smtp_from_email' => $request->string('smtp_from_email'),
+            'smtp_from_name' => $request->string('smtp_from_name'),
+        ];
+        $pass = $request->string('smtp_pass');
+        if ($pass !== '') {
+            $pairs['smtp_pass'] = $pass;
+        }
+
+        return $pairs;
+    }
+
+    private static function settingsTab(string $value): string
+    {
+        return match ($value) {
+            'about', 'opzioni', 'ai', 'smtp' => $value,
+            default => 'generale',
+        };
     }
 
     public function appearance(Request $request): void
@@ -183,25 +220,9 @@ final class SettingsController
 
     public function saveSmtp(Request $request): void
     {
-        $encryption = $request->string('smtp_encryption', 'tls');
-        if (!in_array($encryption, ['tls', 'ssl', 'none'], true)) {
-            $encryption = 'tls';
-        }
-        $pairs = [
-            'smtp_host' => $request->string('smtp_host'),
-            'smtp_port' => $request->string('smtp_port', '587'),
-            'smtp_user' => $request->string('smtp_user'),
-            'smtp_encryption' => $encryption,
-            'smtp_from_email' => $request->string('smtp_from_email'),
-            'smtp_from_name' => $request->string('smtp_from_name'),
-        ];
-        $pass = $request->string('smtp_pass');
-        if ($pass !== '') {
-            $pairs['smtp_pass'] = $pass;
-        }
-        Settings::putMany($pairs);
+        Settings::putMany(self::smtpPairs($request));
         Session::flash('success', 'Impostazioni salvate.');
-        Response::redirect('/admin/impostazioni');
+        Response::redirect('/admin/impostazioni?tab=smtp');
     }
 
     public function testSmtp(Request $request): void
@@ -213,6 +234,6 @@ final class SettingsController
             '<p>Questo è un messaggio di prova da FamilyPlan.</p>'
         );
         Session::flash($ok ? 'success' : 'error', $ok ? 'Email di test inviata a ' . $to : 'Invio non riuscito. Controlla i parametri SMTP.');
-        Response::redirect('/admin/impostazioni');
+        Response::redirect('/admin/impostazioni?tab=smtp');
     }
 }

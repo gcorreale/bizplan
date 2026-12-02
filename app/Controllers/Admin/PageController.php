@@ -20,7 +20,7 @@ final class PageController
     {
         View::render('admin.pages', [
             'title' => 'Pagine',
-            'pages' => Page::all(),
+            'pages' => Page::listedForAdmin(),
         ], 'admin');
     }
 
@@ -40,6 +40,7 @@ final class PageController
                 'meta_keywords' => '',
                 'is_published' => 1,
                 'is_home' => 0,
+                'menu_order' => Page::nextMenuOrder(),
             ],
             'templates' => PageTemplate::all(),
         ], 'admin');
@@ -63,6 +64,7 @@ final class PageController
         if ($isHome) {
             Database::execute('UPDATE pages SET is_home = 0');
         }
+        $menuOrder = (int) $request->input('menu_order', Page::nextMenuOrder());
         $id = Page::create([
             'title' => $request->string('title'),
             'slug' => $slug,
@@ -74,6 +76,7 @@ final class PageController
             'meta_keywords' => $request->string('meta_keywords'),
             'is_published' => $request->bool('is_published') ? 1 : 0,
             'is_home' => $isHome ? 1 : 0,
+            'menu_order' => $menuOrder,
         ]);
         Session::flash('success', 'Pagina creata.');
         Response::redirect('/admin/pagine/' . $id);
@@ -108,6 +111,7 @@ final class PageController
         if ($isHome) {
             Database::execute('UPDATE pages SET is_home = 0');
         }
+        $menuOrder = (int) $request->input('menu_order', (int) ($page['menu_order'] ?? 0));
         Page::updateById($id, [
             'title' => $request->string('title'),
             'slug' => $slug,
@@ -119,15 +123,37 @@ final class PageController
             'meta_keywords' => $request->string('meta_keywords'),
             'is_published' => $request->bool('is_published') ? 1 : 0,
             'is_home' => $isHome ? 1 : 0,
+            'menu_order' => $menuOrder,
         ]);
         Session::flash('success', 'Pagina aggiornata.');
         Response::redirect('/admin/pagine/' . $id);
+    }
+
+    public function moveUp(Request $request): void
+    {
+        $this->move($request, 'up');
+    }
+
+    public function moveDown(Request $request): void
+    {
+        $this->move($request, 'down');
     }
 
     public function destroy(Request $request): void
     {
         Page::deleteById((int) $request->param('id'));
         Session::flash('success', 'Pagina eliminata.');
+        Response::redirect('/admin/pagine');
+    }
+
+    private function move(Request $request, string $direction): void
+    {
+        $id = (int) $request->param('id');
+        if (Page::find($id) === null) {
+            Response::abort(404);
+        }
+        Page::move($id, $direction);
+        Session::flash('success', 'Ordine menu aggiornato.');
         Response::redirect('/admin/pagine');
     }
 

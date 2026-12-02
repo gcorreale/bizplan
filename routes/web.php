@@ -298,6 +298,8 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->post('/pagine', [AdminPages::class, 'store']);
     $router->get('/pagine/{id}', [AdminPages::class, 'edit']);
     $router->post('/pagine/{id}', [AdminPages::class, 'update']);
+    $router->post('/pagine/{id}/su', [AdminPages::class, 'moveUp']);
+    $router->post('/pagine/{id}/giu', [AdminPages::class, 'moveDown']);
     $router->post('/pagine/{id}/elimina', [AdminPages::class, 'destroy']);
     $router->get('/template', [AdminTemplates::class, 'index']);
     $router->get('/template/nuovo', [AdminTemplates::class, 'create']);

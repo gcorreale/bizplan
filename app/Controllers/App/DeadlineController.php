@@ -155,13 +155,20 @@ final class DeadlineController
         );
     }
 
+    public function importForm(Request $request): void
+    {
+        View::render('app.deadline-import', [
+            'title' => 'Importa scadenze',
+        ], 'app');
+    }
+
     public function import(Request $request): void
     {
         $uid = Auth::userId();
         $file = $request->file('file');
         if ($file === null) {
             Session::flash('error', 'Scegli un file Excel (.xlsx).');
-            Response::redirect('/app/scadenze');
+            Response::redirect('/app/scadenze/importa');
         }
         try {
             $result = DeadlineExcelImport::importFromUpload(
@@ -171,7 +178,7 @@ final class DeadlineController
             );
         } catch (\Throwable $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect('/app/scadenze');
+            Response::redirect('/app/scadenze/importa');
         }
         $msg = 'Importate ' . (int) $result['imported'] . ' scadenze.';
         if ((int) $result['skipped'] > 0) {

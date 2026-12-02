@@ -102,24 +102,10 @@ $hasFilters = $showMonthTotal
     || $chi !== 'famiglia'
     || $perPage !== 25;
 ?>
-<div class="page-action page-action-mobile-sticky">
+<div class="page-action page-action-mobile-sticky page-action-deadlines">
+  <a class="btn btn-ghost" href="/app/scadenze/importa"><?= icon('download', 'btn-icon') ?> Importa da Excel</a>
   <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
 </div>
-
-<details class="card deadline-import">
-  <summary>Importa da Excel</summary>
-  <p class="muted">Scarica il template, compila le colonne <strong>data scad.</strong>, <strong>a favore di</strong>, <strong>descrizione</strong> e <strong>importo</strong> (le colonne «restano gg» e «restano s/do» sono ignorate), poi carica il file .xlsx.</p>
-  <p><a class="btn btn-ghost btn-sm" href="/app/scadenze/template.xlsx"><?= icon('download', 'btn-icon') ?> Scarica template</a></p>
-  <form class="form" method="post" action="/app/scadenze/importa" enctype="multipart/form-data">
-    <?= csrf_field() ?>
-    <div class="field">
-      <label for="deadline-import-file">File Excel (.xlsx)</label>
-      <input id="deadline-import-file" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-    </div>
-    <label class="check"><input type="checkbox" name="shared_with_family" value="1"> Condividi le scadenze importate con l’azienda</label>
-    <button class="btn btn-primary" type="submit">Importa scadenze</button>
-  </form>
-</details>
 
 <section class="card">
   <form id="deadline-filters" class="filters deadline-search" method="get" action="/app/scadenze">

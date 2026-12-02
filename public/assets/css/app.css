@@ -973,6 +973,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .stat-expense b { color: var(--clay); }
 .section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .page-action { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.page-action .btn { min-height: 44px; justify-content: center; }
+.page-action-deadlines .btn { min-width: 12.5rem; }
 .page-action-mobile-sticky { position: relative; }
 .tx-badge {
   display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px;
@@ -1448,6 +1450,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   }
   .main:has(.page-action-mobile-sticky) {
     padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+  }
+  .main:has(.page-action-deadlines.page-action-mobile-sticky) {
+    padding-bottom: calc(188px + env(safe-area-inset-bottom, 0px));
   }
   .inline { flex-direction: column; align-items: stretch; }
   .row-actions .btn { min-height: 40px; }

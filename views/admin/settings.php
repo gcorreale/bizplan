@@ -92,6 +92,11 @@
           <p class="ai-usage-value"><?= e($fmt((int) $allU['total_tokens'])) ?> <span>token</span></p>
           <p class="muted"><?= e($fmt((int) $allU['requests'])) ?> richieste · prompt <?= e($fmt((int) $allU['prompt_tokens'])) ?> · completion <?= e($fmt((int) $allU['completion_tokens'])) ?></p>
         </article>
+        <article class="ai-usage-card">
+          <p class="ai-usage-label">Limite massimo</p>
+          <p class="ai-usage-value"><?= e($fmt(max(1, (int) setting('ai_daily_limit', '40')))) ?> <span>/ utente / giorno</span></p>
+          <p class="muted">Messaggi massimi consentiti all’assistente per ciascun utente ogni giorno.</p>
+        </article>
       </div>
       <?php if ($byUser !== [] || $byKind !== []): ?>
         <div class="ai-usage-split">

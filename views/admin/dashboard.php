@@ -67,6 +67,83 @@ foreach ($cats as $cat) {
     $catTotal += (float) $cat['total'];
 }
 ?>
+<?php
+$aiUsage = is_array($aiUsage ?? null) ? $aiUsage : [];
+$todayU = is_array($aiUsage['today'] ?? null) ? $aiUsage['today'] : ['requests' => 0, 'prompt_tokens' => 0, 'completion_tokens' => 0, 'total_tokens' => 0];
+$monthU = is_array($aiUsage['month'] ?? null) ? $aiUsage['month'] : ['requests' => 0, 'prompt_tokens' => 0, 'completion_tokens' => 0, 'total_tokens' => 0];
+$allU = is_array($aiUsage['all'] ?? null) ? $aiUsage['all'] : ['requests' => 0, 'prompt_tokens' => 0, 'completion_tokens' => 0, 'total_tokens' => 0];
+$byUser = is_array($aiUsage['by_user_today'] ?? null) ? $aiUsage['by_user_today'] : [];
+$byKind = is_array($aiUsage['by_kind_month'] ?? null) ? $aiUsage['by_kind_month'] : [];
+$aiDailyLimit = max(1, (int) ($aiDailyLimit ?? 40));
+$aiFmt = static fn (int $n): string => number_format($n, 0, ',', '.');
+$kindLabel = static fn (string $k): string => match ($k) {
+    'chat' => 'Chat',
+    'transcribe' => 'Trascrizione vocale',
+    default => $k,
+};
+?>
+<section class="card" style="margin-top:18px">
+  <div class="section-head">
+    <div>
+      <h2>Utilizzo token API key</h2>
+      <p class="muted">
+        Assistente <?= !empty($aiEnabled) ? 'attivo' : 'disattivo' ?>
+        · chiave <?= !empty($aiKeyConfigured) ? 'configurata' : 'non configurata' ?>
+        · modello <?= e((string) ($aiModel ?? 'gpt-4o-mini')) ?>
+      </p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="/admin/impostazioni">Parametri AI</a>
+  </div>
+  <div class="ai-usage-grid">
+    <article class="ai-usage-card">
+      <p class="ai-usage-label">Oggi</p>
+      <p class="ai-usage-value"><?= e($aiFmt((int) $todayU['total_tokens'])) ?> <span>token</span></p>
+      <p class="muted"><?= e($aiFmt((int) $todayU['requests'])) ?> richieste · prompt <?= e($aiFmt((int) $todayU['prompt_tokens'])) ?> · completion <?= e($aiFmt((int) $todayU['completion_tokens'])) ?></p>
+    </article>
+    <article class="ai-usage-card">
+      <p class="ai-usage-label">Questo mese</p>
+      <p class="ai-usage-value"><?= e($aiFmt((int) $monthU['total_tokens'])) ?> <span>token</span></p>
+      <p class="muted"><?= e($aiFmt((int) $monthU['requests'])) ?> richieste · prompt <?= e($aiFmt((int) $monthU['prompt_tokens'])) ?> · completion <?= e($aiFmt((int) $monthU['completion_tokens'])) ?></p>
+    </article>
+    <article class="ai-usage-card">
+      <p class="ai-usage-label">Limite massimo</p>
+      <p class="ai-usage-value"><?= e($aiFmt($aiDailyLimit)) ?> <span>/ utente / giorno</span></p>
+      <p class="muted">Messaggi massimi consentiti all’assistente per ciascun utente ogni giorno. Oggi in totale: <?= e($aiFmt((int) $todayU['requests'])) ?> richieste.</p>
+    </article>
+  </div>
+  <p class="muted" style="margin-top:10px">Totale storico: <?= e($aiFmt((int) $allU['total_tokens'])) ?> token · <?= e($aiFmt((int) $allU['requests'])) ?> richieste.</p>
+  <?php if ($byUser !== [] || $byKind !== []): ?>
+    <div class="ai-usage-split">
+      <?php if ($byUser !== []): ?>
+        <div>
+          <h3 style="margin:14px 0 6px;font-size:1rem">Utenti oggi</h3>
+          <ul class="ai-usage-list">
+            <?php foreach ($byUser as $row): ?>
+              <li>
+                <strong><?= e((string) $row['name']) ?></strong>
+                <span><?= e($aiFmt((int) $row['total_tokens'])) ?> token · <?= e($aiFmt((int) $row['requests'])) ?> / <?= e($aiFmt($aiDailyLimit)) ?> rich.</span>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+      <?php if ($byKind !== []): ?>
+        <div>
+          <h3 style="margin:14px 0 6px;font-size:1rem">Tipi (mese)</h3>
+          <ul class="ai-usage-list">
+            <?php foreach ($byKind as $row): ?>
+              <li>
+                <strong><?= e($kindLabel((string) $row['kind'])) ?></strong>
+                <span><?= e($aiFmt((int) $row['total_tokens'])) ?> token · <?= e($aiFmt((int) $row['requests'])) ?> rich.</span>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
+</section>
+
 <section class="card" style="margin-top:18px">
   <h2>Spese del mese, per categoria</h2>
   <p class="muted">Totali di tutti gli utenti, senza nomi e senza movimenti singoli. Incassi <?= e(money($income ?? 0)) ?> · spese <?= e(money($expense ?? 0)) ?>.</p>

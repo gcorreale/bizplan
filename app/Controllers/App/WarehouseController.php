@@ -71,6 +71,30 @@ final class WarehouseController
         $brands = Warehouse::brands($hid);
         $categories = Warehouse::categories($hid);
         $movements = Warehouse::movements($hid);
+        $allowedIds = array_map(static fn (array $p): int => (int) ($p['id'] ?? 0), $filtered);
+        $filteredMovements = $movements;
+        if ($q !== '' || $brandId > 0 || $categoryId > 0) {
+            $filteredMovements = array_values(array_filter(
+                $movements,
+                static function (array $row) use ($q, $brandId, $categoryId, $allowedIds): bool {
+                    if (($brandId > 0 || $categoryId > 0) && !in_array((int) ($row['product_id'] ?? 0), $allowedIds, true)) {
+                        return false;
+                    }
+                    if ($q === '') {
+                        return true;
+                    }
+                    $hay = mb_strtolower(
+                        (string) ($row['product_name'] ?? '') . ' '
+                        . (string) ($row['note'] ?? '') . ' '
+                        . (string) ($row['supplier'] ?? '') . ' '
+                        . (string) ($row['owner_name'] ?? '') . ' '
+                        . (string) ($row['sku'] ?? '')
+                    );
+
+                    return str_contains($hay, $q);
+                }
+            ));
+        }
         $printQuery = array_filter([
             'vista' => $vista !== 'giacenze' ? $vista : null,
             'q' => $q !== '' ? $request->string('q') : null,
@@ -80,30 +104,6 @@ final class WarehouseController
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
         if ($request->string('stampa') === '1') {
-            $printMovements = $movements;
-            if ($vista === 'movimenti' && ($q !== '' || $brandId > 0 || $categoryId > 0)) {
-                $allowedIds = array_map(static fn (array $p): int => (int) ($p['id'] ?? 0), $filtered);
-                $printMovements = array_values(array_filter(
-                    $printMovements,
-                    static function (array $row) use ($q, $brandId, $categoryId, $allowedIds): bool {
-                        if (($brandId > 0 || $categoryId > 0) && !in_array((int) ($row['product_id'] ?? 0), $allowedIds, true)) {
-                            return false;
-                        }
-                        if ($q === '') {
-                            return true;
-                        }
-                        $hay = mb_strtolower(
-                            (string) ($row['product_name'] ?? '') . ' '
-                            . (string) ($row['note'] ?? '') . ' '
-                            . (string) ($row['supplier'] ?? '') . ' '
-                            . (string) ($row['owner_name'] ?? '') . ' '
-                            . (string) ($row['sku'] ?? '')
-                        );
-
-                        return str_contains($hay, $q);
-                    }
-                ));
-            }
             $printBrands = $brands;
             $printCategories = $categories;
             if ($vista === 'marchi' && $q !== '') {
@@ -122,7 +122,7 @@ final class WarehouseController
                 'title' => 'Stampa magazzino',
                 'vista' => $vista,
                 'products' => $vista === 'prodotti' ? $products : $filtered,
-                'movements' => $printMovements,
+                'movements' => $filteredMovements,
                 'brands' => $printBrands,
                 'categories' => $printCategories,
                 'q' => $request->string('q'),
@@ -138,7 +138,7 @@ final class WarehouseController
             'allProducts' => $products,
             'brands' => $brands,
             'categories' => $categories,
-            'movements' => $movements,
+            'movements' => $vista === 'movimenti' ? $filteredMovements : $movements,
             'q' => $request->string('q'),
             'brandId' => $brandId,
             'categoryId' => $categoryId,
@@ -150,7 +150,88 @@ final class WarehouseController
             ],
             'today' => date('Y-m-d'),
             'printUrl' => '/app/magazzino?' . http_build_query($printQuery),
+            'chartStock' => $this->warehouseStockChart($filtered),
+            'chartMoves' => $this->warehouseMoveChart($filteredMovements),
+            'hasWarehouseFilters' => $q !== '' || $brandId > 0 || $categoryId > 0 || $lowOnly,
         ], 'app');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $products
+     * @return list<array{label:string,total:float,count:int}>
+     */
+    private function warehouseStockChart(array $products): array
+    {
+        $bucket = [];
+        foreach ($products as $product) {
+            $label = trim((string) ($product['category_name'] ?? ''));
+            if ($label === '') {
+                $label = 'Senza categoria';
+            }
+            if (!isset($bucket[$label])) {
+                $bucket[$label] = ['label' => $label, 'total' => 0.0, 'count' => 0];
+            }
+            $value = max(0.0, (float) ($product['value'] ?? 0));
+            $bucket[$label]['total'] += $value;
+            $bucket[$label]['count']++;
+        }
+        uasort($bucket, static fn (array $a, array $b): int => ($b['total'] <=> $a['total']) ?: strcmp((string) $a['label'], (string) $b['label']));
+        $out = [];
+        foreach ($bucket as $row) {
+            $out[] = [
+                'label' => (string) $row['label'],
+                'total' => round((float) $row['total'], 2),
+                'count' => (int) $row['count'],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $moves
+     * @return list<array{label:string,a:float,b:float}>
+     */
+    private function warehouseMoveChart(array $moves): array
+    {
+        $monthsIt = [1 => 'gen', 2 => 'feb', 3 => 'mar', 4 => 'apr', 5 => 'mag', 6 => 'giu', 7 => 'lug', 8 => 'ago', 9 => 'set', 10 => 'ott', 11 => 'nov', 12 => 'dic'];
+        $bucket = [];
+        foreach ($moves as $row) {
+            $date = (string) ($row['happened_on'] ?? '');
+            if (!preg_match('/^(\d{4})-(\d{2})/', $date, $m)) {
+                continue;
+            }
+            $key = $m[1] . '-' . $m[2];
+            if (!isset($bucket[$key])) {
+                $monthNum = (int) $m[2];
+                $bucket[$key] = [
+                    'label' => ($monthsIt[$monthNum] ?? $m[2]) . ' ' . substr($m[1], 2),
+                    'a' => 0.0,
+                    'b' => 0.0,
+                ];
+            }
+            $qty = abs((float) ($row['qty'] ?? 0));
+            $kind = (string) ($row['kind'] ?? '');
+            if ($kind === 'in') {
+                $bucket[$key]['a'] += $qty;
+            } elseif ($kind === 'out') {
+                $bucket[$key]['b'] += $qty;
+            } else {
+                // rettifica: conta come carico se positiva non ha senso; split half? skip or add to both lightly
+                // Use happened qty as out when setting lower stock is complex; skip adjust for trend clarity
+            }
+        }
+        ksort($bucket);
+        $out = [];
+        foreach ($bucket as $row) {
+            $out[] = [
+                'label' => (string) $row['label'],
+                'a' => round((float) $row['a'], 3),
+                'b' => round((float) $row['b'], 3),
+            ];
+        }
+
+        return $out;
     }
 
     public function createProduct(Request $request): void

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Core\Request;
+use App\Core\Settings;
 use App\Core\View;
+use App\Models\AiUsage;
 use App\Models\Page;
 use App\Models\Transaction;
 use App\Models\User;
@@ -33,6 +35,11 @@ final class DashboardController
             'income' => $income,
             'expense' => $expense,
             'expenseCats' => Transaction::globalByCategory('expense', $from, $to),
+            'aiUsage' => AiUsage::adminStats(),
+            'aiKeyConfigured' => trim(Settings::get('ai_api_key', '')) !== '',
+            'aiDailyLimit' => max(1, (int) Settings::get('ai_daily_limit', '40')),
+            'aiEnabled' => Settings::get('ai_enabled', '0') === '1',
+            'aiModel' => Settings::get('ai_model', 'gpt-4o-mini'),
         ], 'admin');
     }
 }

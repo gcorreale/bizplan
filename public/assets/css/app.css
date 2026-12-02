@@ -2325,6 +2325,28 @@ a.contact-abc-item:hover {
 .ai-usage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ai-usage-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.9rem; }
 .ai-usage-list span { color: var(--muted); }
+.chart-panel-head {
+  align-items: flex-end;
+  gap: 12px;
+}
+.chart-visibility-field {
+  min-width: 140px;
+}
+.chart-subhead {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+.chart-panel-grid {
+  margin-top: 8px;
+}
+.chart-panel.is-collapsed .chart-panel-head {
+  margin-bottom: 0;
+}
+.chart-status-rows .visit-day {
+  min-width: 92px;
+}
+.chart-hint { margin-top: 8px; }
+
 .board-toolbar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   flex-wrap: wrap; margin-top: 14px;

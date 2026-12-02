@@ -1291,6 +1291,34 @@ document.querySelectorAll('form.filters select[data-auto-submit], #cal-chi').for
   });
 });
 
+document.querySelectorAll('[data-chart-visibility]').forEach((select) => {
+  if (!(select instanceof HTMLSelectElement)) return;
+  const key = select.getAttribute('data-chart-key') || 'charts';
+  const panel = select.closest('[data-chart-panel]');
+  const body = panel instanceof HTMLElement ? panel.querySelector('[data-chart-body]') : null;
+  const storageKey = 'bizplan-chart-' + key;
+  const apply = () => {
+    const hide = select.value === 'hide';
+    if (body instanceof HTMLElement) {
+      body.hidden = hide;
+    }
+    if (panel instanceof HTMLElement) {
+      panel.classList.toggle('is-collapsed', hide);
+    }
+    try {
+      localStorage.setItem(storageKey, select.value);
+    } catch (_) {}
+  };
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved === 'hide' || saved === 'show') {
+      select.value = saved;
+    }
+  } catch (_) {}
+  select.addEventListener('change', apply);
+  apply();
+});
+
 document.querySelectorAll('[data-deadline-totale]').forEach((input) => {
   input.addEventListener('change', () => {
     if (!(input instanceof HTMLInputElement) || !input.form) return;

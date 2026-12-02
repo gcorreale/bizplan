@@ -34,12 +34,79 @@ $pageHref = static function (int $target) use ($basePath, $queryBase): string {
 };
 $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato'];
 $hasFilters = $q !== '' || $statusFilter !== '' || ($isInvoice && $invoiceTypeFilter !== '') || $from !== '' || $to !== '' || $perPage !== 25;
+$chartSeries = is_array($chartSeries ?? null) ? $chartSeries : [];
+$chartStatus = is_array($chartStatus ?? null) ? $chartStatus : [];
+$statusMax = 1.0;
+foreach ($chartStatus as $row) {
+    $statusMax = max($statusMax, (float) ($row['total'] ?? 0));
+}
 ?>
 <div class="page-action page-action-mobile-sticky">
   <?php if ($canEdit): ?>
     <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo</a>
   <?php endif; ?>
 </div>
+<?php if ($isInvoice): ?>
+<section class="card chart-panel" data-chart-panel="fatture" style="margin-bottom:18px">
+  <div class="section-head chart-panel-head">
+    <div>
+      <h2>Grafici</h2>
+      <p class="muted">Andamento delle fatture filtrate<?= $hasFilters ? ' (filtri attivi)' : '' ?>.</p>
+    </div>
+    <div class="field chart-visibility-field" style="margin:0">
+      <label for="chart-vis-fatture">Riquadro grafici</label>
+      <select id="chart-vis-fatture" data-chart-visibility data-chart-key="fatture">
+        <option value="show">Mostra</option>
+        <option value="hide">Nascondi</option>
+      </select>
+    </div>
+  </div>
+  <div data-chart-body>
+    <div class="grid-2 chart-panel-grid">
+      <div>
+        <h3 class="chart-subhead">Importo ivato per mese</h3>
+        <?php
+          $points = [];
+          foreach ($chartSeries as $row) {
+              $points[] = [
+                  'label' => (string) ($row['label'] ?? ''),
+                  'a' => (float) ($row['a'] ?? 0),
+                  'b' => 0.0,
+              ];
+          }
+          $labelA = 'Importo ivato';
+          $labelB = '';
+          $aria = 'Andamento importo fatture filtrate per mese';
+          $dual = false;
+          $formatValue = static fn (float $v): string => money($v);
+          require __DIR__ . '/../partials/line-trend-chart.php';
+        ?>
+      </div>
+      <div>
+        <h3 class="chart-subhead">Ripartizione per stato</h3>
+        <?php if ($chartStatus === []): ?>
+          <p class="muted">Nessuna fattura con i filtri attuali.</p>
+        <?php else: ?>
+          <ul class="visit-rows chart-status-rows">
+            <?php foreach ($chartStatus as $row):
+              $total = (float) ($row['total'] ?? 0);
+              $pct = max(4, (int) round(($total / $statusMax) * 100));
+            ?>
+              <li>
+                <span class="visit-day"><?= e((string) ($row['label'] ?? '')) ?></span>
+                <span class="visit-track" role="img" aria-label="<?= e((string) ($row['label'] ?? '')) ?>: <?= e(money($total)) ?>">
+                  <span style="width: <?= $pct ?>%"></span>
+                </span>
+                <b><?= e(money($total)) ?></b>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
 <section class="card">
   <form class="filters" method="get" action="<?= e($basePath) ?>" id="commercial-filters">
     <div class="deadline-search-layout">

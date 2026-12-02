@@ -81,6 +81,8 @@ final class CommercialDocController
             'currentUserId' => $uid,
             'canEdit' => HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
             'printUrl' => $base . '?' . http_build_query($printQuery),
+            'chartSeries' => $kind === 'invoice' ? $this->invoiceChartSeries($filtered) : [],
+            'chartStatus' => $kind === 'invoice' ? $this->invoiceStatusBreakdown($filtered) : [],
         ], 'app');
     }
 
@@ -445,5 +447,100 @@ final class CommercialDocController
             'total_amount' => CommercialDoc::sumLines($lines),
             'shared_with_family' => HouseholdAccess::sharedFlag($uid, CommercialDoc::SECTIONS[$kind], $request->bool('shared_with_family')),
         ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $docs
+     * @return list<array{label:string,a:float,b:float}>
+     */
+    private function invoiceChartSeries(array $docs): array
+    {
+        $monthsIt = [1 => 'gen', 2 => 'feb', 3 => 'mar', 4 => 'apr', 5 => 'mag', 6 => 'giu', 7 => 'lug', 8 => 'ago', 9 => 'set', 10 => 'ott', 11 => 'nov', 12 => 'dic'];
+        $bucket = [];
+        foreach ($docs as $row) {
+            if ((string) ($row['status'] ?? '') === 'annullato') {
+                continue;
+            }
+            $date = (string) ($row['doc_date'] ?? '');
+            if (!preg_match('/^(\d{4})-(\d{2})/', $date, $m)) {
+                continue;
+            }
+            $key = $m[1] . '-' . $m[2];
+            $lines = CommercialDoc::decodeLines($row['lines_json'] ?? '[]');
+            $totals = CommercialDoc::totals($lines);
+            if (!isset($bucket[$key])) {
+                $monthNum = (int) $m[2];
+                $bucket[$key] = [
+                    'label' => ($monthsIt[$monthNum] ?? $m[2]) . ' ' . substr($m[1], 2),
+                    'a' => 0.0,
+                    'b' => 0.0,
+                ];
+            }
+            $bucket[$key]['a'] += (float) $totals['gross'];
+            $bucket[$key]['b'] += 1.0;
+        }
+        ksort($bucket);
+        $out = [];
+        foreach ($bucket as $row) {
+            $out[] = [
+                'label' => (string) $row['label'],
+                'a' => round((float) $row['a'], 2),
+                'b' => (float) $row['b'],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $docs
+     * @return list<array{label:string,total:float,count:int}>
+     */
+    private function invoiceStatusBreakdown(array $docs): array
+    {
+        $labels = [
+            'bozza' => 'Bozza',
+            'inviato' => 'Inviato',
+            'confermato' => 'Confermato',
+            'pagato' => 'Pagato',
+            'annullato' => 'Annullato',
+        ];
+        $bucket = [];
+        foreach ($docs as $row) {
+            $status = (string) ($row['status'] ?? 'bozza');
+            if (!isset($bucket[$status])) {
+                $bucket[$status] = [
+                    'label' => $labels[$status] ?? $status,
+                    'total' => 0.0,
+                    'count' => 0,
+                ];
+            }
+            $lines = CommercialDoc::decodeLines($row['lines_json'] ?? '[]');
+            $bucket[$status]['total'] += CommercialDoc::totals($lines)['gross'];
+            $bucket[$status]['count']++;
+        }
+        $out = [];
+        foreach ($labels as $key => $_) {
+            if (!isset($bucket[$key])) {
+                continue;
+            }
+            $out[] = [
+                'label' => (string) $bucket[$key]['label'],
+                'total' => round((float) $bucket[$key]['total'], 2),
+                'count' => (int) $bucket[$key]['count'],
+            ];
+        }
+        foreach ($bucket as $key => $row) {
+            if (isset($labels[$key])) {
+                continue;
+            }
+            $out[] = [
+                'label' => (string) $row['label'],
+                'total' => round((float) $row['total'], 2),
+                'count' => (int) $row['count'],
+            ];
+        }
+
+        return $out;
     }
 }

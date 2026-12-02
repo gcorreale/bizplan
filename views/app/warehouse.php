@@ -15,12 +15,81 @@ foreach ($allProducts as $product) {
     }
 }
 $printUrl = (string) ($printUrl ?? '/app/magazzino?stampa=1');
+$chartStock = is_array($chartStock ?? null) ? $chartStock : [];
+$chartMoves = is_array($chartMoves ?? null) ? $chartMoves : [];
+$hasWarehouseFilters = !empty($hasWarehouseFilters);
+$stockMax = 1.0;
+foreach ($chartStock as $row) {
+    $stockMax = max($stockMax, (float) ($row['total'] ?? 0));
+}
 ?>
 <div class="wh-tabs" role="tablist">
   <?php foreach ($tabs as $key => $label): ?>
     <a class="<?= $vista === $key ? 'is-on' : '' ?>" href="/app/magazzino?vista=<?= e($key) ?>"><?= e($label) ?></a>
   <?php endforeach; ?>
 </div>
+
+<?php if ($vista === 'giacenze' || $vista === 'movimenti'): ?>
+<section class="card chart-panel" data-chart-panel="magazzino" style="margin-bottom:18px">
+  <div class="section-head chart-panel-head">
+    <div>
+      <h2>Grafici</h2>
+      <p class="muted">Andamento<?= $hasWarehouseFilters ? ' sui filtri attivi' : '' ?>.</p>
+    </div>
+    <div class="field chart-visibility-field" style="margin:0">
+      <label for="chart-vis-magazzino">Riquadro grafici</label>
+      <select id="chart-vis-magazzino" data-chart-visibility data-chart-key="magazzino">
+        <option value="show">Mostra</option>
+        <option value="hide">Nascondi</option>
+      </select>
+    </div>
+  </div>
+  <div data-chart-body>
+    <div class="grid-2 chart-panel-grid">
+      <div>
+        <h3 class="chart-subhead">Valore giacenze per categoria</h3>
+        <?php if ($chartStock === []): ?>
+          <p class="muted">Nessun prodotto con i filtri attuali.</p>
+        <?php else: ?>
+          <ul class="visit-rows chart-status-rows">
+            <?php foreach ($chartStock as $row):
+              $total = (float) ($row['total'] ?? 0);
+              $pct = max(4, (int) round(($total / $stockMax) * 100));
+            ?>
+              <li>
+                <span class="visit-day"><?= e((string) ($row['label'] ?? '')) ?></span>
+                <span class="visit-track" role="img" aria-label="<?= e((string) ($row['label'] ?? '')) ?>: <?= e(money($total)) ?>">
+                  <span style="width: <?= $pct ?>%"></span>
+                </span>
+                <b><?= e(money($total)) ?></b>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+        <?php endif; ?>
+      </div>
+      <div>
+        <h3 class="chart-subhead">Carichi e scarichi per mese</h3>
+        <?php
+          $points = [];
+          foreach ($chartMoves as $row) {
+              $points[] = [
+                  'label' => (string) ($row['label'] ?? ''),
+                  'a' => (float) ($row['a'] ?? 0),
+                  'b' => (float) ($row['b'] ?? 0),
+              ];
+          }
+          $labelA = 'Carichi';
+          $labelB = 'Scarichi';
+          $aria = 'Andamento carichi e scarichi filtrati per mese';
+          $dual = true;
+          $formatValue = static fn (float $v): string => number_format($v, $v >= 100 || fmod($v, 1.0) < 0.001 ? 0 : 2, ',', '.');
+          require __DIR__ . '/../partials/line-trend-chart.php';
+        ?>
+      </div>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php if ($vista === 'giacenze'): ?>
 <section class="biz-tiles wh-summary">

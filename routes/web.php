@@ -307,6 +307,7 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->get('/utenti/{id}', [AdminUsers::class, 'edit']);
     $router->post('/utenti/{id}', [AdminUsers::class, 'update']);
     $router->post('/utenti/{id}/stato', [AdminUsers::class, 'toggle']);
+    $router->post('/utenti/{id}/sposta', [AdminUsers::class, 'move']);
     $router->post('/utenti/{id}/sblocca', [AdminUsers::class, 'unlock']);
     $router->post('/utenti/{id}/elimina', [AdminUsers::class, 'destroy']);
     $router->get('/profili', [AdminAccountProfiles::class, 'index']);
@@ -314,6 +315,7 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->post('/profili', [AdminAccountProfiles::class, 'store']);
     $router->get('/profili/{id}', [AdminAccountProfiles::class, 'edit']);
     $router->post('/profili/{id}', [AdminAccountProfiles::class, 'update']);
+    $router->post('/profili/{id}/stato', [AdminAccountProfiles::class, 'toggle']);
     $router->post('/profili/{id}/elimina', [AdminAccountProfiles::class, 'destroy']);
     $router->get('/banner', [AdminBanners::class, 'index']);
     $router->get('/banner/nuovo', [AdminBanners::class, 'create']);

@@ -69,7 +69,7 @@ $profileId = (string) ($old['account_profile_id'] ?? ($user['account_profile_id'
       </div>
       <?php if ($isMain): ?>
         <div class="field">
-          <label for="user-profile">Profilo account</label>
+          <label for="user-profile">Profilo commerciale</label>
           <select id="user-profile" name="account_profile_id">
             <option value="">— Nessuno —</option>
             <?php foreach ($profiles as $profile): ?>
@@ -85,7 +85,7 @@ $profileId = (string) ($old['account_profile_id'] ?? ($user['account_profile_id'
               </option>
             <?php endforeach; ?>
           </select>
-          <p class="muted field-hint">Assegna un profilo agli utenti principali per i piani a pagamento. Puoi comunque regolare lo spazio a mano.</p>
+          <p class="muted field-hint">Assegna un <a href="/admin/profili">profilo commerciale</a> a questo utente principale. Puoi comunque regolare lo spazio a mano.</p>
         </div>
       <?php endif; ?>
     </div>

@@ -20,7 +20,8 @@ $activeOn = (string) $current('is_active', '1') === '1' || (int) $current('is_ac
 ?>
 <section class="card">
   <p><a href="/admin/profili">← Tutti i profili</a></p>
-  <h2><?= $editing ? 'Modifica profilo' : 'Nuovo profilo' ?></h2>
+  <h2><?= $editing ? 'Modifica profilo commerciale' : 'Nuovo profilo commerciale' ?></h2>
+  <p class="lede">Definisci nome, prezzo mensile e spazio file. I profili attivi si assegnano agli utenti principali da Admin → Utenti → Modifica.</p>
   <form class="form" method="post" action="<?= $editing ? '/admin/profili/' . (int) $profile['id'] : '/admin/profili' ?>">
     <?= csrf_field() ?>
     <div class="grid-2">

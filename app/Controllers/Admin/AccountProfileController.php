@@ -16,16 +16,27 @@ final class AccountProfileController
 {
     public function index(Request $request): void
     {
+        $profiles = array_map(static function (array $profile): array {
+            $id = (int) ($profile['id'] ?? 0);
+            $profile['assigned_count'] = $id > 0
+                ? (int) (\App\Core\Database::fetch(
+                    'SELECT COUNT(*) AS c FROM users WHERE account_profile_id = ?',
+                    [$id]
+                )['c'] ?? 0)
+                : 0;
+
+            return $profile;
+        }, AccountProfile::listed(false));
         View::render('admin.account-profiles', [
-            'title' => 'Profili account',
-            'profiles' => AccountProfile::listed(false),
+            'title' => 'Profili commerciali',
+            'profiles' => $profiles,
         ], 'admin');
     }
 
     public function create(Request $request): void
     {
         View::render('admin.account-profile-form', [
-            'title' => 'Nuovo profilo',
+            'title' => 'Nuovo profilo commerciale',
             'profile' => null,
         ], 'admin');
     }
@@ -49,7 +60,7 @@ final class AccountProfileController
             Response::abort(404);
         }
         View::render('admin.account-profile-form', [
-            'title' => 'Modifica profilo',
+            'title' => 'Modifica profilo commerciale',
             'profile' => $profile,
         ], 'admin');
     }
@@ -63,6 +74,18 @@ final class AccountProfileController
         $payload = $this->payload($request);
         AccountProfile::updateById((int) $profile['id'], $payload);
         Session::flash('success', 'Profilo aggiornato.');
+        Response::redirect('/admin/profili');
+    }
+
+    public function toggle(Request $request): void
+    {
+        $profile = AccountProfile::find((int) $request->param('id'));
+        if ($profile === null) {
+            Response::abort(404);
+        }
+        $next = (int) ($profile['is_active'] ?? 0) === 1 ? 0 : 1;
+        AccountProfile::updateById((int) $profile['id'], ['is_active' => $next]);
+        Session::flash('success', $next === 1 ? 'Profilo attivato.' : 'Profilo disattivato.');
         Response::redirect('/admin/profili');
     }
 

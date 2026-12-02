@@ -79,11 +79,22 @@ final class UserController
             $users = array_values(array_filter($users, static fn (array $u): bool => empty($u['is_main'])));
         }
 
+        $mainOwners = array_values(array_filter(
+            $users,
+            static fn (array $u): bool => !empty($u['is_main'])
+        ));
+        usort(
+            $mainOwners,
+            static fn (array $a, array $b): int => strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''))
+        );
+        $users = self::treeOrder($users);
+
         [$pageUsers, $page, $totalPages, $totalRows] = paginate_slice($users, $page, $perPage);
 
         View::render('admin.users', [
             'title' => 'Utenti',
             'users' => $pageUsers,
+            'mainOwners' => $mainOwners,
             'filters' => [
                 'q' => $q,
                 'stato' => $stato,
@@ -96,6 +107,110 @@ final class UserController
             'totalPages' => $totalPages,
             'totalRows' => $totalRows,
         ], 'admin');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $users
+     * @return list<array<string, mixed>>
+     */
+    private static function treeOrder(array $users): array
+    {
+        $byId = [];
+        foreach ($users as $user) {
+            $byId[(int) $user['id']] = $user;
+        }
+        $children = [];
+        $roots = [];
+        foreach ($users as $user) {
+            $id = (int) $user['id'];
+            if (!empty($user['is_main'])) {
+                $roots[] = $id;
+                continue;
+            }
+            $ownerId = (int) ($user['owner_id'] ?? 0);
+            if ($ownerId > 0 && isset($byId[$ownerId])) {
+                $children[$ownerId][] = $id;
+            } else {
+                $roots[] = $id;
+            }
+        }
+        $roots = array_values(array_unique($roots));
+        usort(
+            $roots,
+            static function (int $a, int $b) use ($byId): int {
+                $aMain = !empty($byId[$a]['is_main']) ? 0 : 1;
+                $bMain = !empty($byId[$b]['is_main']) ? 0 : 1;
+                if ($aMain !== $bMain) {
+                    return $aMain <=> $bMain;
+                }
+
+                return strcasecmp((string) ($byId[$a]['name'] ?? ''), (string) ($byId[$b]['name'] ?? ''));
+            }
+        );
+        $out = [];
+        $placed = [];
+        foreach ($roots as $rootId) {
+            if (!isset($byId[$rootId]) || isset($placed[$rootId])) {
+                continue;
+            }
+            $root = $byId[$rootId];
+            $isRootMain = !empty($root['is_main']);
+            $root['tree_depth'] = $isRootMain ? 0 : 1;
+            $root['tree_prefix'] = $isRootMain ? '' : '|- ';
+            $out[] = $root;
+            $placed[$rootId] = true;
+            $kids = $children[$rootId] ?? [];
+            usort(
+                $kids,
+                static fn (int $a, int $b): int => strcasecmp(
+                    (string) ($byId[$a]['name'] ?? ''),
+                    (string) ($byId[$b]['name'] ?? '')
+                )
+            );
+            foreach ($kids as $kidId) {
+                if (!isset($byId[$kidId]) || isset($placed[$kidId])) {
+                    continue;
+                }
+                $kid = $byId[$kidId];
+                $kid['tree_depth'] = 1;
+                $kid['tree_prefix'] = '|- ';
+                $out[] = $kid;
+                $placed[$kidId] = true;
+            }
+        }
+        foreach ($users as $user) {
+            $id = (int) $user['id'];
+            if (isset($placed[$id])) {
+                continue;
+            }
+            $user['tree_depth'] = empty($user['is_main']) ? 1 : 0;
+            $user['tree_prefix'] = empty($user['is_main']) ? '|- ' : '';
+            $out[] = $user;
+        }
+
+        return $out;
+    }
+
+    public function move(Request $request): void
+    {
+        $user = User::find((int) $request->param('id'));
+        if ($user === null) {
+            Response::abort(404);
+        }
+        $ownerId = (int) $request->input('owner_id', 0);
+        try {
+            Household::adminReassign((int) $user['id'], $ownerId);
+        } catch (\RuntimeException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/utenti');
+        }
+        Session::flash(
+            'success',
+            $ownerId > 0
+                ? 'Utente spostato sotto il principale selezionato.'
+                : 'Utente reso principale (referente della propria azienda).'
+        );
+        Response::redirect('/admin/utenti');
     }
 
     public function create(Request $request): void

@@ -4,6 +4,7 @@ $page = (int) ($page ?? 1);
 $totalPages = (int) ($totalPages ?? 1);
 $totalRows = (int) ($totalRows ?? count($users ?? []));
 $perPage = (int) ($filters['per_page'] ?? 25);
+$mainOwners = is_array($mainOwners ?? null) ? $mainOwners : [];
 $queryBase = static function (array $overrides = []) use ($filters, $page, $perPage): string {
     $params = array_filter([
         'q' => $overrides['q'] ?? ($filters['q'] !== '' ? $filters['q'] : null),
@@ -22,11 +23,11 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
   <div class="section-head">
     <h2>Utenti</h2>
     <div class="row-actions">
-      <a class="btn btn-ghost" href="/admin/profili">Profili account</a>
+      <a class="btn btn-ghost" href="/admin/profili">Profili commerciali</a>
       <a class="btn btn-primary" href="/admin/utenti/nuovo">Nuovo utente</a>
     </div>
   </div>
-  <p class="muted" style="margin-top:0">Gli <strong>utenti principali</strong> sono i referenti azienda. Gli altri risultano <strong>sotto</strong> il loro utente principale. Disattivando un principale si disattivano anche le utenze sotto di lui (e viceversa in riattivazione).</p>
+  <p class="muted" style="margin-top:0">Gli <strong>utenti principali</strong> sono i referenti azienda. Le utenze sotto compaiono in albero con <code>|-</code>. Puoi spostare un utente sotto un altro principale (o renderlo principale). Disattivando un principale si disattivano anche le utenze sotto di lui.</p>
 
   <form class="form filters-bar" method="get" action="/admin/utenti" style="margin-bottom:16px">
     <div class="grid-2" style="gap:12px">
@@ -82,6 +83,14 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
     </div>
   </form>
 
+  <?php foreach ($users as $user): ?>
+    <?php if (!($user['is_main'] ?? false) || (int) ($user['dependents'] ?? 0) === 0): ?>
+      <form id="admin-move-<?= (int) $user['id'] ?>" method="post" action="/admin/utenti/<?= (int) $user['id'] ?>/sposta" hidden>
+        <?= csrf_field() ?>
+      </form>
+    <?php endif; ?>
+  <?php endforeach; ?>
+
   <form method="post" action="/admin/utenti/massive" data-admin-user-bulk>
     <?= csrf_field() ?>
     <div class="deadline-bulk-bar" style="margin-bottom:12px">
@@ -103,24 +112,32 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
           <th>2FA</th>
           <th>Stato</th>
           <th>Ultimo accesso</th>
+          <th>Sposta sotto</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
       <?php if ($users === []): ?>
-        <tr><td colspan="9" class="muted">Nessun utente con questi filtri.</td></tr>
+        <tr><td colspan="10" class="muted">Nessun utente con questi filtri.</td></tr>
       <?php endif; ?>
       <?php foreach ($users as $user): ?>
         <?php
           $locked = !empty($user['login_locked']);
           $isMain = !empty($user['is_main']);
+          $depth = (int) ($user['tree_depth'] ?? ($isMain ? 0 : 1));
+          $prefix = (string) ($user['tree_prefix'] ?? ($depth > 0 ? '|- ' : ''));
           $used = (int) ($user['storage_used'] ?? 0);
           $quota = (int) ($user['storage_quota'] ?? 0);
+          $currentOwner = $isMain ? 0 : (int) ($user['owner_id'] ?? 0);
+          $canMoveAway = !($isMain && (int) ($user['dependents'] ?? 0) > 0);
         ?>
-        <tr>
+        <tr class="<?= $depth > 0 ? 'admin-user-child' : 'admin-user-root' ?>">
           <td><input type="checkbox" name="ids[]" value="<?= (int) $user['id'] ?>" data-bulk-item></td>
           <td>
-            <?= e($user['name']) ?>
+            <span class="admin-user-tree<?= $depth > 0 ? ' is-child' : '' ?>">
+              <?php if ($prefix !== ''): ?><span class="admin-user-tree-mark" aria-hidden="true"><?= e($prefix) ?></span><?php endif; ?>
+              <span><?= e($user['name']) ?></span>
+            </span>
             <?php if ($isMain && (int) ($user['dependents'] ?? 0) > 0): ?>
               <div class="muted"><?= (int) $user['dependents'] ?> utenz<?= (int) $user['dependents'] === 1 ? 'a' : 'e' ?> sotto</div>
             <?php endif; ?>
@@ -148,6 +165,30 @@ $queryBase = static function (array $overrides = []) use ($filters, $page, $perP
             <?php endif; ?>
           </td>
           <td><?= e($user['last_login_at'] ?? '—') ?></td>
+          <td>
+            <?php if ($canMoveAway): ?>
+              <div class="admin-user-move">
+                <select
+                  form="admin-move-<?= (int) $user['id'] ?>"
+                  name="owner_id"
+                  aria-label="Sposta <?= e((string) $user['name']) ?> sotto"
+                >
+                  <option value="0" <?= $currentOwner === 0 ? 'selected' : '' ?>>— Principale —</option>
+                  <?php foreach ($mainOwners as $owner): ?>
+                    <?php if ((int) $owner['id'] === (int) $user['id']) {
+                        continue;
+                    } ?>
+                    <option value="<?= (int) $owner['id'] ?>" <?= $currentOwner === (int) $owner['id'] ? 'selected' : '' ?>>
+                      <?= e((string) $owner['name']) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+                <button class="btn btn-ghost btn-sm" type="submit" form="admin-move-<?= (int) $user['id'] ?>">Sposta</button>
+              </div>
+            <?php else: ?>
+              <span class="muted">Sposta prima le utenze sotto</span>
+            <?php endif; ?>
+          </td>
           <td class="row-actions">
             <a class="btn btn-ghost btn-sm" href="/admin/utenti/<?= (int) $user['id'] ?>">Modifica</a>
             <button class="btn btn-ghost btn-sm" type="submit" formaction="/admin/utenti/<?= (int) $user['id'] ?>/stato" formmethod="post"><?= (int) $user['status'] ? 'Disattiva' : 'Riattiva' ?></button>

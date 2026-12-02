@@ -137,6 +137,44 @@ final class Household
         ));
     }
 
+    /**
+     * Sposta un utente sotto un principale ($newOwnerId) oppure lo rende principale ($newOwnerId = 0).
+     */
+    public static function adminReassign(int $userId, int $newOwnerId): void
+    {
+        if ($userId < 1) {
+            throw new RuntimeException('Utente non valido.');
+        }
+        if ($newOwnerId === $userId) {
+            throw new RuntimeException('Non puoi spostare un utente sotto se stesso.');
+        }
+        $info = self::adminHierarchyInfo($userId) ?? [
+            'is_owner' => true,
+            'owner_id' => $userId,
+            'owner_name' => '',
+            'dependents' => 0,
+        ];
+        if (!empty($info['is_owner']) && (int) ($info['dependents'] ?? 0) > 0 && $newOwnerId > 0) {
+            throw new RuntimeException(
+                'Questo utente principale ha ancora utenze sotto di lui. Spostale prima, poi riprova.'
+            );
+        }
+        if ($newOwnerId < 1) {
+            if (!empty($info['is_owner'])) {
+                return;
+            }
+            $houseId = self::ensure($userId);
+            self::leaveHousehold($userId, $houseId);
+
+            return;
+        }
+        if (!self::isOwner($newOwnerId)) {
+            throw new RuntimeException('Puoi spostare un utente solo sotto un utente principale.');
+        }
+        $targetHouse = self::ensure($newOwnerId);
+        self::joinHousehold($userId, $targetHouse);
+    }
+
     /** @return array{is_owner:bool,owner_id:int,owner_name:string,dependents:int}|null */
     public static function adminHierarchyInfo(int $userId): ?array
     {

@@ -2482,6 +2482,31 @@ a.contact-abc-item:hover {
   border: 1px solid color-mix(in srgb, var(--pine, #1f5c45) 28%, transparent);
 }
 .admin-hierarchy-note { margin: 0 0 14px; }
+.admin-user-tree {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-weight: 650;
+}
+.admin-user-tree.is-child { font-weight: 550; }
+.admin-user-tree-mark {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--muted, #6b766f);
+  white-space: pre;
+}
+.admin-user-child td:nth-child(2) { padding-left: 0.35rem; }
+.admin-user-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.admin-user-move select {
+  min-width: 9rem;
+  max-width: 12rem;
+  font-size: 0.85rem;
+}
 .board-note-actions { margin-top: auto; gap: 2px; flex-wrap: wrap; }
 .board-note-actions .board-action { padding: 3px 5px; font-size: 0.72rem; gap: 3px; min-height: 0; line-height: 1.1; }
 .board-ico { width: 11px; height: 11px; }

@@ -20,6 +20,20 @@ final class SubscriptionTest extends DatabaseTestCase
         $this->assertFalse(Subscription::isReadOnly($uid));
     }
 
+    public function testEnsurePaidPlanColumnsDoesNotReactivateNone(): void
+    {
+        $uid = $this->user('Nessuno', 'nessuno-plan@example.test');
+        User::updateById($uid, [
+            'subscription_status' => Subscription::STATUS_NONE,
+            'account_profile_id' => null,
+        ]);
+        \App\Core\Database::migrate();
+        $user = User::find($uid);
+        $this->assertNotNull($user);
+        $this->assertSame(Subscription::STATUS_NONE, (string) ($user['subscription_status'] ?? ''));
+        $this->assertTrue(Subscription::isReadOnly($uid));
+    }
+
     public function testStartTrialAssignsDefaultProfile(): void
     {
         $uid = $this->user('Trial', 'trial-plan@example.test');

@@ -656,10 +656,10 @@ final class Database
             self::ensureColumn('users', 'subscription_ends_at', $mysql ? 'DATE NULL' : 'TEXT');
             self::ensureColumn('users', 'stripe_customer_id', $varchar(120));
             self::ensureColumn('users', 'stripe_subscription_id', $varchar(120));
-            // Utenti già presenti restano attivi finché non si decide diversamente.
+            // Solo valori vuoti/legacy → active. Non toccare 'none' (scelta admin / pre-trial).
             self::execute(
                 "UPDATE users SET subscription_status = 'active'
-                 WHERE subscription_status IS NULL OR TRIM(subscription_status) = '' OR subscription_status = 'none'"
+                 WHERE subscription_status IS NULL OR TRIM(subscription_status) = ''"
             );
         }
 

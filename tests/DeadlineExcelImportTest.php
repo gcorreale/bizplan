@@ -29,12 +29,32 @@ final class DeadlineExcelImportTest extends DatabaseTestCase
 
         $this->assertSame(1, $result['imported']);
         $this->assertSame(0, $result['skipped']);
+        $this->assertSame(0, $result['duplicates']);
         $items = Deadline::listed([$uid], $uid);
         $this->assertCount(1, $items);
         $this->assertSame('Canone software', (string) $items[0]['title']);
         $this->assertSame('2025-05-15', (string) $items[0]['due_on']);
         $this->assertSame('Fornitore Esempio', (string) $items[0]['recipient']);
         $this->assertEqualsWithDelta(1234.56, (float) $items[0]['amount'], 0.001);
+    }
+
+    public function testSkipsDuplicatesAgainstExistingAndWithinFile(): void
+    {
+        $uid = $this->user('Dup', 'dup-scadenze@example.test');
+        $rows = [
+            ['data scad.', 'a favore di', 'descrizione', 'importo'],
+            ['10/07/2025', 'Acme', 'Affitto', '500,00'],
+            ['10/07/2025', 'Acme', 'Affitto', '500'],
+            ['11/07/2025', 'Beta', 'Utenza', '80'],
+        ];
+        $first = DeadlineExcelImport::importRows($uid, $rows, false);
+        $this->assertSame(2, $first['imported']);
+        $this->assertSame(1, $first['duplicates']);
+
+        $again = DeadlineExcelImport::importRows($uid, $rows, false);
+        $this->assertSame(0, $again['imported']);
+        $this->assertSame(3, $again['duplicates']);
+        $this->assertCount(2, Deadline::listed([$uid], $uid));
     }
 
     public function testReadsUserTemplateHeaders(): void

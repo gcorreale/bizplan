@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Database;
 use App\Core\Xlsx;
 use App\Models\Deadline;
 use App\Models\HouseholdAccess;
@@ -38,7 +39,7 @@ final class DeadlineExcelImport
     }
 
     /**
-     * @return array{imported:int, skipped:int, errors:list<string>}
+     * @return array{imported:int, skipped:int, duplicates:int, errors:list<string>}
      */
     public static function importFromUpload(int $userId, array $file, bool $shareWithCompany = false): array
     {
@@ -64,7 +65,7 @@ final class DeadlineExcelImport
 
     /**
      * @param list<list<string>> $rows
-     * @return array{imported:int, skipped:int, errors:list<string>}
+     * @return array{imported:int, skipped:int, duplicates:int, errors:list<string>}
      */
     public static function importRows(int $userId, array $rows, bool $shareWithCompany = false): array
     {
@@ -77,8 +78,10 @@ final class DeadlineExcelImport
 
         $imported = 0;
         $skipped = 0;
+        $duplicates = 0;
         $errors = [];
         $shared = HouseholdAccess::sharedFlag($userId, 'deadlines', $shareWithCompany);
+        $seen = self::existingFingerprints($userId);
         $dataRows = array_slice($rows, $headerIndex + 1);
         if (count($dataRows) > self::MAX_ROWS) {
             throw new RuntimeException('Troppe righe: massimo ' . self::MAX_ROWS . ' scadenze per importazione.');
@@ -107,9 +110,17 @@ final class DeadlineExcelImport
                 continue;
             }
 
+            $title = mb_substr($parsed['title'], 0, 120);
+            $recipient = mb_substr($parsed['recipient'], 0, 160);
+            $fp = self::fingerprint($parsed['due_on'], $title, $recipient, $parsed['amount']);
+            if (isset($seen[$fp])) {
+                $duplicates++;
+                continue;
+            }
+
             Deadline::create([
                 'user_id' => $userId,
-                'title' => mb_substr($parsed['title'], 0, 120),
+                'title' => $title,
                 'description' => '',
                 'due_on' => $parsed['due_on'],
                 'amount' => $parsed['amount'],
@@ -122,7 +133,7 @@ final class DeadlineExcelImport
                 'installment_number' => null,
                 'installment_total' => null,
                 'installment_group_id' => '',
-                'recipient' => mb_substr($parsed['recipient'], 0, 160),
+                'recipient' => $recipient,
                 'recipient_type' => '',
                 'cost_center' => '',
                 'payer_mode' => 'self',
@@ -131,14 +142,52 @@ final class DeadlineExcelImport
                 'is_completed' => 0,
                 'prevent_auto_complete' => 0,
             ]);
+            $seen[$fp] = true;
             $imported++;
         }
 
         return [
             'imported' => $imported,
             'skipped' => $skipped,
+            'duplicates' => $duplicates,
             'errors' => array_slice($errors, 0, 20),
         ];
+    }
+
+    /**
+     * Chiave di uguaglianza: data + titolo + destinatario + importo (stesso utente).
+     *
+     * @return array<string, true>
+     */
+    private static function existingFingerprints(int $userId): array
+    {
+        $rows = Database::fetchAll(
+            'SELECT due_on, title, recipient, amount FROM deadlines WHERE user_id = ?',
+            [$userId]
+        );
+        $seen = [];
+        foreach ($rows as $row) {
+            $amount = $row['amount'] ?? null;
+            $fp = self::fingerprint(
+                (string) ($row['due_on'] ?? ''),
+                (string) ($row['title'] ?? ''),
+                (string) ($row['recipient'] ?? ''),
+                $amount === null || $amount === '' ? null : (float) $amount
+            );
+            $seen[$fp] = true;
+        }
+
+        return $seen;
+    }
+
+    private static function fingerprint(string $dueOn, string $title, string $recipient, ?float $amount): string
+    {
+        $amt = $amount === null ? '' : number_format(round($amount, 2), 2, '.', '');
+
+        return mb_strtolower(trim($dueOn))
+            . '|' . mb_strtolower(trim($title))
+            . '|' . mb_strtolower(trim($recipient))
+            . '|' . $amt;
     }
 
     /**

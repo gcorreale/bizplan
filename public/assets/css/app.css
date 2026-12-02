@@ -818,6 +818,13 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   display: inline-flex; align-items: center; gap: 8px;
   margin: 0; white-space: nowrap;
 }
+.deadline-import { margin: 0 0 16px; }
+.deadline-import > summary {
+  cursor: pointer; font-weight: 650; list-style: none;
+}
+.deadline-import > summary::-webkit-details-marker { display: none; }
+.deadline-import[open] > summary { margin-bottom: 10px; }
+.deadline-import .form { margin-top: 8px; max-width: 520px; }
 .data-io-form .data-io-actions,
 .data-io-form .data-io-file {
   justify-self: start;

@@ -14,7 +14,10 @@ use App\Models\Event;
 use App\Models\HouseholdAccess;
 use App\Models\Transaction;
 use App\Models\Warehouse;
+use App\Models\BoardPost;
+use App\Models\Household;
 use App\Models\WorkReport;
+use App\Models\WorkShift;
 
 /**
  * Tool OpenAI-compatible usati dall’assistente: crea eventi e cerca nei moduli BizPlan.
@@ -404,11 +407,60 @@ final class AiAssistantTools
             ];
         }
 
+        if (HouseholdAccess::can((int) ($user['id'] ?? 0), 'shifts', HouseholdAccess::ACTION_VIEW)) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'list_shifts',
+                    'description' => 'Legge i turni del personale (programmazione settimanale o mensile) in Azienda → Turni.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'week_start' => [
+                                'type' => 'string',
+                                'description' => 'Lunedì della settimana YYYY-MM-DD (opzionale; default settimana corrente).',
+                            ],
+                            'month' => [
+                                'type' => 'string',
+                                'description' => 'Mese YYYY-MM se vuoi l’elenco mensile invece della settimana.',
+                            ],
+                            'limit' => [
+                                'type' => 'integer',
+                                'description' => 'Max risultati (default 40, max 80).',
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+        }
+        if (HouseholdAccess::can((int) ($user['id'] ?? 0), 'board', HouseholdAccess::ACTION_VIEW)) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'list_board',
+                    'description' => 'Legge i post-it della Bacheca (propri e condivisi con l’azienda).',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'query' => [
+                                'type' => 'string',
+                                'description' => 'Testo da cercare in titolo o corpo.',
+                            ],
+                            'limit' => [
+                                'type' => 'integer',
+                                'description' => 'Max risultati (default 20, max 40).',
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+        }
+
         $tools[] = [
             'type' => 'function',
             'function' => [
                 'name' => 'search_app',
-                'description' => 'Cerca trasversalmente nei moduli BizPlan (calendario, scadenze, rapportini, rubrica, prima nota, preventivi, ordini, fatture, DDT, magazzino). Usalo se la sezione non è chiara.',
+                'description' => 'Cerca trasversalmente nei moduli BizPlan (calendario, scadenze, rapportini, rubrica, prima nota, preventivi, ordini, fatture, DDT, magazzino, bacheca). Usalo se la sezione non è chiara.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
@@ -420,7 +472,7 @@ final class AiAssistantTools
                             'type' => 'string',
                             'enum' => [
                                 'all', 'events', 'deadlines', 'work_reports', 'contacts',
-                                'transactions', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse',
+                                'transactions', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse', 'board',
                             ],
                             'description' => 'Sezione da cercare. Usa all se non è chiaro.',
                         ],
@@ -453,6 +505,8 @@ final class AiAssistantTools
             'list_events' => self::listEvents($arguments, $userId, $user),
             'list_transactions' => self::listTransactions($arguments, $userId, $user),
             'list_work_reports' => self::listWorkReports($arguments, $userId, $user),
+            'list_shifts' => self::listShifts($arguments, $userId, $user),
+            'list_board' => self::listBoard($arguments, $userId, $user),
             'search_documents' => self::searchDocuments($arguments, $userId, $user),
             'search_warehouse' => self::searchWarehouseTool($arguments, $userId, $user),
             'search_app' => self::searchApp($arguments, $userId, $user),
@@ -735,6 +789,86 @@ final class AiAssistantTools
             'ok' => true,
             'message' => $items === [] ? 'Nessun rapportino trovato.' : ('Trovati ' . count($items) . ' rapportini.'),
             'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/rapportini'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listShifts(array $arguments, int $userId, ?array $user): array
+    {
+        if (!HouseholdAccess::can($userId, 'shifts', HouseholdAccess::ACTION_VIEW)) {
+            return ['ok' => false, 'message' => 'Non hai il permesso di vedere i turni.'];
+        }
+        $hid = Household::ensure($userId);
+        $limit = max(1, min(80, (int) ($arguments['limit'] ?? 40)));
+        $month = trim((string) ($arguments['month'] ?? ''));
+        $weekStart = trim((string) ($arguments['week_start'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}$/', $month) === 1) {
+            $rows = array_slice(WorkShift::forMonth($hid, $month), 0, $limit);
+            $scope = $month;
+            $url = '/app/azienda?tab=turni&settimana=' . rawurlencode(WorkShift::mondayOf($month . '-01'));
+        } else {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $weekStart) !== 1) {
+                $weekStart = WorkShift::mondayOf(date('Y-m-d'));
+            } else {
+                $weekStart = WorkShift::mondayOf($weekStart);
+            }
+            $rows = array_slice(WorkShift::forWeek($hid, $weekStart), 0, $limit);
+            $scope = $weekStart;
+            $url = '/app/azienda?tab=turni&settimana=' . rawurlencode($weekStart);
+        }
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'person' => (string) ($row['person_name'] ?? 'Turno'),
+                'date' => (string) ($row['shift_date'] ?? ''),
+                'start' => substr((string) ($row['start_time'] ?? ''), 0, 5),
+                'end' => substr((string) ($row['end_time'] ?? ''), 0, 5),
+                'label' => (string) ($row['label'] ?? ''),
+                'hours' => WorkShift::hoursBetween((string) ($row['start_time'] ?? ''), (string) ($row['end_time'] ?? '')),
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessun turno nel periodo richiesto.' : ('Trovati ' . count($items) . ' turni.'),
+            'data' => ['items' => $items, 'count' => count($items), 'scope' => $scope, 'url' => $url],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listBoard(array $arguments, int $userId, ?array $user): array
+    {
+        if (!HouseholdAccess::can($userId, 'board', HouseholdAccess::ACTION_VIEW)) {
+            return ['ok' => false, 'message' => 'Non hai il permesso di vedere la bacheca.'];
+        }
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 20)));
+        $query = trim((string) ($arguments['query'] ?? ''));
+        $ids = HouseholdAccess::visibleMemberIds($userId, 'board');
+        $rows = array_slice(BoardPost::listed($ids, $userId, $query), 0, $limit);
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'title' => (string) ($row['title'] ?? ''),
+                'body' => mb_substr(trim((string) ($row['body'] ?? '')), 0, 280),
+                'owner' => (string) ($row['owner_name'] ?? ''),
+                'shared' => (int) ($row['shared_with_family'] ?? 0) === 1,
+                'updated_at' => (string) ($row['updated_at'] ?? ''),
+                'url' => '/app/bacheca/' . (int) ($row['id'] ?? 0),
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessun post-it in bacheca.' : ('Trovati ' . count($items) . ' post-it.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/bacheca'],
         ];
     }
 
@@ -1068,7 +1202,7 @@ final class AiAssistantTools
         }
         $limit = max(1, min(20, (int) ($arguments['limit'] ?? 8)));
         $sections = $section === 'all'
-            ? ['events', 'deadlines', 'work_reports', 'contacts', 'transactions', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse']
+            ? ['events', 'deadlines', 'work_reports', 'contacts', 'transactions', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse', 'board']
             : [$section];
 
         $results = [];
@@ -1113,12 +1247,16 @@ final class AiAssistantTools
             'invoices' => 'invoices',
             'ddt' => 'ddt',
             'warehouse' => 'warehouse',
+            'board' => null,
         ];
         if (!array_key_exists($section, $moduleMap)) {
             return null;
         }
         $module = $moduleMap[$section];
         if ($module !== null && !module_enabled($user, $module)) {
+            return null;
+        }
+        if ($section === 'board' && !HouseholdAccess::can($userId, 'board', HouseholdAccess::ACTION_VIEW)) {
             return null;
         }
 
@@ -1189,6 +1327,29 @@ final class AiAssistantTools
             ],
             'quotes', 'orders', 'invoices', 'ddt' => self::searchCommercial($section, $query, $userId, $limit),
             'warehouse' => self::searchWarehouse($query, $userId, $limit),
+            'board' => [
+                'label' => 'Bacheca',
+                'url' => '/app/bacheca',
+                'items' => array_map(static function (array $row): array {
+                    return [
+                        'id' => (int) ($row['id'] ?? 0),
+                        'title' => trim((string) ($row['title'] ?? '')) !== ''
+                            ? (string) $row['title']
+                            : mb_substr(trim((string) ($row['body'] ?? '')), 0, 80),
+                        'owner' => (string) ($row['owner_name'] ?? ''),
+                        'shared' => (int) ($row['shared_with_family'] ?? 0) === 1,
+                        'url' => '/app/bacheca/' . (int) ($row['id'] ?? 0),
+                    ];
+                }, array_slice(
+                    BoardPost::listed(
+                        HouseholdAccess::visibleMemberIds($userId, 'board'),
+                        $userId,
+                        $query
+                    ),
+                    0,
+                    $limit
+                )),
+            ],
             default => null,
         };
     }

@@ -3,6 +3,9 @@ use App\Core\Settings;
 $current = $view ?? '';
 $links = [
     'app.dashboard' => ['/app', 'Dashboard', 'home'],
+    'app.board' => ['/app/bacheca', 'Bacheca', 'sticky'],
+    'app.board-form' => ['/app/bacheca', 'Bacheca', 'sticky'],
+    'app.board-show' => ['/app/bacheca', 'Bacheca', 'sticky'],
     'app.contacts' => ['/app/rubrica', 'Rubrica', 'book'],
     'app.contact-form' => ['/app/rubrica', 'Rubrica', 'book'],
     'app.contact-show' => ['/app/rubrica', 'Rubrica', 'book'],
@@ -61,6 +64,7 @@ $bottomLabel = [
 ];
 $navHints = [
     '/app' => 'Riepilogo di oggi',
+    '/app/bacheca' => 'Post-it aziendali',
     '/app/rubrica' => 'Contatti e note',
     '/app/avvenimenti' => 'Calendario e promemoria',
     '/app/rapportini' => 'Ore e attività',
@@ -92,7 +96,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=99">
+    <link rel="stylesheet" href="/assets/css/app.css?v=101">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -173,8 +177,23 @@ $alertPayload = array_map(static function (array $row): array {
             || ($pathOnly !== '/app' && $pathOnly !== '/app/azienda' && str_starts_with($reqPath, $pathOnly . '/'))
             || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && ($current === 'app.members' || str_starts_with((string) $current, 'app.member') || $current === 'app.household-role-form' || $current === 'app.invite'));
       ?>
+        <?php
+          $boardUnread = 0;
+          if ($pathOnly === '/app/bacheca' && !empty($authUser['id']) && company_can('board', 'view')) {
+              try {
+                  $boardUnread = \App\Models\BoardPost::unreadCountFor((int) $authUser['id']);
+              } catch (Throwable) {
+                  $boardUnread = 0;
+              }
+          }
+        ?>
         <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
-          <span class="nav-icon-wrap"><?= icon($iconName) ?></span>
+          <span class="nav-icon-wrap">
+            <?= icon($iconName) ?>
+            <?php if ($boardUnread > 0): ?>
+              <span class="nav-badge" aria-label="<?= (int) $boardUnread ?> post-it da leggere"><?= (int) $boardUnread ?></span>
+            <?php endif; ?>
+          </span>
           <span class="nav-copy">
             <span class="nav-name"><?= e($label) ?></span>
             <?php if (($navHints[$href] ?? '') !== ''): ?><span class="nav-hint"><?= e($navHints[$href]) ?></span><?php endif; ?>

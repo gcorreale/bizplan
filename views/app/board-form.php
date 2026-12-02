@@ -1,0 +1,80 @@
+<?php
+$post = is_array($post ?? null) ? $post : null;
+$editing = $post !== null;
+$old = is_array($old ?? null) ? $old : [];
+$errors = is_array($errors ?? null) ? $errors : [];
+$attachments = is_array($attachments ?? null) ? $attachments : [];
+$current = static function (string $key, mixed $fallback = '') use ($old, $post) {
+    if (array_key_exists($key, $old)) {
+        return $old[$key];
+    }
+    if ($post !== null && array_key_exists($key, $post) && $post[$key] !== null) {
+        return $post[$key];
+    }
+    return $fallback;
+};
+// Default ON in creazione.
+$sharedOn = (string) $current('shared_with_family', '1') === '1';
+$color = \App\Models\BoardPost::normalizeColor((string) $current('color', '#F7E9A0'));
+$colors = \App\Models\BoardPost::colors();
+?>
+<section class="card">
+  <p><a href="<?= $editing ? '/app/bacheca/' . (int) $post['id'] : '/app/bacheca' ?>">← Bacheca</a></p>
+  <div class="section-head">
+    <h2><?= $editing ? 'Modifica post-it' : 'Nuovo post-it' ?></h2>
+  </div>
+
+  <form class="form" method="post" action="<?= $editing ? '/app/bacheca/' . (int) $post['id'] : '/app/bacheca' ?>" enctype="multipart/form-data">
+    <?= csrf_field() ?>
+    <div class="grid-2">
+      <div class="field field-span">
+        <label for="board-title">Titolo</label>
+        <input id="board-title" name="title" maxlength="200" value="<?= e((string) $current('title')) ?>" placeholder="Opzionale">
+      </div>
+      <div class="field field-span">
+        <label for="board-body">Testo</label>
+        <textarea id="board-body" name="body" rows="6" maxlength="8000" placeholder="Scrivi il messaggio…"><?= e((string) $current('body')) ?></textarea>
+        <?php if (!empty($errors['body'])): ?><span class="field-error"><?= e($errors['body']) ?></span><?php endif; ?>
+      </div>
+      <div class="field">
+        <label for="board-color">Colore</label>
+        <select id="board-color" name="color">
+          <?php foreach ($colors as $hex => $label): ?>
+            <option value="<?= e($hex) ?>" <?= strtoupper($color) === strtoupper($hex) ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="field" style="display:flex;align-items:flex-end">
+        <label class="check">
+          <input type="checkbox" name="shared_with_family" value="1" <?= $sharedOn ? 'checked' : '' ?>>
+          Condividi con azienda
+        </label>
+      </div>
+      <div class="field field-span">
+        <label for="board-files">Allegati</label>
+        <input id="board-files" type="file" name="attachments[]" multiple>
+        <p class="muted field-hint">PDF, Office, immagini, testo o ZIP · max 10 MB ciascuno</p>
+      </div>
+    </div>
+
+    <?php if ($editing && $attachments !== []): ?>
+      <h3>Allegati già presenti</h3>
+      <ul class="board-att-list">
+        <?php foreach ($attachments as $att): ?>
+          <li class="board-att-row">
+            <a href="<?= e((string) ($att['path'] ?? '#')) ?>" target="_blank" rel="noopener"><?= e((string) ($att['original_name'] ?? 'File')) ?></a>
+            <form method="post" action="/app/bacheca/<?= (int) $post['id'] ?>/allegati/<?= (int) $att['id'] ?>/elimina" data-confirm="Eliminare questo allegato?">
+              <?= csrf_field() ?>
+              <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+            </form>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><?= $editing ? 'Salva modifiche' : 'Pubblica post-it' ?></button>
+      <a class="btn btn-ghost" href="<?= $editing ? '/app/bacheca/' . (int) $post['id'] : '/app/bacheca' ?>">Annulla</a>
+    </div>
+  </form>
+</section>

@@ -650,3 +650,40 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 
 CREATE INDEX IF NOT EXISTS idx_ai_usage_day ON ai_usage (created_at);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage (user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS board_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#F7E9A0',
+    shared_with_family INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT,
+    updated_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_board_posts_user ON board_posts (user_id, id);
+
+CREATE TABLE IF NOT EXISTS board_post_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    original_name TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_board_att_post ON board_post_attachments (post_id, id);
+
+CREATE TABLE IF NOT EXISTS board_post_reads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    read_at TEXT,
+    author_notified INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (post_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_board_reads_author ON board_post_reads (post_id, author_notified);

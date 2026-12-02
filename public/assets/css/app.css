@@ -1128,10 +1128,16 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 }
 .nav-icon-sm { width: 18px; height: 18px; }
 .nav-icon-wrap {
+  position: relative;
   width: 34px; height: 34px; border-radius: 10px;
   display: grid; place-items: center;
   background: rgba(255,255,255,0.08);
   color: #e7f3ec;
+}
+.nav-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 1.05rem; height: 1.05rem;
+  border-radius: 999px; background: var(--clay); color: #fff; font-size: 0.65rem;
+  font-weight: 700; line-height: 1.05rem; text-align: center; padding: 0 3px;
 }
 .side-nav a.is-active .nav-icon-wrap {
   background: #fff;
@@ -2317,6 +2323,29 @@ a.contact-abc-item:hover {
 .ai-usage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ai-usage-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.9rem; }
 .ai-usage-list span { color: var(--muted); }
+.board-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px; margin-top: 16px;
+}
+.board-note {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 14px 12px; border-radius: 4px 14px 14px 14px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--note-color, #F7E9A0) 92%, #fff), var(--note-color, #F7E9A0));
+  border: 1px solid color-mix(in srgb, var(--note-color, #F7E9A0) 70%, #000 8%);
+  box-shadow: 2px 3px 0 rgba(20, 34, 28, 0.06);
+  min-height: 160px;
+}
+.board-note-full { min-height: 0; margin-top: 8px; }
+.board-note h3 { margin: 0; font-size: 1.05rem; }
+.board-note-meta { margin: 4px 0 0; font-size: 0.82rem; }
+.board-note-body { margin: 0; white-space: pre-wrap; line-height: 1.45; }
+.board-note-actions { margin-top: auto; }
+.board-readers { margin: 0; font-size: 0.84rem; }
+.board-att-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.board-att-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.board-notice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.board-notices { border-left: 4px solid var(--pine); }
 @media (max-width: 900px) {
   .ai-usage-grid, .ai-usage-split { grid-template-columns: 1fr; }
 }

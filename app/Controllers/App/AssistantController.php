@@ -150,7 +150,7 @@ Regole importanti:
 - Per creare appuntamenti usa create_event; scadenze create_deadline; contatti create_contact; movimenti create_transaction; rapportini create_work_report.
 - Non dire di aver creato qualcosa se lo strumento non è stato eseguito con successo.
 - Per cercare preventivi/ordini/fatture/DDT usa search_documents; magazzino search_warehouse; prima nota list_transactions; rapportini list_work_reports; ricerche miste search_app.
-- Per leggere scadenze usa list_deadlines; per il calendario list_events.
+- Per leggere scadenze usa list_deadlines; per il calendario list_events; per i turni list_shifts; per la bacheca/post-it list_board.
 - Se uno strumento fallisce, spiega l’errore e cosa manca (es. data, importo o conto).
 - Puoi usare **grassetto** Markdown per evidenziare titoli o date.
 - Non inventare dati: cita solo ciò che restituiscono gli strumenti e, se utile, i link url.

@@ -223,6 +223,9 @@ final class Database
             38 => static function (): void {
                 self::ensureAiUsageTable();
             },
+            39 => static function (): void {
+                self::ensureBoardTables();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -239,6 +242,7 @@ final class Database
         self::ensureHouseholdMailAndBirthdayColumns();
         self::ensureContactBirthDateColumn();
         self::ensureAiUsageTable();
+        self::ensureBoardTables();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -352,6 +356,101 @@ final class Database
         );
         self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_day ON ai_usage (created_at)');
         self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage (user_id, created_at)');
+    }
+
+    private static function ensureBoardTables(): void
+    {
+        $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+        if (!self::tableExists('board_posts')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS board_posts (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        user_id INT NOT NULL,
+                        title VARCHAR(200) NOT NULL DEFAULT \'\',
+                        body TEXT NOT NULL,
+                        color VARCHAR(20) NOT NULL DEFAULT \'#F7E9A0\',
+                        shared_with_family TINYINT NOT NULL DEFAULT 1,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        INDEX idx_board_posts_user (user_id, id)
+                    )'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS board_posts (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER NOT NULL,
+                        title TEXT NOT NULL DEFAULT \'\',
+                        body TEXT NOT NULL DEFAULT \'\',
+                        color TEXT NOT NULL DEFAULT \'#F7E9A0\',
+                        shared_with_family INTEGER NOT NULL DEFAULT 1,
+                        created_at TEXT,
+                        updated_at TEXT
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_board_posts_user ON board_posts (user_id, id)');
+            }
+        }
+        self::ensureColumn('board_posts', 'shared_with_family', $flag);
+        if (!self::tableExists('board_post_attachments')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS board_post_attachments (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        post_id INT NOT NULL,
+                        user_id INT NOT NULL,
+                        original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                        path VARCHAR(255) NOT NULL,
+                        mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                        size_bytes INT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        INDEX idx_board_att_post (post_id, id)
+                    )'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS board_post_attachments (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        post_id INTEGER NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        original_name TEXT NOT NULL DEFAULT \'\',
+                        path TEXT NOT NULL,
+                        mime TEXT NOT NULL DEFAULT \'\',
+                        size_bytes INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_board_att_post ON board_post_attachments (post_id, id)');
+            }
+        }
+        if (!self::tableExists('board_post_reads')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS board_post_reads (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        post_id INT NOT NULL,
+                        user_id INT NOT NULL,
+                        read_at TIMESTAMP NULL,
+                        author_notified TINYINT NOT NULL DEFAULT 0,
+                        UNIQUE KEY uq_board_read (post_id, user_id),
+                        INDEX idx_board_reads_author (post_id, author_notified)
+                    )'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS board_post_reads (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        post_id INTEGER NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        read_at TEXT,
+                        author_notified INTEGER NOT NULL DEFAULT 0,
+                        UNIQUE (post_id, user_id)
+                    )'
+                );
+                self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_board_reads_author ON board_post_reads (post_id, author_notified)');
+            }
+        }
     }
 
     private static function ensureHouseholdPrivacyColumn(): void

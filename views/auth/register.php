@@ -1,12 +1,5 @@
 <div class="auth-shell">
-  <div class="auth-visual">
-    <div>
-      <p class="eyebrow">BizPlan</p>
-      <h1>Crea lo spazio della tua famiglia.</h1>
-    </div>
-    <p>Registrazione gratuita. Potrai attivare l'autenticazione a due fattori dal primo accesso.</p>
-    <?php banner_slot('auth_side'); ?>
-  </div>
+  <?php $authPanel = 'register'; $authShowBanner = true; require dirname(__DIR__) . '/partials/auth-visual.php'; ?>
   <div class="auth-form">
     <div class="auth-card">
       <h2>Registrati</h2>

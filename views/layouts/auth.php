@@ -9,7 +9,7 @@ use App\Core\Settings;
     <meta name="robots" content="noindex,nofollow">
     <title><?= e($title ?? 'Accesso') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=44">
+    <link rel="stylesheet" href="/assets/css/app.css?v=110">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body>

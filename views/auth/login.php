@@ -1,12 +1,5 @@
 <div class="auth-shell">
-  <div class="auth-visual">
-    <div>
-      <p class="eyebrow">BizPlan</p>
-      <h1>Bentornato nella tua casa digitale.</h1>
-    </div>
-    <p>Ogni dato resta visibile solo a te. Attiva la 2FA per un livello in più.</p>
-    <?php banner_slot('auth_side'); ?>
-  </div>
+  <?php $authPanel = 'login'; $authShowBanner = true; require dirname(__DIR__) . '/partials/auth-visual.php'; ?>
   <div class="auth-form">
     <div class="auth-card">
       <div class="auth-brand"><?= brand_html('/') ?></div>

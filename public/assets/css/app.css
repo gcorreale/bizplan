@@ -128,10 +128,16 @@ body:not(.has-app-nav) > .theme-toggle {
 
 .auth-shell { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
 .auth-visual {
-  background: linear-gradient(160deg, var(--pine), #0e2b20 70%);
+  background: linear-gradient(160deg, var(--auth-from, var(--pine)), var(--auth-to, #0e2b20) 70%);
   color: #f7f3eb; padding: 64px; display: flex; flex-direction: column; justify-content: space-between;
+  position: relative; overflow: hidden;
 }
-.auth-visual h1 { color: #fff; max-width: 11ch; }
+.auth-visual.has-image {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--auth-from, var(--pine)) 78%, transparent), color-mix(in srgb, var(--auth-to, #0e2b20) 88%, transparent) 70%),
+    var(--auth-image) center / cover no-repeat;
+}
+.auth-visual h1 { color: #fff; max-width: 14ch; }
 .auth-form { display: grid; place-items: center; padding: 40px 24px; }
 .auth-card { width: min(420px, 100%); }
 .auth-brand { margin-bottom: 18px; }

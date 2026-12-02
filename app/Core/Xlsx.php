@@ -7,9 +7,35 @@ namespace App\Core;
 use RuntimeException;
 use ZipArchive;
 
-/** Minimal OpenXML workbook writer — no external packages. */
+/** Minimal OpenXML workbook reader/writer — no external packages. */
 final class Xlsx
 {
+    /**
+     * @return list<list<string>>
+     */
+    public static function read(string $path): array
+    {
+        if (!is_file($path)) {
+            throw new RuntimeException('File Excel non trovato.');
+        }
+        $zip = new ZipArchive();
+        if ($zip->open($path) !== true) {
+            throw new RuntimeException('File Excel non valido.');
+        }
+        $shared = self::readSharedStrings($zip);
+        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        if ($sheetXml === false) {
+            // Primo foglio dichiarato nel workbook.
+            $sheetXml = self::firstWorksheetXml($zip);
+        }
+        $zip->close();
+        if ($sheetXml === false || $sheetXml === '') {
+            throw new RuntimeException('Foglio Excel non leggibile.');
+        }
+
+        return self::parseSheetXml($sheetXml, $shared);
+    }
+
     /**
      * @param list<string> $headers
      * @param list<list<scalar|null>> $rows
@@ -166,5 +192,129 @@ final class Xlsx
             . '<cellStyleXfs count="1"><xf/></cellStyleXfs>'
             . '<cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs>'
             . '</styleSheet>';
+    }
+
+    /** @return list<string> */
+    private static function readSharedStrings(ZipArchive $zip): array
+    {
+        $xml = $zip->getFromName('xl/sharedStrings.xml');
+        if ($xml === false || $xml === '') {
+            return [];
+        }
+        $prev = libxml_use_internal_errors(true);
+        $doc = simplexml_load_string($xml);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+        if ($doc === false) {
+            return [];
+        }
+        $out = [];
+        foreach ($doc->xpath('//*[local-name()="si"]') ?: [] as $si) {
+            $parts = [];
+            foreach ($si->xpath('.//*[local-name()="t"]') ?: [] as $t) {
+                $parts[] = (string) $t;
+            }
+            $out[] = implode('', $parts);
+        }
+
+        return $out;
+    }
+
+    private static function firstWorksheetXml(ZipArchive $zip): string|false
+    {
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+            if (preg_match('#^xl/worksheets/[^/]+\.xml$#', $name) === 1) {
+                return $zip->getFromIndex($i);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<string> $shared
+     * @return list<list<string>>
+     */
+    private static function parseSheetXml(string $xml, array $shared): array
+    {
+        $prev = libxml_use_internal_errors(true);
+        $doc = simplexml_load_string($xml);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+        if ($doc === false) {
+            throw new RuntimeException('Contenuto foglio Excel non valido.');
+        }
+        $rows = [];
+        foreach ($doc->xpath('//*[local-name()="sheetData"]/*[local-name()="row"]') ?: [] as $row) {
+            $cells = [];
+            $maxIndex = -1;
+            foreach ($row->xpath('./*[local-name()="c"]') ?: [] as $cell) {
+                $ref = (string) ($cell['r'] ?? '');
+                $index = self::colIndexFromRef($ref);
+                if ($index < 0) {
+                    $index = $maxIndex + 1;
+                }
+                while ($maxIndex < $index - 1) {
+                    $cells[++$maxIndex] = '';
+                }
+                $cells[$index] = self::cellValue($cell, $shared);
+                $maxIndex = max($maxIndex, $index);
+            }
+            if ($cells === []) {
+                continue;
+            }
+            ksort($cells);
+            $rows[] = array_values($cells);
+        }
+
+        return $rows;
+    }
+
+    /** @param list<string> $shared */
+    private static function cellValue(\SimpleXMLElement $cell, array $shared): string
+    {
+        $type = (string) ($cell['t'] ?? '');
+        if ($type === 'inlineStr') {
+            $parts = [];
+            foreach ($cell->xpath('.//*[local-name()="t"]') ?: [] as $t) {
+                $parts[] = (string) $t;
+            }
+
+            return trim(implode('', $parts));
+        }
+        $raw = '';
+        foreach ($cell->xpath('./*[local-name()="v"]') ?: [] as $v) {
+            $raw = trim((string) $v);
+            break;
+        }
+        if ($raw === '') {
+            return '';
+        }
+        if ($type === 's') {
+            $idx = (int) $raw;
+
+            return $shared[$idx] ?? '';
+        }
+        if ($type === 'b') {
+            return $raw === '1' ? '1' : '0';
+        }
+
+        return $raw;
+    }
+
+    private static function colIndexFromRef(string $ref): int
+    {
+        if (preg_match('/^([A-Z]+)/i', $ref, $m) !== 1) {
+            return -1;
+        }
+        $letters = strtoupper($m[1]);
+        $n = 0;
+        $len = strlen($letters);
+        for ($i = 0; $i < $len; $i++) {
+            $n = $n * 26 + (ord($letters[$i]) - 64);
+        }
+
+        return $n - 1;
     }
 }

@@ -15,6 +15,7 @@ use App\Models\Deadline;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Models\HouseholdParam;
+use App\Services\DeadlineExcelImport;
 
 final class DeadlineController
 {
@@ -143,6 +144,44 @@ final class DeadlineController
             'canEditDeadlines' => HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT),
             'printUrl' => '/app/scadenze?' . http_build_query($printQuery),
         ], 'app');
+    }
+
+    public function downloadTemplate(Request $request): void
+    {
+        Response::download(
+            DeadlineExcelImport::templateBinary(),
+            'template_scadenze.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
+    }
+
+    public function import(Request $request): void
+    {
+        $uid = Auth::userId();
+        $file = $request->file('file');
+        if ($file === null) {
+            Session::flash('error', 'Scegli un file Excel (.xlsx).');
+            Response::redirect('/app/scadenze');
+        }
+        try {
+            $result = DeadlineExcelImport::importFromUpload(
+                $uid,
+                $file,
+                $request->bool('shared_with_family')
+            );
+        } catch (\Throwable $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/app/scadenze');
+        }
+        $msg = 'Importate ' . (int) $result['imported'] . ' scadenze.';
+        if ((int) $result['skipped'] > 0) {
+            $msg .= ' Saltate ' . (int) $result['skipped'] . '.';
+        }
+        if ($result['errors'] !== []) {
+            $msg .= ' ' . implode(' ', $result['errors']);
+        }
+        Session::flash((int) $result['imported'] > 0 ? 'success' : 'error', $msg);
+        Response::redirect('/app/scadenze');
     }
 
     public function create(Request $request): void

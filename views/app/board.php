@@ -7,7 +7,10 @@ if (!in_array($stato, ['attivi', 'nascosti', 'tutti'], true)) {
     $stato = 'attivi';
 }
 $vista = (string) ($vista ?? 'griglia');
-if (!in_array($vista, ['griglia', 'riquadri'], true)) {
+if ($vista === 'riquadri') {
+    $vista = 'griglia';
+}
+if (!in_array($vista, ['griglia', 'elenco'], true)) {
     $vista = 'griglia';
 }
 $perPage = (int) ($perPage ?? 25);
@@ -49,6 +52,50 @@ $emptyMsg = match (true) {
     $query !== '' => 'Nessun post-it con questa ricerca.',
     $stato === 'nascosti' => 'Nessun post-it nascosto.',
     default => 'La bacheca è vuota. Aggiungi il primo post-it.',
+};
+
+$boardActions = static function (int $pid, bool $mine, bool $canEdit, bool $hidden): void {
+    ?>
+    <div class="row-actions board-note-actions">
+      <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>" title="Apri"><?= icon('eye', 'btn-icon board-ico') ?> <span class="board-action-label">Apri</span></a>
+      <?php if ($mine && $canEdit): ?>
+        <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>/modifica" title="Modifica"><?= icon('pencil', 'btn-icon board-ico') ?> <span class="board-action-label">Modifica</span></a>
+        <?php if ($hidden): ?>
+          <form method="post" action="/app/bacheca/<?= $pid ?>/mostra">
+            <?= csrf_field() ?>
+            <button class="btn btn-ghost btn-sm board-action" type="submit" title="Mostra Post-it"><?= icon('eye', 'btn-icon board-ico') ?> <span class="board-action-label">Mostra</span></button>
+          </form>
+        <?php else: ?>
+          <form method="post" action="/app/bacheca/<?= $pid ?>/nascondi">
+            <?= csrf_field() ?>
+            <button class="btn btn-ghost btn-sm board-action" type="submit" title="Nascondi Post-it"><?= icon('eye-off', 'btn-icon board-ico') ?> <span class="board-action-label">Nascondi</span></button>
+          </form>
+        <?php endif; ?>
+        <form method="post" action="/app/bacheca/<?= $pid ?>/elimina" data-confirm="Eliminare questo post-it?">
+          <?= csrf_field() ?>
+          <button class="btn btn-ghost btn-sm board-action" type="submit" title="Elimina"><?= icon('trash', 'btn-icon board-ico') ?> <span class="board-action-label">Elimina</span></button>
+        </form>
+      <?php endif; ?>
+    </div>
+    <?php
+};
+
+$readBadge = static function (bool $mine, bool $shared, int $readerCount, string $readerTip): void {
+    if (!($mine && $shared)) {
+        return;
+    }
+    ?>
+    <span
+      class="board-read-badge<?= $readerCount === 0 ? ' is-empty' : '' ?>"
+      tabindex="0"
+      title="<?= e($readerTip) ?>"
+      aria-label="<?= e($readerTip) ?>"
+      data-tip="<?= e($readerTip) ?>"
+    >
+      <?= icon('eye', 'btn-icon board-ico') ?>
+      <span class="board-read-count"><?= $readerCount ?></span>
+    </span>
+    <?php
 };
 ?>
 <div class="page-action page-action-mobile-sticky">
@@ -129,14 +176,14 @@ $emptyMsg = match (true) {
     </p>
     <div class="row-actions board-vista-toggle">
       <a class="btn btn-sm<?= $vista === 'griglia' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($vistaHref('griglia')) ?>" title="Vista griglia"><?= icon('grid', 'btn-icon board-ico') ?> Griglia</a>
-      <a class="btn btn-sm<?= $vista === 'riquadri' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($vistaHref('riquadri')) ?>" title="Vista riquadri"><?= icon('layout', 'btn-icon board-ico') ?> Riquadri</a>
+      <a class="btn btn-sm<?= $vista === 'elenco' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($vistaHref('elenco')) ?>" title="Vista elenco"><?= icon('list', 'btn-icon board-ico') ?> Elenco</a>
     </div>
   </div>
 
   <?php if ($posts === []): ?>
     <p class="muted" style="margin-top:16px"><?= e($emptyMsg) ?></p>
-  <?php else: ?>
-    <div class="board-grid board-vista-<?= e($vista) ?>">
+  <?php elseif ($vista === 'elenco'): ?>
+    <ul class="board-list">
       <?php foreach ($posts as $post):
         $pid = (int) ($post['id'] ?? 0);
         $mine = (int) ($post['user_id'] ?? 0) === $currentUserId;
@@ -149,17 +196,64 @@ $emptyMsg = match (true) {
         $readers = is_array($readersByPost[$pid] ?? null) ? $readersByPost[$pid] : [];
         $updated = (string) ($post['updated_at'] ?? $post['created_at'] ?? '');
         $updatedLabel = $updated !== '' ? date('d/m/Y H:i', strtotime($updated) ?: time()) : '';
+        $readerNames = array_values(array_filter(array_map(
+            static fn (array $r): string => trim((string) ($r['name'] ?? '')),
+            $readers
+        ), static fn (string $n): bool => $n !== ''));
+        $readerCount = count($readerNames);
+        $readerTip = $readerCount > 0
+            ? ('Letto da: ' . implode(', ', $readerNames))
+            : 'Non ancora letto da nessuno';
+        $preview = $body !== '' ? mb_substr(preg_replace('/\s+/u', ' ', $body) ?? $body, 0, 120) : '';
+        if ($preview !== '' && mb_strlen($body) > 120) {
+            $preview .= '…';
+        }
       ?>
-        <?php
-          $readerNames = array_values(array_filter(array_map(
-              static fn (array $r): string => trim((string) ($r['name'] ?? '')),
-              $readers
-          ), static fn (string $n): bool => $n !== ''));
-          $readerCount = count($readerNames);
-          $readerTip = $readerCount > 0
-              ? ('Letto da: ' . implode(', ', $readerNames))
-              : 'Non ancora letto da nessuno';
-        ?>
+        <li class="board-list-item<?= $hidden ? ' is-hidden' : '' ?>">
+          <span class="board-list-swatch" style="background: <?= e($color) ?>" aria-hidden="true"></span>
+          <div class="board-list-main">
+            <div class="board-list-title-row">
+              <strong><?= e($title !== '' ? $title : 'Post-it') ?></strong>
+              <?php $readBadge($mine, $shared, $readerCount, $readerTip); ?>
+            </div>
+            <p class="muted board-note-meta">
+              <?= $mine ? 'Tuo' : e((string) ($post['owner_name'] ?? 'Collega')) ?>
+              <?php if ($shared): ?> · Condiviso<?php else: ?> · Privato<?php endif; ?>
+              <?php if ($hidden): ?> · Nascosto<?php endif; ?>
+              <?php if ($updatedLabel !== ''): ?> · <?= e($updatedLabel) ?><?php endif; ?>
+              <?php if ($atts !== []): ?> · <?= count($atts) ?> allegat<?= count($atts) === 1 ? 'o' : 'i' ?><?php endif; ?>
+            </p>
+            <?php if ($preview !== ''): ?>
+              <p class="board-list-preview"><?= e($preview) ?></p>
+            <?php endif; ?>
+          </div>
+          <?php $boardActions($pid, $mine, $canEdit, $hidden); ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  <?php else: ?>
+    <div class="board-grid board-vista-griglia">
+      <?php foreach ($posts as $post):
+        $pid = (int) ($post['id'] ?? 0);
+        $mine = (int) ($post['user_id'] ?? 0) === $currentUserId;
+        $shared = (int) ($post['shared_with_family'] ?? 0) === 1;
+        $hidden = (int) ($post['is_hidden'] ?? 0) === 1;
+        $color = (string) ($post['color'] ?? '#F7E9A0');
+        $title = trim((string) ($post['title'] ?? ''));
+        $body = trim((string) ($post['body'] ?? ''));
+        $atts = is_array($attachmentsByPost[$pid] ?? null) ? $attachmentsByPost[$pid] : [];
+        $readers = is_array($readersByPost[$pid] ?? null) ? $readersByPost[$pid] : [];
+        $updated = (string) ($post['updated_at'] ?? $post['created_at'] ?? '');
+        $updatedLabel = $updated !== '' ? date('d/m/Y H:i', strtotime($updated) ?: time()) : '';
+        $readerNames = array_values(array_filter(array_map(
+            static fn (array $r): string => trim((string) ($r['name'] ?? '')),
+            $readers
+        ), static fn (string $n): bool => $n !== ''));
+        $readerCount = count($readerNames);
+        $readerTip = $readerCount > 0
+            ? ('Letto da: ' . implode(', ', $readerNames))
+            : 'Non ancora letto da nessuno';
+      ?>
         <article class="board-note<?= $hidden ? ' is-hidden' : '' ?>" style="--note-color: <?= e($color) ?>">
           <div class="board-note-top">
             <div class="board-note-heading">
@@ -172,18 +266,7 @@ $emptyMsg = match (true) {
                   <?php if ($updatedLabel !== ''): ?> · <?= e($updatedLabel) ?><?php endif; ?>
                 </p>
               </div>
-              <?php if ($mine && $shared): ?>
-                <span
-                  class="board-read-badge<?= $readerCount === 0 ? ' is-empty' : '' ?>"
-                  tabindex="0"
-                  title="<?= e($readerTip) ?>"
-                  aria-label="<?= e($readerTip) ?>"
-                  data-tip="<?= e($readerTip) ?>"
-                >
-                  <?= icon('eye', 'btn-icon board-ico') ?>
-                  <span class="board-read-count"><?= $readerCount ?></span>
-                </span>
-              <?php endif; ?>
+              <?php $readBadge($mine, $shared, $readerCount, $readerTip); ?>
             </div>
           </div>
           <?php if ($body !== ''): ?>
@@ -200,41 +283,21 @@ $emptyMsg = match (true) {
               <?php endforeach; ?>
             </ul>
           <?php endif; ?>
-          <div class="row-actions board-note-actions">
-            <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>" title="Apri"><?= icon('eye', 'btn-icon board-ico') ?> <span class="board-action-label">Apri</span></a>
-            <?php if ($mine && $canEdit): ?>
-              <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>/modifica" title="Modifica"><?= icon('pencil', 'btn-icon board-ico') ?> <span class="board-action-label">Modifica</span></a>
-              <?php if ($hidden): ?>
-                <form method="post" action="/app/bacheca/<?= $pid ?>/mostra">
-                  <?= csrf_field() ?>
-                  <button class="btn btn-ghost btn-sm board-action" type="submit" title="Mostra Post-it"><?= icon('eye', 'btn-icon board-ico') ?> <span class="board-action-label">Mostra</span></button>
-                </form>
-              <?php else: ?>
-                <form method="post" action="/app/bacheca/<?= $pid ?>/nascondi">
-                  <?= csrf_field() ?>
-                  <button class="btn btn-ghost btn-sm board-action" type="submit" title="Nascondi Post-it"><?= icon('eye-off', 'btn-icon board-ico') ?> <span class="board-action-label">Nascondi</span></button>
-                </form>
-              <?php endif; ?>
-              <form method="post" action="/app/bacheca/<?= $pid ?>/elimina" data-confirm="Eliminare questo post-it?">
-                <?= csrf_field() ?>
-                <button class="btn btn-ghost btn-sm board-action" type="submit" title="Elimina"><?= icon('trash', 'btn-icon board-ico') ?> <span class="board-action-label">Elimina</span></button>
-              </form>
-            <?php endif; ?>
-          </div>
+          <?php $boardActions($pid, $mine, $canEdit, $hidden); ?>
         </article>
       <?php endforeach; ?>
     </div>
+  <?php endif; ?>
 
-    <?php if ($totalPages > 1): ?>
-      <div class="deadline-pager" style="margin-top:16px">
-        <?php if ($page > 1): ?>
-          <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page - 1)) ?>">Precedente</a>
-        <?php endif; ?>
-        <span class="muted">Pagina <?= $page ?> di <?= $totalPages ?></span>
-        <?php if ($page < $totalPages): ?>
-          <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page + 1)) ?>">Successiva</a>
-        <?php endif; ?>
-      </div>
-    <?php endif; ?>
+  <?php if ($posts !== [] && $totalPages > 1): ?>
+    <div class="deadline-pager" style="margin-top:16px">
+      <?php if ($page > 1): ?>
+        <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page - 1)) ?>">Precedente</a>
+      <?php endif; ?>
+      <span class="muted">Pagina <?= $page ?> di <?= $totalPages ?></span>
+      <?php if ($page < $totalPages): ?>
+        <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page + 1)) ?>">Successiva</a>
+      <?php endif; ?>
+    </div>
   <?php endif; ?>
 </section>

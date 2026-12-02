@@ -27,7 +27,10 @@ final class BoardController
             $stato = 'attivi';
         }
         $vista = strtolower(trim($request->string('vista', 'griglia')));
-        if (!in_array($vista, ['griglia', 'riquadri'], true)) {
+        if ($vista === 'riquadri') {
+            $vista = 'griglia';
+        }
+        if (!in_array($vista, ['griglia', 'elenco'], true)) {
             $vista = 'griglia';
         }
         $perPage = normalize_per_page($request->input('per_page', 25));

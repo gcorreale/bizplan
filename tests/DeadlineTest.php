@@ -475,17 +475,34 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Duplica', $html);
         $this->assertStringContainsString('Completata', $html);
 
-        $deadline = $accessible;
-        $old = [];
+        $deadline = null;
+        $duplicating = true;
+        $old = [
+            'title' => 'Polizza condivisa',
+            'due_on' => '2026-11-18',
+            'amount' => 285,
+            'payment_method' => 'installments',
+            'installment_total' => 12,
+            'installment_cadence' => 'monthly',
+            'amount_mode' => 'repeat',
+            'shared_with_family' => '1',
+            'is_active' => '1',
+            'is_completed' => '0',
+        ];
         $errors = [];
-        $backTo = '/app/scadenze';
+        $people = $shared;
+        $currentUserId = $bea;
+        $canEditDeadline = true;
         ob_start();
-        require dirname(__DIR__) . '/views/app/deadline-duplicate.php';
+        require dirname(__DIR__) . '/views/app/deadline-form.php';
         $dup = (string) ob_get_clean();
-        $this->assertStringContainsString('name="installment_number"', $dup);
+        $this->assertStringContainsString('Duplica scadenza', $dup);
+        $this->assertStringContainsString('name="title"', $dup);
+        $this->assertStringContainsString('name="amount"', $dup);
+        $this->assertStringContainsString('name="recipient"', $dup);
         $this->assertStringContainsString('name="installment_total"', $dup);
         $this->assertStringContainsString('name="installment_cadence"', $dup);
-        $this->assertStringContainsString('name="create_series"', $dup);
+        $this->assertStringContainsString('Crea duplicato', $dup);
     }
 
     public function testPrintKeepsAmountAndRecipientFilters(): void

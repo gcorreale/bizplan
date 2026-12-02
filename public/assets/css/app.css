@@ -1805,10 +1805,12 @@ a.contact-abc-item:hover {
 .biz-hero-cta.is-deadline .biz-hero-cta-ico { color: #d4784a; }
 .biz-hero-cta.is-event .biz-hero-cta-ico { color: #2f6fed; }
 .biz-hero-cta.is-tx .biz-hero-cta-ico { color: #7a4fd3; }
+.biz-hero-cta.is-board .biz-hero-cta-ico { color: #c9a227; }
 .biz-hero-cta.is-report:hover { box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent), 0 14px 28px color-mix(in srgb, #1f9d63 28%, transparent); }
 .biz-hero-cta.is-deadline:hover { box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent), 0 14px 28px color-mix(in srgb, #d4784a 28%, transparent); }
 .biz-hero-cta.is-event:hover { box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent), 0 14px 28px color-mix(in srgb, #2f6fed 28%, transparent); }
 .biz-hero-cta.is-tx:hover { box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent), 0 14px 28px color-mix(in srgb, #7a4fd3 28%, transparent); }
+.biz-hero-cta.is-board:hover { box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent), 0 14px 28px color-mix(in srgb, #c9a227 28%, transparent); }
 .biz-hero .btn-ghost { color: #fff; border-color: color-mix(in srgb, #fff 35%, transparent); }
 .biz-hero .btn-ghost:hover { background: color-mix(in srgb, #fff 12%, transparent); }
 

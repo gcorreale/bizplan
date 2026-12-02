@@ -365,11 +365,45 @@ final class DeadlineController
     public function duplicateForm(Request $request): void
     {
         $uid = Auth::userId();
-        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
-        View::render('app.deadline-duplicate', [
+        $source = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
+        $old = [
+            'title' => (string) ($source['title'] ?? ''),
+            'description' => (string) ($source['description'] ?? ''),
+            'due_on' => (string) ($source['due_on'] ?? date('Y-m-d')),
+            'amount' => $source['amount'] ?? '',
+            'color' => (string) ($source['color'] ?? '#C45C26'),
+            'is_active' => '1',
+            'alert_muted' => '0',
+            'shared_with_family' => (int) ($source['shared_with_family'] ?? 0) === 1 ? '1' : '0',
+            'remind_before_minutes' => $source['remind_before_minutes'] ?? 0,
+            'payment_method' => (string) ($source['payment_method'] ?? ''),
+            'installment_number' => $source['installment_number'] ?? 1,
+            'installment_total' => $source['installment_total'] ?? 1,
+            'installment_cadence' => 'monthly',
+            'amount_mode' => 'repeat',
+            'recipient' => (string) ($source['recipient'] ?? ''),
+            'recipient_type' => (string) ($source['recipient_type'] ?? ''),
+            'cost_center' => (string) ($source['cost_center'] ?? ''),
+            'payer_mode' => (string) ($source['payer_mode'] ?? 'self'),
+            'payer_user_id' => $source['payer_user_id'] ?? $uid,
+            'payer_other' => (string) ($source['payer_other'] ?? ''),
+            'is_completed' => '0',
+        ];
+        if ((string) ($old['payer_mode'] ?? '') === 'other') {
+            $old['payer_choice'] = 'other';
+        } elseif ((string) ($old['payer_mode'] ?? '') === 'member' && (int) ($old['payer_user_id'] ?? 0) > 0) {
+            $old['payer_choice'] = 'member:' . (int) $old['payer_user_id'];
+        } else {
+            $old['payer_choice'] = 'self';
+        }
+        View::render('app.deadline-form', [
             'title' => 'Duplica scadenza',
-            'deadline' => $deadline,
-            'backTo' => $this->backTo($request, '/app/scadenze'),
+            'deadline' => null,
+            'old' => $old,
+            'duplicating' => true,
+            'people' => Household::members($uid),
+            'currentUserId' => $uid,
+            'canEditDeadline' => true,
         ], 'app');
     }
 

@@ -54,12 +54,12 @@ $links += [
     'app.security' => ['/app/sicurezza', 'Sicurezza', 'shield'],
     'app.trash' => ['/app/cestino', 'Cestino', 'trash'],
 ];
-$bottom = ['app.dashboard', 'app.contacts', 'app.events', 'app.work-reports', 'app.files'];
+$bottom = ['app.dashboard', 'app.board', 'app.events', 'app.work-reports', 'app.files'];
 $bottomLabel = [
     'app.dashboard' => 'Dashboard',
-    'app.contacts' => 'Rubrica',
+    'app.board' => 'Bacheca',
     'app.events' => 'Calendario',
-    'app.work-reports' => 'Rapporti',
+    'app.work-reports' => 'Rapportini',
     'app.files' => 'Files',
 ];
 $navHints = [
@@ -96,7 +96,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=101">
+    <link rel="stylesheet" href="/assets/css/app.css?v=102">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -285,12 +285,17 @@ $alertPayload = array_map(static function (array $row): array {
   <nav class="bottom-nav" aria-label="Navigazione principale">
     <?php foreach ($bottom as $key):
       [$href, $label, $iconName] = $links[$key];
-      $bottomModule = module_for_path(explode('?', $href, 2)[0]);
+      $pathOnly = explode('?', $href, 2)[0];
+      $bottomSection = \App\Models\HouseholdAccess::sectionForPath($pathOnly);
+      if ($bottomSection !== null && !company_can($bottomSection, 'view')) {
+          continue;
+      }
+      $bottomModule = module_for_path($pathOnly);
       if ($bottomModule !== null && !module_enabled($authUser ?? null, $bottomModule)) {
           continue;
       }
     ?>
-      <a class="<?= ($current === $key || (isset($links[$current]) && $links[$current][0] === $href)) ? 'is-active' : '' ?>" href="<?= e($href) ?>">
+      <a class="<?= ($current === $key || (isset($links[$current]) && $links[$current][0] === $href) || ($pathOnly !== '/app' && str_starts_with((string) (parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: ''), $pathOnly . '/'))) ? 'is-active' : '' ?>" href="<?= e($href) ?>">
         <?= icon($iconName) ?>
         <span><?= e($bottomLabel[$key] ?? $label) ?></span>
       </a>
@@ -303,7 +308,7 @@ $alertPayload = array_map(static function (array $row): array {
 </div>
 <?php require __DIR__ . '/../partials/ai-assistant.php'; ?>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=62"></script>
+<script src="/assets/js/app.js?v=63"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

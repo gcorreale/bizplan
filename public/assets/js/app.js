@@ -2131,6 +2131,8 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   let mediaStream = null;
   let audioChunks = [];
   const defaultPlaceholder = 'Scrivi o parla…';
+  const HISTORY_KEY = 'bizplan-ai-chat';
+  const HISTORY_TTL_MS = 8 * 60 * 60 * 1000;
 
   const messageInput = () => {
     const input = form.querySelector('input[name="message"]');
@@ -2174,9 +2176,23 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   const formatAiText = (text) => escapeHtml(text)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
-  const append = (text, who) => {
+  const persistChat = () => {
+    try {
+      const messages = Array.from(chat.querySelectorAll('.ai-bubble')).map((el) => ({
+        who: el.classList.contains('is-user') ? 'user' : 'bot',
+        text: el.dataset.raw || el.textContent || '',
+      }));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify({
+        savedAt: Date.now(),
+        messages,
+      }));
+    } catch (_) {}
+  };
+
+  const append = (text, who, persist = true) => {
     const bubble = document.createElement('div');
     bubble.className = 'ai-bubble' + (who === 'user' ? ' is-user' : '');
+    bubble.dataset.raw = String(text ?? '');
     if (who === 'user') {
       bubble.textContent = text;
     } else {
@@ -2184,7 +2200,35 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     }
     chat.appendChild(bubble);
     chat.scrollTop = chat.scrollHeight;
+    if (persist) persistChat();
   };
+
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      const savedAt = Number(data?.savedAt || 0);
+      const messages = Array.isArray(data?.messages) ? data.messages : [];
+      if (savedAt > 0 && (Date.now() - savedAt) <= HISTORY_TTL_MS && messages.length > 0) {
+        chat.innerHTML = '';
+        messages.forEach((row) => {
+          const who = row && row.who === 'user' ? 'user' : 'bot';
+          const text = String(row?.text ?? '').trim();
+          if (text !== '') append(text, who, false);
+        });
+        persistChat();
+      } else {
+        localStorage.removeItem(HISTORY_KEY);
+      }
+    }
+  } catch (_) {
+    try { localStorage.removeItem(HISTORY_KEY); } catch (__) {}
+  }
+
+  // Keep welcome bubble marked for persistence if no history was restored.
+  chat.querySelectorAll('.ai-bubble').forEach((el) => {
+    if (!el.dataset.raw) el.dataset.raw = el.textContent || '';
+  });
 
   const setListening = (on) => {
     listening = on;

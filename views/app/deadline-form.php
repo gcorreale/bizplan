@@ -32,11 +32,16 @@ $isCompleted = (string) $current('is_completed', '0') === '1';
 $amountMode = (string) $current('amount_mode', 'repeat');
 $canEditDeadline = !empty($canEditDeadline ?? true);
 $readOnly = $editing && !$canEditDeadline;
+$duplicating = !empty($duplicating);
+$formTitle = $duplicating
+    ? 'Duplica scadenza'
+    : ($editing ? ($readOnly ? 'Dettaglio scadenza' : 'Modifica scadenza') : 'Nuova scadenza');
+$submitLabel = $duplicating ? 'Crea duplicato' : ($editing ? 'Salva' : 'Crea');
 ?>
 <section class="card">
   <p><a href="/app/scadenze">← Tutte le scadenze</a></p>
   <div class="section-head">
-    <h2><?= $editing ? ($readOnly ? 'Dettaglio scadenza' : 'Modifica scadenza') : 'Nuova scadenza' ?></h2>
+    <h2><?= e($formTitle) ?></h2>
     <?php if ($editing && $canEditDeadline): ?>
       <form method="post" action="/app/scadenze/<?= (int) $deadline['id'] ?>/completa">
         <?= csrf_field() ?>
@@ -47,7 +52,11 @@ $readOnly = $editing && !$canEditDeadline;
       </form>
     <?php endif; ?>
   </div>
-  <p class="muted">La scadenza compare nell’elenco e nel calendario. Puoi disattivarla senza eliminarla e silenziare il campanellino di allarme. Il giorno dopo la data viene segnata come completata in automatico (puoi riaprirla).</p>
+  <?php if ($duplicating): ?>
+    <p class="muted">Modifica pure tutti i campi: verrà creata una nuova scadenza (non completata). Il giorno dopo la data viene segnata come completata in automatico.</p>
+  <?php else: ?>
+    <p class="muted">La scadenza compare nell’elenco e nel calendario. Puoi disattivarla senza eliminarla e silenziare il campanellino di allarme. Il giorno dopo la data viene segnata come completata in automatico (puoi riaprirla).</p>
+  <?php endif; ?>
   <?php if ($editing && $isCompleted): ?>
     <p class="chip" style="display:inline-flex;margin-bottom:12px">Completata</p>
   <?php endif; ?>
@@ -219,7 +228,7 @@ $readOnly = $editing && !$canEditDeadline;
       </label>
     </div>
     <?php if (!$readOnly): ?>
-      <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> <?= $editing ? 'Salva' : 'Crea' ?></button>
+      <button class="btn btn-primary" type="submit"><?= icon($duplicating ? 'copy' : 'check', 'btn-icon') ?> <?= e($submitLabel) ?></button>
     <?php else: ?>
       <p class="muted">Hai solo permesso di visualizzazione su questa scadenza condivisa.</p>
     <?php endif; ?>

@@ -105,6 +105,15 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
         </span>
       </a>
     <?php endif; ?>
+    <?php if (company_can('board', 'edit')): ?>
+      <a class="biz-hero-cta is-board" href="/app/bacheca/nuovo">
+        <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('sticky', 'btn-icon') ?></span>
+        <span class="biz-hero-cta-copy">
+          <strong>Nuovo Post-it</strong>
+          <small>Aggiungi in bacheca</small>
+        </span>
+      </a>
+    <?php endif; ?>
   </div>
 </section>
 

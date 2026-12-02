@@ -804,6 +804,14 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   background: var(--pine); color: var(--btn-ink, #fff); opacity: 1;
   box-shadow: 0 6px 16px color-mix(in srgb, var(--pine) 24%, transparent);
 }
+.settings-options-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px;
+  margin: 8px 0 18px;
+}
+.settings-options-row .check {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin: 0; white-space: nowrap;
+}
 .data-io-form .data-io-actions,
 .data-io-form .data-io-file {
   justify-self: start;

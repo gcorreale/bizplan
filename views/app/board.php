@@ -150,15 +150,41 @@ $emptyMsg = match (true) {
         $updated = (string) ($post['updated_at'] ?? $post['created_at'] ?? '');
         $updatedLabel = $updated !== '' ? date('d/m/Y H:i', strtotime($updated) ?: time()) : '';
       ?>
+        <?php
+          $readerNames = array_values(array_filter(array_map(
+              static fn (array $r): string => trim((string) ($r['name'] ?? '')),
+              $readers
+          ), static fn (string $n): bool => $n !== ''));
+          $readerCount = count($readerNames);
+          $readerTip = $readerCount > 0
+              ? ('Letto da: ' . implode(', ', $readerNames))
+              : 'Non ancora letto da nessuno';
+        ?>
         <article class="board-note<?= $hidden ? ' is-hidden' : '' ?>" style="--note-color: <?= e($color) ?>">
           <div class="board-note-top">
-            <?php if ($title !== ''): ?><h3><?= e($title) ?></h3><?php endif; ?>
-            <p class="muted board-note-meta">
-              <?= $mine ? 'Tuo' : e((string) ($post['owner_name'] ?? 'Collega')) ?>
-              <?php if ($shared): ?> · Condiviso<?php else: ?> · Privato<?php endif; ?>
-              <?php if ($hidden): ?> · Nascosto<?php endif; ?>
-              <?php if ($updatedLabel !== ''): ?> · <?= e($updatedLabel) ?><?php endif; ?>
-            </p>
+            <div class="board-note-heading">
+              <div class="board-note-heading-text">
+                <?php if ($title !== ''): ?><h3><?= e($title) ?></h3><?php endif; ?>
+                <p class="muted board-note-meta">
+                  <?= $mine ? 'Tuo' : e((string) ($post['owner_name'] ?? 'Collega')) ?>
+                  <?php if ($shared): ?> · Condiviso<?php else: ?> · Privato<?php endif; ?>
+                  <?php if ($hidden): ?> · Nascosto<?php endif; ?>
+                  <?php if ($updatedLabel !== ''): ?> · <?= e($updatedLabel) ?><?php endif; ?>
+                </p>
+              </div>
+              <?php if ($mine && $shared): ?>
+                <span
+                  class="board-read-badge<?= $readerCount === 0 ? ' is-empty' : '' ?>"
+                  tabindex="0"
+                  title="<?= e($readerTip) ?>"
+                  aria-label="<?= e($readerTip) ?>"
+                  data-tip="<?= e($readerTip) ?>"
+                >
+                  <?= icon('eye', 'btn-icon board-ico') ?>
+                  <span class="board-read-count"><?= $readerCount ?></span>
+                </span>
+              <?php endif; ?>
+            </div>
           </div>
           <?php if ($body !== ''): ?>
             <p class="board-note-body"><?= nl2br(e($body)) ?></p>
@@ -173,16 +199,6 @@ $emptyMsg = match (true) {
                 </li>
               <?php endforeach; ?>
             </ul>
-          <?php endif; ?>
-          <?php if ($mine && $shared): ?>
-            <p class="board-readers">
-              <?php if ($readers === []): ?>
-                <span class="muted">Non ancora letto da nessuno</span>
-              <?php else: ?>
-                Letto da:
-                <?= e(implode(', ', array_map(static fn (array $r): string => (string) ($r['name'] ?? ''), $readers))) ?>
-              <?php endif; ?>
-            </p>
           <?php endif; ?>
           <div class="row-actions board-note-actions">
             <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>" title="Apri"><?= icon('eye', 'btn-icon board-ico') ?> <span class="board-action-label">Apri</span></a>

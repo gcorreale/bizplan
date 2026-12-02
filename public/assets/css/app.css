@@ -2353,6 +2353,8 @@ a.contact-abc-item:hover {
 }
 .board-note.is-hidden { opacity: 0.72; filter: grayscale(0.15); }
 .board-note-full { min-height: 0; margin-top: 8px; }
+.board-note-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.board-note-heading-text { min-width: 0; flex: 1; }
 .board-note h3 { margin: 0; font-size: 1.02rem; }
 .board-note-meta { margin: 4px 0 0; font-size: 0.8rem; }
 .board-note-body { margin: 0; white-space: pre-wrap; line-height: 1.45; }
@@ -2360,7 +2362,58 @@ a.contact-abc-item:hover {
 .board-note-actions .board-action { padding: 4px 7px; font-size: 0.78rem; gap: 4px; }
 .board-ico { width: 12px; height: 12px; }
 .btn-sm .board-ico { width: 12px; height: 12px; }
-.board-readers { margin: 0; font-size: 0.82rem; }
+.board-read-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--pine, #1f5c45);
+  background: color-mix(in srgb, #fff 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pine, #1f5c45) 28%, transparent);
+  cursor: default;
+}
+.board-read-badge.is-empty {
+  color: var(--muted, #6b766f);
+  border-color: color-mix(in srgb, var(--muted, #6b766f) 35%, transparent);
+  font-weight: 650;
+}
+.board-read-count { font-variant-numeric: tabular-nums; }
+.board-read-badge::after {
+  content: attr(data-tip);
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  min-width: 140px;
+  max-width: 240px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #1c2a24;
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 550;
+  line-height: 1.35;
+  white-space: normal;
+  box-shadow: 0 8px 20px rgba(20, 34, 28, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+}
+.board-read-badge:hover::after,
+.board-read-badge:focus::after,
+.board-read-badge:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
 .board-att-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .board-att-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .board-notice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

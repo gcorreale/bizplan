@@ -2393,13 +2393,14 @@ a.contact-abc-item:hover {
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--pine, #1f5c45);
-  background: color-mix(in srgb, #fff 70%, transparent);
-  border: 1px solid color-mix(in srgb, var(--pine, #1f5c45) 28%, transparent);
+  color: #fff;
+  background: var(--pine, #1f5c45);
+  border: 1px solid color-mix(in srgb, var(--pine, #1f5c45) 80%, #000 10%);
   cursor: default;
 }
 .board-read-badge.is-empty {
   color: var(--muted, #6b766f);
+  background: color-mix(in srgb, #fff 78%, transparent);
   border-color: color-mix(in srgb, var(--muted, #6b766f) 35%, transparent);
   font-weight: 650;
 }

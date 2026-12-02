@@ -57,7 +57,7 @@ $emptyMsg = match (true) {
 $boardActions = static function (int $pid, bool $mine, bool $canEdit, bool $hidden): void {
     ?>
     <div class="row-actions board-note-actions">
-      <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>" title="Apri"><?= icon('eye', 'btn-icon board-ico') ?> <span class="board-action-label">Apri</span></a>
+      <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>" title="Visualizza"><?= icon('sticky', 'btn-icon board-ico') ?> <span class="board-action-label">Visualizza</span></a>
       <?php if ($mine && $canEdit): ?>
         <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>/modifica" title="Modifica"><?= icon('pencil', 'btn-icon board-ico') ?> <span class="board-action-label">Modifica</span></a>
         <?php if ($hidden): ?>

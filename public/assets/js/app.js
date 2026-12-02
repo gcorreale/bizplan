@@ -2441,7 +2441,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
       const res = await fetch('/app/assistente/trascrivi', { method: 'POST', body, credentials: 'same-origin' });
       const data = await res.json();
       if (!(data && data.ok && data.text)) {
-        append((data && data.error) || 'Trascrizione non riuscita. Riprova.', 'bot');
+        append((data && data.error) || (data && data.limit ? 'Riprova più tardi.' : 'Trascrizione non riuscita. Riprova.'), 'bot');
         resetPlaceholder();
         return;
       }
@@ -2535,9 +2535,76 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     setOpen(false);
   });
 
+  const historyPayload = () => {
+    const bubbles = Array.from(chat.querySelectorAll('.ai-bubble'));
+    // Exclude the message just appended (last user bubble): it goes in `message`.
+    const prior = bubbles.slice(0, Math.max(0, bubbles.length - 1));
+    const rows = [];
+    prior.forEach((el) => {
+      const text = String(el.dataset.raw || el.textContent || '').trim();
+      if (!text) return;
+      rows.push({
+        role: el.classList.contains('is-user') ? 'user' : 'assistant',
+        content: text.slice(0, 2000),
+      });
+    });
+    return rows.slice(-12);
+  };
+
+  const clearConfirmBars = () => {
+    chat.querySelectorAll('[data-ai-confirm]').forEach((el) => el.remove());
+  };
+
+  const showConfirmBar = (pendingActions) => {
+    clearConfirmBars();
+    if (!Array.isArray(pendingActions) || pendingActions.length === 0) return;
+    const bar = document.createElement('div');
+    bar.className = 'ai-confirm';
+    bar.setAttribute('data-ai-confirm', '');
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.className = 'btn btn-primary btn-sm';
+    yes.textContent = 'Conferma';
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'btn btn-ghost btn-sm';
+    no.textContent = 'Annulla';
+    yes.addEventListener('click', async () => {
+      clearConfirmBars();
+      append('Confermo.', 'user');
+      const token = form.querySelector('input[name="_csrf"]');
+      const body = new FormData();
+      body.set('confirm_actions', JSON.stringify(pendingActions));
+      if (token instanceof HTMLInputElement) body.set('_csrf', token.value);
+      try {
+        const res = await fetch('/app/assistente', { method: 'POST', body, credentials: 'same-origin' });
+        const data = await res.json();
+        if (data && data.limit) {
+          append((data.error) || 'Hai raggiunto il limite giornaliero. Riprova più tardi.', 'bot');
+        } else {
+          append((data && (data.reply || data.error)) || 'Nessuna risposta.', 'bot');
+          if (data && data.ok && data.refresh) {
+            window.setTimeout(() => { window.location.reload(); }, 700);
+          }
+        }
+      } catch (_) {
+        append('Connessione non riuscita. Riprova.', 'bot');
+      }
+    });
+    no.addEventListener('click', () => {
+      clearConfirmBars();
+      append('Ok, non salvo nulla.', 'bot');
+    });
+    bar.appendChild(yes);
+    bar.appendChild(no);
+    chat.appendChild(bar);
+    chat.scrollTop = chat.scrollHeight;
+  };
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     stopRecording(false);
+    clearConfirmBars();
     const input = messageInput();
     if (!input) return;
     const message = input.value.trim();
@@ -2548,6 +2615,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     const token = form.querySelector('input[name="_csrf"]');
     const body = new FormData();
     body.set('message', message);
+    body.set('history', JSON.stringify(historyPayload()));
     if (token instanceof HTMLInputElement) body.set('_csrf', token.value);
     try {
       const res = await fetch('/app/assistente', { method: 'POST', body, credentials: 'same-origin' });
@@ -2556,6 +2624,9 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
         append((data.error) || 'Hai raggiunto il limite giornaliero. Riprova più tardi.', 'bot');
       } else {
         append((data && (data.reply || data.error)) || 'Nessuna risposta.', 'bot');
+        if (data && data.needs_confirm && Array.isArray(data.pending_actions)) {
+          showConfirmBar(data.pending_actions);
+        }
         if (data && data.ok && data.refresh) {
           window.setTimeout(() => { window.location.reload(); }, 700);
         }

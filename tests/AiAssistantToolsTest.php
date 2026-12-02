@@ -284,6 +284,70 @@ final class AiAssistantToolsTest extends DatabaseTestCase
         $this->assertTrue(AiAssistantTools::mutatesData('create_work_report'));
     }
 
+    public function testCreateContactDeniedWithoutEditPermission(): void
+    {
+        $owner = $this->user('Owner', 'ai-owner-perm@example.test');
+        $guest = $this->user('Guest', 'ai-guest-perm@example.test');
+        Household::ensure($owner);
+        Household::ensure($guest);
+        $invite = Household::invite($owner, 'ai-guest-perm@example.test');
+        Household::acceptToken($guest, $invite['token']);
+        \App\Models\HouseholdPerson::syncFromMembers($owner);
+
+        $hid = Household::ensure($owner);
+        \App\Models\HouseholdRole::ensureDefaults($hid);
+        $roles = \App\Models\HouseholdRole::listed($hid);
+        $collab = null;
+        foreach ($roles as $role) {
+            if (($role['code'] ?? '') === 'collaboratore') {
+                $collab = $role;
+                break;
+            }
+        }
+        $this->assertNotNull($collab);
+        $perms = \App\Models\HouseholdAccess::defaultPermissions(true);
+        $perms['contacts'] = ['view' => true, 'edit' => false];
+        \App\Models\HouseholdRole::updateRole((int) $collab['id'], $hid, [
+            'name' => (string) $collab['name'],
+            'code' => (string) $collab['code'],
+            'description' => '',
+            'is_active' => 1,
+            'sort_order' => (int) $collab['sort_order'],
+            'permissions' => $perms,
+        ]);
+
+        $result = AiAssistantTools::run('create_contact', [
+            'first_name' => 'No',
+            'last_name' => 'Edit',
+        ], $guest, ['id' => $guest, 'modules_json' => '']);
+
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('permesso', strtolower((string) $result['message']));
+        $this->assertSame(0, (int) Database::fetch('SELECT COUNT(*) AS c FROM contacts WHERE user_id = ?', [$guest])['c']);
+    }
+
+    public function testCreateEventDeniedWhenModuleDisabled(): void
+    {
+        $uid = $this->user('NoCal', 'ai-nocal@example.test');
+        $user = ['id' => $uid, 'modules_json' => json_encode(['events' => false], JSON_THROW_ON_ERROR)];
+        $result = AiAssistantTools::run('create_event', [
+            'title' => 'Riunione',
+            'start_at' => '2026-12-05 10:00',
+        ], $uid, $user);
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('calendario', strtolower((string) $result['message']));
+    }
+
+    public function testSummarizeActionForPendingConfirm(): void
+    {
+        $summary = AiAssistantTools::summarizeAction('create_deadline', [
+            'title' => 'Affitto',
+            'due_on' => '2026-12-20',
+        ]);
+        $this->assertStringContainsString('Affitto', $summary);
+        $this->assertStringContainsString('2026-12-20', $summary);
+    }
+
     public function testSearchDocumentsFindsInvoices(): void
     {
         $uid = $this->user('Docs', 'ai-docs@example.test');

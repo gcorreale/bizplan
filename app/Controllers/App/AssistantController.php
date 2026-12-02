@@ -15,11 +15,22 @@ use App\Services\AiAssistantTools;
 final class AssistantController
 {
     private const MAX_TOOL_ROUNDS = 4;
+    private const MAX_HISTORY = 12;
 
     public function ask(Request $request): void
     {
         $userId = Auth::userId();
         $user = Auth::user();
+        if (is_array($user)) {
+            $user['id'] = $userId;
+        }
+
+        $confirmRaw = trim($request->string('confirm_actions'));
+        if ($confirmRaw !== '') {
+            $this->confirmActions($request, $userId, $user, $confirmRaw);
+            return;
+        }
+
         $prompt = trim(mb_substr($request->string('message'), 0, 2000));
         if ($prompt === '') {
             Response::json(['ok' => false, 'error' => 'Scrivi una domanda.'], 422);
@@ -30,9 +41,7 @@ final class AssistantController
                 'reply' => 'L’assistente AI non è ancora configurato. L’amministratore può collegare un’API da Impostazioni.',
             ]);
         }
-        $dailyLimit = max(1, (int) Settings::get('ai_daily_limit', '40'));
-        $dayKey = 'ai:user:' . $userId . ':' . date('Y-m-d');
-        if (RateLimiter::tooMany($dayKey, $dailyLimit, 86400)) {
+        if ($this->dailyLimitReached($userId)) {
             Response::json([
                 'ok' => false,
                 'error' => 'Hai raggiunto il limite giornaliero dell’assistente. Riprova più tardi.',
@@ -55,12 +64,17 @@ final class AssistantController
                 'role' => 'system',
                 'content' => self::systemPrompt($user),
             ],
-            ['role' => 'user', 'content' => $prompt],
         ];
+        foreach (self::parseHistory($request->string('history')) as $turn) {
+            $messages[] = $turn;
+        }
+        $messages[] = ['role' => 'user', 'content' => $prompt];
 
         $reply = '';
         $toolNotes = [];
         $refresh = false;
+        $pendingActions = [];
+        $decoded = null;
         for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
             $payload = [
                 'model' => $model,
@@ -75,6 +89,14 @@ final class AssistantController
             if ($decoded === null) {
                 Response::json(['ok' => false, 'error' => 'Nessuna risposta dall’API.'], 502);
             }
+            $code = (int) ($decoded['_http_code'] ?? 0);
+            if ($code === 429) {
+                Response::json([
+                    'ok' => false,
+                    'error' => 'Riprova più tardi.',
+                    'limit' => true,
+                ], 429);
+            }
             $usage = is_array($decoded['usage'] ?? null) ? $decoded['usage'] : null;
             AiUsage::record($userId, 'chat', $model, $usage);
             $choice = is_array($decoded['choices'][0] ?? null) ? $decoded['choices'][0] : [];
@@ -86,6 +108,7 @@ final class AssistantController
                     'content' => $message['content'] ?? null,
                     'tool_calls' => $toolCalls,
                 ];
+                $mutatingCalls = [];
                 foreach ($toolCalls as $call) {
                     if (!is_array($call)) {
                         continue;
@@ -98,18 +121,54 @@ final class AssistantController
                     if (!is_array($args)) {
                         $args = [];
                     }
+                    if (AiAssistantTools::mutatesData($name)) {
+                        $mutatingCalls[] = [
+                            'call_id' => $callId,
+                            'name' => $name,
+                            'arguments' => $args,
+                        ];
+                        continue;
+                    }
                     $result = AiAssistantTools::run($name, $args, $userId, $user);
                     if (!empty($result['ok'])) {
                         $toolNotes[] = (string) ($result['message'] ?? $name);
-                        if (AiAssistantTools::mutatesData($name)) {
-                            $refresh = true;
-                        }
                     }
                     $messages[] = [
                         'role' => 'tool',
                         'tool_call_id' => $callId,
                         'content' => json_encode($result, JSON_UNESCAPED_UNICODE),
                     ];
+                }
+                if ($mutatingCalls !== []) {
+                    foreach ($mutatingCalls as $pending) {
+                        $summary = AiAssistantTools::summarizeAction($pending['name'], $pending['arguments']);
+                        $pendingActions[] = [
+                            'name' => $pending['name'],
+                            'arguments' => $pending['arguments'],
+                            'summary' => $summary,
+                        ];
+                        $messages[] = [
+                            'role' => 'tool',
+                            'tool_call_id' => $pending['call_id'],
+                            'content' => json_encode([
+                                'ok' => false,
+                                'needs_confirmation' => true,
+                                'message' => 'In attesa di conferma utente: ' . $summary,
+                            ], JSON_UNESCAPED_UNICODE),
+                        ];
+                    }
+                    $lines = array_map(
+                        static fn (array $row): string => '• ' . (string) ($row['summary'] ?? ''),
+                        $pendingActions
+                    );
+                    $reply = "Sto per salvare:\n" . implode("\n", $lines) . "\n\nConfermi?";
+                    Response::json([
+                        'ok' => true,
+                        'reply' => $reply,
+                        'needs_confirm' => true,
+                        'pending_actions' => $pendingActions,
+                        'refresh' => false,
+                    ]);
                 }
                 continue;
             }
@@ -125,6 +184,13 @@ final class AssistantController
                 $reply = implode(' ', $toolNotes);
             } else {
                 $code = (int) ($decoded['_http_code'] ?? 0);
+                if ($code === 429) {
+                    Response::json([
+                        'ok' => false,
+                        'error' => 'Riprova più tardi.',
+                        'limit' => true,
+                    ], 429);
+                }
                 Response::json([
                     'ok' => false,
                     'error' => $code >= 400 ? 'API non disponibile (' . $code . ').' : 'Risposta API non riconosciuta.',
@@ -133,6 +199,100 @@ final class AssistantController
         }
 
         Response::json(['ok' => true, 'reply' => $reply, 'refresh' => $refresh]);
+    }
+
+    /**
+     * @param array<string, mixed>|null $user
+     */
+    private function confirmActions(Request $request, int $userId, ?array $user, string $confirmRaw): void
+    {
+        if (Settings::get('ai_enabled', '0') !== '1') {
+            Response::json(['ok' => false, 'error' => 'Assistente AI non configurato.'], 503);
+        }
+        if ($this->dailyLimitReached($userId)) {
+            Response::json([
+                'ok' => false,
+                'error' => 'Hai raggiunto il limite giornaliero dell’assistente. Riprova più tardi.',
+                'limit' => true,
+            ], 429);
+        }
+        $actions = json_decode($confirmRaw, true);
+        if (!is_array($actions) || $actions === []) {
+            Response::json(['ok' => false, 'error' => 'Nessuna azione da confermare.'], 422);
+        }
+        $notes = [];
+        $refresh = false;
+        $okCount = 0;
+        foreach (array_slice($actions, 0, 5) as $action) {
+            if (!is_array($action)) {
+                continue;
+            }
+            $name = (string) ($action['name'] ?? '');
+            if (!AiAssistantTools::mutatesData($name)) {
+                continue;
+            }
+            $args = $action['arguments'] ?? [];
+            if (!is_array($args)) {
+                $args = [];
+            }
+            $result = AiAssistantTools::run($name, $args, $userId, $user);
+            $notes[] = (string) ($result['message'] ?? $name);
+            if (!empty($result['ok'])) {
+                $okCount++;
+                $refresh = true;
+            }
+        }
+        if ($notes === []) {
+            Response::json(['ok' => false, 'error' => 'Nessuna scrittura valida da confermare.'], 422);
+        }
+        Response::json([
+            'ok' => $okCount > 0,
+            'reply' => implode(' ', $notes),
+            'refresh' => $refresh,
+        ]);
+    }
+
+    private function dailyLimitReached(int $userId): bool
+    {
+        $dailyLimit = max(1, (int) Settings::get('ai_daily_limit', '40'));
+        $dayKey = 'ai:user:' . $userId . ':' . date('Y-m-d');
+
+        return RateLimiter::tooMany($dayKey, $dailyLimit, 86400);
+    }
+
+    /**
+     * @return list<array{role:string,content:string}>
+     */
+    private static function parseHistory(string $raw): array
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+        $out = [];
+        foreach ($decoded as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $role = (string) ($row['role'] ?? '');
+            if ($role !== 'user' && $role !== 'assistant') {
+                continue;
+            }
+            $content = trim(mb_substr((string) ($row['content'] ?? ''), 0, 2000));
+            if ($content === '') {
+                continue;
+            }
+            $out[] = ['role' => $role, 'content' => $content];
+        }
+        if (count($out) > self::MAX_HISTORY) {
+            $out = array_slice($out, -self::MAX_HISTORY);
+        }
+
+        return $out;
     }
 
     private static function systemPrompt(?array $user): string
@@ -148,10 +308,12 @@ Utente: {$who}. Ora corrente ({$tz}): {$now}.
 
 Regole importanti:
 - Per creare appuntamenti usa create_event; scadenze create_deadline; contatti create_contact; movimenti create_transaction; rapportini create_work_report.
+- Le create_* non salvano subito: il sistema chiederà conferma all’utente. Usa comunque lo strumento quando l’intento è chiaro.
 - Non dire di aver creato qualcosa se lo strumento non è stato eseguito con successo.
 - Per cercare preventivi/ordini/fatture/DDT usa search_documents; magazzino search_warehouse; prima nota list_transactions; rapportini list_work_reports; ricerche miste search_app.
 - Per leggere scadenze usa list_deadlines; per il calendario list_events; per i turni list_shifts; per la bacheca/post-it list_board.
 - Se uno strumento fallisce, spiega l’errore e cosa manca (es. data, importo o conto).
+- Usa la cronologia dei messaggi per ricordare contesto recente (nomi, date, importi già detti).
 - Puoi usare **grassetto** Markdown per evidenziare titoli o date.
 - Non inventare dati: cita solo ciò che restituiscono gli strumenti e, se utile, i link url.
 TXT;
@@ -159,9 +321,16 @@ TXT;
 
     public function transcribe(Request $request): void
     {
-        Auth::userId();
+        $userId = Auth::userId();
         if (Settings::get('ai_enabled', '0') !== '1') {
             Response::json(['ok' => false, 'error' => 'Assistente AI non configurato.'], 503);
+        }
+        if ($this->dailyLimitReached($userId)) {
+            Response::json([
+                'ok' => false,
+                'error' => 'Hai raggiunto il limite giornaliero dell’assistente. Riprova più tardi.',
+                'limit' => true,
+            ], 429);
         }
         $apiKey = trim(Settings::get('ai_api_key', ''));
         $apiUrl = trim(Settings::get('ai_api_url', ''));
@@ -212,6 +381,13 @@ TXT;
         if (!is_string($raw) || $raw === '') {
             Response::json(['ok' => false, 'error' => 'Nessuna risposta dall’API vocale.'], 502);
         }
+        if ($code === 429) {
+            Response::json([
+                'ok' => false,
+                'error' => 'Riprova più tardi.',
+                'limit' => true,
+            ], 429);
+        }
         $decoded = json_decode($raw, true);
         $text = is_array($decoded) ? trim((string) ($decoded['text'] ?? '')) : '';
         if ($text === '') {
@@ -224,7 +400,7 @@ TXT;
         }
         $whisperModel = trim(Settings::get('ai_transcribe_model', 'whisper-1')) ?: 'whisper-1';
         $usage = is_array($decoded) && is_array($decoded['usage'] ?? null) ? $decoded['usage'] : null;
-        AiUsage::record(Auth::userId(), 'transcribe', $whisperModel, $usage);
+        AiUsage::record($userId, 'transcribe', $whisperModel, $usage);
         Response::json(['ok' => true, 'text' => $text]);
     }
 

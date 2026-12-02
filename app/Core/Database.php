@@ -226,6 +226,9 @@ final class Database
             39 => static function (): void {
                 self::ensureBoardTables();
             },
+            40 => static function (): void {
+                self::ensureBoardHiddenColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -243,6 +246,7 @@ final class Database
         self::ensureContactBirthDateColumn();
         self::ensureAiUsageTable();
         self::ensureBoardTables();
+        self::ensureBoardHiddenColumn();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -451,6 +455,16 @@ final class Database
                 self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_board_reads_author ON board_post_reads (post_id, author_notified)');
             }
         }
+        self::ensureBoardHiddenColumn();
+    }
+
+    private static function ensureBoardHiddenColumn(): void
+    {
+        if (!self::tableExists('board_posts')) {
+            return;
+        }
+        $flag = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        self::ensureColumn('board_posts', 'is_hidden', $flag);
     }
 
     private static function ensureHouseholdPrivacyColumn(): void

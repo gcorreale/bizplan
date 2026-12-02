@@ -108,6 +108,51 @@ final class BoardTest extends DatabaseTestCase
         $this->assertGreaterThanOrEqual(1, $shifts['data']['count']);
     }
 
+    public function testHiddenPostsFilterAndUnread(): void
+    {
+        [$ada, $bea] = $this->family();
+        $now = date('Y-m-d H:i:s');
+        $activeId = BoardPost::create([
+            'user_id' => $ada,
+            'title' => 'Attivo',
+            'body' => 'Visibile',
+            'color' => '#F7E9A0',
+            'shared_with_family' => 1,
+            'is_hidden' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $hiddenId = BoardPost::create([
+            'user_id' => $ada,
+            'title' => 'Nascosto',
+            'body' => 'Solo mio nascosto',
+            'color' => '#C7E4F8',
+            'shared_with_family' => 1,
+            'is_hidden' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $ids = [$ada, $bea];
+        $attivi = BoardPost::listed($ids, $ada, '', 'attivi');
+        $this->assertCount(1, $attivi);
+        $this->assertSame($activeId, (int) $attivi[0]['id']);
+
+        $nascosti = BoardPost::listed($ids, $ada, '', 'nascosti');
+        $this->assertCount(1, $nascosti);
+        $this->assertSame($hiddenId, (int) $nascosti[0]['id']);
+
+        $this->assertSame([], BoardPost::listed($ids, $bea, '', 'nascosti'));
+        $this->assertNull(BoardPost::visibleTo($hiddenId, $bea));
+        $this->assertNotNull(BoardPost::visibleTo($hiddenId, $ada));
+
+        // Un nascosto non conta come non letto per i colleghi.
+        $this->assertSame(1, BoardPost::unreadCountFor($bea));
+
+        BoardPost::setHidden($hiddenId, $ada, false);
+        $this->assertSame(2, BoardPost::unreadCountFor($bea));
+    }
+
     /** @return array{0:int,1:int} */
     private function family(): array
     {

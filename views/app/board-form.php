@@ -52,8 +52,26 @@ $colors = \App\Models\BoardPost::colors();
       </div>
       <div class="field field-span">
         <label for="board-files">Allegati</label>
-        <input id="board-files" type="file" name="attachments[]" multiple>
-        <p class="muted field-hint">PDF, Office, immagini, testo o ZIP · max 10 MB ciascuno</p>
+        <div class="upload-dropzone" data-upload-form>
+          <input
+            class="upload-input"
+            id="board-files"
+            type="file"
+            name="attachments[]"
+            accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.png,.jpg,.jpeg,.webp,.gif"
+            multiple
+            data-upload-input
+          >
+          <label class="upload-panel" for="board-files" data-upload-panel>
+            <span class="upload-icon"><?= icon('folder') ?></span>
+            <strong>Trascina qui o clicca per scegliere</strong>
+            <span
+              class="muted"
+              data-upload-hint
+              data-upload-empty="PDF, Office, immagini, testo o ZIP · max 10 MB ciascuno"
+            >PDF, Office, immagini, testo o ZIP · max 10 MB ciascuno</span>
+          </label>
+        </div>
       </div>
     </div>
 

@@ -658,6 +658,7 @@ CREATE TABLE IF NOT EXISTS board_posts (
     body TEXT NOT NULL DEFAULT '',
     color TEXT NOT NULL DEFAULT '#F7E9A0',
     shared_with_family INTEGER NOT NULL DEFAULT 1,
+    is_hidden INTEGER NOT NULL DEFAULT 0,
     created_at TEXT,
     updated_at TEXT
 );

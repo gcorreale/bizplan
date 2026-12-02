@@ -101,6 +101,8 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->post('/bacheca', [BoardController::class, 'store']);
     $router->get('/bacheca/{id}/modifica', [BoardController::class, 'edit']);
     $router->post('/bacheca/{id}/allegati/{attId}/elimina', [BoardController::class, 'destroyAttachment']);
+    $router->post('/bacheca/{id}/nascondi', [BoardController::class, 'hide']);
+    $router->post('/bacheca/{id}/mostra', [BoardController::class, 'unhide']);
     $router->post('/bacheca/{id}/elimina', [BoardController::class, 'destroy']);
     $router->get('/bacheca/{id}', [BoardController::class, 'show']);
     $router->post('/bacheca/{id}', [BoardController::class, 'update']);

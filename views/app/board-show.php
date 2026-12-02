@@ -8,28 +8,41 @@ $title = trim((string) ($post['title'] ?? ''));
 $body = trim((string) ($post['body'] ?? ''));
 $color = (string) ($post['color'] ?? '#F7E9A0');
 $shared = (int) ($post['shared_with_family'] ?? 0) === 1;
+$hidden = (int) ($post['is_hidden'] ?? 0) === 1;
 $mine = (int) ($post['user_id'] ?? 0) === $currentUserId;
 $updated = (string) ($post['updated_at'] ?? $post['created_at'] ?? '');
 $updatedLabel = $updated !== '' ? date('d/m/Y H:i', strtotime($updated) ?: time()) : '';
 ?>
 <section class="card">
   <p><a href="/app/bacheca">← Bacheca</a></p>
-  <article class="board-note board-note-full" style="--note-color: <?= e($color) ?>">
+  <article class="board-note board-note-full<?= $hidden ? ' is-hidden' : '' ?>" style="--note-color: <?= e($color) ?>">
     <div class="section-head">
       <div>
         <h2><?= e($title !== '' ? $title : 'Post-it') ?></h2>
         <p class="muted">
           <?= $mine ? 'Tuo' : e((string) ($post['owner_name'] ?? 'Collega')) ?>
           <?php if ($shared): ?> · Condiviso con l’azienda<?php else: ?> · Privato<?php endif; ?>
+          <?php if ($hidden): ?> · Nascosto<?php endif; ?>
           <?php if ($updatedLabel !== ''): ?> · <?= e($updatedLabel) ?><?php endif; ?>
         </p>
       </div>
       <?php if ($canEdit): ?>
         <div class="row-actions">
-          <a class="btn btn-primary btn-sm" href="/app/bacheca/<?= (int) $post['id'] ?>/modifica"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+          <a class="btn btn-primary btn-sm" href="/app/bacheca/<?= (int) $post['id'] ?>/modifica"><?= icon('pencil', 'btn-icon board-ico') ?> Modifica</a>
+          <?php if ($hidden): ?>
+            <form method="post" action="/app/bacheca/<?= (int) $post['id'] ?>/mostra">
+              <?= csrf_field() ?>
+              <button class="btn btn-ghost btn-sm" type="submit"><?= icon('eye', 'btn-icon board-ico') ?> Mostra Post-it</button>
+            </form>
+          <?php else: ?>
+            <form method="post" action="/app/bacheca/<?= (int) $post['id'] ?>/nascondi">
+              <?= csrf_field() ?>
+              <button class="btn btn-ghost btn-sm" type="submit"><?= icon('eye-off', 'btn-icon board-ico') ?> Nascondi Post-it</button>
+            </form>
+          <?php endif; ?>
           <form method="post" action="/app/bacheca/<?= (int) $post['id'] ?>/elimina" data-confirm="Eliminare questo post-it?">
             <?= csrf_field() ?>
-            <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+            <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon board-ico') ?> Elimina</button>
           </form>
         </div>
       <?php endif; ?>

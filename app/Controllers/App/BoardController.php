@@ -22,12 +22,25 @@ final class BoardController
         HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_VIEW, '/app');
         $ids = HouseholdAccess::visibleMemberIds($uid, 'board');
         $q = mb_substr(trim($request->string('q')), 0, 120);
-        $posts = BoardPost::listed($ids, $uid, $q);
+        $stato = strtolower(trim($request->string('stato', 'attivi')));
+        if (!in_array($stato, ['attivi', 'nascosti', 'tutti'], true)) {
+            $stato = 'attivi';
+        }
+        $vista = strtolower(trim($request->string('vista', 'griglia')));
+        if (!in_array($vista, ['griglia', 'riquadri'], true)) {
+            $vista = 'griglia';
+        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
+        $page = max(1, (int) $request->input('page', 1));
+
+        $allPosts = BoardPost::listed($ids, $uid, $q, $stato);
+        [$posts, $page, $totalPages, $totalRows] = paginate_slice($allPosts, $page, $perPage);
+
         $notices = BoardPost::pendingReadNotices($uid);
         if ($notices !== []) {
             BoardPost::markNoticesSeen($uid);
         }
-        // Segna come letti i post-it condivisi degli altri quando si apre la bacheca.
+        // Segna come letti i post-it condivisi degli altri quando si apre la bacheca (solo attivi in pagina).
         BoardPost::markListedAsRead($posts, $uid);
 
         $readersByPost = [];
@@ -47,6 +60,12 @@ final class BoardController
             'title' => 'Bacheca',
             'posts' => $posts,
             'query' => $q,
+            'stato' => $stato,
+            'vista' => $vista,
+            'perPage' => $perPage,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalRows' => $totalRows,
             'currentUserId' => $uid,
             'canEdit' => HouseholdAccess::can($uid, 'board', HouseholdAccess::ACTION_EDIT),
             'readNotices' => $notices,
@@ -142,6 +161,26 @@ final class BoardController
         BoardPost::deleteOwned((int) $post['id'], $uid);
         Session::flash('success', 'Post-it eliminato.');
         Response::redirect('/app/bacheca');
+    }
+
+    public function hide(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_EDIT, '/app/bacheca');
+        $id = (int) $request->param('id');
+        BoardPost::setHidden($id, $uid, true);
+        Session::flash('success', 'Post-it nascosto.');
+        Response::redirect('/app/bacheca');
+    }
+
+    public function unhide(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_EDIT, '/app/bacheca');
+        $id = (int) $request->param('id');
+        BoardPost::setHidden($id, $uid, false);
+        Session::flash('success', 'Post-it di nuovo attivo.');
+        Response::redirect('/app/bacheca?stato=attivi');
     }
 
     public function destroyAttachment(Request $request): void

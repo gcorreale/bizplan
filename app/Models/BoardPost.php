@@ -12,7 +12,7 @@ final class BoardPost extends UserScopedModel
 {
     protected static string $table = 'board_posts';
     protected static array $fillable = [
-        'user_id', 'title', 'body', 'color', 'shared_with_family', 'created_at', 'updated_at',
+        'user_id', 'title', 'body', 'color', 'shared_with_family', 'is_hidden', 'created_at', 'updated_at',
     ];
 
     /** @return array<string, string> */
@@ -46,10 +46,13 @@ final class BoardPost extends UserScopedModel
      * @param list<int> $userIds
      * @return list<array<string, mixed>>
      */
-    public static function listed(array $userIds, int $viewerId, string $query = ''): array
+    public static function listed(array $userIds, int $viewerId, string $query = '', string $status = 'attivi'): array
     {
         if ($userIds === []) {
             return [];
+        }
+        if (!in_array($status, ['attivi', 'nascosti', 'tutti'], true)) {
+            $status = 'attivi';
         }
         $sql = 'SELECT p.*, u.name AS owner_name
              FROM board_posts p
@@ -57,6 +60,17 @@ final class BoardPost extends UserScopedModel
              WHERE p.user_id IN (' . self::inClause($userIds) . ')
                AND (p.user_id = ? OR p.shared_with_family = 1)';
         $params = [...$userIds, $viewerId];
+        if ($status === 'attivi') {
+            $sql .= ' AND COALESCE(p.is_hidden, 0) = 0';
+        } elseif ($status === 'nascosti') {
+            // Nascosti: solo i propri (gli altri non devono vedere i tuoi nascosti).
+            $sql .= ' AND p.user_id = ? AND COALESCE(p.is_hidden, 0) = 1';
+            $params[] = $viewerId;
+        } else {
+            // Tutti: attivi di tutti + nascosti solo propri.
+            $sql .= ' AND (COALESCE(p.is_hidden, 0) = 0 OR p.user_id = ?)';
+            $params[] = $viewerId;
+        }
         $needle = trim($query);
         if ($needle !== '') {
             $like = '%' . mb_strtolower($needle) . '%';
@@ -70,6 +84,12 @@ final class BoardPost extends UserScopedModel
         $sql .= ' ORDER BY p.updated_at DESC, p.id DESC';
 
         return Database::fetchAll($sql, $params);
+    }
+
+    public static function setHidden(int $id, int $userId, bool $hidden): void
+    {
+        self::findOwned($id, $userId);
+        self::updateById($id, ['is_hidden' => $hidden ? 1 : 0]);
     }
 
     /** @return array<string, mixed>|null */
@@ -87,6 +107,9 @@ final class BoardPost extends UserScopedModel
         }
         if ((int) ($row['user_id'] ?? 0) === $viewerId) {
             return $row;
+        }
+        if ((int) ($row['is_hidden'] ?? 0) === 1) {
+            return null;
         }
         if ((int) ($row['shared_with_family'] ?? 0) !== 1) {
             return null;
@@ -114,6 +137,7 @@ final class BoardPost extends UserScopedModel
              FROM board_posts p
              WHERE p.user_id IN (' . self::inClause($ids) . ')
                AND p.shared_with_family = 1
+               AND COALESCE(p.is_hidden, 0) = 0
                AND NOT EXISTS (
                  SELECT 1 FROM board_post_reads r
                  WHERE r.post_id = p.id AND r.user_id = ?

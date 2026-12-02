@@ -14,6 +14,7 @@ final class HouseholdParam
 {
     public const CATALOG_RECIPIENT_TYPES = 'deadline_recipient_types';
     public const CATALOG_PAYMENT_METHODS = 'payment_methods';
+    public const CATALOG_FILE_TYPES = 'file_types';
 
     /** @return array<string, string> */
     public static function catalogs(): array
@@ -21,6 +22,7 @@ final class HouseholdParam
         return [
             self::CATALOG_RECIPIENT_TYPES => 'Tipo destinatario (scadenze)',
             self::CATALOG_PAYMENT_METHODS => 'Modalità di pagamento',
+            self::CATALOG_FILE_TYPES => 'Tipo file',
         ];
     }
 
@@ -45,6 +47,14 @@ final class HouseholdParam
                 'giro' => 'Giroconto',
                 'installments' => 'Rate',
                 'other' => 'Altro',
+            ],
+            self::CATALOG_FILE_TYPES => [
+                'documento' => 'Documento',
+                'foto' => 'Foto',
+                'contratto' => 'Contratto',
+                'fattura' => 'Fattura',
+                'manuale' => 'Manuale',
+                'altro' => 'Altro',
             ],
             default => [],
         };

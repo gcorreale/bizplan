@@ -160,10 +160,8 @@ final class BoardController
         $uid = Auth::userId();
         HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_EDIT, '/app/bacheca');
         $post = BoardPost::findOwned((int) $request->param('id'), $uid);
-        BoardPost::deleteAttachmentsForPost((int) $post['id']);
-        BoardPost::deleteReadsForPost((int) $post['id']);
-        BoardPost::deleteOwned((int) $post['id'], $uid);
-        Session::flash('success', 'Post-it eliminato.');
+        \App\Services\Trash::discardBoardPost($post, $uid);
+        Session::flash('success', 'Post-it spostato nel cestino.');
         Response::redirect('/app/bacheca');
     }
 

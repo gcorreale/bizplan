@@ -6,7 +6,9 @@ namespace App\Services;
 
 use App\Core\App;
 use App\Core\Database;
+use App\Models\BoardPost;
 use App\Models\CommercialDoc;
+use App\Models\CompanyAsset;
 use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Event;
@@ -170,6 +172,71 @@ final class Trash
         return $trashId;
     }
 
+    public static function discardBoardPost(array $row, int $userId): int
+    {
+        $id = (int) $row['id'];
+        $attachments = BoardPost::attachments($id);
+        $reads = Database::tableExists('board_post_reads')
+            ? Database::fetchAll('SELECT * FROM board_post_reads WHERE post_id = ?', [$id])
+            : [];
+        $title = trim((string) ($row['title'] ?? ''));
+        if ($title === '') {
+            $title = 'Post-it';
+        }
+        $summary = mb_substr(trim(strip_tags((string) ($row['body'] ?? ''))), 0, 120);
+        $trashId = self::discard(
+            'board_post',
+            $userId,
+            $row,
+            $title,
+            $summary,
+            ['attachments' => $attachments, 'reads' => $reads]
+        );
+        // Solo metadati: i file restano fino a svuotamento cestino definitivo.
+        if (Database::tableExists('board_post_attachments')) {
+            Database::execute('DELETE FROM board_post_attachments WHERE post_id = ?', [$id]);
+        }
+        BoardPost::deleteReadsForPost($id);
+        BoardPost::deleteOwned($id, $userId);
+
+        return $trashId;
+    }
+
+    public static function discardCompanyAsset(array $row, int $userId): int
+    {
+        $id = (int) $row['id'];
+        $shares = Database::fetchAll('SELECT * FROM company_asset_shares WHERE asset_id = ?', [$id]);
+        $title = trim((string) ($row['title'] ?? ''));
+        if ($title === '') {
+            $title = trim((string) ($row['original_name'] ?? ''));
+        }
+        if ($title === '') {
+            $title = 'File';
+        }
+        $path = (string) ($row['path'] ?? '');
+        $summary = trim(
+            CompanyAsset::formatSize((int) ($row['size_bytes'] ?? 0))
+            . ' · '
+            . (string) ($row['original_name'] ?? '')
+        );
+        $trashId = self::discard(
+            'company_asset',
+            $userId,
+            $row,
+            $title,
+            $summary,
+            [
+                'shares' => $shares,
+                // path principale: eliminato solo allo svuotamento definitivo
+                'attachments' => $path !== '' ? [['path' => $path]] : [],
+            ]
+        );
+        Database::execute('DELETE FROM company_asset_shares WHERE asset_id = ?', [$id]);
+        Database::execute('DELETE FROM company_assets WHERE id = ? AND user_id = ?', [$id, $userId]);
+
+        return $trashId;
+    }
+
     public static function restore(int $trashId, int $userId): void
     {
         $item = TrashItem::owned($trashId, $userId);
@@ -226,6 +293,8 @@ final class Trash
             'transaction' => 'transactions',
             'work_report' => 'work_reports',
             'commercial_doc' => 'commercial_docs',
+            'board_post' => 'board_posts',
+            'company_asset' => 'company_assets',
             default => throw new RuntimeException('Tipo cestino sconosciuto.'),
         };
     }
@@ -239,7 +308,15 @@ final class Trash
             throw new RuntimeException('Tabella non valida.');
         }
         $data = $row;
-        unset($data['owner_name'], $data['interested_name'], $data['account_name'], $data['category_name']);
+        unset(
+            $data['owner_name'],
+            $data['interested_name'],
+            $data['account_name'],
+            $data['category_name'],
+            $data['uploader_name'],
+            $data['person_name'],
+            $data['reader_name']
+        );
         if (!$preferId) {
             unset($data['id']);
         }
@@ -306,6 +383,30 @@ final class Trash
             }
             unset($att);
         }
+        if ($type === 'board_post' && isset($related['attachments']) && is_array($related['attachments'])) {
+            foreach ($related['attachments'] as &$att) {
+                if ((int) ($att['post_id'] ?? 0) === $fromId) {
+                    $att['post_id'] = $toId;
+                }
+            }
+            unset($att);
+        }
+        if ($type === 'board_post' && isset($related['reads']) && is_array($related['reads'])) {
+            foreach ($related['reads'] as &$read) {
+                if ((int) ($read['post_id'] ?? 0) === $fromId) {
+                    $read['post_id'] = $toId;
+                }
+            }
+            unset($read);
+        }
+        if ($type === 'company_asset' && isset($related['shares']) && is_array($related['shares'])) {
+            foreach ($related['shares'] as &$share) {
+                if ((int) ($share['asset_id'] ?? 0) === $fromId) {
+                    $share['asset_id'] = $toId;
+                }
+            }
+            unset($share);
+        }
     }
 
     /**
@@ -349,6 +450,34 @@ final class Trash
                 $att['work_report_id'] = $parentId;
                 unset($att['id']);
                 self::insertRow('work_report_attachments', $att, false);
+            }
+        }
+        if ($type === 'board_post') {
+            foreach (($related['attachments'] ?? []) as $att) {
+                if (!is_array($att)) {
+                    continue;
+                }
+                $att['post_id'] = $parentId;
+                unset($att['id'], $att['uploader_name']);
+                self::insertRow('board_post_attachments', $att, false);
+            }
+            foreach (($related['reads'] ?? []) as $read) {
+                if (!is_array($read)) {
+                    continue;
+                }
+                $read['post_id'] = $parentId;
+                unset($read['id'], $read['reader_name']);
+                self::insertRow('board_post_reads', $read, false);
+            }
+        }
+        if ($type === 'company_asset') {
+            foreach (($related['shares'] ?? []) as $share) {
+                if (!is_array($share)) {
+                    continue;
+                }
+                $share['asset_id'] = $parentId;
+                unset($share['id']);
+                self::insertRow('company_asset_shares', $share, false);
             }
         }
     }

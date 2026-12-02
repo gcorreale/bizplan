@@ -233,6 +233,9 @@ final class Database
                 self::ensureContactAttachmentsTable();
                 self::ensureAccountProfilesAndQuota();
             },
+            42 => static function (): void {
+                self::ensureCompanyAssetFileTypeColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -253,6 +256,7 @@ final class Database
         self::ensureBoardHiddenColumn();
         self::ensureContactAttachmentsTable();
         self::ensureAccountProfilesAndQuota();
+        self::ensureCompanyAssetFileTypeColumn();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -920,6 +924,15 @@ final class Database
         self::ensureColumn('company_assets', 'invoice_number', "TEXT NOT NULL DEFAULT ''");
         self::ensureColumn('company_assets', 'document_date', 'TEXT');
         self::ensureColumn('company_assets', 'currency', "TEXT NOT NULL DEFAULT 'EUR'");
+        self::ensureCompanyAssetFileTypeColumn();
+    }
+
+    private static function ensureCompanyAssetFileTypeColumn(): void
+    {
+        if (!self::tableExists('company_assets')) {
+            return;
+        }
+        self::ensureColumn('company_assets', 'file_type', "TEXT NOT NULL DEFAULT ''");
     }
 
     private static function ensureDeadlineCostCenterColumn(): void

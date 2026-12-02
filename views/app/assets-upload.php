@@ -4,6 +4,7 @@ $basePath = (string) ($basePath ?? '/app/file');
 $members = is_array($members ?? null) ? $members : [];
 $currentUserId = (int) ($currentUserId ?? 0);
 $postPath = '/app/file';
+$fileTypes = is_array($fileTypes ?? null) ? $fileTypes : file_types();
 ?>
 <section class="card upload-hero">
   <p><a href="<?= e($basePath) ?>">← Torna ai file</a></p>
@@ -11,7 +12,7 @@ $postPath = '/app/file';
     <div>
       <p class="eyebrow">Spazio di lavoro</p>
       <h2>Carica file</h2>
-      <p class="muted">Carica allegati di lavoro, foto e materiali. Scegli chi può vederli.</p>
+      <p class="muted">Carica allegati di lavoro, foto e materiali. Scegli tipo e chi può vederli.</p>
     </div>
   </div>
 
@@ -28,6 +29,16 @@ $postPath = '/app/file';
       <div class="field">
         <label for="asset-title">Titolo</label>
         <input id="asset-title" name="title" maxlength="200" placeholder="Facoltativo: usa il nome del file">
+      </div>
+      <div class="field">
+        <label for="asset-type">Tipo file</label>
+        <select id="asset-type" name="file_type">
+          <option value="">— Nessuno —</option>
+          <?php foreach ($fileTypes as $value => $label): ?>
+            <option value="<?= e((string) $value) ?>"><?= e((string) $label) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <p class="muted field-hint">Gestisci le voci in Azienda → Parametri → Tipo file.</p>
       </div>
       <div class="field">
         <label for="asset-share">Condivisione</label>

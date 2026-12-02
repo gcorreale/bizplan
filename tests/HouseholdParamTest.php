@@ -29,6 +29,10 @@ final class HouseholdParamTest extends DatabaseTestCase
         $options = HouseholdParam::options(HouseholdParam::CATALOG_RECIPIENT_TYPES, $hid);
         $this->assertArrayHasKey('fornitore', $options);
         $this->assertArrayHasKey('altro', $options);
+        $fileTypes = HouseholdParam::options(HouseholdParam::CATALOG_FILE_TYPES, $hid);
+        $this->assertArrayHasKey('documento', $fileTypes);
+        $this->assertArrayHasKey('foto', $fileTypes);
+        $this->assertSame('Tipo file', HouseholdParam::catalogs()[HouseholdParam::CATALOG_FILE_TYPES]);
 
         $key = HouseholdParam::addCustom($hid, HouseholdParam::CATALOG_RECIPIENT_TYPES, 'Assicurazione');
         $this->assertNotSame('', $key);

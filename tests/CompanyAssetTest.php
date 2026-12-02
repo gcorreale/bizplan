@@ -22,7 +22,7 @@ final class CompanyAssetTest extends DatabaseTestCase
             array_column($assets, 'name')
         );
         $cols = array_column(Database::fetchAll('PRAGMA table_info(company_assets)'), 'name');
-        foreach (['supplier', 'category', 'cost_center', 'description', 'invoice_number', 'document_date', 'currency'] as $col) {
+        foreach (['supplier', 'category', 'cost_center', 'description', 'invoice_number', 'document_date', 'currency', 'file_type'] as $col) {
             $this->assertContains($col, $cols);
         }
         $deadlineCols = array_column(Database::fetchAll('PRAGMA table_info(deadlines)'), 'name');

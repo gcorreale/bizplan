@@ -96,7 +96,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=104">
+    <link rel="stylesheet" href="/assets/css/app.css?v=109">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -178,20 +178,29 @@ $alertPayload = array_map(static function (array $row): array {
             || ($pathOnly === '/app/azienda' && $reqPath === '/app/azienda' && ($current === 'app.members' || str_starts_with((string) $current, 'app.member') || $current === 'app.household-role-form' || $current === 'app.invite'));
       ?>
         <?php
-          $boardUnread = 0;
+          $navBadge = 0;
+          $navBadgeLabel = '';
           if ($pathOnly === '/app/bacheca' && !empty($authUser['id']) && company_can('board', 'view')) {
               try {
-                  $boardUnread = \App\Models\BoardPost::unreadCountFor((int) $authUser['id']);
+                  $navBadge = \App\Models\BoardPost::unreadCountFor((int) $authUser['id']);
               } catch (Throwable) {
-                  $boardUnread = 0;
+                  $navBadge = 0;
               }
+              $navBadgeLabel = (int) $navBadge . ' post-it da leggere';
+          } elseif ($pathOnly === '/app/cestino' && !empty($authUser['id'])) {
+              try {
+                  $navBadge = \App\Models\TrashItem::countForUser((int) $authUser['id']);
+              } catch (Throwable) {
+                  $navBadge = 0;
+              }
+              $navBadgeLabel = (int) $navBadge . ' element' . ((int) $navBadge === 1 ? 'o' : 'i') . ' nel cestino';
           }
         ?>
         <a class="<?= $active ? 'is-active' : '' ?>" href="<?= e($href) ?>">
           <span class="nav-icon-wrap">
             <?= icon($iconName) ?>
-            <?php if ($boardUnread > 0): ?>
-              <span class="nav-badge" aria-label="<?= (int) $boardUnread ?> post-it da leggere"><?= (int) $boardUnread ?></span>
+            <?php if ($navBadge > 0): ?>
+              <span class="nav-badge" aria-label="<?= e($navBadgeLabel) ?>"><?= (int) $navBadge ?></span>
             <?php endif; ?>
           </span>
           <span class="nav-copy">

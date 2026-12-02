@@ -196,6 +196,7 @@ $router->group('/app', [AuthMiddleware::class], function (Router $router): void 
     $router->get('/file', [AssetController::class, 'files']);
     $router->get('/file/carica', [AssetController::class, 'createFile']);
     $router->post('/file', [AssetController::class, 'storeFile']);
+    $router->get('/file/{id}/scarica', [AssetController::class, 'downloadFile']);
     $router->post('/file/{id}/condividi', [AssetController::class, 'updateFile']);
     $router->post('/file/{id}/elimina', [AssetController::class, 'destroyFile']);
     $router->get('/azienda', [MemberController::class, 'index']);

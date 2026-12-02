@@ -2158,24 +2158,53 @@ a.contact-abc-item:hover {
 .share-picks { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 80%, #fff); }
 .share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 8px; }
 
-.asset-list { display: grid; gap: 12px; }
+.asset-list { display: grid; gap: 8px; }
 .asset-card {
-  display: grid; gap: 10px; padding: 14px; border-radius: 16px;
+  display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px;
   border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 65%, #fff);
 }
-.asset-main { display: flex; gap: 12px; align-items: center; color: inherit; min-width: 0; }
+.asset-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.asset-main { display: flex; gap: 10px; align-items: center; color: inherit; min-width: 0; text-decoration: none; }
 .asset-icon {
-  flex: 0 0 auto; min-width: 48px; height: 48px; padding: 0 8px; border-radius: 14px;
-  display: grid; place-items: center; font-size: .72rem; font-weight: 700; letter-spacing: .04em;
+  flex: 0 0 auto; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px;
+  display: grid; place-items: center; font-size: .68rem; font-weight: 700; letter-spacing: .04em;
   background: #e8f1ff; color: #2f6fed;
 }
 .asset-copy { display: grid; gap: 2px; min-width: 0; }
-.asset-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; }
+.asset-meta { font-size: 0.8rem; line-height: 1.3; }
+.asset-size { font-weight: 650; color: var(--pine); }
+.asset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+  align-items: center;
+}
+.asset-actions form { margin: 0; }
+.asset-actions .icon-action {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.asset-actions .icon-action .nav-icon { width: 15px; height: 15px; }
 .asset-share summary {
-  cursor: pointer; color: var(--pine); font-weight: 600; list-style: none;
+  cursor: pointer; color: var(--pine); font-weight: 600; list-style: none; font-size: 0.9rem;
 }
 .asset-share summary::-webkit-details-marker { display: none; }
 .asset-share[open] { padding-top: 8px; border-top: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .asset-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .asset-actions { justify-content: flex-start; }
+}
 
 @media (max-width: 1100px) {
   .upload-fields-doc { grid-template-columns: repeat(2, minmax(0, 1fr)); }

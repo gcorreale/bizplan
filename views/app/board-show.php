@@ -64,7 +64,7 @@ $readerTip = $readerCount > 0
               <button class="btn btn-ghost btn-sm" type="submit"><?= icon('eye-off', 'btn-icon board-ico') ?> Nascondi Post-it</button>
             </form>
           <?php endif; ?>
-          <form method="post" action="/app/bacheca/<?= (int) $post['id'] ?>/elimina" data-confirm="Eliminare questo post-it?">
+          <form method="post" action="/app/bacheca/<?= (int) $post['id'] ?>/elimina" data-confirm="Spostare questo post-it nel cestino?">
             <?= csrf_field() ?>
             <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon board-ico') ?> Elimina</button>
           </form>

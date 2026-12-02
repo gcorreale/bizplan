@@ -383,6 +383,24 @@ function deadline_recipient_type_label(?string $type, ?int $householdId = null):
 }
 
 /** @return array<string, string> */
+function file_types(?int $householdId = null): array
+{
+    return \App\Models\HouseholdParam::options(
+        \App\Models\HouseholdParam::CATALOG_FILE_TYPES,
+        $householdId
+    );
+}
+
+function file_type_label(?string $type, ?int $householdId = null): string
+{
+    return \App\Models\HouseholdParam::label(
+        \App\Models\HouseholdParam::CATALOG_FILE_TYPES,
+        $type,
+        $householdId
+    );
+}
+
+/** @return array<string, string> */
 function document_currencies(): array
 {
     return [

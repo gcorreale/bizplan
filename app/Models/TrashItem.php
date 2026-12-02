@@ -23,6 +23,8 @@ final class TrashItem extends Model
             'transaction' => 'Movimento',
             'work_report' => 'Rapportino',
             'commercial_doc' => 'Documento',
+            'board_post' => 'Post-it',
+            'company_asset' => 'File',
         ];
     }
 

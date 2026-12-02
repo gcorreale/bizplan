@@ -71,7 +71,7 @@ $boardActions = static function (int $pid, bool $mine, bool $canEdit, bool $hidd
             <button class="btn btn-ghost btn-sm board-action" type="submit" title="Nascondi Post-it"><?= icon('eye-off', 'btn-icon board-ico') ?> <span class="board-action-label">Nascondi</span></button>
           </form>
         <?php endif; ?>
-        <form method="post" action="/app/bacheca/<?= $pid ?>/elimina" data-confirm="Eliminare questo post-it?">
+        <form method="post" action="/app/bacheca/<?= $pid ?>/elimina" data-confirm="Spostare questo post-it nel cestino?">
           <?= csrf_field() ?>
           <button class="btn btn-ghost btn-sm board-action" type="submit" title="Elimina"><?= icon('trash', 'btn-icon board-ico') ?> <span class="board-action-label">Elimina</span></button>
         </form>

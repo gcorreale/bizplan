@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\App;
 
+use App\Core\App;
 use App\Core\Auth;
 use App\Core\Request;
 use App\Core\Response;
@@ -13,6 +14,7 @@ use App\Core\View;
 use App\Models\CompanyAsset;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Services\FileLibrary;
 use App\Services\StorageQuota;
 
 final class AssetController
@@ -27,7 +29,81 @@ final class AssetController
 
     public function files(Request $request): void
     {
-        $this->index($request, CompanyAsset::KIND_FILE, 'files', 'Files', '/app/file', true);
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        $canViewShared = HouseholdAccess::can($uid, 'files', HouseholdAccess::ACTION_VIEW);
+        $members = $canViewShared ? Household::members($uid) : array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => (int) $m['id'] === $uid
+        ));
+        $ids = array_map(static fn (array $m): int => (int) $m['id'], $members);
+        $items = FileLibrary::listed($uid, $hid, $ids);
+        if (!$canViewShared) {
+            $items = array_values(array_filter(
+                $items,
+                static fn (array $row): bool => (int) ($row['user_id'] ?? 0) === $uid
+            ));
+        }
+        $q = mb_substr($request->string('q'), 0, 120);
+        $share = mb_substr($request->string('condivisione'), 0, 40);
+        $fileType = mb_substr($request->string('tipo'), 0, 80);
+        $source = mb_substr($request->string('origine'), 0, 40);
+        if ($q !== '') {
+            $needle = mb_strtolower($q);
+            $items = array_values(array_filter($items, static function (array $row) use ($needle): bool {
+                $hay = mb_strtolower(
+                    (string) ($row['title'] ?? '') . ' ' .
+                    (string) ($row['original_name'] ?? '') . ' ' .
+                    (string) ($row['detail'] ?? '') . ' ' .
+                    (string) ($row['source_label'] ?? '') . ' ' .
+                    (string) ($row['owner_name'] ?? '')
+                );
+
+                return str_contains($hay, $needle);
+            }));
+        }
+        if (in_array($share, ['private', 'company', 'selected'], true)) {
+            $items = array_values(array_filter(
+                $items,
+                static fn (array $row): bool => (string) ($row['share_mode'] ?? '') === $share
+            ));
+        }
+        if ($fileType !== '') {
+            $items = array_values(array_filter(
+                $items,
+                static fn (array $row): bool => (string) ($row['file_type'] ?? '') === $fileType
+            ));
+        }
+        if ($source !== '' && isset(FileLibrary::sourceLabels()[$source])) {
+            $items = array_values(array_filter(
+                $items,
+                static fn (array $row): bool => (string) ($row['source'] ?? '') === $source
+            ));
+        }
+        $perPage = normalize_per_page($request->input('per_page', 25));
+        $page = max(1, $request->int('page', 1));
+        [$pageItems, $page, $totalPages, $totalRows] = paginate_slice($items, $page, $perPage);
+        View::render('app.assets', [
+            'title' => 'Files',
+            'kind' => CompanyAsset::KIND_FILE,
+            'basePath' => '/app/file',
+            'items' => $pageItems,
+            'libraryMode' => true,
+            'members' => $members,
+            'currentUserId' => $uid,
+            'canEditShared' => HouseholdAccess::can($uid, 'files', HouseholdAccess::ACTION_EDIT),
+            'listOnly' => true,
+            'q' => $q,
+            'shareFilter' => $share,
+            'typeFilter' => $fileType,
+            'sourceFilter' => $source,
+            'fileTypes' => file_types($hid),
+            'sourceLabels' => FileLibrary::sourceLabels(),
+            'perPage' => $perPage,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalRows' => $totalRows,
+        ], 'app');
     }
 
     public function createFile(Request $request): void
@@ -46,6 +122,7 @@ final class AssetController
             'members' => $members,
             'currentUserId' => $uid,
             'canEditShared' => HouseholdAccess::can($uid, 'files', HouseholdAccess::ACTION_EDIT),
+            'fileTypes' => file_types($hid),
         ], 'app');
     }
 
@@ -77,6 +154,27 @@ final class AssetController
     public function destroyFile(Request $request): void
     {
         $this->destroy($request, 'files', '/app/file');
+    }
+
+    public function downloadFile(Request $request): void
+    {
+        $uid = Auth::userId();
+        $asset = CompanyAsset::visibleTo((int) $request->param('id'), $uid);
+        if ($asset === null || (string) ($asset['kind'] ?? '') !== CompanyAsset::KIND_FILE) {
+            Response::abort(404, 'File non trovato.');
+        }
+        $path = (string) ($asset['path'] ?? '');
+        if ($path === '' || !str_starts_with($path, '/uploads/')) {
+            Response::abort(404, 'File non trovato.');
+        }
+        $full = App::path('public' . $path);
+        if (!is_file($full)) {
+            Response::abort(404, 'File non trovato.');
+        }
+        $body = (string) file_get_contents($full);
+        $name = (string) ($asset['original_name'] ?? basename($path));
+        $mime = (string) ($asset['mime'] ?? 'application/octet-stream');
+        Response::download($body, $name !== '' ? $name : 'file.bin', $mime !== '' ? $mime : 'application/octet-stream');
     }
 
     private function index(Request $request, string $kind, string $section, string $title, string $basePath, bool $listOnly = false): void
@@ -125,12 +223,17 @@ final class AssetController
             'kind' => $kind,
             'basePath' => $basePath,
             'items' => $pageItems,
+            'libraryMode' => false,
             'members' => $members,
             'currentUserId' => $uid,
             'canEditShared' => HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
             'listOnly' => $listOnly,
             'q' => $q,
             'shareFilter' => $share,
+            'typeFilter' => '',
+            'sourceFilter' => '',
+            'fileTypes' => [],
+            'sourceLabels' => [],
             'perPage' => $perPage,
             'page' => $page,
             'totalPages' => $totalPages,
@@ -168,6 +271,10 @@ final class AssetController
             'document_date' => null,
             'currency' => 'EUR',
         ];
+        $fileType = '';
+        if ($kind === CompanyAsset::KIND_FILE) {
+            $fileType = $this->normalizeFileType($request->string('file_type'), $hid);
+        }
         $id = CompanyAsset::create([
             'user_id' => $uid,
             'household_id' => $hid,
@@ -178,6 +285,7 @@ final class AssetController
             'mime' => $uploaded['mime'],
             'size_bytes' => $uploaded['size'],
             'share_mode' => $shareMode,
+            'file_type' => $fileType,
             ...$meta,
         ]);
         if ($shareMode === 'selected') {
@@ -201,6 +309,10 @@ final class AssetController
         if ((string) ($owned['kind'] ?? '') === CompanyAsset::KIND_DOCUMENT) {
             $data = [...$data, ...$this->documentMeta($request)];
         }
+        if ((string) ($owned['kind'] ?? '') === CompanyAsset::KIND_FILE) {
+            $hid = Household::ensure($uid);
+            $data['file_type'] = $this->normalizeFileType($request->string('file_type'), $hid);
+        }
         CompanyAsset::updateById($id, $data);
         if ($shareMode === 'selected') {
             CompanyAsset::replaceShares($id, $shareIds);
@@ -215,13 +327,31 @@ final class AssetController
     {
         $uid = Auth::userId();
         try {
-            CompanyAsset::deleteWithShares((int) $request->param('id'), $uid);
+            $id = (int) $request->param('id');
+            $owned = CompanyAsset::findOwned($id, $uid);
+            if ((string) ($owned['kind'] ?? '') === CompanyAsset::KIND_FILE) {
+                \App\Services\Trash::discardCompanyAsset($owned, $uid);
+                Session::flash('success', 'File spostato nel cestino.');
+            } else {
+                CompanyAsset::deleteWithShares($id, $uid);
+                Session::flash('success', 'Elemento eliminato.');
+            }
         } catch (\Throwable) {
             Session::flash('error', 'File non trovato.');
             Response::redirect($redirect);
         }
-        Session::flash('success', 'Elemento eliminato.');
         Response::redirect($redirect);
+    }
+
+    private function normalizeFileType(string $raw, int $householdId): string
+    {
+        $key = mb_substr(trim($raw), 0, 80);
+        if ($key === '') {
+            return '';
+        }
+        $options = file_types($householdId);
+
+        return array_key_exists($key, $options) ? $key : '';
     }
 
     /**

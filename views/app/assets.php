@@ -24,11 +24,17 @@ $typeFilter = (string) ($typeFilter ?? '');
 $sourceFilter = (string) ($sourceFilter ?? '');
 $fileTypes = is_array($fileTypes ?? null) ? $fileTypes : [];
 $sourceLabels = is_array($sourceLabels ?? null) ? $sourceLabels : [];
+$folders = is_array($folders ?? null) ? $folders : [];
+$folderOptions = is_array($folderOptions ?? null) ? $folderOptions : [];
+$folderBreadcrumb = is_array($folderBreadcrumb ?? null) ? $folderBreadcrumb : [];
+$folderId = isset($folderId) && $folderId !== null && (int) $folderId > 0 ? (int) $folderId : null;
+$canManageFolders = !empty($canManageFolders);
 $perPage = (int) ($perPage ?? 25);
 $page = (int) ($page ?? 1);
 $totalPages = (int) ($totalPages ?? 1);
 $totalRows = (int) ($totalRows ?? count($items));
 $queryBase = array_filter([
+    'cartella' => $folderId !== null ? (string) $folderId : null,
     'q' => $q !== '' ? $q : null,
     'condivisione' => $shareFilter !== '' ? $shareFilter : null,
     'tipo' => $typeFilter !== '' ? $typeFilter : null,
@@ -43,15 +49,31 @@ $pageHref = static function (int $target) use ($basePath, $queryBase): string {
 
     return $basePath . ($query !== [] ? '?' . http_build_query($query) : '');
 };
+$folderHref = static function (?int $targetFolder = null) use ($basePath, $q, $shareFilter, $typeFilter, $sourceFilter, $perPage): string {
+    $query = array_filter([
+        'cartella' => $targetFolder !== null && $targetFolder > 0 ? (string) $targetFolder : null,
+        'q' => $q !== '' ? $q : null,
+        'condivisione' => $shareFilter !== '' ? $shareFilter : null,
+        'tipo' => $typeFilter !== '' ? $typeFilter : null,
+        'origine' => $sourceFilter !== '' ? $sourceFilter : null,
+        'per_page' => $perPage !== 25 ? (string) $perPage : null,
+    ], static fn ($v) => $v !== null && $v !== '');
+
+    return $basePath . ($query !== [] ? '?' . http_build_query($query) : '');
+};
 $hasFilters = $q !== '' || $shareFilter !== '' || $typeFilter !== '' || $sourceFilter !== '' || $perPage !== 25;
 $createLabel = $isDocuments ? 'Aggiungi documento aziendale' : 'Carica file';
 $listOnly = true; // elenco + pagina dedicata per il caricamento
 $readNotices = is_array($readNotices ?? null) ? $readNotices : [];
 $readersByAsset = is_array($readersByAsset ?? null) ? $readersByAsset : [];
 $noticeBase = $isDocuments ? '/app/documenti' : '/app/file';
+$folderPostPath = $postPath . '/cartelle';
 ?>
 <div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="<?= e($createPath) ?>"><?= icon('plus', 'btn-icon') ?> <?= e($createLabel) ?></a>
+  <?php if ($canManageFolders): ?>
+    <button class="btn btn-ghost" type="button" data-folder-open-create><?= icon('folder', 'btn-icon') ?> Nuova cartella</button>
+  <?php endif; ?>
 </div>
 
 <?php if ($readNotices !== []): ?>
@@ -81,8 +103,38 @@ $noticeBase = $isDocuments ? '/app/documenti' : '/app/file';
       <p class="muted"><?= e($lede) ?></p>
     </div>
   </div>
+  <nav class="asset-breadcrumb" aria-label="Percorso cartelle">
+    <a href="<?= e($folderHref(null)) ?>">Radice</a>
+    <?php foreach ($folderBreadcrumb as $crumb): ?>
+      <span class="asset-breadcrumb-sep" aria-hidden="true">/</span>
+      <?php if ((int) $crumb['id'] === (int) ($folderId ?? 0)): ?>
+        <span aria-current="page"><?= e((string) $crumb['name']) ?></span>
+      <?php else: ?>
+        <a href="<?= e($folderHref((int) $crumb['id'])) ?>"><?= e((string) $crumb['name']) ?></a>
+      <?php endif; ?>
+    <?php endforeach; ?>
+  </nav>
+  <?php if ($canManageFolders): ?>
+    <details class="asset-folder-create" data-folder-create>
+      <summary>Nuova cartella</summary>
+      <form method="post" action="<?= e($folderPostPath) ?>" class="asset-folder-form">
+        <?= csrf_field() ?>
+        <?php if ($folderId !== null): ?>
+          <input type="hidden" name="parent_id" value="<?= (int) $folderId ?>">
+        <?php endif; ?>
+        <div class="field" style="margin:0">
+          <label for="folder-name-new">Nome cartella</label>
+          <input id="folder-name-new" name="name" maxlength="160" required placeholder="Es. Contratti 2026" autocomplete="off">
+        </div>
+        <button class="btn btn-primary btn-sm" type="submit"><?= icon('plus', 'btn-icon') ?> Crea</button>
+      </form>
+    </details>
+  <?php endif; ?>
   <?php if ($listOnly): ?>
     <form class="filters" method="get" action="<?= e($basePath) ?>" style="margin-bottom:14px">
+      <?php if ($folderId !== null): ?>
+        <input type="hidden" name="cartella" value="<?= (int) $folderId ?>">
+      <?php endif; ?>
       <div class="deadline-search-row">
         <div class="field" style="margin:0">
           <label for="file-q">Cerca</label>
@@ -128,16 +180,77 @@ $noticeBase = $isDocuments ? '/app/documenti' : '/app/file';
         <div class="deadline-search-actions">
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
           <?php if ($hasFilters): ?>
-            <a class="btn btn-ghost btn-sm" href="<?= e($basePath) ?>">Azzera</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($folderHref($folderId)) ?>">Azzera</a>
           <?php endif; ?>
         </div>
       </div>
     </form>
   <?php endif; ?>
-  <?php if ($items === []): ?>
-    <p class="muted">Nessun elemento ancora. <a href="<?= e($createPath) ?>"><?= $isDocuments ? 'Aggiungi il primo documento' : 'Carica il primo' ?></a>.</p>
+  <?php if ($folders === [] && $items === []): ?>
+    <p class="muted">Nessun elemento ancora. <a href="<?= e($createPath) ?>"><?= $isDocuments ? 'Aggiungi il primo documento' : 'Carica il primo' ?></a><?= $canManageFolders ? ' oppure crea una cartella' : '' ?>.</p>
   <?php else: ?>
     <div class="asset-list">
+      <?php foreach ($folders as $folderRow):
+        $fid = (int) ($folderRow['id'] ?? 0);
+        $fname = (string) ($folderRow['name'] ?? 'Cartella');
+      ?>
+        <article class="asset-card asset-folder-card" id="folder-edit-<?= $fid ?>">
+          <div class="asset-row">
+            <a class="asset-main" href="<?= e($folderHref($fid)) ?>">
+              <span class="asset-icon asset-icon-folder"><?= icon('folder', 'nav-icon') ?></span>
+              <span class="asset-copy">
+                <strong class="asset-title-row"><span><?= e($fname) ?></span></strong>
+                <span class="muted asset-meta">Cartella</span>
+              </span>
+            </a>
+            <div class="asset-actions">
+              <a class="icon-action" href="<?= e($folderHref($fid)) ?>" aria-label="Apri <?= e($fname) ?>" title="Apri"><?= icon('folder', 'nav-icon') ?></a>
+              <?php if ($canManageFolders): ?>
+                <button class="icon-action" type="button" data-folder-toggle="<?= $fid ?>" aria-label="Rinomina <?= e($fname) ?>" title="Modifica"><?= icon('pencil', 'nav-icon') ?></button>
+                <form method="post" action="<?= e($folderPostPath . '/' . $fid . '/elimina') ?>" data-confirm="Eliminare la cartella «<?= e($fname) ?>»? Il contenuto verrà spostato nella cartella superiore.">
+                  <?= csrf_field() ?>
+                  <button class="icon-action icon-action-danger" type="submit" aria-label="Elimina <?= e($fname) ?>" title="Elimina"><?= icon('trash', 'nav-icon') ?></button>
+                </form>
+              <?php endif; ?>
+            </div>
+          </div>
+          <?php if ($canManageFolders): ?>
+            <details class="asset-share" data-folder-details="<?= $fid ?>">
+              <summary>Rinomina cartella</summary>
+              <form method="post" action="<?= e($folderPostPath . '/' . $fid) ?>">
+                <?= csrf_field() ?>
+                <div class="field">
+                  <label for="folder-name-<?= $fid ?>">Nome</label>
+                  <input id="folder-name-<?= $fid ?>" name="name" maxlength="160" required value="<?= e($fname) ?>">
+                </div>
+                <div class="field">
+                  <label for="folder-parent-<?= $fid ?>">Cartella superiore</label>
+                  <?php
+                  $moveOptions = \App\Models\CompanyAssetFolder::optionsTree(
+                      (int) ($folderRow['household_id'] ?? 0),
+                      (string) ($folderRow['kind'] ?? $kind),
+                      $fid
+                  );
+                  $currentParent = isset($folderRow['parent_id']) && $folderRow['parent_id'] !== null && (int) $folderRow['parent_id'] > 0
+                      ? (int) $folderRow['parent_id']
+                      : 0;
+                  ?>
+                  <select id="folder-parent-<?= $fid ?>" name="parent_id">
+                    <option value="0" <?= $currentParent === 0 ? 'selected' : '' ?>>Radice</option>
+                    <?php foreach ($moveOptions as $opt): ?>
+                      <option value="<?= (int) $opt['id'] ?>" <?= $currentParent === (int) $opt['id'] ? 'selected' : '' ?>><?= e((string) $opt['label']) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
+                <div class="row-actions">
+                  <button class="btn btn-primary btn-sm" type="submit">Salva</button>
+                  <button class="btn btn-ghost btn-sm" type="submit" formaction="<?= e($folderPostPath . '/' . $fid . '/elimina') ?>" data-confirm="Eliminare la cartella «<?= e($fname) ?>»? Il contenuto verrà spostato nella cartella superiore."><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                </div>
+              </form>
+            </details>
+          <?php endif; ?>
+        </article>
+      <?php endforeach; ?>
       <?php foreach ($items as $row):
         if ($libraryMode) {
             $mine = (int) ($row['user_id'] ?? 0) === $currentUserId;
@@ -261,6 +374,20 @@ $noticeBase = $isDocuments ? '/app/documenti' : '/app/file';
                     </select>
                   </div>
                 <?php endif; ?>
+                <div class="field">
+                  <label for="asset-folder-<?= $assetId ?>">Cartella</label>
+                  <?php
+                  $assetFolderId = isset($raw['folder_id']) && $raw['folder_id'] !== null && (int) $raw['folder_id'] > 0
+                      ? (int) $raw['folder_id']
+                      : 0;
+                  ?>
+                  <select id="asset-folder-<?= $assetId ?>" name="folder_id">
+                    <option value="0" <?= $assetFolderId === 0 ? 'selected' : '' ?>>Radice</option>
+                    <?php foreach ($folderOptions as $opt): ?>
+                      <option value="<?= (int) $opt['id'] ?>" <?= $assetFolderId === (int) $opt['id'] ? 'selected' : '' ?>><?= e((string) $opt['label']) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
                 <?php if ($isDocuments): ?>
                   <div class="upload-fields upload-fields-doc">
                     <div class="field">
@@ -361,6 +488,29 @@ document.querySelectorAll('[data-asset-toggle]').forEach((btn) => {
     if (details.open) {
       details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+  });
+});
+document.querySelectorAll('[data-folder-toggle]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const id = btn.getAttribute('data-folder-toggle');
+    const details = document.querySelector('[data-folder-details="' + id + '"]');
+    if (!(details instanceof HTMLDetailsElement)) return;
+    details.open = !details.open;
+    if (details.open) {
+      details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const input = details.querySelector('input[name="name"]');
+      if (input instanceof HTMLInputElement) input.focus();
+    }
+  });
+});
+document.querySelectorAll('[data-folder-open-create]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const box = document.querySelector('[data-folder-create]');
+    if (!(box instanceof HTMLDetailsElement)) return;
+    box.open = true;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const input = box.querySelector('input[name="name"]');
+    if (input instanceof HTMLInputElement) input.focus();
   });
 });
 </script>

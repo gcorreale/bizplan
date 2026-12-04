@@ -17,9 +17,22 @@ $lede = $isDocuments
     : 'Carica allegati di lavoro, foto e materiali. Scegli tipo e chi può vederli.';
 $backLabel = $isDocuments ? '← Torna ai documenti' : '← Torna ai file';
 $submitLabel = $isDocuments ? 'Carica documento' : 'Carica';
+$folderOptions = is_array($folderOptions ?? null) ? $folderOptions : [];
+$folderId = isset($folderId) && $folderId !== null && (int) $folderId > 0 ? (int) $folderId : null;
+$folderBreadcrumb = is_array($folderBreadcrumb ?? null) ? $folderBreadcrumb : [];
+$backHref = $basePath . ($folderId !== null ? ('?cartella=' . $folderId) : '');
 ?>
 <section class="card upload-hero">
-  <p><a href="<?= e($basePath) ?>"><?= e($backLabel) ?></a></p>
+  <p><a href="<?= e($backHref) ?>"><?= e($backLabel) ?></a></p>
+  <?php if ($folderBreadcrumb !== []): ?>
+    <nav class="asset-breadcrumb" aria-label="Cartella di destinazione">
+      <a href="<?= e($basePath) ?>">Radice</a>
+      <?php foreach ($folderBreadcrumb as $crumb): ?>
+        <span class="asset-breadcrumb-sep" aria-hidden="true">/</span>
+        <a href="<?= e($basePath . '?cartella=' . (int) $crumb['id']) ?>"><?= e((string) $crumb['name']) ?></a>
+      <?php endforeach; ?>
+    </nav>
+  <?php endif; ?>
   <div class="section-head">
     <div>
       <p class="eyebrow"><?= e($eyebrow) ?></p>
@@ -54,6 +67,15 @@ $submitLabel = $isDocuments ? 'Carica documento' : 'Carica';
           <p class="muted field-hint">Gestisci le voci in Azienda → Parametri → Tipo file.</p>
         </div>
       <?php endif; ?>
+      <div class="field">
+        <label for="asset-folder">Cartella</label>
+        <select id="asset-folder" name="folder_id">
+          <option value="0" <?= $folderId === null ? 'selected' : '' ?>>Radice</option>
+          <?php foreach ($folderOptions as $opt): ?>
+            <option value="<?= (int) $opt['id'] ?>" <?= $folderId === (int) $opt['id'] ? 'selected' : '' ?>><?= e((string) $opt['label']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
       <div class="field">
         <label for="asset-share">Condivisione</label>
         <select id="asset-share" name="share_mode" data-share-mode>
@@ -127,7 +149,7 @@ $submitLabel = $isDocuments ? 'Carica documento' : 'Carica';
     </div>
     <div class="row-actions">
       <button class="btn btn-primary" type="submit"><?= icon('plus', 'btn-icon') ?> <?= e($submitLabel) ?></button>
-      <a class="btn btn-ghost" href="<?= e($basePath) ?>">Annulla</a>
+      <a class="btn btn-ghost" href="<?= e($backHref) ?>">Annulla</a>
     </div>
   </form>
 </section>

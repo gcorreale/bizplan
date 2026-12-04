@@ -231,7 +231,7 @@ $folderPostPath = $postPath . '/cartelle';
               </div>
               <?php if ($canManageFolders): ?>
                 <details class="asset-share" data-folder-details="<?= $fid ?>">
-                  <summary>Rinomina cartella</summary>
+                  <summary class="asset-panel-summary">Rinomina cartella</summary>
                   <form method="post" action="<?= e($folderPostPath . '/' . $fid) ?>">
                     <?= csrf_field() ?>
                     <div class="field">
@@ -286,29 +286,40 @@ $folderPostPath = $postPath . '/cartelle';
       <?php if ($items === []): ?>
         <p class="muted">Carica da <a href="<?= e($createPath) ?>"><?= e($createLabel) ?></a>.</p>
       <?php else: ?>
-        <form id="asset-bulk-form" method="post" action="<?= e($bulkPostPath) ?>" class="asset-bulk-form" data-asset-bulk>
+        <form
+          id="asset-bulk-form"
+          method="post"
+          action="<?= e($bulkPostPath) ?>"
+          class="asset-bulk-form"
+          data-asset-bulk
+          data-asset-bulk-delete-one="<?= e($isDocuments ? 'Eliminare 1 documento selezionato?' : 'Spostare 1 file selezionato nel cestino?') ?>"
+          data-asset-bulk-delete-many-prefix="<?= e($isDocuments ? 'Eliminare ' : 'Spostare nel cestino ') ?>"
+          data-asset-bulk-delete-many-suffix="<?= e($isDocuments ? ' documenti selezionati?' : ' file selezionati?') ?>"
+        >
           <?= csrf_field() ?>
           <?php if ($folderId !== null): ?>
             <input type="hidden" name="cartella" value="<?= (int) $folderId ?>">
           <?php endif; ?>
-          <div class="asset-bulk-bar" data-asset-bulk-bar hidden>
-            <label class="check">
+          <div class="asset-bulk-toolbar">
+            <label class="check asset-bulk-selectall">
               <input type="checkbox" data-asset-select-all>
               Seleziona tutto
             </label>
-            <span class="muted" data-asset-bulk-count>0 selezionati</span>
-            <div class="asset-bulk-move">
-              <label class="visually-hidden" for="asset-bulk-folder">Cartella di destinazione</label>
-              <select id="asset-bulk-folder" name="folder_id" data-asset-bulk-folder>
-                <option value="0">Radice</option>
-                <?php foreach ($folderOptions as $opt): ?>
-                  <option value="<?= (int) $opt['id'] ?>"><?= e((string) $opt['label']) ?></option>
-                <?php endforeach; ?>
-              </select>
-              <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="sposta" data-asset-bulk-move><?= icon('move', 'btn-icon') ?> Sposta in cartella…</button>
+            <div class="asset-bulk-bar" data-asset-bulk-bar hidden>
+              <span class="asset-bulk-count" data-asset-bulk-count>0 selezionati</span>
+              <span class="asset-bulk-dest">
+                <label for="asset-bulk-folder">Sposta in:</label>
+                <select id="asset-bulk-folder" name="folder_id" data-asset-bulk-folder>
+                  <option value="0">Radice</option>
+                  <?php foreach ($folderOptions as $opt): ?>
+                    <option value="<?= (int) $opt['id'] ?>"><?= e((string) $opt['label']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+                <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="sposta" data-asset-bulk-move><?= icon('move', 'btn-icon') ?> Sposta</button>
+              </span>
+              <button class="btn btn-ghost btn-sm asset-btn-danger" type="submit" name="azione" value="elimina" data-asset-bulk-delete data-confirm="Eliminare gli elementi selezionati?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-asset-bulk-clear>Deseleziona</button>
             </div>
-            <button class="btn btn-ghost btn-sm asset-btn-danger" type="submit" name="azione" value="elimina" data-asset-bulk-delete data-confirm="Eliminare gli elementi selezionati?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
-            <button class="btn btn-ghost btn-sm" type="button" data-asset-bulk-clear>Deseleziona</button>
           </div>
         </form>
         <div class="asset-list asset-file-list" data-asset-bulk-list>
@@ -428,25 +439,22 @@ $folderPostPath = $postPath . '/cartelle';
           </div>
           <?php if ($manageable): ?>
             <details class="asset-share asset-move-panel" data-asset-move="<?= $assetId ?>">
-              <summary>Sposta in cartella</summary>
-              <form method="post" action="<?= e($postPath . '/' . $assetId . '/sposta') ?>">
+              <summary class="asset-panel-summary">Sposta in cartella</summary>
+              <form method="post" action="<?= e($postPath . '/' . $assetId . '/sposta') ?>" class="asset-inline-move">
                 <?= csrf_field() ?>
-                <div class="field">
-                  <label for="asset-move-folder-<?= $assetId ?>">Cartella di destinazione</label>
-                  <select id="asset-move-folder-<?= $assetId ?>" name="folder_id" required>
-                    <option value="0" <?= $assetFolderId === 0 ? 'selected' : '' ?>>Radice</option>
-                    <?php foreach ($folderOptions as $opt): ?>
-                      <option value="<?= (int) $opt['id'] ?>" <?= $assetFolderId === (int) $opt['id'] ? 'selected' : '' ?>><?= e((string) $opt['label']) ?></option>
-                    <?php endforeach; ?>
-                  </select>
-                </div>
-                <div class="row-actions">
-                  <button class="btn btn-primary btn-sm" type="submit"><?= icon('move', 'btn-icon') ?> Sposta qui</button>
-                </div>
+                <label for="asset-move-folder-<?= $assetId ?>">Sposta in</label>
+                <select id="asset-move-folder-<?= $assetId ?>" name="folder_id" required>
+                  <option value="0" <?= $assetFolderId === 0 ? 'selected' : '' ?>>Radice</option>
+                  <?php foreach ($folderOptions as $opt): ?>
+                    <option value="<?= (int) $opt['id'] ?>" <?= $assetFolderId === (int) $opt['id'] ? 'selected' : '' ?>><?= e((string) $opt['label']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+                <button class="btn btn-primary btn-sm" type="submit"><?= icon('move', 'btn-icon') ?> Conferma</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-asset-move-cancel="<?= $assetId ?>">Annulla</button>
               </form>
             </details>
             <details class="asset-share" data-asset-details="<?= $assetId ?>">
-              <summary><?= $isDocuments ? 'Dettagli' : 'Modifica' ?></summary>
+              <summary class="asset-panel-summary"><?= $isDocuments ? 'Dettagli' : 'Modifica' ?></summary>
               <form method="post" action="<?= e($postPath . '/' . $assetId . '/condividi') ?>">
                 <?= csrf_field() ?>
                 <div class="field">
@@ -565,107 +573,3 @@ $folderPostPath = $postPath . '/cartelle';
     <?php endif; ?>
   <?php endif; ?>
 </section>
-<script>
-document.querySelectorAll('[data-asset-toggle]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const id = btn.getAttribute('data-asset-toggle');
-    const details = document.querySelector('[data-asset-details="' + id + '"]');
-    if (!(details instanceof HTMLDetailsElement)) return;
-    details.open = !details.open;
-    if (details.open) {
-      details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-  });
-});
-document.querySelectorAll('[data-asset-move-toggle]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const id = btn.getAttribute('data-asset-move-toggle');
-    const details = document.querySelector('[data-asset-move="' + id + '"]');
-    if (!(details instanceof HTMLDetailsElement)) return;
-    details.open = !details.open;
-    if (details.open) {
-      details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      const select = details.querySelector('select[name="folder_id"]');
-      if (select instanceof HTMLSelectElement) select.focus();
-    }
-  });
-});
-document.querySelectorAll('[data-folder-toggle]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const id = btn.getAttribute('data-folder-toggle');
-    const details = document.querySelector('[data-folder-details="' + id + '"]');
-    if (!(details instanceof HTMLDetailsElement)) return;
-    details.open = !details.open;
-    if (details.open) {
-      details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      const input = details.querySelector('input[name="name"]');
-      if (input instanceof HTMLInputElement) input.focus();
-    }
-  });
-});
-document.querySelectorAll('[data-asset-bulk]').forEach((form) => {
-  if (!(form instanceof HTMLFormElement)) return;
-  const formId = form.id || '';
-  const picks = () => Array.from(document.querySelectorAll('[data-asset-pick]')).filter((el) => {
-    return el instanceof HTMLInputElement && (formId === '' || el.getAttribute('form') === formId);
-  });
-  const bar = form.querySelector('[data-asset-bulk-bar]');
-  const selectAll = form.querySelector('[data-asset-select-all]');
-  const countOut = form.querySelector('[data-asset-bulk-count]');
-  const deleteBtn = form.querySelector('[data-asset-bulk-delete]');
-  const clearBtn = form.querySelector('[data-asset-bulk-clear]');
-  const refresh = () => {
-    const selected = picks().filter((pick) => pick.checked);
-    const count = selected.length;
-    if (bar instanceof HTMLElement) bar.hidden = count === 0;
-    if (countOut instanceof HTMLElement) {
-      countOut.textContent = count === 1 ? '1 selezionato' : (count + ' selezionati');
-    }
-    if (selectAll instanceof HTMLInputElement) {
-      const all = picks();
-      selectAll.checked = all.length > 0 && selected.length === all.length;
-      selectAll.indeterminate = selected.length > 0 && selected.length < all.length;
-    }
-    if (deleteBtn instanceof HTMLElement) {
-      if (count === 0) {
-        deleteBtn.setAttribute('data-confirm', 'Seleziona almeno un elemento da eliminare.');
-      } else if (count === 1) {
-        deleteBtn.setAttribute('data-confirm', <?= json_encode($isDocuments ? 'Eliminare 1 documento selezionato?' : 'Spostare 1 file selezionato nel cestino?') ?>);
-      } else {
-        deleteBtn.setAttribute('data-confirm', <?= json_encode($isDocuments ? 'Eliminare ' : 'Spostare nel cestino ') ?> + count + <?= json_encode($isDocuments ? ' documenti selezionati?' : ' file selezionati?') ?>);
-      }
-    }
-  };
-  selectAll?.addEventListener('change', () => {
-    if (!(selectAll instanceof HTMLInputElement)) return;
-    picks().forEach((pick) => { pick.checked = selectAll.checked; });
-    refresh();
-  });
-  clearBtn?.addEventListener('click', () => {
-    picks().forEach((pick) => { pick.checked = false; });
-    refresh();
-  });
-  picks().forEach((pick) => pick.addEventListener('change', refresh));
-  form.addEventListener('submit', (event) => {
-    const submitter = event.submitter;
-    if (!(submitter instanceof HTMLButtonElement)) return;
-    if (submitter.name !== 'azione') return;
-    const selected = picks().filter((pick) => pick.checked);
-    if (selected.length === 0) {
-      event.preventDefault();
-      window.alert('Seleziona almeno un elemento.');
-      return;
-    }
-    if (submitter.value === 'sposta') {
-      const folder = form.querySelector('[data-asset-bulk-folder]');
-      const label = folder instanceof HTMLSelectElement
-        ? (folder.options[folder.selectedIndex]?.text || 'Radice')
-        : 'Radice';
-      if (!window.confirm('Spostare ' + selected.length + (selected.length === 1 ? ' elemento' : ' elementi') + ' in «' + label + '»?')) {
-        event.preventDefault();
-      }
-    }
-  });
-  refresh();
-});
-</script>

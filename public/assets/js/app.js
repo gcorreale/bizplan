@@ -2636,3 +2636,142 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     }
   });
 })();
+
+(function initAssetListPanels() {
+  const openDetails = (selector, focusSelector) => {
+    const details = document.querySelector(selector);
+    if (!(details instanceof HTMLDetailsElement)) return;
+    details.open = true;
+    details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (!focusSelector) return;
+    const focusEl = details.querySelector(focusSelector);
+    if (focusEl instanceof HTMLElement) focusEl.focus();
+  };
+
+  document.querySelectorAll('[data-asset-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-asset-toggle');
+      if (!id) return;
+      openDetails('[data-asset-details="' + id + '"]', 'input[name="title"], select[name="share_mode"]');
+    });
+  });
+
+  document.querySelectorAll('[data-asset-move-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-asset-move-toggle');
+      if (!id) return;
+      openDetails('[data-asset-move="' + id + '"]', 'select[name="folder_id"]');
+    });
+  });
+
+  document.querySelectorAll('[data-asset-move-cancel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-asset-move-cancel');
+      if (!id) return;
+      const details = document.querySelector('[data-asset-move="' + id + '"]');
+      if (details instanceof HTMLDetailsElement) details.open = false;
+    });
+  });
+
+  document.querySelectorAll('[data-folder-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-folder-toggle');
+      if (!id) return;
+      openDetails('[data-folder-details="' + id + '"]', 'input[name="name"]');
+    });
+  });
+})();
+
+(function initAssetBulkSelection() {
+  document.querySelectorAll('[data-asset-bulk]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+    const formId = form.id || '';
+    const picks = () => Array.from(document.querySelectorAll('[data-asset-pick]')).filter((el) => (
+      el instanceof HTMLInputElement && (formId === '' || el.getAttribute('form') === formId)
+    ));
+    const toolbar = form.querySelector('.asset-bulk-toolbar');
+    const bar = form.querySelector('[data-asset-bulk-bar]');
+    const selectAll = form.querySelector('[data-asset-select-all]');
+    const countOut = form.querySelector('[data-asset-bulk-count]');
+    const deleteBtn = form.querySelector('[data-asset-bulk-delete]');
+    const moveBtn = form.querySelector('[data-asset-bulk-move]');
+    const clearBtn = form.querySelector('[data-asset-bulk-clear]');
+    const deleteOne = form.getAttribute('data-asset-bulk-delete-one') || 'Eliminare 1 elemento selezionato?';
+    const deleteManyPrefix = form.getAttribute('data-asset-bulk-delete-many-prefix') || 'Eliminare ';
+    const deleteManySuffix = form.getAttribute('data-asset-bulk-delete-many-suffix') || ' elementi selezionati?';
+
+    const refresh = () => {
+      const all = picks();
+      const selected = all.filter((pick) => pick.checked);
+      const count = selected.length;
+      if (toolbar instanceof HTMLElement) {
+        toolbar.hidden = all.length === 0;
+      }
+      if (bar instanceof HTMLElement) {
+        bar.hidden = count === 0;
+      }
+      if (countOut instanceof HTMLElement) {
+        countOut.textContent = count === 1 ? '1 selezionato' : (count + ' selezionati');
+      }
+      if (selectAll instanceof HTMLInputElement) {
+        selectAll.checked = all.length > 0 && selected.length === all.length;
+        selectAll.indeterminate = selected.length > 0 && selected.length < all.length;
+        selectAll.disabled = all.length === 0;
+      }
+      if (deleteBtn instanceof HTMLButtonElement) {
+        deleteBtn.disabled = count === 0;
+        if (count === 0) {
+          deleteBtn.setAttribute('data-confirm', 'Seleziona almeno un elemento da eliminare.');
+        } else if (count === 1) {
+          deleteBtn.setAttribute('data-confirm', deleteOne);
+        } else {
+          deleteBtn.setAttribute('data-confirm', deleteManyPrefix + count + deleteManySuffix);
+        }
+      }
+      if (moveBtn instanceof HTMLButtonElement) {
+        moveBtn.disabled = count === 0;
+      }
+    };
+
+    selectAll?.addEventListener('click', (event) => {
+      // Evita che il click sul label/checkbox venga intercettato dal form in modi strani.
+      event.stopPropagation();
+    });
+    selectAll?.addEventListener('change', () => {
+      if (!(selectAll instanceof HTMLInputElement)) return;
+      const checked = selectAll.checked;
+      picks().forEach((pick) => {
+        pick.checked = checked;
+      });
+      refresh();
+    });
+    clearBtn?.addEventListener('click', () => {
+      picks().forEach((pick) => {
+        pick.checked = false;
+      });
+      refresh();
+    });
+    picks().forEach((pick) => pick.addEventListener('change', refresh));
+    form.addEventListener('submit', (event) => {
+      const submitter = event.submitter;
+      if (!(submitter instanceof HTMLButtonElement)) return;
+      if (submitter.name !== 'azione') return;
+      const selected = picks().filter((pick) => pick.checked);
+      if (selected.length === 0) {
+        event.preventDefault();
+        window.alert('Seleziona almeno un elemento.');
+        return;
+      }
+      if (submitter.value === 'sposta') {
+        const folder = form.querySelector('[data-asset-bulk-folder]');
+        const label = folder instanceof HTMLSelectElement
+          ? (folder.options[folder.selectedIndex]?.text || 'Radice')
+          : 'Radice';
+        if (!window.confirm('Spostare ' + selected.length + (selected.length === 1 ? ' elemento' : ' elementi') + ' in «' + label + '»?')) {
+          event.preventDefault();
+        }
+      }
+    });
+    refresh();
+  });
+})();

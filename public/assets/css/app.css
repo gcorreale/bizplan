@@ -2333,21 +2333,58 @@ a.contact-abc-item:hover {
 .asset-actions-labeled form { margin: 0; display: inline-flex; }
 .asset-btn-danger { color: #8b2e2e !important; }
 .asset-btn-danger:hover { background: color-mix(in srgb, #8b2e2e 12%, transparent) !important; }
-.asset-bulk-bar {
+.asset-bulk-toolbar {
   display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
-  margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  margin: 0 0 12px;
+}
+.asset-bulk-selectall { margin: 0; }
+.asset-bulk-bar {
+  display: inline-flex; flex-wrap: nowrap; gap: 8px 10px; align-items: center;
+  margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px;
   background: color-mix(in srgb, var(--pine) 6%, var(--paper));
+  min-height: 42px;
 }
-.asset-bulk-move {
-  display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center;
+.asset-bulk-count { font-weight: 650; color: var(--pine); white-space: nowrap; }
+.asset-bulk-dest {
+  display: inline-flex; flex-wrap: nowrap; gap: 6px; align-items: center;
 }
-.asset-bulk-move select {
-  min-width: 160px; min-height: 34px; margin: 0;
+.asset-bulk-dest label {
+  margin: 0; font-size: 0.86rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+.asset-bulk-bar select,
+.asset-bulk-bar .btn {
+  min-height: 34px; height: 34px; margin: 0;
+}
+.asset-bulk-bar select {
+  min-width: 140px; max-width: 220px; padding-top: 4px; padding-bottom: 4px;
+}
+.asset-panel-summary {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 .asset-move-panel { margin-top: 4px; }
+.asset-inline-move {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  margin-top: 4px;
+}
+.asset-inline-move label {
+  margin: 0; font-size: 0.86rem; font-weight: 600; color: var(--muted);
+}
+.asset-inline-move select {
+  min-width: 160px; min-height: 34px; margin: 0;
+}
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+@media (max-width: 720px) {
+  .asset-bulk-bar {
+    flex-wrap: wrap; width: 100%;
+  }
+  .asset-bulk-dest {
+    flex-wrap: wrap; width: 100%;
+  }
+  .asset-bulk-bar select { max-width: none; flex: 1 1 140px; }
 }
 .asset-main { display: flex; gap: 10px; align-items: center; color: inherit; min-width: 0; text-decoration: none; }
 .asset-icon {

@@ -352,13 +352,32 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertStringContainsString(' Sposta</button>', $html);
         $this->assertStringContainsString('action="/app/file/11/sposta"', $html);
         $this->assertStringContainsString('id="asset-bulk-form"', $html);
-        $this->assertStringContainsString('Sposta in cartella', $html);
+        $this->assertStringContainsString('asset-bulk-toolbar', $html);
+        $this->assertStringContainsString('data-asset-select-all', $html);
+        $this->assertStringContainsString('Sposta in:', $html);
+        $this->assertStringContainsString('asset-panel-summary', $html);
         $this->assertStringContainsString('data-asset-pick', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+        $appJs = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
+        $this->assertStringContainsString('initAssetBulkSelection', $appJs);
+        $this->assertStringContainsString('data-asset-select-all', $appJs);
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("'/file/massive'", $routes);
         $this->assertStringContainsString("'/documenti/massive'", $routes);
         $this->assertStringContainsString("'/file/{id}/sposta'", $routes);
         $this->assertStringContainsString("'/documenti/{id}/sposta'", $routes);
+    }
+
+    public function testAssetBulkSelectAllLogicInAppJs(): void
+    {
+        $appJs = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
+        $this->assertStringContainsString('initAssetBulkSelection', $appJs);
+        $this->assertStringContainsString('selectAll.indeterminate', $appJs);
+        $this->assertStringContainsString("pick.checked = checked", $appJs);
+        $this->assertStringContainsString("bar.hidden = count === 0", $appJs);
+        $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
+        $this->assertMatchesRegularExpression('/app\.js\?v=\d+/', $layout);
+        $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", (string) file_get_contents(dirname(__DIR__) . '/app/Middleware/SecurityHeaders.php'));
     }
 
     public function testFolderContentCounts(): void

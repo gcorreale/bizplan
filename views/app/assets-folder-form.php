@@ -12,18 +12,22 @@ $lede = $isDocuments
     ? 'Organizza i documenti aziendali in cartelle. Scegli il nome e la cartella superiore.'
     : 'Organizza i file in cartelle. Scegli il nome e la cartella superiore.';
 $backLabel = $isDocuments ? '← Torna ai documenti' : '← Torna ai file';
+$destParts = ['Radice'];
+foreach ($folderBreadcrumb as $crumb) {
+    $destParts[] = (string) ($crumb['name'] ?? '');
+}
+$destLabel = implode(' / ', array_filter($destParts, static fn (string $p): bool => $p !== ''));
 ?>
 <section class="card upload-hero">
   <p><a href="<?= e($backHref) ?>"><?= e($backLabel) ?></a></p>
-  <?php if ($folderBreadcrumb !== []): ?>
-    <nav class="asset-breadcrumb" aria-label="Cartella superiore predefinita">
-      <a href="<?= e($basePath) ?>">Radice</a>
-      <?php foreach ($folderBreadcrumb as $crumb): ?>
-        <span class="asset-breadcrumb-sep" aria-hidden="true">/</span>
-        <a href="<?= e($basePath . '?cartella=' . (int) $crumb['id']) ?>"><?= e((string) $crumb['name']) ?></a>
-      <?php endforeach; ?>
-    </nav>
-  <?php endif; ?>
+  <div class="asset-dest-banner" role="status">
+    <span class="asset-dest-banner-icon" aria-hidden="true"><?= icon('folder', 'btn-icon') ?></span>
+    <div>
+      <strong>Verrà creata in:</strong>
+      <span data-asset-dest-label><?= e($destLabel) ?></span>
+      <p class="muted asset-dest-banner-hint">Puoi cambiare la cartella superiore dal selettore. Annulla torna all’elenco nella cartella corrente.</p>
+    </div>
+  </div>
   <div class="section-head">
     <div>
       <p class="eyebrow"><?= e($eyebrow) ?></p>

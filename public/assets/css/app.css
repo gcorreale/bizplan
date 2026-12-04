@@ -2275,12 +2275,65 @@ a.contact-abc-item:hover {
 .share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 8px; }
 
 .asset-breadcrumb {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  margin: 0 0 12px; font-size: 0.9rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  margin: 0 0 10px; padding: 10px 12px; font-size: 0.95rem;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: color-mix(in srgb, var(--pine) 6%, var(--paper));
 }
-.asset-breadcrumb a { color: var(--pine); text-decoration: none; font-weight: 600; }
+.asset-breadcrumb a {
+  color: var(--pine); text-decoration: none; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 4px;
+}
 .asset-breadcrumb a:hover { text-decoration: underline; }
-.asset-breadcrumb-sep { color: var(--muted, #6b7280); opacity: 0.7; }
+.asset-breadcrumb-root { font-weight: 700; }
+.asset-breadcrumb-current {
+  font-weight: 800; color: var(--ink, #1f2937);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.asset-breadcrumb-sep { color: var(--muted, #6b7280); opacity: 0.75; font-weight: 600; }
+.asset-folder-heading {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 0;
+}
+.asset-folder-heading-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.35em; height: 1.35em; color: var(--pine);
+}
+.asset-folder-nav {
+  display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center;
+  margin: 0 0 14px;
+}
+.asset-folder-jump {
+  display: inline-flex; flex-wrap: wrap; gap: 6px 8px; align-items: center;
+  margin-left: auto;
+}
+.asset-folder-jump label {
+  margin: 0; font-size: 0.86rem; font-weight: 600; color: var(--muted, #6b7280);
+}
+.asset-folder-jump select {
+  min-width: 160px; max-width: min(280px, 100%);
+}
+.asset-empty-folder {
+  margin: 8px 0 4px; padding: 16px 14px; border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--pine) 35%, var(--line));
+  background: color-mix(in srgb, var(--pine) 5%, var(--paper));
+}
+.asset-empty-folder-title {
+  margin: 0 0 6px; font-weight: 700; color: var(--pine);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.asset-empty-folder .row-actions { margin-top: 12px; }
+.asset-dest-banner {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin: 0 0 14px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--pine) 28%, var(--line));
+  background: color-mix(in srgb, var(--pine) 8%, var(--paper));
+}
+.asset-dest-banner-icon { color: var(--pine); margin-top: 2px; flex: 0 0 auto; }
+.asset-dest-banner strong { display: inline; margin-right: 4px; }
+.asset-dest-banner-hint { margin: 4px 0 0; font-size: 0.86rem; }
+.flash-sep { margin: 0 0.35em; opacity: 0.7; }
+.flash-success a { color: inherit; font-weight: 700; text-decoration: underline; }
 .asset-folder-create-form .upload-fields { margin-bottom: 16px; }
 .asset-folder-form {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px;

@@ -520,7 +520,7 @@ final class AssetController
         if ($kind === CompanyAsset::KIND_DOCUMENT) {
             $this->syncDocumentDeadline($id, $uid, $title, $shareMode, $meta);
         }
-        Session::flash('success', 'Caricamento completato.');
+        $this->flashInFolder('Caricamento completato', $redirect, $folderId, $hid, $kind);
         Response::redirect($this->folderHref($redirect, $folderId));
     }
 
@@ -574,31 +574,40 @@ final class AssetController
                 (int) ($owned['deadline_id'] ?? 0)
             );
         }
-        Session::flash('success', $kind === CompanyAsset::KIND_FILE ? 'File aggiornato.' : 'Documento aggiornato.');
         $folderId = isset($data['folder_id']) && $data['folder_id'] !== null ? (int) $data['folder_id'] : null;
+        $this->flashInFolder(
+            $kind === CompanyAsset::KIND_FILE ? 'File aggiornato' : 'Documento aggiornato',
+            $redirect,
+            $folderId,
+            $hid,
+            $kind
+        );
         Response::redirect($this->folderHref($redirect, $folderId));
     }
 
     private function destroy(Request $request, string $section, string $redirect): void
     {
         $uid = Auth::userId();
+        $hid = Household::ensure($uid);
         $folderId = null;
+        $kind = '';
         try {
             $id = (int) $request->param('id');
             $owned = CompanyAsset::findOwned($id, $uid);
+            $kind = (string) ($owned['kind'] ?? '');
             $folderId = isset($owned['folder_id']) && $owned['folder_id'] !== null && (int) $owned['folder_id'] > 0
                 ? (int) $owned['folder_id']
                 : null;
-            if ((string) ($owned['kind'] ?? '') === CompanyAsset::KIND_FILE) {
+            if ($kind === CompanyAsset::KIND_FILE) {
                 \App\Services\Trash::discardCompanyAsset($owned, $uid);
-                Session::flash('success', 'File spostato nel cestino.');
+                $this->flashInFolder('File spostato nel cestino', $redirect, $folderId, $hid, $kind);
             } else {
                 $deadlineId = (int) ($owned['deadline_id'] ?? 0);
                 CompanyAsset::deleteWithShares($id, $uid);
                 if ($deadlineId > 0) {
                     $this->deleteLinkedDeadline($deadlineId, $uid);
                 }
-                Session::flash('success', 'Documento eliminato.');
+                $this->flashInFolder('Documento eliminato', $redirect, $folderId, $hid, CompanyAsset::KIND_DOCUMENT);
             }
         } catch (\Throwable) {
             Session::flash('error', 'File non trovato.');
@@ -820,7 +829,13 @@ final class AssetController
             Response::redirect($this->folderHref($redirect, $fromFolder));
         }
         CompanyAsset::updateById($id, ['folder_id' => $folderId]);
-        Session::flash('success', $kind === CompanyAsset::KIND_DOCUMENT ? 'Documento spostato.' : 'File spostato.');
+        $this->flashInFolder(
+            $kind === CompanyAsset::KIND_DOCUMENT ? 'Documento spostato' : 'File spostato',
+            $redirect,
+            $folderId,
+            $hid,
+            $kind
+        );
         Response::redirect($this->folderHref($redirect, $folderId));
     }
 
@@ -871,9 +886,12 @@ final class AssetController
                 Session::flash('error', 'Nessun elemento spostato.');
                 Response::redirect($this->folderHref($redirect, $currentFolder));
             }
-            Session::flash(
-                'success',
-                $moved === 1 ? '1 elemento spostato.' : ($moved . ' elementi spostati.')
+            $this->flashInFolder(
+                $moved === 1 ? '1 elemento spostato' : ($moved . ' elementi spostati'),
+                $redirect,
+                $dest,
+                $hid,
+                $kind
             );
             Response::redirect($this->folderHref($redirect, $dest));
         }
@@ -903,12 +921,10 @@ final class AssetController
                 Session::flash('error', 'Nessun elemento eliminato.');
                 Response::redirect($this->folderHref($redirect, $currentFolder));
             }
-            Session::flash(
-                'success',
-                $kind === CompanyAsset::KIND_FILE
-                    ? ($deleted === 1 ? '1 file spostato nel cestino.' : ($deleted . ' file spostati nel cestino.'))
-                    : ($deleted === 1 ? '1 documento eliminato.' : ($deleted . ' documenti eliminati.'))
-            );
+            $baseMsg = $kind === CompanyAsset::KIND_FILE
+                ? ($deleted === 1 ? '1 file spostato nel cestino' : ($deleted . ' file spostati nel cestino'))
+                : ($deleted === 1 ? '1 documento eliminato' : ($deleted . ' documenti eliminati'));
+            $this->flashInFolder($baseMsg, $redirect, $currentFolder, $hid, $kind);
             Response::redirect($this->folderHref($redirect, $currentFolder));
         }
         Session::flash('error', 'Azione non valida.');
@@ -938,7 +954,7 @@ final class AssetController
             'parent_id' => $parentId,
             'name' => $name,
         ]);
-        Session::flash('success', 'Cartella creata.');
+        $this->flashInFolder('Cartella creata', $redirect, $parentId, $hid, $kind);
         Response::redirect($this->folderHref($redirect, $parentId));
     }
 
@@ -973,7 +989,7 @@ final class AssetController
             'name' => $name,
             'parent_id' => $parentId,
         ]);
-        Session::flash('success', 'Cartella aggiornata.');
+        $this->flashInFolder('Cartella aggiornata', $redirect, $parentId, $hid, $kind);
         Response::redirect($this->folderHref($redirect, $parentId));
     }
 
@@ -989,11 +1005,17 @@ final class AssetController
             Session::flash('error', 'Cartella non trovata.');
             Response::redirect($redirect);
         }
-        Session::flash(
-            'success',
-            'Cartella eliminata. Il contenuto è stato spostato nella cartella superiore.'
+        $parentId = isset($result['parent_id']) && $result['parent_id'] !== null && (int) $result['parent_id'] > 0
+            ? (int) $result['parent_id']
+            : null;
+        $this->flashInFolder(
+            'Cartella eliminata. Il contenuto è stato spostato nella cartella superiore',
+            $redirect,
+            $parentId,
+            $hid,
+            $kind
         );
-        Response::redirect($this->folderHref($redirect, $result['parent_id'] ?? null));
+        Response::redirect($this->folderHref($redirect, $parentId));
     }
 
     private function requireFolderManage(int $uid, string $kind, string $section, string $redirect): void
@@ -1070,5 +1092,33 @@ final class AssetController
         $sep = str_contains($basePath, '?') ? '&' : '?';
 
         return $basePath . $sep . 'cartella=' . $folderId;
+    }
+
+    private function folderLabel(?int $folderId, int $householdId, string $kind): string
+    {
+        if ($folderId === null || $folderId < 1) {
+            return 'Radice';
+        }
+        $folder = CompanyAssetFolder::findInHousehold($folderId, $householdId, $kind);
+
+        return $folder !== null ? (string) ($folder['name'] ?? 'Cartella') : 'Radice';
+    }
+
+    private function flashInFolder(
+        string $baseMessage,
+        string $listPath,
+        ?int $folderId,
+        int $householdId,
+        string $kind
+    ): void {
+        $label = $this->folderLabel($folderId, $householdId, $kind);
+        $message = rtrim($baseMessage, ". \t\n\r\0\x0B");
+        Session::flash('success', $message . ' in «' . $label . '».');
+        if ($folderId !== null && $folderId > 0) {
+            Session::flash('success_link', [
+                'href' => $listPath,
+                'label' => 'Vai alla radice',
+            ]);
+        }
     }
 }

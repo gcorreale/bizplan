@@ -21,18 +21,22 @@ $folderOptions = is_array($folderOptions ?? null) ? $folderOptions : [];
 $folderId = isset($folderId) && $folderId !== null && (int) $folderId > 0 ? (int) $folderId : null;
 $folderBreadcrumb = is_array($folderBreadcrumb ?? null) ? $folderBreadcrumb : [];
 $backHref = $basePath . ($folderId !== null ? ('?cartella=' . $folderId) : '');
+$destParts = ['Radice'];
+foreach ($folderBreadcrumb as $crumb) {
+    $destParts[] = (string) ($crumb['name'] ?? '');
+}
+$destLabel = implode(' / ', array_filter($destParts, static fn (string $p): bool => $p !== ''));
 ?>
 <section class="card upload-hero">
   <p><a href="<?= e($backHref) ?>"><?= e($backLabel) ?></a></p>
-  <?php if ($folderBreadcrumb !== []): ?>
-    <nav class="asset-breadcrumb" aria-label="Cartella di destinazione">
-      <a href="<?= e($basePath) ?>">Radice</a>
-      <?php foreach ($folderBreadcrumb as $crumb): ?>
-        <span class="asset-breadcrumb-sep" aria-hidden="true">/</span>
-        <a href="<?= e($basePath . '?cartella=' . (int) $crumb['id']) ?>"><?= e((string) $crumb['name']) ?></a>
-      <?php endforeach; ?>
-    </nav>
-  <?php endif; ?>
+  <div class="asset-dest-banner" role="status">
+    <span class="asset-dest-banner-icon" aria-hidden="true"><?= icon('folder', 'btn-icon') ?></span>
+    <div>
+      <strong>Verrà salvato in:</strong>
+      <span data-asset-dest-label><?= e($destLabel) ?></span>
+      <p class="muted asset-dest-banner-hint">Puoi cambiare cartella dal selettore qui sotto. Annulla torna all’elenco nella cartella corrente.</p>
+    </div>
+  </div>
   <div class="section-head">
     <div>
       <p class="eyebrow"><?= e($eyebrow) ?></p>

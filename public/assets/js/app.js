@@ -2775,3 +2775,27 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     refresh();
   });
 })();
+
+(function initAssetFolderJump() {
+  document.querySelectorAll('[data-asset-folder-jump]').forEach((select) => {
+    if (!(select instanceof HTMLSelectElement)) return;
+    select.addEventListener('change', () => {
+      const form = select.form;
+      if (form instanceof HTMLFormElement) form.submit();
+    });
+  });
+})();
+
+(function initAssetDestBanner() {
+  const labelEl = document.querySelector('[data-asset-dest-label]');
+  const sync = (select) => {
+    if (!(select instanceof HTMLSelectElement) || !(labelEl instanceof HTMLElement)) return;
+    const option = select.options[select.selectedIndex];
+    const label = option ? String(option.textContent || '').replace(/^[—\-\s]+/, '').trim() : 'Radice';
+    labelEl.textContent = label !== '' ? label : 'Radice';
+  };
+  const folderSelect = document.querySelector('#asset-folder, #folder-parent');
+  if (folderSelect instanceof HTMLSelectElement) {
+    folderSelect.addEventListener('change', () => sync(folderSelect));
+  }
+})();

@@ -74,6 +74,15 @@ $readNotices = is_array($readNotices ?? null) ? $readNotices : [];
 $readersByAsset = is_array($readersByAsset ?? null) ? $readersByAsset : [];
 $noticeBase = $isDocuments ? '/app/documenti' : '/app/file';
 $folderPostPath = $postPath . '/cartelle';
+$insideFolder = $folderId !== null;
+$currentFolderName = $insideFolder && $folderBreadcrumb !== []
+    ? (string) ($folderBreadcrumb[count($folderBreadcrumb) - 1]['name'] ?? 'Cartella')
+    : '';
+$parentFolderId = null;
+if ($insideFolder && count($folderBreadcrumb) >= 2) {
+    $parentFolderId = (int) $folderBreadcrumb[count($folderBreadcrumb) - 2]['id'];
+}
+$folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters;
 ?>
 <div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="<?= e($createPath) ?>"><?= icon('plus', 'btn-icon') ?> <?= e($createLabel) ?></a>
@@ -105,21 +114,58 @@ $folderPostPath = $postPath . '/cartelle';
   <div class="section-head">
     <div>
       <p class="eyebrow"><?= $isDocuments ? 'Archivio ufficiale' : 'Spazio di lavoro' ?></p>
-      <h2><?= e($heading) ?></h2>
-      <p class="muted"><?= e($lede) ?></p>
+      <?php if ($insideFolder): ?>
+        <h2 class="asset-folder-heading">
+          <span class="asset-folder-heading-icon" aria-hidden="true"><?= icon('folder', 'nav-icon') ?></span>
+          Cartella: <?= e($currentFolderName !== '' ? $currentFolderName : 'Cartella') ?>
+        </h2>
+        <p class="muted"><?= e($heading) ?> · stai navigando nelle cartelle.</p>
+      <?php else: ?>
+        <h2><?= e($heading) ?></h2>
+        <p class="muted"><?= e($lede) ?></p>
+      <?php endif; ?>
     </div>
   </div>
   <nav class="asset-breadcrumb" aria-label="Percorso cartelle">
-    <a href="<?= e($folderHref(null)) ?>">Radice</a>
+    <?php if ($insideFolder): ?>
+      <a class="asset-breadcrumb-root" href="<?= e($folderHref(null)) ?>"><?= icon('home', 'btn-icon') ?> Radice</a>
+    <?php else: ?>
+      <span class="asset-breadcrumb-current" aria-current="page"><?= icon('home', 'btn-icon') ?> Radice</span>
+    <?php endif; ?>
     <?php foreach ($folderBreadcrumb as $crumb): ?>
-      <span class="asset-breadcrumb-sep" aria-hidden="true">/</span>
+      <span class="asset-breadcrumb-sep" aria-hidden="true">›</span>
       <?php if ((int) $crumb['id'] === (int) ($folderId ?? 0)): ?>
-        <span aria-current="page"><?= e((string) $crumb['name']) ?></span>
+        <span class="asset-breadcrumb-current" aria-current="page"><?= e((string) $crumb['name']) ?></span>
       <?php else: ?>
         <a href="<?= e($folderHref((int) $crumb['id'])) ?>"><?= e((string) $crumb['name']) ?></a>
       <?php endif; ?>
     <?php endforeach; ?>
   </nav>
+  <?php if ($insideFolder || $folderOptions !== []): ?>
+    <div class="asset-folder-nav">
+      <?php if ($insideFolder): ?>
+        <a class="btn btn-ghost btn-sm" href="<?= e($folderHref(null)) ?>"><?= icon('home', 'btn-icon') ?> Torna a Radice</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($folderHref($parentFolderId)) ?>"><?= icon('chevron-up', 'btn-icon') ?> Cartella superiore</a>
+      <?php endif; ?>
+      <?php if ($folderOptions !== []): ?>
+        <form class="asset-folder-jump" method="get" action="<?= e($basePath) ?>">
+          <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
+          <?php if ($shareFilter !== ''): ?><input type="hidden" name="condivisione" value="<?= e($shareFilter) ?>"><?php endif; ?>
+          <?php if ($typeFilter !== ''): ?><input type="hidden" name="tipo" value="<?= e($typeFilter) ?>"><?php endif; ?>
+          <?php if ($sourceFilter !== ''): ?><input type="hidden" name="origine" value="<?= e($sourceFilter) ?>"><?php endif; ?>
+          <?php if ($perPage !== 25): ?><input type="hidden" name="per_page" value="<?= (int) $perPage ?>"><?php endif; ?>
+          <label for="asset-folder-jump">Tutte le cartelle</label>
+          <select id="asset-folder-jump" name="cartella" data-asset-folder-jump>
+            <option value="0" <?= !$insideFolder ? 'selected' : '' ?>>Radice</option>
+            <?php foreach ($folderOptions as $opt): ?>
+              <option value="<?= (int) $opt['id'] ?>" <?= $folderId === (int) $opt['id'] ? 'selected' : '' ?>><?= e((string) $opt['label']) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <button class="btn btn-ghost btn-sm" type="submit">Vai</button>
+        </form>
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
   <?php if ($listOnly): ?>
     <form class="filters" method="get" action="<?= e($basePath) ?>" style="margin-bottom:14px">
       <?php if ($folderId !== null): ?>
@@ -177,7 +223,22 @@ $folderPostPath = $postPath . '/cartelle';
     </form>
   <?php endif; ?>
   <?php if ($folders === [] && $items === []): ?>
-    <p class="muted">Nessun elemento ancora. <a href="<?= e($createPath) ?>"><?= $isDocuments ? 'Aggiungi il primo documento' : 'Carica il primo' ?></a><?php if ($canManageFolders): ?> oppure <a href="<?= e($folderCreatePath) ?>">crea una cartella</a><?php endif; ?>.</p>
+    <?php if ($folderEmpty): ?>
+      <div class="asset-empty-folder">
+        <p class="asset-empty-folder-title"><?= icon('folder', 'btn-icon') ?> Questa cartella è vuota</p>
+        <p class="muted">Non ci sono sottocartelle né <?= $isDocuments ? 'documenti' : 'file' ?> in «<?= e($currentFolderName !== '' ? $currentFolderName : 'Cartella') ?>».</p>
+        <div class="row-actions">
+          <a class="btn btn-primary btn-sm" href="<?= e($createPath) ?>"><?= icon('plus', 'btn-icon') ?> <?= e($createLabel) ?></a>
+          <?php if ($canManageFolders): ?>
+            <a class="btn btn-ghost btn-sm" href="<?= e($folderCreatePath) ?>"><?= icon('folder', 'btn-icon') ?> Nuova sottocartella</a>
+          <?php endif; ?>
+          <a class="btn btn-ghost btn-sm" href="<?= e($folderHref($parentFolderId)) ?>"><?= icon('chevron-up', 'btn-icon') ?> Cartella superiore</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($folderHref(null)) ?>"><?= icon('home', 'btn-icon') ?> Torna a Radice</a>
+        </div>
+      </div>
+    <?php else: ?>
+      <p class="muted">Nessun elemento ancora. <a href="<?= e($createPath) ?>"><?= $isDocuments ? 'Aggiungi il primo documento' : 'Carica il primo' ?></a><?php if ($canManageFolders): ?> oppure <a href="<?= e($folderCreatePath) ?>">crea una cartella</a><?php endif; ?>.</p>
+    <?php endif; ?>
   <?php else: ?>
     <?php if ($folders !== []): ?>
       <div class="asset-section">

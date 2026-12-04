@@ -277,6 +277,11 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertStringContainsString('href="/app/documenti/cartelle/nuova?cartella=12"', $html);
         $this->assertStringContainsString('Nuova cartella', $html);
         $this->assertStringContainsString('href="/app/documenti/carica?cartella=12"', $html);
+        $this->assertStringContainsString('Cartella: Contratti', $html);
+        $this->assertStringContainsString('Torna a Radice', $html);
+        $this->assertStringContainsString('Cartella superiore', $html);
+        $this->assertStringContainsString('asset-breadcrumb-current', $html);
+        $this->assertStringContainsString('Questa cartella è vuota', $html);
         $this->assertStringNotContainsString('data-folder-create', $html);
         $this->assertStringNotContainsString('folder-name-new', $html);
         $this->assertStringNotContainsString('data-folder-open-create', $html);
@@ -340,6 +345,11 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertStringContainsString('Brief.pdf', $html);
         $this->assertStringContainsString('<h3>Cartelle</h3>', $html);
         $this->assertStringContainsString('<h3>File</h3>', $html);
+        $this->assertStringContainsString('Tutte le cartelle', $html);
+        $this->assertStringContainsString('data-asset-folder-jump', $html);
+        $this->assertStringContainsString('asset-breadcrumb-current', $html);
+        $this->assertStringContainsString('Radice', $html);
+        $this->assertStringNotContainsString('Torna a Radice', $html);
         $this->assertStringContainsString('3 elementi', $html);
         $this->assertStringContainsString(' Apri</a>', $html);
         $this->assertStringContainsString(' Rinomina</button>', $html);
@@ -377,7 +387,44 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertStringContainsString("bar.hidden = count === 0", $appJs);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertMatchesRegularExpression('/app\.js\?v=\d+/', $layout);
+        $this->assertStringContainsString('initAssetFolderJump', $appJs);
+        $this->assertStringContainsString('data-asset-folder-jump', $appJs);
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", (string) file_get_contents(dirname(__DIR__) . '/app/Middleware/SecurityHeaders.php'));
+    }
+
+    public function testUploadFormShowsDestinationBanner(): void
+    {
+        $kind = 'file';
+        $basePath = '/app/file';
+        $folderId = 4;
+        $folderOptions = [['id' => 4, 'label' => 'test', 'depth' => 0]];
+        $folderBreadcrumb = [['id' => 4, 'name' => 'test']];
+        $members = [];
+        $currentUserId = 1;
+        $fileTypes = [];
+        $defaultShareMode = 'private';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/assets-upload.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Verrà salvato in:', $html);
+        $this->assertStringContainsString('Radice / test', $html);
+        $this->assertStringContainsString('data-asset-dest-label', $html);
+        $this->assertStringContainsString('href="/app/file?cartella=4"', $html);
+        $this->assertStringContainsString('Annulla', $html);
+    }
+
+    public function testFlashSuccessLinkToRoot(): void
+    {
+        $flashes = [
+            'success' => 'Caricamento completato in «test».',
+            'success_link' => ['href' => '/app/file', 'label' => 'Vai alla radice'],
+        ];
+        ob_start();
+        require dirname(__DIR__) . '/views/partials/flashes.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Caricamento completato in «test».', $html);
+        $this->assertStringContainsString('href="/app/file"', $html);
+        $this->assertStringContainsString('Vai alla radice', $html);
     }
 
     public function testFolderContentCounts(): void
@@ -438,6 +485,9 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertStringContainsString('Salva', $html);
         $this->assertStringContainsString('Annulla', $html);
         $this->assertStringContainsString('href="/app/documenti?cartella=7"', $html);
+        $this->assertStringContainsString('Verrà creata in:', $html);
+        $this->assertStringContainsString('Radice / Contratti', $html);
+        $this->assertStringContainsString('data-asset-dest-label', $html);
 
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("'/documenti/cartelle/nuova'", $routes);

@@ -167,6 +167,8 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/documenti/cartelle', [AssetController::class, 'storeDocumentFolder']);
     $router->post('/documenti/cartelle/{id}', [AssetController::class, 'updateDocumentFolder']);
     $router->post('/documenti/cartelle/{id}/elimina', [AssetController::class, 'destroyDocumentFolder']);
+    $router->post('/documenti/massive', [AssetController::class, 'bulkDocuments']);
+    $router->post('/documenti/{id}/sposta', [AssetController::class, 'moveDocument']);
     $router->post('/documenti/{id}/condividi', [AssetController::class, 'updateDocument']);
     $router->post('/documenti/{id}/elimina', [AssetController::class, 'destroyDocument']);
     foreach (['/preventivi', '/ordini', '/fatture', '/ddt'] as $commercialBase) {
@@ -211,7 +213,9 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/file/cartelle', [AssetController::class, 'storeFileFolder']);
     $router->post('/file/cartelle/{id}', [AssetController::class, 'updateFileFolder']);
     $router->post('/file/cartelle/{id}/elimina', [AssetController::class, 'destroyFileFolder']);
+    $router->post('/file/massive', [AssetController::class, 'bulkFiles']);
     $router->get('/file/{id}/scarica', [AssetController::class, 'downloadFile']);
+    $router->post('/file/{id}/sposta', [AssetController::class, 'moveFile']);
     $router->post('/file/{id}/condividi', [AssetController::class, 'updateFile']);
     $router->post('/file/{id}/elimina', [AssetController::class, 'destroyFile']);
     $router->get('/azienda', [MemberController::class, 'index']);

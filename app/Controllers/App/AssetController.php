@@ -156,6 +156,11 @@ final class AssetController
                 ? CompanyAssetFolder::breadcrumb($folderId, $hid, CompanyAsset::KIND_FILE)
                 : [],
             'folderOptions' => CompanyAssetFolder::optionsTree($hid, CompanyAsset::KIND_FILE),
+            'folderCounts' => CompanyAssetFolder::contentCounts(
+                $hid,
+                CompanyAsset::KIND_FILE,
+                array_map(static fn (array $row): int => (int) ($row['id'] ?? 0), $folders)
+            ),
             'canManageFolders' => true,
             'libraryMode' => true,
             'members' => $members,
@@ -247,6 +252,26 @@ final class AssetController
     public function storeFileFolder(Request $request): void
     {
         $this->storeFolder($request, CompanyAsset::KIND_FILE, 'files', '/app/file');
+    }
+
+    public function moveDocument(Request $request): void
+    {
+        $this->moveAsset($request, CompanyAsset::KIND_DOCUMENT, 'documents', '/app/documenti');
+    }
+
+    public function moveFile(Request $request): void
+    {
+        $this->moveAsset($request, CompanyAsset::KIND_FILE, 'files', '/app/file');
+    }
+
+    public function bulkDocuments(Request $request): void
+    {
+        $this->bulkAssets($request, CompanyAsset::KIND_DOCUMENT, 'documents', '/app/documenti');
+    }
+
+    public function bulkFiles(Request $request): void
+    {
+        $this->bulkAssets($request, CompanyAsset::KIND_FILE, 'files', '/app/file');
     }
 
     public function updateDocumentFolder(Request $request): void
@@ -406,6 +431,11 @@ final class AssetController
                 ? CompanyAssetFolder::breadcrumb($folderId, $hid, $kind)
                 : [],
             'folderOptions' => CompanyAssetFolder::optionsTree($hid, $kind),
+            'folderCounts' => CompanyAssetFolder::contentCounts(
+                $hid,
+                $kind,
+                array_map(static fn (array $row): int => (int) ($row['id'] ?? 0), $folders)
+            ),
             'canManageFolders' => $canManageFolders,
             'libraryMode' => false,
             'members' => $members,
@@ -761,6 +791,128 @@ final class AssetController
         }
 
         return [$mode, $ids];
+    }
+
+    private function moveAsset(Request $request, string $kind, string $section, string $redirect): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        if ($kind === CompanyAsset::KIND_DOCUMENT) {
+            HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $redirect);
+        }
+        $id = (int) $request->param('id');
+        try {
+            $owned = CompanyAsset::findOwned($id, $uid);
+        } catch (\Throwable) {
+            Session::flash('error', $kind === CompanyAsset::KIND_DOCUMENT ? 'Documento non trovato.' : 'File non trovato.');
+            Response::redirect($redirect);
+        }
+        if ((string) ($owned['kind'] ?? '') !== $kind || (int) ($owned['household_id'] ?? 0) !== $hid) {
+            Session::flash('error', 'Operazione non consentita.');
+            Response::redirect($redirect);
+        }
+        $fromFolder = isset($owned['folder_id']) && $owned['folder_id'] !== null && (int) $owned['folder_id'] > 0
+            ? (int) $owned['folder_id']
+            : null;
+        $folderId = $this->resolveFolderIdFromInput($request, $hid, $kind, 'folder_id');
+        if (!CompanyAssetFolder::isValidParent($folderId, $hid, $kind)) {
+            Session::flash('error', 'Cartella di destinazione non valida.');
+            Response::redirect($this->folderHref($redirect, $fromFolder));
+        }
+        CompanyAsset::updateById($id, ['folder_id' => $folderId]);
+        Session::flash('success', $kind === CompanyAsset::KIND_DOCUMENT ? 'Documento spostato.' : 'File spostato.');
+        Response::redirect($this->folderHref($redirect, $folderId));
+    }
+
+    private function bulkAssets(Request $request, string $kind, string $section, string $redirect): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        if ($kind === CompanyAsset::KIND_DOCUMENT) {
+            HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $redirect);
+        }
+        $currentFolder = $this->resolveFolderId($request, $hid, $kind);
+        $azione = mb_substr($request->string('azione'), 0, 40);
+        $rawIds = $request->input('ids');
+        $ids = [];
+        if (is_array($rawIds)) {
+            foreach ($rawIds as $value) {
+                $id = (int) $value;
+                if ($id > 0) {
+                    $ids[] = $id;
+                }
+            }
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            Session::flash('error', 'Seleziona almeno un elemento.');
+            Response::redirect($this->folderHref($redirect, $currentFolder));
+        }
+        if ($azione === 'sposta') {
+            $dest = $this->resolveFolderIdFromInput($request, $hid, $kind, 'folder_id');
+            if (!CompanyAssetFolder::isValidParent($dest, $hid, $kind)) {
+                Session::flash('error', 'Cartella di destinazione non valida.');
+                Response::redirect($this->folderHref($redirect, $currentFolder));
+            }
+            $moved = 0;
+            foreach ($ids as $id) {
+                try {
+                    $owned = CompanyAsset::findOwned($id, $uid);
+                } catch (\Throwable) {
+                    continue;
+                }
+                if ((string) ($owned['kind'] ?? '') !== $kind || (int) ($owned['household_id'] ?? 0) !== $hid) {
+                    continue;
+                }
+                CompanyAsset::updateById($id, ['folder_id' => $dest]);
+                $moved++;
+            }
+            if ($moved < 1) {
+                Session::flash('error', 'Nessun elemento spostato.');
+                Response::redirect($this->folderHref($redirect, $currentFolder));
+            }
+            Session::flash(
+                'success',
+                $moved === 1 ? '1 elemento spostato.' : ($moved . ' elementi spostati.')
+            );
+            Response::redirect($this->folderHref($redirect, $dest));
+        }
+        if ($azione === 'elimina') {
+            $deleted = 0;
+            foreach ($ids as $id) {
+                try {
+                    $owned = CompanyAsset::findOwned($id, $uid);
+                    if ((string) ($owned['kind'] ?? '') !== $kind || (int) ($owned['household_id'] ?? 0) !== $hid) {
+                        continue;
+                    }
+                    if ($kind === CompanyAsset::KIND_FILE) {
+                        \App\Services\Trash::discardCompanyAsset($owned, $uid);
+                    } else {
+                        $deadlineId = (int) ($owned['deadline_id'] ?? 0);
+                        CompanyAsset::deleteWithShares($id, $uid);
+                        if ($deadlineId > 0) {
+                            $this->deleteLinkedDeadline($deadlineId, $uid);
+                        }
+                    }
+                    $deleted++;
+                } catch (\Throwable) {
+                    continue;
+                }
+            }
+            if ($deleted < 1) {
+                Session::flash('error', 'Nessun elemento eliminato.');
+                Response::redirect($this->folderHref($redirect, $currentFolder));
+            }
+            Session::flash(
+                'success',
+                $kind === CompanyAsset::KIND_FILE
+                    ? ($deleted === 1 ? '1 file spostato nel cestino.' : ($deleted . ' file spostati nel cestino.'))
+                    : ($deleted === 1 ? '1 documento eliminato.' : ($deleted . ' documenti eliminati.'))
+            );
+            Response::redirect($this->folderHref($redirect, $currentFolder));
+        }
+        Session::flash('error', 'Azione non valida.');
+        Response::redirect($this->folderHref($redirect, $currentFolder));
     }
 
     private function storeFolder(Request $request, string $kind, string $section, string $redirect): void

@@ -94,6 +94,61 @@ final class CompanyAssetFolder extends Model
     }
 
     /**
+     * Conteggio elementi diretti (sottocartelle + asset) per le cartelle indicate.
+     *
+     * @param list<int> $folderIds
+     * @return array<int, array{folders:int,assets:int,total:int}>
+     */
+    public static function contentCounts(int $householdId, string $kind, array $folderIds): array
+    {
+        $out = [];
+        foreach ($folderIds as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $out[$id] = ['folders' => 0, 'assets' => 0, 'total' => 0];
+            }
+        }
+        if ($out === [] || !Database::tableExists('company_asset_folders')) {
+            return $out;
+        }
+        $ids = array_keys($out);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $folderRows = Database::fetchAll(
+            "SELECT parent_id AS id, COUNT(*) AS n
+             FROM company_asset_folders
+             WHERE household_id = ? AND kind = ? AND parent_id IN ($placeholders)
+             GROUP BY parent_id",
+            [$householdId, $kind, ...$ids]
+        );
+        foreach ($folderRows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if (isset($out[$id])) {
+                $out[$id]['folders'] = (int) ($row['n'] ?? 0);
+            }
+        }
+        if (Database::tableExists('company_assets')) {
+            $assetRows = Database::fetchAll(
+                "SELECT folder_id AS id, COUNT(*) AS n
+                 FROM company_assets
+                 WHERE household_id = ? AND kind = ? AND folder_id IN ($placeholders)
+                 GROUP BY folder_id",
+                [$householdId, $kind, ...$ids]
+            );
+            foreach ($assetRows as $row) {
+                $id = (int) ($row['id'] ?? 0);
+                if (isset($out[$id])) {
+                    $out[$id]['assets'] = (int) ($row['n'] ?? 0);
+                }
+            }
+        }
+        foreach ($out as $id => $counts) {
+            $out[$id]['total'] = $counts['folders'] + $counts['assets'];
+        }
+
+        return $out;
+    }
+
+    /**
      * @return list<array{id:int,label:string,depth:int}>
      */
     public static function optionsTree(int $householdId, string $kind, ?int $excludeId = null): array

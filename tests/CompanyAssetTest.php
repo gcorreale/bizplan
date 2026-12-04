@@ -250,6 +250,7 @@ final class CompanyAssetTest extends DatabaseTestCase
         $items = [];
         $folders = [];
         $folderOptions = [];
+        $folderCounts = [];
         $folderBreadcrumb = [['id' => 12, 'name' => 'Contratti']];
         $folderId = 12;
         $canManageFolders = true;
@@ -279,6 +280,121 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertStringNotContainsString('data-folder-create', $html);
         $this->assertStringNotContainsString('folder-name-new', $html);
         $this->assertStringNotContainsString('data-folder-open-create', $html);
+    }
+
+    public function testAssetsListSeparatesFoldersAndLabeledActions(): void
+    {
+        $kind = 'file';
+        $basePath = '/app/file';
+        $createPath = '/app/file/carica';
+        $folderCreatePath = '/app/file/cartelle/nuova';
+        $folders = [[
+            'id' => 3,
+            'household_id' => 1,
+            'kind' => 'file',
+            'parent_id' => null,
+            'name' => 'Progetti',
+        ]];
+        $folderCounts = [3 => ['folders' => 1, 'assets' => 2, 'total' => 3]];
+        $folderOptions = [['id' => 3, 'label' => 'Progetti', 'depth' => 0]];
+        $folderBreadcrumb = [];
+        $folderId = null;
+        $canManageFolders = true;
+        $items = [[
+            'id' => 11,
+            'user_id' => 1,
+            'asset_id' => 11,
+            'title' => 'Brief.pdf',
+            'original_name' => 'Brief.pdf',
+            'path' => '/uploads/files/brief.pdf',
+            'size_bytes' => 1200,
+            'share_mode' => 'private',
+            'file_type' => '',
+            'source_label' => '',
+            'source_url' => '',
+            'detail' => '',
+            'manageable' => true,
+            'owner_name' => 'Ada',
+            'raw' => ['title' => 'Brief.pdf', 'folder_id' => null, 'file_type' => ''],
+        ]];
+        $members = [];
+        $currentUserId = 1;
+        $listOnly = true;
+        $libraryMode = true;
+        $q = '';
+        $shareFilter = '';
+        $typeFilter = '';
+        $sourceFilter = '';
+        $fileTypes = [];
+        $sourceLabels = [];
+        $perPage = 25;
+        $page = 1;
+        $totalPages = 1;
+        $totalRows = 1;
+        $readNotices = [];
+        $readersByAsset = [];
+        $canEditShared = true;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/assets.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Brief.pdf', $html);
+        $this->assertStringContainsString('<h3>Cartelle</h3>', $html);
+        $this->assertStringContainsString('<h3>File</h3>', $html);
+        $this->assertStringContainsString('3 elementi', $html);
+        $this->assertStringContainsString(' Apri</a>', $html);
+        $this->assertStringContainsString(' Rinomina</button>', $html);
+        $this->assertMatchesRegularExpression('/asset-btn-danger[^>]*>[\s\S]*?Elimina<\/button>/', $html);
+        $this->assertStringContainsString(' Anteprima</a>', $html);
+        $this->assertStringContainsString(' Scarica</a>', $html);
+        $this->assertStringContainsString('data-asset-toggle="11"', $html);
+        $this->assertStringContainsString(' Modifica</button>', $html);
+        $this->assertStringContainsString('data-asset-move-toggle="11"', $html);
+        $this->assertStringContainsString(' Sposta</button>', $html);
+        $this->assertStringContainsString('action="/app/file/11/sposta"', $html);
+        $this->assertStringContainsString('id="asset-bulk-form"', $html);
+        $this->assertStringContainsString('Sposta in cartella', $html);
+        $this->assertStringContainsString('data-asset-pick', $html);
+        $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
+        $this->assertStringContainsString("'/file/massive'", $routes);
+        $this->assertStringContainsString("'/documenti/massive'", $routes);
+        $this->assertStringContainsString("'/file/{id}/sposta'", $routes);
+        $this->assertStringContainsString("'/documenti/{id}/sposta'", $routes);
+    }
+
+    public function testFolderContentCounts(): void
+    {
+        [$ada] = $this->company();
+        $hid = Household::ensure($ada);
+        $root = CompanyAssetFolder::create([
+            'household_id' => $hid,
+            'user_id' => $ada,
+            'kind' => CompanyAsset::KIND_FILE,
+            'parent_id' => null,
+            'name' => 'Root count',
+        ]);
+        CompanyAssetFolder::create([
+            'household_id' => $hid,
+            'user_id' => $ada,
+            'kind' => CompanyAsset::KIND_FILE,
+            'parent_id' => $root,
+            'name' => 'Child count',
+        ]);
+        CompanyAsset::create([
+            'user_id' => $ada,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_FILE,
+            'title' => 'In root',
+            'original_name' => 'in-root.txt',
+            'path' => '/uploads/files/in-root.txt',
+            'mime' => 'text/plain',
+            'size_bytes' => 10,
+            'share_mode' => 'private',
+            'folder_id' => $root,
+        ]);
+        $counts = CompanyAssetFolder::contentCounts($hid, CompanyAsset::KIND_FILE, [$root]);
+        $this->assertSame(1, $counts[$root]['folders']);
+        $this->assertSame(1, $counts[$root]['assets']);
+        $this->assertSame(2, $counts[$root]['total']);
     }
 
     public function testFolderCreateFormHasNameParentSaveCancel(): void

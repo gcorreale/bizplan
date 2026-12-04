@@ -16,7 +16,7 @@ final class SecurityHeaders
         header('Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), payment=()');
         header('Cross-Origin-Opener-Policy: same-origin');
         header('Cross-Origin-Resource-Policy: same-origin');
-        header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https://*.tile.openstreetmap.org; media-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self' https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org");
+        header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https://*.tile.openstreetmap.org; media-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self' https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://api.open-meteo.com https://api.bigdatacloud.net");
 
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || ((int) ($_SERVER['SERVER_PORT'] ?? 80) === 443);

@@ -2799,3 +2799,220 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     folderSelect.addEventListener('change', () => sync(folderSelect));
   }
 })();
+
+(function initBizHeroMeta() {
+  const root = document.querySelector('[data-biz-hero-meta]');
+  if (!(root instanceof HTMLElement)) return;
+
+  const clockEl = root.querySelector('[data-biz-clock]');
+  const dateEl = root.querySelector('[data-biz-date]');
+  const placeEl = root.querySelector('[data-biz-place]');
+  const weatherWrap = root.querySelector('[data-biz-weather]');
+  const weatherIconEl = root.querySelector('[data-biz-weather-icon]');
+  const weatherTempEl = root.querySelector('[data-biz-weather-temp]');
+
+  const CACHE_KEY = 'bizplan.hero.local.v1';
+  const CACHE_TTL_MS = 20 * 60 * 1000;
+  const UNAVAILABLE = 'Posizione non disponibile';
+
+  const weatherIcons = {
+    sun: '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>',
+    moon: '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 14.2A6.2 6.2 0 0 1 9.8 7.5 6.4 6.4 0 1 0 16.5 14.2z"/></svg>',
+    cloud: '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 17.5h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 17.5z"/></svg>',
+    'cloud-sun': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.2" cy="8.2" r="2.2"/><path d="M8.2 3.8v1.4M8.2 11.2v1.4M3.8 8.2h1.4M11.2 8.2h1.4M5 5l1 1M10.4 10.4l1 1M11.4 5l-1 1M5 11.4l1-1"/><path d="M9.2 17.5h8.6a2.9 2.9 0 0 0 .35-5.75 4.2 4.2 0 0 0-7.9-1.1A3.1 3.1 0 0 0 9.2 17.5z"/></svg>',
+    'cloud-rain': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 14.5h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 14.5z"/><path d="M9.2 17.2 8.2 20M12.2 17.2 11.2 20M15.2 17.2 14.2 20"/></svg>',
+    'cloud-snow': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 14.2h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 14.2z"/><path d="M9.5 17h0M12.2 18.2h0M14.9 17h0M11 20h0M13.5 20.2h0"/></svg>',
+    'cloud-fog': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 13.2h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 13.2z"/><path d="M6.5 16.2h11M8 18.8h8"/></svg>',
+    'cloud-bolt': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 14h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 14z"/><path d="m12.2 13.2-2.2 4.6h2.6L11.2 21"/></svg>',
+  };
+
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  const tickClock = () => {
+    const now = new Date();
+    const hhmmss = pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+    if (clockEl instanceof HTMLElement) {
+      clockEl.textContent = hhmmss;
+      if (clockEl instanceof HTMLTimeElement) {
+        clockEl.dateTime = now.toISOString();
+      }
+    }
+    if (dateEl instanceof HTMLElement) {
+      dateEl.textContent = now.toLocaleDateString('it-IT', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      });
+    }
+  };
+  tickClock();
+  window.setInterval(tickClock, 1000);
+
+  const setPlace = (text, loading) => {
+    if (!(placeEl instanceof HTMLElement)) return;
+    placeEl.textContent = text;
+    placeEl.classList.toggle('is-loading', !!loading);
+  };
+
+  const weatherIconForCode = (code, isNight) => {
+    const n = Number(code);
+    if (!Number.isFinite(n)) return isNight ? 'moon' : 'cloud';
+    if (n === 0) return isNight ? 'moon' : 'sun';
+    if (n >= 1 && n <= 3) return isNight ? 'cloud' : 'cloud-sun';
+    if (n === 45 || n === 48) return 'cloud-fog';
+    if ((n >= 51 && n <= 67) || (n >= 80 && n <= 82)) return 'cloud-rain';
+    if ((n >= 71 && n <= 77) || (n >= 85 && n <= 86)) return 'cloud-snow';
+    if (n >= 95) return 'cloud-bolt';
+    return 'cloud';
+  };
+
+  const applyWeather = (payload) => {
+    if (!(weatherWrap instanceof HTMLElement) || !(weatherTempEl instanceof HTMLElement) || !(weatherIconEl instanceof HTMLElement)) {
+      return;
+    }
+    if (!payload || typeof payload.temp !== 'number' || !Number.isFinite(payload.temp)) {
+      weatherWrap.hidden = true;
+      return;
+    }
+    const iconKey = weatherIconForCode(payload.code, !!payload.isNight);
+    weatherIconEl.innerHTML = weatherIcons[iconKey] || weatherIcons.cloud;
+    weatherTempEl.textContent = Math.round(payload.temp) + '°';
+    weatherWrap.hidden = false;
+  };
+
+  const readCache = () => {
+    try {
+      const raw = window.localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (typeof parsed.savedAt !== 'number' || (Date.now() - parsed.savedAt) > CACHE_TTL_MS) return null;
+      return parsed;
+    } catch (err) {
+      return null;
+    }
+  };
+
+  const writeCache = (data) => {
+    try {
+      window.localStorage.setItem(CACHE_KEY, JSON.stringify({
+        savedAt: Date.now(),
+        city: data.city || '',
+        temp: data.temp,
+        code: data.code,
+        isNight: !!data.isNight,
+      }));
+    } catch (err) {
+      // ignore quota / private mode
+    }
+  };
+
+  const fetchJson = async (url) => {
+    const res = await fetch(url, { credentials: 'omit', cache: 'no-store' });
+    if (!res.ok) throw new Error('http ' + res.status);
+    return res.json();
+  };
+
+  const cityFromBigData = (data) => {
+    if (!data || typeof data !== 'object') return '';
+    return String(data.city || data.locality || data.principalSubdivision || '').trim();
+  };
+
+  const loadWeather = async (lat, lon) => {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(String(lat))
+      + '&longitude=' + encodeURIComponent(String(lon))
+      + '&current=temperature_2m,weather_code,is_day&timezone=auto';
+    const data = await fetchJson(url);
+    const current = data && data.current ? data.current : null;
+    if (!current) return null;
+    const temp = Number(current.temperature_2m);
+    const code = Number(current.weather_code);
+    const isNight = Number(current.is_day) === 0;
+    if (!Number.isFinite(temp)) return null;
+    return { temp, code, isNight };
+  };
+
+  const reverseCity = async (lat, lon) => {
+    try {
+      const url = 'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='
+        + encodeURIComponent(String(lat))
+        + '&longitude=' + encodeURIComponent(String(lon))
+        + '&localityLanguage=it';
+      return cityFromBigData(await fetchJson(url));
+    } catch (err) {
+      try {
+        const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='
+          + encodeURIComponent(String(lat))
+          + '&lon=' + encodeURIComponent(String(lon))
+          + '&accept-language=it';
+        const data = await fetchJson(url);
+        const addr = data && data.address ? data.address : {};
+        return String(addr.city || addr.town || addr.village || addr.municipality || addr.county || '').trim();
+      } catch (err2) {
+        return '';
+      }
+    }
+  };
+
+  const fromIpFallback = async () => {
+    const data = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=it');
+    const city = cityFromBigData(data);
+    const lat = Number(data.latitude);
+    const lon = Number(data.longitude);
+    let weather = null;
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      weather = await loadWeather(lat, lon);
+    }
+    return { city, weather };
+  };
+
+  const getBrowserPosition = () => new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('unsupported'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: false,
+      timeout: 8000,
+      maximumAge: 10 * 60 * 1000,
+    });
+  });
+
+  const cached = readCache();
+  if (cached) {
+    if (cached.city) setPlace(cached.city, false);
+    else setPlace(UNAVAILABLE, false);
+    applyWeather(cached);
+  }
+
+  (async () => {
+    try {
+      let city = '';
+      let weather = null;
+      try {
+        const pos = await getBrowserPosition();
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        city = await reverseCity(lat, lon);
+        weather = await loadWeather(lat, lon);
+      } catch (geoErr) {
+        const fallback = await fromIpFallback();
+        city = fallback.city || '';
+        weather = fallback.weather;
+      }
+      if (city) setPlace(city, false);
+      else setPlace(UNAVAILABLE, false);
+      if (weather) applyWeather(weather);
+      else if (!cached) applyWeather(null);
+      writeCache({
+        city,
+        temp: weather ? weather.temp : (cached && typeof cached.temp === 'number' ? cached.temp : null),
+        code: weather ? weather.code : (cached ? cached.code : null),
+        isNight: weather ? weather.isNight : !!(cached && cached.isNight),
+      });
+    } catch (err) {
+      if (!cached || !cached.city) setPlace(UNAVAILABLE, false);
+      if (!cached) applyWeather(null);
+    }
+  })();
+})();

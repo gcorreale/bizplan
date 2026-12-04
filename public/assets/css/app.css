@@ -1814,16 +1814,78 @@ a.contact-abc-item:hover {
 /* BizPlan hub + rapportini */
 .biz-hero {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
   margin-bottom: 18px;
-  padding: 22px 24px;
+  padding: 18px 24px 22px;
   border-radius: var(--radius);
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--pine) 92%, #06261a), color-mix(in srgb, var(--moss) 70%, #0b3b2c));
   color: #f4faf7;
   box-shadow: var(--shadow);
+}
+.biz-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  min-width: 0;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  color: color-mix(in srgb, #fff 76%, transparent);
+}
+.biz-hero-meta-time,
+.biz-hero-meta-locale {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.biz-hero-meta-clock {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-weight: 650;
+  font-size: 0.86rem;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+.biz-hero-meta-date {
+  white-space: nowrap;
+  text-transform: capitalize;
+  color: color-mix(in srgb, #fff 68%, transparent);
+}
+.biz-hero-meta-place {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(42vw, 14rem);
+}
+.biz-hero-meta-place.is-loading { opacity: 0.72; }
+.biz-hero-meta-weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-weight: 600;
+}
+.biz-hero-meta-weather-ico {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: color-mix(in srgb, #fff 92%, var(--clay));
+}
+.biz-hero-meta-weather-ico .btn-icon { width: 16px; height: 16px; }
+.biz-hero-main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
 }
 .biz-hero .eyebrow { color: color-mix(in srgb, #fff 70%, var(--clay)); }
 .biz-hero h2 { color: #fff; margin: 0 0 8px; font-size: clamp(1.45rem, 3vw, 2rem); }
@@ -2159,7 +2221,7 @@ a.contact-abc-item:hover {
   .commercial-totals { grid-template-columns: 1fr; }
   .doc-card-main { grid-template-columns: auto minmax(0, 1fr); }
   .doc-card-amount { grid-column: 2; text-align: left; }
-  .biz-hero { flex-direction: column; align-items: stretch; }
+  .biz-hero-main { flex-direction: column; align-items: stretch; }
   .biz-hero-actions {
     flex: 1 1 auto;
     width: 100%;
@@ -2169,6 +2231,11 @@ a.contact-abc-item:hover {
 }
 @media (max-width: 640px) {
   .biz-tiles { grid-template-columns: 1fr 1fr; }
+  .biz-hero { padding: 14px 16px 18px; gap: 12px; }
+  .biz-hero-meta { gap: 4px 10px; font-size: 0.72rem; }
+  .biz-hero-meta-clock { font-size: 0.8rem; }
+  .biz-hero-meta-place { max-width: min(48vw, 10.5rem); }
+  .biz-hero-meta-date { display: none; }
   .biz-hero-actions { grid-template-columns: 1fr; }
   .biz-hero-cta { min-height: 52px; }
   .material-row { grid-template-columns: 1fr; }

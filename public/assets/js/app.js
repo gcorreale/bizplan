@@ -2816,14 +2816,15 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   const UNAVAILABLE = 'Posizione non disponibile';
 
   const weatherIcons = {
-    sun: '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>',
-    moon: '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 14.2A6.2 6.2 0 0 1 9.8 7.5 6.4 6.4 0 1 0 16.5 14.2z"/></svg>',
-    cloud: '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 17.5h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 17.5z"/></svg>',
-    'cloud-sun': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.2" cy="8.2" r="2.2"/><path d="M8.2 3.8v1.4M8.2 11.2v1.4M3.8 8.2h1.4M11.2 8.2h1.4M5 5l1 1M10.4 10.4l1 1M11.4 5l-1 1M5 11.4l1-1"/><path d="M9.2 17.5h8.6a2.9 2.9 0 0 0 .35-5.75 4.2 4.2 0 0 0-7.9-1.1A3.1 3.1 0 0 0 9.2 17.5z"/></svg>',
-    'cloud-rain': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 14.5h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 14.5z"/><path d="M9.2 17.2 8.2 20M12.2 17.2 11.2 20M15.2 17.2 14.2 20"/></svg>',
-    'cloud-snow': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 14.2h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 14.2z"/><path d="M9.5 17h0M12.2 18.2h0M14.9 17h0M11 20h0M13.5 20.2h0"/></svg>',
-    'cloud-fog': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 13.2h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 13.2z"/><path d="M6.5 16.2h11M8 18.8h8"/></svg>',
-    'cloud-bolt': '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 14h10.2a3.3 3.3 0 0 0 .4-6.6 5 5 0 0 0-9.5-1.4A3.6 3.6 0 0 0 7.5 14z"/><path d="m12.2 13.2-2.2 4.6h2.6L11.2 21"/></svg>',
+    sun: '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.1" fill="#ffc44d" stroke="#f08a1a" stroke-width="1.2"/><g stroke="#f5a524" stroke-width="1.85" stroke-linecap="round"><path d="M12 2.6v2.4M12 19v2.4M2.6 12h2.4M19 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></g></svg>',
+    moon: '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 3.8a7.4 7.4 0 1 0 4.4 12.8A6.3 6.3 0 0 1 15.8 3.8z" fill="#ffe9a8" stroke="#e6c46a" stroke-width="1.15" stroke-linejoin="round"/></svg>',
+    cloud: '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 17.6h10.6a3.5 3.5 0 0 0 .35-6.95 5.15 5.15 0 0 0-9.8-1.35A3.75 3.75 0 0 0 7.2 17.6z" fill="#b9cce3" stroke="#5f7c9b" stroke-width="1.25" stroke-linejoin="round"/></svg>',
+    'cloud-sun': '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7.6" r="2.55" fill="#ffc44d" stroke="#f08a1a" stroke-width="1"/><g stroke="#f5a524" stroke-width="1.55" stroke-linecap="round"><path d="M8 3.4v1.35M8 10.45v1.35M3.4 7.6h1.35M11.25 7.6h1.35M4.85 4.45l.95.95M10.2 9.8l.95.95M11.15 4.45l-.95.95M5.8 9.8l-.95.95"/></g><path d="M8.9 18h9.2a3.05 3.05 0 0 0 .3-6.05 4.35 4.35 0 0 0-8.2-1.05A3.25 3.25 0 0 0 8.9 18z" fill="#c4d6ec" stroke="#5f7c9b" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    'cloud-moon': '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.4 4.2a4.4 4.4 0 1 0 2.5 7.6A3.7 3.7 0 0 1 10.4 4.2z" fill="#ffe9a8" stroke="#e6c46a" stroke-width="1" stroke-linejoin="round"/><path d="M8.9 18.2h9.2a3.05 3.05 0 0 0 .3-6.05 4.35 4.35 0 0 0-8.2-1.05A3.25 3.25 0 0 0 8.9 18.2z" fill="#c4d6ec" stroke="#5f7c9b" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    'cloud-rain': '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 14.2h10.6a3.5 3.5 0 0 0 .35-6.95 5.15 5.15 0 0 0-9.8-1.35A3.75 3.75 0 0 0 7.2 14.2z" fill="#a9c0dc" stroke="#4f6f91" stroke-width="1.2" stroke-linejoin="round"/><g stroke="#2f7fd4" stroke-width="1.95" stroke-linecap="round"><path d="M9.1 16.6 8.1 19.4M12.2 16.6 11.2 19.4M15.3 16.6 14.3 19.4"/></g></svg>',
+    'cloud-snow': '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 14h10.6a3.5 3.5 0 0 0 .35-6.95 5.15 5.15 0 0 0-9.8-1.35A3.75 3.75 0 0 0 7.2 14z" fill="#cfe6fa" stroke="#6a9ec4" stroke-width="1.2" stroke-linejoin="round"/><g fill="#7ebce8"><circle cx="9.2" cy="17" r="1.05"/><circle cx="12.2" cy="18.35" r="1.05"/><circle cx="15.1" cy="17" r="1.05"/><circle cx="10.7" cy="20.2" r="0.85"/><circle cx="13.8" cy="20.35" r="0.85"/></g></svg>',
+    'cloud-fog': '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 13.2h10.6a3.5 3.5 0 0 0 .35-6.95 5.15 5.15 0 0 0-9.8-1.35A3.75 3.75 0 0 0 7.2 13.2z" fill="#c4c9cf" stroke="#7e8791" stroke-width="1.2" stroke-linejoin="round"/><g stroke="#8f98a1" stroke-width="1.75" stroke-linecap="round"><path d="M6.2 16.1h11.6M7.6 18.7h9"/></g></svg>',
+    'cloud-bolt': '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 13.8h10.6a3.5 3.5 0 0 0 .35-6.95 5.15 5.15 0 0 0-9.8-1.35A3.75 3.75 0 0 0 7.2 13.8z" fill="#9aadc4" stroke="#4a607a" stroke-width="1.2" stroke-linejoin="round"/><path d="m12.3 12.6-2.55 4.9h2.85L11.1 21.2z" fill="#ffd24a" stroke="#e09a12" stroke-width="0.9" stroke-linejoin="round"/></svg>',
   };
 
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -2858,12 +2859,12 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     const n = Number(code);
     if (!Number.isFinite(n)) return isNight ? 'moon' : 'cloud';
     if (n === 0) return isNight ? 'moon' : 'sun';
-    if (n >= 1 && n <= 3) return isNight ? 'cloud' : 'cloud-sun';
+    if (n >= 1 && n <= 3) return isNight ? 'cloud-moon' : 'cloud-sun';
     if (n === 45 || n === 48) return 'cloud-fog';
     if ((n >= 51 && n <= 67) || (n >= 80 && n <= 82)) return 'cloud-rain';
     if ((n >= 71 && n <= 77) || (n >= 85 && n <= 86)) return 'cloud-snow';
     if (n >= 95) return 'cloud-bolt';
-    return 'cloud';
+    return isNight ? 'cloud-moon' : 'cloud';
   };
 
   const applyWeather = (payload) => {

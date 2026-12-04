@@ -29,6 +29,13 @@ final class DashboardHeroMetaTest extends TestCase
         $this->assertStringContainsString('api.bigdatacloud.net', $appJs);
         $this->assertStringContainsString('Posizione non disponibile', $appJs);
         $this->assertStringContainsString('navigator.geolocation', $appJs);
+        $this->assertStringContainsString('biz-weather-icon', $appJs);
+        $this->assertStringContainsString('fill="#ffc44d"', $appJs);
+        $this->assertStringContainsString('fill="#ffe9a8"', $appJs);
+        $this->assertStringContainsString('stroke="#2f7fd4"', $appJs);
+        $this->assertStringContainsString('fill="#b9cce3"', $appJs);
+        $this->assertStringContainsString('fill="#ffd24a"', $appJs);
+        $this->assertStringContainsString('cloud-moon', $appJs);
         $this->assertStringContainsString('font-variant-numeric', (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css'));
     }
 
@@ -48,10 +55,11 @@ final class DashboardHeroMetaTest extends TestCase
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertMatchesRegularExpression('/app\.css\?v=\d+/', $layout);
         $this->assertMatchesRegularExpression('/app\.js\?v=\d+/', $layout);
-        $this->assertGreaterThanOrEqual(121, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(122, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
-        $this->assertMatchesRegularExpression('/\.biz-hero-meta-weather-ico \.btn-icon \{ width: 2[0-9]px/', $css);
-        $this->assertGreaterThanOrEqual(72, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertStringContainsString('drop-shadow', $css);
+        $this->assertStringContainsString('.biz-weather-icon', $css);
+        $this->assertGreaterThanOrEqual(73, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
     }
 
     public function testWeatherIconsExistInHelperSet(): void

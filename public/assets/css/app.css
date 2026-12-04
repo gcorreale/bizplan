@@ -1866,21 +1866,24 @@ a.contact-abc-item:hover {
 .biz-hero-meta-weather {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex: 0 0 auto;
   color: #fff;
+  font-size: 0.92rem;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
-  font-weight: 600;
+  font-weight: 650;
 }
 .biz-hero-meta-weather-ico {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
   color: color-mix(in srgb, #fff 92%, var(--clay));
 }
-.biz-hero-meta-weather-ico .btn-icon { width: 16px; height: 16px; }
+.biz-hero-meta-weather-ico .btn-icon { width: 24px; height: 24px; }
 .biz-hero-main {
   display: flex;
   align-items: flex-end;
@@ -2236,6 +2239,9 @@ a.contact-abc-item:hover {
   .biz-hero-meta-clock { font-size: 0.8rem; }
   .biz-hero-meta-place { max-width: min(48vw, 10.5rem); }
   .biz-hero-meta-date { display: none; }
+  .biz-hero-meta-weather { font-size: 0.84rem; gap: 5px; }
+  .biz-hero-meta-weather-ico { width: 22px; height: 22px; }
+  .biz-hero-meta-weather-ico .btn-icon { width: 20px; height: 20px; }
   .biz-hero-actions { grid-template-columns: 1fr; }
   .biz-hero-cta { min-height: 52px; }
   .material-row { grid-template-columns: 1fr; }

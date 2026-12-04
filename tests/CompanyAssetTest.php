@@ -241,6 +241,76 @@ final class CompanyAssetTest extends DatabaseTestCase
         );
     }
 
+    public function testAssetsListLinksToDedicatedFolderCreatePage(): void
+    {
+        $kind = 'document';
+        $basePath = '/app/documenti';
+        $createPath = '/app/documenti/carica?cartella=12';
+        $folderCreatePath = '/app/documenti/cartelle/nuova?cartella=12';
+        $items = [];
+        $folders = [];
+        $folderOptions = [];
+        $folderBreadcrumb = [['id' => 12, 'name' => 'Contratti']];
+        $folderId = 12;
+        $canManageFolders = true;
+        $members = [];
+        $currentUserId = 1;
+        $listOnly = true;
+        $libraryMode = false;
+        $q = '';
+        $shareFilter = '';
+        $typeFilter = '';
+        $sourceFilter = '';
+        $fileTypes = [];
+        $sourceLabels = [];
+        $perPage = 25;
+        $page = 1;
+        $totalPages = 1;
+        $totalRows = 0;
+        $readNotices = [];
+        $readersByAsset = [];
+        $canEditShared = true;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/assets.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('href="/app/documenti/cartelle/nuova?cartella=12"', $html);
+        $this->assertStringContainsString('Nuova cartella', $html);
+        $this->assertStringContainsString('href="/app/documenti/carica?cartella=12"', $html);
+        $this->assertStringNotContainsString('data-folder-create', $html);
+        $this->assertStringNotContainsString('folder-name-new', $html);
+        $this->assertStringNotContainsString('data-folder-open-create', $html);
+    }
+
+    public function testFolderCreateFormHasNameParentSaveCancel(): void
+    {
+        $kind = 'document';
+        $basePath = '/app/documenti';
+        $folderId = 7;
+        $folderOptions = [
+            ['id' => 7, 'label' => 'Contratti', 'depth' => 0],
+            ['id' => 9, 'label' => '— 2026', 'depth' => 1],
+        ];
+        $folderBreadcrumb = [['id' => 7, 'name' => 'Contratti']];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/assets-folder-form.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Nuova cartella', $html);
+        $this->assertStringContainsString('action="/app/documenti/cartelle"', $html);
+        $this->assertStringContainsString('name="name"', $html);
+        $this->assertStringContainsString('name="parent_id"', $html);
+        $this->assertStringContainsString('value="7"', $html);
+        $this->assertStringContainsString('selected', $html);
+        $this->assertStringContainsString('Salva', $html);
+        $this->assertStringContainsString('Annulla', $html);
+        $this->assertStringContainsString('href="/app/documenti?cartella=7"', $html);
+
+        $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
+        $this->assertStringContainsString("'/documenti/cartelle/nuova'", $routes);
+        $this->assertStringContainsString("'/file/cartelle/nuova'", $routes);
+        $this->assertStringContainsString('createDocumentFolder', $routes);
+        $this->assertStringContainsString('createFileFolder', $routes);
+    }
+
     public function testAssetSharingModes(): void
     {
         [$ada, $bea] = $this->company();

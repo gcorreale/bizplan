@@ -148,6 +148,7 @@ final class AssetController
             'kind' => CompanyAsset::KIND_FILE,
             'basePath' => '/app/file',
             'createPath' => $this->folderHref('/app/file/carica', $folderId),
+            'folderCreatePath' => $this->folderHref('/app/file/cartelle/nuova', $folderId),
             'items' => $pageItems,
             'folders' => $folders,
             'folderId' => $folderId,
@@ -195,6 +196,41 @@ final class AssetController
             'canEditShared' => HouseholdAccess::can($uid, 'files', HouseholdAccess::ACTION_EDIT),
             'fileTypes' => file_types($hid),
             'defaultShareMode' => 'private',
+            'folderId' => $folderId,
+            'folderOptions' => CompanyAssetFolder::optionsTree($hid, CompanyAsset::KIND_FILE),
+            'folderBreadcrumb' => $folderId !== null
+                ? CompanyAssetFolder::breadcrumb($folderId, $hid, CompanyAsset::KIND_FILE)
+                : [],
+        ], 'app');
+    }
+
+    public function createDocumentFolder(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'documents', HouseholdAccess::ACTION_EDIT, '/app/documenti');
+        $hid = Household::ensure($uid);
+        $folderId = $this->resolveFolderId($request, $hid, CompanyAsset::KIND_DOCUMENT);
+        View::render('app.assets-folder-form', [
+            'title' => 'Nuova cartella',
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'basePath' => '/app/documenti',
+            'folderId' => $folderId,
+            'folderOptions' => CompanyAssetFolder::optionsTree($hid, CompanyAsset::KIND_DOCUMENT),
+            'folderBreadcrumb' => $folderId !== null
+                ? CompanyAssetFolder::breadcrumb($folderId, $hid, CompanyAsset::KIND_DOCUMENT)
+                : [],
+        ], 'app');
+    }
+
+    public function createFileFolder(Request $request): void
+    {
+        $uid = Auth::userId();
+        $hid = Household::ensure($uid);
+        $folderId = $this->resolveFolderId($request, $hid, CompanyAsset::KIND_FILE);
+        View::render('app.assets-folder-form', [
+            'title' => 'Nuova cartella',
+            'kind' => CompanyAsset::KIND_FILE,
+            'basePath' => '/app/file',
             'folderId' => $folderId,
             'folderOptions' => CompanyAssetFolder::optionsTree($hid, CompanyAsset::KIND_FILE),
             'folderBreadcrumb' => $folderId !== null
@@ -362,6 +398,7 @@ final class AssetController
             'kind' => $kind,
             'basePath' => $basePath,
             'createPath' => $this->folderHref($basePath . '/carica', $folderId),
+            'folderCreatePath' => $this->folderHref($basePath . '/cartelle/nuova', $folderId),
             'items' => $pageItems,
             'folders' => $folders,
             'folderId' => $folderId,
@@ -731,15 +768,16 @@ final class AssetController
         $uid = Auth::userId();
         $hid = Household::ensure($uid);
         $this->requireFolderManage($uid, $kind, $section, $redirect);
+        $formPath = $redirect . '/cartelle/nuova';
         $name = CompanyAssetFolder::normalizeName($request->string('name'));
         $parentId = $this->resolveFolderIdFromInput($request, $hid, $kind, 'parent_id');
         if ($name === '') {
             Session::flash('error', 'Indica un nome per la cartella.');
-            Response::redirect($this->folderHref($redirect, $parentId));
+            Response::redirect($this->folderHref($formPath, $parentId));
         }
         if (!CompanyAssetFolder::isValidParent($parentId, $hid, $kind)) {
             Session::flash('error', 'Cartella superiore non valida.');
-            Response::redirect($redirect);
+            Response::redirect($formPath);
         }
         CompanyAssetFolder::create([
             'household_id' => $hid,

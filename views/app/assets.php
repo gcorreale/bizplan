@@ -29,6 +29,9 @@ $folderOptions = is_array($folderOptions ?? null) ? $folderOptions : [];
 $folderBreadcrumb = is_array($folderBreadcrumb ?? null) ? $folderBreadcrumb : [];
 $folderId = isset($folderId) && $folderId !== null && (int) $folderId > 0 ? (int) $folderId : null;
 $canManageFolders = !empty($canManageFolders);
+$folderCreatePath = (string) ($folderCreatePath ?? (
+    $basePath . '/cartelle/nuova' . ($folderId !== null ? ('?cartella=' . $folderId) : '')
+));
 $perPage = (int) ($perPage ?? 25);
 $page = (int) ($page ?? 1);
 $totalPages = (int) ($totalPages ?? 1);
@@ -72,7 +75,7 @@ $folderPostPath = $postPath . '/cartelle';
 <div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="<?= e($createPath) ?>"><?= icon('plus', 'btn-icon') ?> <?= e($createLabel) ?></a>
   <?php if ($canManageFolders): ?>
-    <button class="btn btn-ghost" type="button" data-folder-open-create><?= icon('folder', 'btn-icon') ?> Nuova cartella</button>
+    <a class="btn btn-ghost" href="<?= e($folderCreatePath) ?>"><?= icon('folder', 'btn-icon') ?> Nuova cartella</a>
   <?php endif; ?>
 </div>
 
@@ -114,22 +117,6 @@ $folderPostPath = $postPath . '/cartelle';
       <?php endif; ?>
     <?php endforeach; ?>
   </nav>
-  <?php if ($canManageFolders): ?>
-    <details class="asset-folder-create" data-folder-create>
-      <summary>Nuova cartella</summary>
-      <form method="post" action="<?= e($folderPostPath) ?>" class="asset-folder-form">
-        <?= csrf_field() ?>
-        <?php if ($folderId !== null): ?>
-          <input type="hidden" name="parent_id" value="<?= (int) $folderId ?>">
-        <?php endif; ?>
-        <div class="field" style="margin:0">
-          <label for="folder-name-new">Nome cartella</label>
-          <input id="folder-name-new" name="name" maxlength="160" required placeholder="Es. Contratti 2026" autocomplete="off">
-        </div>
-        <button class="btn btn-primary btn-sm" type="submit"><?= icon('plus', 'btn-icon') ?> Crea</button>
-      </form>
-    </details>
-  <?php endif; ?>
   <?php if ($listOnly): ?>
     <form class="filters" method="get" action="<?= e($basePath) ?>" style="margin-bottom:14px">
       <?php if ($folderId !== null): ?>
@@ -187,7 +174,7 @@ $folderPostPath = $postPath . '/cartelle';
     </form>
   <?php endif; ?>
   <?php if ($folders === [] && $items === []): ?>
-    <p class="muted">Nessun elemento ancora. <a href="<?= e($createPath) ?>"><?= $isDocuments ? 'Aggiungi il primo documento' : 'Carica il primo' ?></a><?= $canManageFolders ? ' oppure crea una cartella' : '' ?>.</p>
+    <p class="muted">Nessun elemento ancora. <a href="<?= e($createPath) ?>"><?= $isDocuments ? 'Aggiungi il primo documento' : 'Carica il primo' ?></a><?php if ($canManageFolders): ?> oppure <a href="<?= e($folderCreatePath) ?>">crea una cartella</a><?php endif; ?>.</p>
   <?php else: ?>
     <div class="asset-list">
       <?php foreach ($folders as $folderRow):
@@ -501,16 +488,6 @@ document.querySelectorAll('[data-folder-toggle]').forEach((btn) => {
       const input = details.querySelector('input[name="name"]');
       if (input instanceof HTMLInputElement) input.focus();
     }
-  });
-});
-document.querySelectorAll('[data-folder-open-create]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const box = document.querySelector('[data-folder-create]');
-    if (!(box instanceof HTMLDetailsElement)) return;
-    box.open = true;
-    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    const input = box.querySelector('input[name="name"]');
-    if (input instanceof HTMLInputElement) input.focus();
   });
 });
 </script>

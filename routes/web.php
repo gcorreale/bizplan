@@ -163,6 +163,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/documenti', [AssetController::class, 'documents']);
     $router->get('/documenti/carica', [AssetController::class, 'createDocument']);
     $router->post('/documenti', [AssetController::class, 'storeDocument']);
+    $router->get('/documenti/cartelle/nuova', [AssetController::class, 'createDocumentFolder']);
     $router->post('/documenti/cartelle', [AssetController::class, 'storeDocumentFolder']);
     $router->post('/documenti/cartelle/{id}', [AssetController::class, 'updateDocumentFolder']);
     $router->post('/documenti/cartelle/{id}/elimina', [AssetController::class, 'destroyDocumentFolder']);
@@ -206,6 +207,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/file', [AssetController::class, 'files']);
     $router->get('/file/carica', [AssetController::class, 'createFile']);
     $router->post('/file', [AssetController::class, 'storeFile']);
+    $router->get('/file/cartelle/nuova', [AssetController::class, 'createFileFolder']);
     $router->post('/file/cartelle', [AssetController::class, 'storeFileFolder']);
     $router->post('/file/cartelle/{id}', [AssetController::class, 'updateFileFolder']);
     $router->post('/file/cartelle/{id}/elimina', [AssetController::class, 'destroyFileFolder']);

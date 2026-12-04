@@ -2281,11 +2281,7 @@ a.contact-abc-item:hover {
 .asset-breadcrumb a { color: var(--pine); text-decoration: none; font-weight: 600; }
 .asset-breadcrumb a:hover { text-decoration: underline; }
 .asset-breadcrumb-sep { color: var(--muted, #6b7280); opacity: 0.7; }
-.asset-folder-create { margin: 0 0 14px; }
-.asset-folder-create summary {
-  cursor: pointer; font-weight: 650; color: var(--pine); list-style: none;
-}
-.asset-folder-create summary::-webkit-details-marker { display: none; }
+.asset-folder-create-form .upload-fields { margin-bottom: 16px; }
 .asset-folder-form {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px;
 }

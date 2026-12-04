@@ -67,8 +67,32 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
     <div class="biz-hero-meta-locale" data-biz-locale>
       <span class="biz-hero-meta-place is-loading" data-biz-place>Posizione…</span>
       <span class="biz-hero-meta-weather is-empty" data-biz-weather aria-hidden="true">
-        <span class="biz-hero-meta-weather-ico" data-biz-weather-icon aria-hidden="true"><?= icon('sun', 'btn-icon') ?></span>
+        <button
+          type="button"
+          class="biz-hero-meta-weather-btn"
+          data-biz-weather-toggle
+          aria-expanded="false"
+          aria-controls="biz-weather-forecast"
+          aria-haspopup="dialog"
+          aria-label="Mostra previsioni meteo"
+          disabled
+        >
+          <span class="biz-hero-meta-weather-ico" data-biz-weather-icon aria-hidden="true"><?= icon('sun', 'btn-icon') ?></span>
+        </button>
         <span class="biz-hero-meta-weather-temp" data-biz-weather-temp>—°</span>
+        <div
+          id="biz-weather-forecast"
+          class="biz-weather-panel"
+          data-biz-weather-panel
+          role="dialog"
+          aria-modal="false"
+          aria-label="Previsioni meteo"
+          hidden
+        >
+          <div class="biz-weather-panel-inner" data-biz-weather-panel-body>
+            <p class="biz-weather-panel-status muted">Caricamento previsioni…</p>
+          </div>
+        </div>
       </span>
     </div>
     <div class="biz-hero-meta-time">

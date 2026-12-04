@@ -2810,10 +2810,21 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   const weatherWrap = root.querySelector('[data-biz-weather]');
   const weatherIconEl = root.querySelector('[data-biz-weather-icon]');
   const weatherTempEl = root.querySelector('[data-biz-weather-temp]');
+  const weatherToggle = root.querySelector('[data-biz-weather-toggle]');
+  const weatherPanel = root.querySelector('[data-biz-weather-panel]');
+  const weatherPanelBody = root.querySelector('[data-biz-weather-panel-body]');
 
   const CACHE_KEY = 'bizplan.hero.local.v1';
   const CACHE_TTL_MS = 20 * 60 * 1000;
   const UNAVAILABLE = 'Posizione non disponibile';
+  const FORECAST_UNAVAILABLE = 'Previsioni non disponibili';
+  const WEEKDAY_IT = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+  const HOURLY_LIMIT = 12;
+  const DAILY_LIMIT = 7;
+
+  let latestWeather = null;
+  let lastCoords = null;
+  let panelOpen = false;
 
   const weatherIcons = {
     sun: '<svg class="biz-weather-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.1" fill="#ffc44d" stroke="#f08a1a" stroke-width="1.2"/><g stroke="#f5a524" stroke-width="1.85" stroke-linecap="round"><path d="M12 2.6v2.4M12 19v2.4M2.6 12h2.4M19 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></g></svg>',
@@ -2867,6 +2878,140 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     return isNight ? 'cloud-moon' : 'cloud';
   };
 
+  const iconHtml = (code, isNight) => weatherIcons[weatherIconForCode(code, isNight)] || weatherIcons.cloud;
+
+  const formatTemp = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—°';
+    return Math.round(n) + '°';
+  };
+
+  const formatPrecip = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return Math.round(n) + '%';
+  };
+
+  const weekdayLabel = (isoDate) => {
+    const d = new Date(String(isoDate) + 'T12:00:00');
+    if (Number.isNaN(d.getTime())) return '—';
+    return WEEKDAY_IT[d.getDay()] || '—';
+  };
+
+  const hourLabel = (iso) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '--:--';
+    return pad2(d.getHours()) + ':00';
+  };
+
+  const normalizeDaily = (daily) => {
+    if (!daily || !Array.isArray(daily.time)) return [];
+    const out = [];
+    const len = Math.min(DAILY_LIMIT, daily.time.length);
+    for (let i = 0; i < len; i += 1) {
+      out.push({
+        date: String(daily.time[i] || ''),
+        code: Number(daily.weather_code && daily.weather_code[i]),
+        tMax: Number(daily.temperature_2m_max && daily.temperature_2m_max[i]),
+        tMin: Number(daily.temperature_2m_min && daily.temperature_2m_min[i]),
+        precip: Number(daily.precipitation_probability_max && daily.precipitation_probability_max[i]),
+      });
+    }
+    return out;
+  };
+
+  const normalizeHourly = (hourly) => {
+    if (!hourly || !Array.isArray(hourly.time)) return [];
+    const now = Date.now() - 30 * 60 * 1000;
+    const out = [];
+    for (let i = 0; i < hourly.time.length && out.length < HOURLY_LIMIT; i += 1) {
+      const time = String(hourly.time[i] || '');
+      const ts = new Date(time).getTime();
+      if (!Number.isFinite(ts) || ts < now) continue;
+      out.push({
+        time,
+        temp: Number(hourly.temperature_2m && hourly.temperature_2m[i]),
+        code: Number(hourly.weather_code && hourly.weather_code[i]),
+        precip: Number(hourly.precipitation_probability && hourly.precipitation_probability[i]),
+        isNight: Number(hourly.is_day && hourly.is_day[i]) === 0,
+      });
+    }
+    return out;
+  };
+
+  const setPanelOpen = (open) => {
+    panelOpen = !!open;
+    if (!(weatherPanel instanceof HTMLElement) || !(weatherToggle instanceof HTMLElement)) return;
+    if (panelOpen) {
+      weatherPanel.removeAttribute('hidden');
+      weatherToggle.setAttribute('aria-expanded', 'true');
+      weatherWrap && weatherWrap.classList.add('is-panel-open');
+    } else {
+      weatherPanel.setAttribute('hidden', '');
+      weatherToggle.setAttribute('aria-expanded', 'false');
+      weatherWrap && weatherWrap.classList.remove('is-panel-open');
+    }
+  };
+
+  const renderPanelStatus = (message) => {
+    if (!(weatherPanelBody instanceof HTMLElement)) return;
+    weatherPanelBody.innerHTML = '<p class="biz-weather-panel-status">' + message + '</p>';
+  };
+
+  const renderForecastPanel = (payload) => {
+    if (!(weatherPanelBody instanceof HTMLElement)) return;
+    if (!payload || typeof payload.temp !== 'number' || !Number.isFinite(payload.temp)) {
+      renderPanelStatus(FORECAST_UNAVAILABLE);
+      return;
+    }
+    const daily = Array.isArray(payload.daily) ? payload.daily : [];
+    const hourly = Array.isArray(payload.hourly) ? payload.hourly : [];
+    if (daily.length === 0 && hourly.length === 0) {
+      renderPanelStatus(FORECAST_UNAVAILABLE + '. Riprova più tardi.');
+      return;
+    }
+
+    let html = '<div class="biz-weather-panel-now">';
+    html += '<div class="biz-weather-panel-now-ico" aria-hidden="true">' + iconHtml(payload.code, !!payload.isNight) + '</div>';
+    html += '<div class="biz-weather-panel-now-copy">';
+    html += '<p class="biz-weather-panel-now-temp">' + formatTemp(payload.temp) + '</p>';
+    html += '<p class="biz-weather-panel-now-label">Ora</p>';
+    html += '</div></div>';
+
+    if (hourly.length > 0) {
+      html += '<div class="biz-weather-panel-section">';
+      html += '<p class="biz-weather-panel-heading">Prossime ore</p>';
+      html += '<ul class="biz-weather-hourly" role="list">';
+      hourly.forEach((row) => {
+        html += '<li class="biz-weather-hourly-item">';
+        html += '<span class="biz-weather-hourly-time">' + hourLabel(row.time) + '</span>';
+        html += '<span class="biz-weather-hourly-ico" aria-hidden="true">' + iconHtml(row.code, !!row.isNight) + '</span>';
+        html += '<span class="biz-weather-hourly-temp">' + formatTemp(row.temp) + '</span>';
+        html += '<span class="biz-weather-hourly-precip">' + formatPrecip(row.precip) + '</span>';
+        html += '</li>';
+      });
+      html += '</ul></div>';
+    }
+
+    if (daily.length > 0) {
+      html += '<div class="biz-weather-panel-section">';
+      html += '<p class="biz-weather-panel-heading">Prossimi giorni</p>';
+      html += '<ul class="biz-weather-daily" role="list">';
+      daily.forEach((row, index) => {
+        const dayName = index === 0 ? 'Oggi' : weekdayLabel(row.date);
+        html += '<li class="biz-weather-daily-item">';
+        html += '<span class="biz-weather-daily-day">' + dayName + '</span>';
+        html += '<span class="biz-weather-daily-ico" aria-hidden="true">' + iconHtml(row.code, false) + '</span>';
+        html += '<span class="biz-weather-daily-temps"><span class="biz-weather-daily-max">' + formatTemp(row.tMax) + '</span> <span class="biz-weather-daily-min">' + formatTemp(row.tMin) + '</span></span>';
+        html += '<span class="biz-weather-daily-precip" title="Probabilità precipitazioni">' + formatPrecip(row.precip) + '</span>';
+        html += '</li>';
+      });
+      html += '</ul></div>';
+    }
+
+    weatherPanelBody.innerHTML = html;
+  };
+
   const applyWeather = (payload) => {
     if (!(weatherWrap instanceof HTMLElement) || !(weatherTempEl instanceof HTMLElement) || !(weatherIconEl instanceof HTMLElement)) {
       return;
@@ -2875,13 +3020,25 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
       weatherWrap.classList.add('is-empty');
       weatherWrap.setAttribute('aria-hidden', 'true');
       weatherTempEl.textContent = '—°';
+      latestWeather = null;
+      if (weatherToggle instanceof HTMLButtonElement) {
+        weatherToggle.disabled = true;
+      }
+      setPanelOpen(false);
       return;
     }
+    latestWeather = payload;
     const iconKey = weatherIconForCode(payload.code, !!payload.isNight);
     weatherIconEl.innerHTML = weatherIcons[iconKey] || weatherIcons.cloud;
     weatherTempEl.textContent = Math.round(payload.temp) + '°';
     weatherWrap.classList.remove('is-empty');
     weatherWrap.removeAttribute('aria-hidden');
+    if (weatherToggle instanceof HTMLButtonElement) {
+      weatherToggle.disabled = false;
+    }
+    if (panelOpen) {
+      renderForecastPanel(payload);
+    }
   };
 
   const readCache = () => {
@@ -2905,6 +3062,10 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
         temp: data.temp,
         code: data.code,
         isNight: !!data.isNight,
+        lat: data.lat,
+        lon: data.lon,
+        daily: Array.isArray(data.daily) ? data.daily : [],
+        hourly: Array.isArray(data.hourly) ? data.hourly : [],
       }));
     } catch (err) {
       // ignore quota / private mode
@@ -2925,7 +3086,11 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   const loadWeather = async (lat, lon) => {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(String(lat))
       + '&longitude=' + encodeURIComponent(String(lon))
-      + '&current=temperature_2m,weather_code,is_day&timezone=auto';
+      + '&current=temperature_2m,weather_code,is_day'
+      + '&hourly=temperature_2m,weather_code,precipitation_probability,is_day'
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+      + '&forecast_days=' + DAILY_LIMIT
+      + '&timezone=auto';
     const data = await fetchJson(url);
     const current = data && data.current ? data.current : null;
     if (!current) return null;
@@ -2933,7 +3098,15 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     const code = Number(current.weather_code);
     const isNight = Number(current.is_day) === 0;
     if (!Number.isFinite(temp)) return null;
-    return { temp, code, isNight };
+    return {
+      temp,
+      code,
+      isNight,
+      lat: Number(lat),
+      lon: Number(lon),
+      daily: normalizeDaily(data.daily),
+      hourly: normalizeHourly(data.hourly),
+    };
   };
 
   const reverseCity = async (lat, lon) => {
@@ -2967,7 +3140,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     if (Number.isFinite(lat) && Number.isFinite(lon)) {
       weather = await loadWeather(lat, lon);
     }
-    return { city, weather };
+    return { city, weather, lat, lon };
   };
 
   const getBrowserPosition = () => new Promise((resolve, reject) => {
@@ -2982,27 +3155,114 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     });
   });
 
+  const openForecastPanel = async () => {
+    if (!(weatherPanel instanceof HTMLElement)) return;
+    setPanelOpen(true);
+    if (latestWeather && (latestWeather.daily || []).length > 0) {
+      renderForecastPanel(latestWeather);
+      return;
+    }
+    renderPanelStatus('Caricamento previsioni…');
+    const coords = lastCoords
+      || (latestWeather && Number.isFinite(latestWeather.lat) && Number.isFinite(latestWeather.lon)
+        ? { lat: latestWeather.lat, lon: latestWeather.lon }
+        : null);
+    if (!coords || !navigator.onLine) {
+      renderPanelStatus(navigator.onLine ? FORECAST_UNAVAILABLE : 'Sei offline. ' + FORECAST_UNAVAILABLE + '.');
+      return;
+    }
+    try {
+      const weather = await loadWeather(coords.lat, coords.lon);
+      if (weather) {
+        applyWeather(weather);
+        renderForecastPanel(weather);
+        const cachedCity = (placeEl instanceof HTMLElement) ? placeEl.textContent : '';
+        writeCache({
+          city: cachedCity && cachedCity !== UNAVAILABLE ? cachedCity : '',
+          temp: weather.temp,
+          code: weather.code,
+          isNight: weather.isNight,
+          lat: weather.lat,
+          lon: weather.lon,
+          daily: weather.daily,
+          hourly: weather.hourly,
+        });
+      } else {
+        renderPanelStatus(FORECAST_UNAVAILABLE);
+      }
+    } catch (err) {
+      renderPanelStatus(FORECAST_UNAVAILABLE + '. Controlla la connessione.');
+    }
+  };
+
+  if (weatherToggle instanceof HTMLElement) {
+    weatherToggle.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (panelOpen) {
+        setPanelOpen(false);
+        return;
+      }
+      openForecastPanel();
+    });
+  }
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!panelOpen || !(weatherWrap instanceof HTMLElement)) return;
+    const target = event.target;
+    if (target instanceof Node && weatherWrap.contains(target)) return;
+    setPanelOpen(false);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (!panelOpen) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setPanelOpen(false);
+      if (weatherToggle instanceof HTMLElement) weatherToggle.focus();
+    }
+  });
+
   const cached = readCache();
   if (cached) {
     if (cached.city) setPlace(cached.city, false);
     else setPlace(UNAVAILABLE, false);
-    applyWeather(cached);
+    if (Number.isFinite(Number(cached.lat)) && Number.isFinite(Number(cached.lon))) {
+      lastCoords = { lat: Number(cached.lat), lon: Number(cached.lon) };
+    }
+    applyWeather({
+      temp: cached.temp,
+      code: cached.code,
+      isNight: !!cached.isNight,
+      lat: cached.lat,
+      lon: cached.lon,
+      daily: Array.isArray(cached.daily) ? cached.daily : [],
+      hourly: Array.isArray(cached.hourly) ? cached.hourly : [],
+    });
   }
 
   (async () => {
     try {
       let city = '';
       let weather = null;
+      let lat = null;
+      let lon = null;
       try {
         const pos = await getBrowserPosition();
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
+        lat = pos.coords.latitude;
+        lon = pos.coords.longitude;
+        lastCoords = { lat, lon };
         city = await reverseCity(lat, lon);
         weather = await loadWeather(lat, lon);
       } catch (geoErr) {
         const fallback = await fromIpFallback();
         city = fallback.city || '';
         weather = fallback.weather;
+        if (Number.isFinite(fallback.lat) && Number.isFinite(fallback.lon)) {
+          lastCoords = { lat: fallback.lat, lon: fallback.lon };
+          lat = fallback.lat;
+          lon = fallback.lon;
+        }
       }
       if (city) setPlace(city, false);
       else setPlace(UNAVAILABLE, false);
@@ -3013,6 +3273,10 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
         temp: weather ? weather.temp : (cached && typeof cached.temp === 'number' ? cached.temp : null),
         code: weather ? weather.code : (cached ? cached.code : null),
         isNight: weather ? weather.isNight : !!(cached && cached.isNight),
+        lat: weather && Number.isFinite(weather.lat) ? weather.lat : lat,
+        lon: weather && Number.isFinite(weather.lon) ? weather.lon : lon,
+        daily: weather ? weather.daily : (cached && Array.isArray(cached.daily) ? cached.daily : []),
+        hourly: weather ? weather.hourly : (cached && Array.isArray(cached.hourly) ? cached.hourly : []),
       });
     } catch (err) {
       if (!cached || !cached.city) setPlace(UNAVAILABLE, false);

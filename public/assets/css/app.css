@@ -1877,6 +1877,7 @@ a.contact-abc-item:hover {
 }
 .biz-hero-meta-place.is-loading { opacity: 0.72; }
 .biz-hero-meta-weather {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1892,6 +1893,24 @@ a.contact-abc-item:hover {
 .biz-hero-meta-weather.is-empty {
   visibility: hidden;
   pointer-events: none;
+}
+.biz-hero-meta-weather-btn {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  line-height: 0;
+}
+.biz-hero-meta-weather-btn:disabled {
+  cursor: default;
+}
+.biz-hero-meta-weather-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, #fff 85%, var(--clay));
+  outline-offset: 3px;
 }
 .biz-hero-meta-weather-temp {
   min-width: 2.35em;
@@ -1909,6 +1928,131 @@ a.contact-abc-item:hover {
   height: 34px;
   display: block;
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.38));
+}
+.biz-weather-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 40;
+  width: min(22.5rem, calc(100vw - 2rem));
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #0d2f24 92%, #04140f);
+  color: #f4faf7;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  border: 1px solid color-mix(in srgb, #fff 14%, transparent);
+}
+.biz-weather-panel[hidden] {
+  display: none !important;
+}
+.biz-weather-panel-inner {
+  display: grid;
+  gap: 12px;
+}
+.biz-weather-panel-status {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: color-mix(in srgb, #fff 78%, transparent);
+}
+.biz-weather-panel-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.biz-weather-panel-now-ico .biz-weather-icon {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+.biz-weather-panel-now-temp {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.biz-weather-panel-now-label,
+.biz-weather-panel-heading {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, #fff 62%, transparent);
+}
+.biz-weather-panel-section {
+  display: grid;
+  gap: 8px;
+}
+.biz-weather-hourly {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 2px 4px;
+  list-style: none;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.biz-weather-hourly-item {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 3.4rem;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #fff 8%, transparent);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.biz-weather-hourly-ico .biz-weather-icon,
+.biz-weather-daily-ico .biz-weather-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+.biz-weather-hourly-temp,
+.biz-weather-daily-max {
+  font-weight: 700;
+}
+.biz-weather-hourly-precip,
+.biz-weather-daily-precip,
+.biz-weather-daily-min {
+  color: color-mix(in srgb, #fff 68%, transparent);
+  font-weight: 500;
+}
+.biz-weather-daily {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.biz-weather-daily-item {
+  display: grid;
+  grid-template-columns: 3.2rem 28px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 2.2rem;
+  padding: 4px 2px;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.biz-weather-daily-day {
+  font-weight: 650;
+}
+.biz-weather-daily-temps {
+  display: inline-flex;
+  gap: 8px;
+  justify-self: start;
+}
+.biz-weather-daily-precip {
+  min-width: 2.5em;
+  text-align: right;
 }
 .biz-hero-main {
   display: flex;
@@ -2269,6 +2413,17 @@ a.contact-abc-item:hover {
   .biz-hero-meta-weather-ico { width: 28px; height: 28px; }
   .biz-hero-meta-weather-ico .biz-weather-icon,
   .biz-hero-meta-weather-ico .btn-icon { width: 28px; height: 28px; }
+  .biz-weather-panel {
+    left: 0;
+    right: auto;
+    width: min(20.5rem, calc(100vw - 1.5rem));
+    max-height: min(65vh, 26rem);
+  }
+  .biz-weather-daily-item {
+    grid-template-columns: 2.8rem 24px 1fr auto;
+    gap: 6px;
+    font-size: 0.84rem;
+  }
   .biz-hero-actions { grid-template-columns: 1fr; }
   .biz-hero-cta { min-height: 52px; }
   .material-row { grid-template-columns: 1fr; }

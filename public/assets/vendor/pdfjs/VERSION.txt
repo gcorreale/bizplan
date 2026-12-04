@@ -1,0 +1,3 @@
+pdf.js 4.10.38
+License: Apache-2.0 (see LICENSE)
+Source: https://github.com/mozilla/pdf.js

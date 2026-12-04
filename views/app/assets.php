@@ -485,7 +485,7 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
               <?php
                 $previewExt = strtolower((string) pathinfo($original, PATHINFO_EXTENSION));
                 $canInlinePreview = in_array($previewExt, [
-                    'pdf', 'docx', 'xlsx', 'p7m', 'p7s',
+                    'pdf', 'docx', 'doc', 'xlsx', 'p7m', 'p7s',
                     'png', 'jpg', 'jpeg', 'webp', 'gif',
                     'txt', 'csv', 'json', 'xml', 'md', 'log',
                 ], true);
@@ -690,4 +690,4 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
   </div>
 </dialog>
 <script type="application/json" id="file-viewer-csrf"><?= json_encode(['token' => \App\Core\Csrf::token()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/file-viewer.js?v=1"></script>
+<script src="/assets/js/file-viewer.js?v=2"></script>

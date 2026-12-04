@@ -16,6 +16,7 @@ use App\Models\CompanyAssetFolder;
 use App\Models\Deadline;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Core\SafeProcess;
 use App\Services\FileLibrary;
 use App\Services\FilePreview;
 use App\Services\P7mExtractor;
@@ -380,154 +381,188 @@ final class AssetController
 
     private function previewMeta(Request $request, string $kind, string $section, string $basePath): void
     {
-        $uid = Auth::userId();
-        if ($kind === CompanyAsset::KIND_DOCUMENT) {
-            HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, $basePath);
-        }
-        $asset = $this->authorizedAsset($request, $uid, $kind);
-        CompanyAsset::markRead((int) ($asset['id'] ?? 0), $uid, (int) ($asset['user_id'] ?? 0));
-        $id = (int) ($asset['id'] ?? 0);
-        $name = (string) ($asset['original_name'] ?? 'file.bin');
-        $mime = (string) ($asset['mime'] ?? 'application/octet-stream');
-        $viewer = FilePreview::viewerFor($name, $mime);
-        $payload = [
-            'id' => $id,
-            'kind' => $kind,
-            'name' => $name,
-            'title' => (string) (($asset['title'] ?? '') !== '' ? $asset['title'] : $name),
-            'mime' => $mime,
-            'size' => (int) ($asset['size_bytes'] ?? 0),
-            'viewer' => $viewer,
-            'content_url' => $basePath . '/' . $id . '/contenuto',
-            'download_url' => $kind === CompanyAsset::KIND_FILE
-                ? ($basePath . '/' . $id . '/scarica')
-                : (string) ($asset['path'] ?? ''),
-            'extracted' => false,
-            'extracted_name' => null,
-            'extracted_mime' => null,
-            'extracted_viewer' => null,
-            'save_pdf' => [
-                'mode' => $viewer === 'pdf' ? 'original' : 'client',
-                'server_available' => FilePreview::sofficeAvailable(),
-                'url' => $basePath . '/' . $id . '/pdf',
-            ],
-            'error' => null,
-        ];
-
-        if ($viewer === 'p7m') {
-            $full = FilePreview::safeResolveUpload((string) ($asset['path'] ?? ''));
-            if ($full === null) {
-                Response::json([
-                    'error' => 'File non trovato sul server.',
-                    'viewer' => 'p7m',
-                    'name' => $name,
-                    'id' => $id,
-                ], 404);
+        try {
+            $uid = Auth::userId();
+            if ($kind === CompanyAsset::KIND_DOCUMENT && !HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_VIEW)) {
+                Response::json(['error' => 'Non hai i permessi per vedere i documenti aziendali.'], 403);
             }
+            $asset = $this->authorizedAsset($request, $uid, $kind);
+            CompanyAsset::markRead((int) ($asset['id'] ?? 0), $uid, (int) ($asset['user_id'] ?? 0));
+            $id = (int) ($asset['id'] ?? 0);
+            $name = (string) ($asset['original_name'] ?? 'file.bin');
+            $mime = (string) ($asset['mime'] ?? 'application/octet-stream');
+            $viewer = FilePreview::viewerFor($name, $mime);
+            $serverPdf = false;
             try {
-                $extracted = P7mExtractor::extractFromFile($full, $name);
-                $innerViewer = FilePreview::viewerFor($extracted['name'], $extracted['mime'], $extracted['content']);
-                $payload['extracted'] = true;
-                $payload['extracted_name'] = $extracted['name'];
-                $payload['extracted_mime'] = $extracted['mime'];
-                $payload['extracted_viewer'] = $innerViewer;
-                $payload['viewer'] = $innerViewer;
-                $payload['content_url'] = $basePath . '/' . $id . '/contenuto?extract=1';
-                $payload['download_extracted_url'] = $basePath . '/' . $id . '/contenuto?extract=1&download=1';
-                $payload['size'] = strlen($extracted['content']);
-                $payload['save_pdf'] = [
-                    'mode' => $innerViewer === 'pdf' ? 'original' : 'client',
-                    'server_available' => FilePreview::sofficeAvailable(),
-                    'url' => $basePath . '/' . $id . '/pdf?extract=1',
-                ];
-                if (!FilePreview::isPreviewable($innerViewer) || $innerViewer === 'p7m') {
-                    $payload['error'] = 'Contenuto estratto dal P7M non visualizzabile in anteprima ('
-                        . ($extracted['name'] !== '' ? $extracted['name'] : $extracted['mime']) . ').';
-                }
+                $serverPdf = FilePreview::sofficeAvailable();
             } catch (\Throwable $e) {
-                $payload['error'] = $e->getMessage();
-                $payload['viewer'] = 'unsupported';
+                SafeProcess::log('previewMeta sofficeAvailable: ' . $e->getMessage());
+                $serverPdf = false;
             }
-        } elseif (!FilePreview::isPreviewable($viewer)) {
-            $payload['error'] = 'Formato non supportato per l’anteprima.';
-        }
+            $payload = [
+                'id' => $id,
+                'kind' => $kind,
+                'name' => $name,
+                'title' => (string) (($asset['title'] ?? '') !== '' ? $asset['title'] : $name),
+                'mime' => $mime,
+                'size' => (int) ($asset['size_bytes'] ?? 0),
+                'viewer' => $viewer,
+                'content_url' => $basePath . '/' . $id . '/contenuto',
+                'download_url' => $kind === CompanyAsset::KIND_FILE
+                    ? ($basePath . '/' . $id . '/scarica')
+                    : (string) ($asset['path'] ?? ''),
+                'extracted' => false,
+                'extracted_name' => null,
+                'extracted_mime' => null,
+                'extracted_viewer' => null,
+                'save_pdf' => [
+                    'mode' => $viewer === 'pdf' ? 'original' : 'client',
+                    'server_available' => $serverPdf,
+                    'url' => $basePath . '/' . $id . '/pdf',
+                ],
+                'error' => null,
+            ];
 
-        Response::json($payload);
+            if ($viewer === 'p7m') {
+                $full = FilePreview::safeResolveUpload((string) ($asset['path'] ?? ''));
+                if ($full === null) {
+                    Response::json([
+                        'error' => 'File non trovato sul server.',
+                        'viewer' => 'p7m',
+                        'name' => $name,
+                        'id' => $id,
+                    ], 404);
+                }
+                try {
+                    $extracted = P7mExtractor::extractFromFile($full, $name);
+                    $innerViewer = FilePreview::viewerFor($extracted['name'], $extracted['mime'], $extracted['content']);
+                    $payload['extracted'] = true;
+                    $payload['extracted_name'] = $extracted['name'];
+                    $payload['extracted_mime'] = $extracted['mime'];
+                    $payload['extracted_viewer'] = $innerViewer;
+                    $payload['viewer'] = $innerViewer;
+                    $payload['content_url'] = $basePath . '/' . $id . '/contenuto?extract=1';
+                    $payload['download_extracted_url'] = $basePath . '/' . $id . '/contenuto?extract=1&download=1';
+                    $payload['size'] = strlen($extracted['content']);
+                    $payload['save_pdf'] = [
+                        'mode' => $innerViewer === 'pdf' ? 'original' : 'client',
+                        'server_available' => $serverPdf,
+                        'url' => $basePath . '/' . $id . '/pdf?extract=1',
+                    ];
+                    if ($innerViewer === 'doc') {
+                        $payload['error'] = FilePreview::unsupportedMessage('doc', $extracted['name']);
+                    } elseif (!FilePreview::isPreviewable($innerViewer) || $innerViewer === 'p7m') {
+                        $payload['error'] = 'Contenuto estratto dal P7M non visualizzabile in anteprima ('
+                            . ($extracted['name'] !== '' ? $extracted['name'] : $extracted['mime']) . ').';
+                    }
+                } catch (\Throwable $e) {
+                    SafeProcess::log('previewMeta P7M: ' . $e->getMessage());
+                    $payload['error'] = $e->getMessage();
+                    $payload['viewer'] = 'unsupported';
+                }
+            } elseif ($viewer === 'doc') {
+                $payload['error'] = FilePreview::unsupportedMessage('doc', $name);
+            } elseif (!FilePreview::isPreviewable($viewer)) {
+                $payload['error'] = FilePreview::unsupportedMessage($viewer, $name);
+            }
+
+            Response::json($payload);
+        } catch (\Throwable $e) {
+            SafeProcess::log('previewMeta fatal: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            Response::json([
+                'error' => 'Anteprima non disponibile: ' . $e->getMessage(),
+                'viewer' => 'unsupported',
+            ], 422);
+        }
     }
 
     private function previewContent(Request $request, string $kind, string $section): void
     {
-        $uid = Auth::userId();
-        if ($kind === CompanyAsset::KIND_DOCUMENT) {
-            HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, '/app/documenti');
-        }
-        $asset = $this->authorizedAsset($request, $uid, $kind);
-        CompanyAsset::markRead((int) ($asset['id'] ?? 0), $uid, (int) ($asset['user_id'] ?? 0));
-        $full = FilePreview::safeResolveUpload((string) ($asset['path'] ?? ''));
-        if ($full === null) {
-            Response::abort(404, 'File non trovato.');
-        }
-        $name = (string) ($asset['original_name'] ?? basename((string) $asset['path']));
-        $mime = (string) ($asset['mime'] ?? 'application/octet-stream');
-        $extract = $request->string('extract') === '1' || $request->string('extract') === 'true';
-        $download = $request->string('download') === '1' || $request->string('download') === 'true';
-
-        if ($extract || FilePreview::viewerFor($name, $mime) === 'p7m') {
-            try {
-                $extracted = P7mExtractor::extractFromFile($full, $name);
-            } catch (\Throwable $e) {
-                Response::json(['error' => $e->getMessage()], 422);
+        try {
+            $uid = Auth::userId();
+            if ($kind === CompanyAsset::KIND_DOCUMENT && !HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_VIEW)) {
+                Response::json(['error' => 'Non hai i permessi per vedere i documenti aziendali.'], 403);
             }
-            $body = $extracted['content'];
-            $outName = $extracted['name'];
-            $outMime = $extracted['mime'];
-        } else {
-            $body = (string) file_get_contents($full);
-            $outName = $name;
-            $outMime = $mime !== '' ? $mime : 'application/octet-stream';
-        }
+            $asset = $this->authorizedAsset($request, $uid, $kind);
+            CompanyAsset::markRead((int) ($asset['id'] ?? 0), $uid, (int) ($asset['user_id'] ?? 0));
+            $full = FilePreview::safeResolveUpload((string) ($asset['path'] ?? ''));
+            if ($full === null) {
+                Response::json(['error' => 'File non trovato.'], 404);
+            }
+            $name = (string) ($asset['original_name'] ?? basename((string) $asset['path']));
+            $mime = (string) ($asset['mime'] ?? 'application/octet-stream');
+            $extract = $request->string('extract') === '1' || $request->string('extract') === 'true';
+            $download = $request->string('download') === '1' || $request->string('download') === 'true';
 
-        if ($download) {
-            Response::download($body, $outName, $outMime);
-        }
+            if ($extract || FilePreview::viewerFor($name, $mime) === 'p7m') {
+                try {
+                    $extracted = P7mExtractor::extractFromFile($full, $name);
+                } catch (\Throwable $e) {
+                    SafeProcess::log('previewContent P7M: ' . $e->getMessage());
+                    Response::json(['error' => $e->getMessage()], 422);
+                }
+                $body = $extracted['content'];
+                $outName = $extracted['name'];
+                $outMime = $extracted['mime'];
+            } else {
+                $body = (string) file_get_contents($full);
+                $outName = $name;
+                $outMime = $mime !== '' ? $mime : 'application/octet-stream';
+            }
 
-        http_response_code(200);
-        header('Content-Type: ' . $outMime);
-        header('Content-Length: ' . (string) strlen($body));
-        header('X-Content-Type-Options: nosniff');
-        header('Cache-Control: private, no-store');
-        header('Content-Disposition: inline; filename="' . preg_replace('/[\r\n"\\\\]/', '_', $outName) . '"');
-        echo $body;
-        exit;
+            if ($download) {
+                Response::download($body, $outName, $outMime);
+            }
+
+            $safeAscii = preg_replace('/[^\x20-\x7E]/', '_', preg_replace('/[\r\n"\\\\]/', '_', $outName) ?? 'file.bin') ?: 'file.bin';
+            $utfName = rawurlencode(str_replace(["\r", "\n"], '', $outName));
+            http_response_code(200);
+            header('Content-Type: ' . $outMime);
+            header('Content-Length: ' . (string) strlen($body));
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: private, no-store');
+            header('Content-Disposition: inline; filename="' . $safeAscii . '"; filename*=UTF-8\'\'' . $utfName);
+            echo $body;
+            exit;
+        } catch (\Throwable $e) {
+            SafeProcess::log('previewContent fatal: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            Response::json(['error' => 'Contenuto non disponibile: ' . $e->getMessage()], 422);
+        }
     }
 
     private function previewPdf(Request $request, string $kind, string $section): void
     {
-        $uid = Auth::userId();
-        if ($kind === CompanyAsset::KIND_DOCUMENT) {
-            HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, '/app/documenti');
-        }
-        // CSRF via middleware on POST.
-        $asset = $this->authorizedAsset($request, $uid, $kind);
-        $full = FilePreview::safeResolveUpload((string) ($asset['path'] ?? ''));
-        if ($full === null) {
-            Response::json(['error' => 'File non trovato.'], 404);
-        }
-        $name = (string) ($asset['original_name'] ?? 'file.bin');
-        $extract = $request->string('extract') === '1' || $request->input('extract') === '1';
-        $tmpSource = null;
         $cleanup = null;
-        $sourcePath = $full;
-        $sourceName = $name;
-
         try {
+            $uid = Auth::userId();
+            if ($kind === CompanyAsset::KIND_DOCUMENT && !HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_VIEW)) {
+                Response::json(['error' => 'Non hai i permessi per vedere i documenti aziendali.'], 403);
+            }
+            $asset = $this->authorizedAsset($request, $uid, $kind);
+            $full = FilePreview::safeResolveUpload((string) ($asset['path'] ?? ''));
+            if ($full === null) {
+                Response::json(['error' => 'File non trovato.'], 404);
+            }
+            $name = (string) ($asset['original_name'] ?? 'file.bin');
+            $extract = $request->string('extract') === '1' || $request->input('extract') === '1';
+            $sourcePath = $full;
+            $sourceName = $name;
+
             if ($extract || FilePreview::viewerFor($name, (string) ($asset['mime'] ?? '')) === 'p7m') {
                 $extracted = P7mExtractor::extractFromFile($full, $name);
                 $sourceName = $extracted['name'];
                 if ($extracted['ext'] === 'pdf' || str_starts_with($extracted['content'], '%PDF')) {
                     Response::download($extracted['content'], P7mExtractor::stripP7mExtension($name) ?: 'documento.pdf', 'application/pdf');
                 }
-                $dir = App::path('storage/cache/pdf-convert/src' . bin2hex(random_bytes(6)));
+                $base = App::path('storage/cache/pdf-convert');
+                if (!is_dir($base)) {
+                    @mkdir($base, 0750, true);
+                }
+                if (!is_dir($base) || !is_writable($base)) {
+                    $base = rtrim((string) sys_get_temp_dir(), "/\\") . '/bizplan-pdf-convert';
+                    @mkdir($base, 0750, true);
+                }
+                $dir = $base . '/src' . bin2hex(random_bytes(6));
                 @mkdir($dir, 0750, true);
                 $tmpSource = $dir . '/' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $sourceName);
                 file_put_contents($tmpSource, $extracted['content']);
@@ -540,6 +575,9 @@ final class AssetController
 
             $result = FilePreview::convertToPdf($sourcePath, $sourceName);
             if (empty($result['ok']) || empty($result['path'])) {
+                if ($cleanup !== null) {
+                    FilePreview::cleanupConvertDir($cleanup);
+                }
                 Response::json([
                     'error' => (string) ($result['error'] ?? 'Conversione non disponibile.'),
                     'fallback' => 'client',
@@ -557,6 +595,7 @@ final class AssetController
             if ($cleanup !== null) {
                 FilePreview::cleanupConvertDir($cleanup);
             }
+            SafeProcess::log('previewPdf: ' . $e->getMessage());
             Response::json(['error' => $e->getMessage(), 'fallback' => 'client'], 422);
         }
     }

@@ -374,10 +374,17 @@ Estensioni: `pdo_sqlite` (o `pdo_mysql`), `openssl`, `mbstring`, `fileinfo`.
 
 | Componente | Ruolo | Obbligatorio |
 | --- | --- | --- |
-| `openssl` CLI | Estrazione contenuto da `.p7m` (CAdES/PKCS#7) senza verifica firma | Consigliato (c’è fallback ASN.1 in PHP puro) |
-| LibreOffice (`soffice` / `libreoffice`) | Conversione server DOCX/XLSX → PDF per «Salva come PDF» | Opzionale (fallback client-side html2pdf / stampa) |
+| Estensione PHP `openssl` | Fallback estrazione `.p7m` senza CLI | Consigliata |
+| `openssl` CLI + `proc_open` | Estrazione `.p7m` più robusta (`cms`/`smime -noverify`) | Opzionale (fallback: estensione PHP + parser ASN.1 puro) |
+| LibreOffice (`soffice`) + `proc_open` | Conversione server DOCX/XLSX/DOC → PDF | Opzionale (fallback client-side html2pdf / stampa browser) |
 
-Limiti: estrazione/conversione max **20 MB**, timeout P7M ~20 s, conversione LibreOffice ~60 s; temporanei in `storage/cache/` (puliti dopo l’uso). I file restano sul server; nessun upload a servizi terzi.
+Su **aaPanel** / PHP-FPM tipico:
+
+- `disable_functions` spesso include `shell_exec`, `exec`, `system`, `passthru`, `popen`, a volte `proc_open`. BizPlan **non** dipende da queste funzioni: se mancano, anteprima DOCX/XLSX/PDF e «Salva come PDF» lato client restano attivi; LibreOffice e openssl CLI restano spenti in modo pulito (`sofficeAvailable() = false`).
+- `open_basedir` tipico: `/www/wwwroot/bizplan.it/src/:/tmp/`. Non chiamiamo `is_executable` su binari fuori da questi path (niente warning/fatal). Temporanei in `storage/cache/` oppure `/tmp`.
+- Per **abilitare** LibreOffice o openssl CLI (opzionale): togliere `proc_open` da `disable_functions` e aggiungere a `open_basedir` i path dei binari (es. `/usr/bin/openssl:/usr/bin/soffice:/usr/bin/libreoffice`), poi ricaricare PHP-FPM.
+
+Limiti: estrazione/conversione max **20 MB**, timeout P7M ~20 s, conversione LibreOffice ~60 s; temporanei puliti dopo l’uso. I file restano sul server; nessun upload a servizi terzi. `.doc` legacy: messaggio «scarica il file» (niente anteprima mammoth); con LibreOffice attivo si può convertire via «Salva come PDF» server.
 
 ### Librerie frontend locali (`public/assets/vendor/`)
 

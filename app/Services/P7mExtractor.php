@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\App;
+use App\Core\SafeProcess;
 
 /**
  * Apre buste CAdES/PKCS#7 (.p7m) estraendo solo il contenuto originale.
@@ -146,15 +147,20 @@ final class P7mExtractor
         $errors = [];
 
         try {
-            return self::extractWithOpenSsl($normalized['bytes'], $normalized['inform']);
+            return self::extractWithOpenSslCli($normalized['bytes'], $normalized['inform']);
         } catch (\Throwable $e) {
             $errors[] = $e->getMessage();
         }
 
-        // Retry opposite inform if first guess failed.
         $alt = $normalized['inform'] === 'PEM' ? 'DER' : 'PEM';
         try {
-            return self::extractWithOpenSsl($normalized['bytes'], $alt);
+            return self::extractWithOpenSslCli($normalized['bytes'], $alt);
+        } catch (\Throwable $e) {
+            $errors[] = $e->getMessage();
+        }
+
+        try {
+            return self::extractWithPhpOpenSsl($normalized['bytes'], $normalized['der']);
         } catch (\Throwable $e) {
             $errors[] = $e->getMessage();
         }
@@ -207,20 +213,19 @@ final class P7mExtractor
         return $der;
     }
 
-    private static function extractWithOpenSsl(string $bytes, string $inform): string
+    private static function extractWithOpenSslCli(string $bytes, string $inform): string
     {
-        if (!function_exists('proc_open')) {
-            throw new \RuntimeException('proc_open non disponibile.');
+        if (!SafeProcess::functionAllowed('proc_open')) {
+            throw new \RuntimeException('proc_open non disponibile (disable_functions).');
         }
         $bin = self::opensslBinary();
         if ($bin === null) {
-            throw new \RuntimeException('openssl non disponibile sul server.');
+            throw new \RuntimeException('openssl CLI non disponibile o fuori open_basedir.');
         }
 
         $dir = self::tempDir();
         $in = $dir . '/in.p7m';
         $out = $dir . '/out.bin';
-        $err = $dir . '/err.txt';
         if (@file_put_contents($in, $bytes) === false) {
             self::cleanupDir($dir);
             throw new \RuntimeException('Impossibile creare file temporaneo P7M.');
@@ -235,30 +240,78 @@ final class P7mExtractor
         $lastError = '';
         foreach ($commands as $cmd) {
             @unlink($out);
-            @unlink($err);
-            $descriptors = [
-                0 => ['pipe', 'r'],
-                1 => ['file', $err, 'w'],
-                2 => ['file', $err, 'a'],
-            ];
-            $proc = @proc_open($cmd, $descriptors, $pipes, $dir, null, ['bypass_shell' => true]);
-            if (!is_resource($proc)) {
-                $lastError = 'Impossibile avviare openssl.';
-                continue;
-            }
-            fclose($pipes[0]);
-            $status = self::waitWithTimeout($proc, self::TIMEOUT_SECONDS);
-            $stderr = is_file($err) ? trim((string) file_get_contents($err)) : '';
-            if ($status === 0 && is_file($out) && filesize($out) > 0) {
+            $run = SafeProcess::run($cmd, $dir, self::TIMEOUT_SECONDS);
+            if ($run['ok'] && is_file($out) && filesize($out) > 0) {
                 $content = (string) file_get_contents($out);
                 self::cleanupDir($dir);
                 return $content;
             }
-            $lastError = $stderr !== '' ? $stderr : ('openssl exit ' . (string) $status);
+            $lastError = trim($run['stderr'] !== '' ? $run['stderr'] : (string) ($run['error'] ?? ('exit ' . $run['exit'])));
         }
 
         self::cleanupDir($dir);
-        throw new \RuntimeException('openssl: ' . mb_substr($lastError, 0, 240));
+        throw new \RuntimeException('openssl CLI: ' . mb_substr($lastError, 0, 240));
+    }
+
+    /**
+     * Fallback con estensione PHP openssl (senza CLI), flags NOVERIFY.
+     */
+    private static function extractWithPhpOpenSsl(string $bytes, string $der): string
+    {
+        if (!\extension_loaded('openssl')) {
+            throw new \RuntimeException('Estensione PHP openssl non caricata.');
+        }
+        $dir = self::tempDir();
+        $in = $dir . '/in.p7m';
+        $out = $dir . '/out.bin';
+        $pem = $bytes;
+        if ($bytes !== '' && $bytes[0] === "\x30") {
+            $pem = "-----BEGIN PKCS7-----\n"
+                . chunk_split(base64_encode($bytes), 64, "\n")
+                . "-----END PKCS7-----\n";
+        }
+        if (@file_put_contents($in, $pem) === false) {
+            self::cleanupDir($dir);
+            throw new \RuntimeException('Temp P7M non scrivibile.');
+        }
+
+        $flags = defined('PKCS7_NOVERIFY') ? (int) constant('PKCS7_NOVERIFY') : 32;
+        if (defined('PKCS7_NOSIGS')) {
+            $flags |= (int) constant('PKCS7_NOSIGS');
+        }
+        $ok = false;
+        try {
+            // openssl_pkcs7_verify estrae il contenuto in $out anche con verifica disabilitata.
+            $ok = @\openssl_pkcs7_verify($in, $flags, null, [], null, $out);
+        } catch (\Throwable $e) {
+            self::cleanupDir($dir);
+            throw new \RuntimeException('openssl_pkcs7_verify: ' . $e->getMessage());
+        }
+        if ($ok === true && is_file($out) && filesize($out) > 0) {
+            $content = (string) file_get_contents($out);
+            self::cleanupDir($dir);
+            return $content;
+        }
+
+        // Alcune build PHP accettano solo PEM; riprova con DER grezzo in file .p7b
+        if ($der !== '' && $der[0] === "\x30") {
+            $inDer = $dir . '/in.der.p7m';
+            @file_put_contents($inDer, $der);
+            @unlink($out);
+            $ok2 = @\openssl_pkcs7_verify($inDer, $flags, null, [], null, $out);
+            if ($ok2 === true && is_file($out) && filesize($out) > 0) {
+                $content = (string) file_get_contents($out);
+                self::cleanupDir($dir);
+                return $content;
+            }
+        }
+
+        $err = '';
+        while ($msg = \openssl_error_string()) {
+            $err .= $msg . ' ';
+        }
+        self::cleanupDir($dir);
+        throw new \RuntimeException('openssl PHP: ' . mb_substr(trim($err) !== '' ? $err : 'estrazione fallita', 0, 240));
     }
 
     /**
@@ -428,32 +481,32 @@ final class P7mExtractor
 
     private static function opensslBinary(): ?string
     {
-        foreach (['/usr/bin/openssl', '/bin/openssl', 'openssl'] as $candidate) {
-            if ($candidate === 'openssl') {
-                $which = trim((string) shell_exec('command -v openssl 2>/dev/null'));
-                if ($which !== '' && is_executable($which)) {
-                    return $which;
-                }
-                continue;
-            }
-            if (is_executable($candidate)) {
-                return $candidate;
-            }
-        }
-        return null;
+        return SafeProcess::findBinary([
+            '/usr/bin/openssl',
+            '/bin/openssl',
+            '/usr/local/bin/openssl',
+        ]);
     }
 
     private static function tempDir(): string
     {
-        $base = App::path('storage/cache/p7m');
-        if (!is_dir($base)) {
-            @mkdir($base, 0750, true);
+        $candidates = [
+            App::path('storage/cache/p7m'),
+            rtrim((string) sys_get_temp_dir(), "/\\") . '/bizplan-p7m',
+        ];
+        foreach ($candidates as $base) {
+            if (!is_dir($base) && !@mkdir($base, 0750, true) && !is_dir($base)) {
+                continue;
+            }
+            if (!is_writable($base)) {
+                continue;
+            }
+            $dir = $base . '/t' . bin2hex(random_bytes(8));
+            if (@mkdir($dir, 0750, true) || is_dir($dir)) {
+                return $dir;
+            }
         }
-        $dir = $base . '/t' . bin2hex(random_bytes(8));
-        if (!@mkdir($dir, 0750, true) && !is_dir($dir)) {
-            throw new \RuntimeException('Impossibile creare directory temporanea P7M.');
-        }
-        return $dir;
+        throw new \RuntimeException('Impossibile creare directory temporanea P7M (storage/ o /tmp).');
     }
 
     private static function cleanupDir(string $dir): void
@@ -461,33 +514,17 @@ final class P7mExtractor
         if (!is_dir($dir)) {
             return;
         }
-        foreach (scandir($dir) ?: [] as $item) {
+        foreach (@scandir($dir) ?: [] as $item) {
             if ($item === '.' || $item === '..') {
                 continue;
             }
             $path = $dir . '/' . $item;
             if (is_file($path)) {
                 @unlink($path);
+            } elseif (is_dir($path)) {
+                self::cleanupDir($path);
             }
         }
         @rmdir($dir);
-    }
-
-    private static function waitWithTimeout($proc, int $timeoutSeconds): int
-    {
-        $start = time();
-        do {
-            $status = proc_get_status($proc);
-            if (!$status['running']) {
-                proc_close($proc);
-                return (int) $status['exitcode'];
-            }
-            if ((time() - $start) >= $timeoutSeconds) {
-                proc_terminate($proc, 9);
-                proc_close($proc);
-                return -1;
-            }
-            usleep(50000);
-        } while (true);
     }
 }

@@ -126,6 +126,7 @@
   const viewerLabel = (viewer) => ({
     pdf: 'PDF',
     docx: 'DOCX',
+    doc: 'DOC (legacy)',
     xlsx: 'XLSX',
     image: 'Immagine',
     text: 'Testo',
@@ -145,9 +146,15 @@
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     });
-    const data = await res.json().catch(() => ({}));
+    const raw = await res.text();
+    let data = {};
+    try {
+      data = raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      data = {};
+    }
     if (!res.ok) {
-      throw new Error(data.error || ('Errore ' + res.status));
+      throw new Error((data && data.error) || ('Anteprima non disponibile (HTTP ' + res.status + ').'));
     }
     return data;
   };
@@ -155,12 +162,22 @@
   const fetchBlob = async (url) => {
     const res = await fetch(url, { credentials: 'same-origin' });
     if (!res.ok) {
-      let message = 'Download contenuto fallito (' + res.status + ').';
+      let message = 'Download contenuto fallito (HTTP ' + res.status + ').';
       try {
         const data = await res.clone().json();
         if (data && data.error) message = data.error;
-      } catch (_) { /* binary */ }
+      } catch (_) { /* binary / html */ }
       throw new Error(message);
+    }
+    const type = (res.headers.get('Content-Type') || '').toLowerCase();
+    if (type.includes('text/html') || type.includes('application/json')) {
+      // Il server ha restituito un errore strutturato invece del file.
+      try {
+        const data = await res.clone().json();
+        if (data && data.error) throw new Error(data.error);
+      } catch (err) {
+        if (err && err.message && !String(err.message).includes('JSON')) throw err;
+      }
     }
     return res.blob();
   };
@@ -169,6 +186,7 @@
     const ext = String(name || '').split('.').pop().toLowerCase();
     if (ext === 'pdf') return 'pdf';
     if (ext === 'docx') return 'docx';
+    if (ext === 'doc') return 'doc';
     if (ext === 'xlsx') return 'xlsx';
     if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return 'image';
     if (['txt', 'csv', 'json', 'xml', 'md', 'log'].includes(ext)) return 'text';
@@ -299,6 +317,7 @@
     }
     if (meta.error) {
       setStatus(meta.error, true);
+      if (toolsEl instanceof HTMLElement) toolsEl.hidden = true;
       return;
     }
     setStatus('');
@@ -308,7 +327,9 @@
     else if (viewer === 'xlsx') await renderXlsx(blob);
     else if (viewer === 'image') renderImage(blob);
     else if (viewer === 'text') await renderText(blob);
-    else setStatus('Formato non supportato per l’anteprima.', true);
+    else if (viewer === 'doc') {
+      setStatus('Il formato Word legacy (.doc) non è supportato in anteprima. Scarica il file.', true);
+    } else setStatus('Formato non supportato per l’anteprima.', true);
   };
 
   const renderPdfPageFromBlob = async (blob) => {
@@ -343,13 +364,33 @@
       let blob;
       if (id > 0) {
         meta = await fetchMeta(id, kind);
-        if (meta.error && !meta.content_url) {
+        meta.title = meta.title || title;
+        meta.download_url = meta.download_url || downloadUrl;
+        // Mostra subito barra/download anche se poi il contenuto fallisce.
+        if (titleEl) titleEl.textContent = meta.title || meta.extracted_name || meta.name || title;
+        if (typeEl instanceof HTMLElement) {
+          const bits = [viewerLabel(meta.viewer || meta.extracted_viewer)];
+          if (meta.extracted) bits.push('da P7M');
+          if (meta.extracted_name) bits.push(meta.extracted_name);
+          typeEl.textContent = bits.filter(Boolean).join(' · ');
+        }
+        if (downloadEl instanceof HTMLAnchorElement) {
+          downloadEl.href = meta.download_url || '#';
+        }
+        if (extractEl instanceof HTMLAnchorElement && meta.download_extracted_url) {
+          extractEl.hidden = false;
+          extractEl.href = meta.download_extracted_url;
+          extractEl.download = meta.extracted_name || 'estratto.bin';
+        }
+        if (meta.error) {
           setStatus(meta.error, true);
           return;
         }
+        if (!meta.content_url) {
+          setStatus('URL contenuto mancante.', true);
+          return;
+        }
         blob = await fetchBlob(meta.content_url);
-        meta.title = meta.title || title;
-        meta.download_url = meta.download_url || downloadUrl;
       } else {
         const viewer = guessViewerFromName(name);
         if (viewer === 'p7m') {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\App;
+use App\Core\SafeProcess;
 
 /**
  * Metadati e utilità per il visualizzatore file (PDF/DOCX/XLSX/P7M/immagini/testo).
@@ -14,16 +15,19 @@ final class FilePreview
     public const MAX_CONVERT_BYTES = 20971520;
     public const CONVERT_TIMEOUT = 60;
 
-    /** @return 'pdf'|'docx'|'xlsx'|'image'|'text'|'p7m'|'unsupported' */
+    /** @return 'pdf'|'docx'|'doc'|'xlsx'|'image'|'text'|'p7m'|'unsupported' */
     public static function viewerFor(string $name, string $mime = '', string $content = ''): string
     {
         $ext = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
         $mime = strtolower(trim($mime));
 
-        if (in_array($ext, ['p7m', 'p7s'], true)
-            || str_contains($mime, 'pkcs7')
-            || ($content !== '' && P7mExtractor::looksLikeP7m($content, $name))
-        ) {
+        // Estensioni Office/PDF note: non snifare come P7M (evita falsi positivi).
+        $knownOffice = ['pdf', 'docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'odt', 'ods'];
+        $p7mByName = in_array($ext, ['p7m', 'p7s'], true) || str_contains($mime, 'pkcs7');
+        if ($p7mByName) {
+            return 'p7m';
+        }
+        if ($content !== '' && !in_array($ext, $knownOffice, true) && P7mExtractor::looksLikeP7m($content, $name)) {
             return 'p7m';
         }
         if ($ext === 'pdf' || $mime === 'application/pdf' || str_starts_with($content, '%PDF')) {
@@ -31,6 +35,9 @@ final class FilePreview
         }
         if ($ext === 'docx' || str_contains($mime, 'wordprocessingml')) {
             return 'docx';
+        }
+        if ($ext === 'doc' || $mime === 'application/msword') {
+            return 'doc';
         }
         if ($ext === 'xlsx' || str_contains($mime, 'spreadsheetml')) {
             return 'xlsx';
@@ -54,10 +61,24 @@ final class FilePreview
         return in_array($viewer, ['pdf', 'docx', 'xlsx', 'image', 'text', 'p7m'], true);
     }
 
+    public static function unsupportedMessage(string $viewer, string $name = ''): string
+    {
+        if ($viewer === 'doc') {
+            return 'Il formato Word legacy (.doc) non è supportato in anteprima. Scarica il file'
+                . (FilePreview::sofficeAvailable()
+                    ? ' oppure convertilo in PDF sul server (LibreOffice disponibile).'
+                    : ' oppure aprilo con un’applicazione desktop. Per l’anteprima usa .docx.');
+        }
+        if ($name !== '') {
+            return 'Formato non supportato per l’anteprima (' . $name . ').';
+        }
+        return 'Formato non supportato per l’anteprima.';
+    }
+
     /**
      * Converte un file Office in PDF con LibreOffice se disponibile.
      *
-     * @return array{ok:bool,path?:string,error?:string,engine?:string}
+     * @return array{ok:bool,path?:string,error?:string,engine?:string,cleanup?:string}
      */
     public static function convertToPdf(string $absolutePath, string $originalName): array
     {
@@ -76,9 +97,16 @@ final class FilePreview
         if ($soffice === null) {
             return ['ok' => false, 'error' => 'LibreOffice non disponibile sul server.', 'engine' => 'none'];
         }
+        if (!SafeProcess::functionAllowed('proc_open')) {
+            return [
+                'ok' => false,
+                'error' => 'proc_open disabilitato: impossibile usare LibreOffice. Usa «Salva come PDF» lato client.',
+                'engine' => 'none',
+            ];
+        }
 
-        $dir = App::path('storage/cache/pdf-convert/t' . bin2hex(random_bytes(8)));
-        if (!@mkdir($dir, 0750, true) && !is_dir($dir)) {
+        $dir = self::tempConvertDir();
+        if ($dir === null) {
             return ['ok' => false, 'error' => 'Impossibile creare directory temporanea.'];
         }
 
@@ -107,44 +135,24 @@ final class FilePreview
             '--outdir', $dir,
             $input,
         ];
-        $errFile = $dir . '/err.txt';
-        $descriptors = [
-            0 => ['pipe', 'r'],
-            1 => ['file', $errFile, 'w'],
-            2 => ['file', $errFile, 'a'],
-        ];
-        $proc = @proc_open($cmd, $descriptors, $pipes, $dir, null, ['bypass_shell' => true]);
-        if (!is_resource($proc)) {
-            self::cleanupDir($dir);
-            return ['ok' => false, 'error' => 'Impossibile avviare LibreOffice.', 'engine' => 'soffice'];
-        }
-        fclose($pipes[0]);
-        $start = time();
-        $exit = -1;
-        do {
-            $status = proc_get_status($proc);
-            if (!$status['running']) {
-                $exit = (int) $status['exitcode'];
-                proc_close($proc);
-                break;
-            }
-            if ((time() - $start) >= self::CONVERT_TIMEOUT) {
-                proc_terminate($proc, 9);
-                proc_close($proc);
-                self::cleanupDir($dir);
-                return ['ok' => false, 'error' => 'Timeout conversione PDF.', 'engine' => 'soffice'];
-            }
-            usleep(100000);
-        } while (true);
-
-        $pdfName = preg_replace('/\.[^.]+$/', '', $safeName) . '.pdf';
-        $pdfPath = $dir . '/' . $pdfName;
-        if ($exit !== 0 || !is_file($pdfPath) || filesize($pdfPath) < 1) {
-            $err = is_file($errFile) ? trim((string) file_get_contents($errFile)) : '';
+        $run = SafeProcess::run($cmd, $dir, self::CONVERT_TIMEOUT);
+        if (!$run['ok']) {
+            $err = trim($run['stderr'] !== '' ? $run['stderr'] : (string) ($run['error'] ?? 'Conversione PDF fallita.'));
             self::cleanupDir($dir);
             return [
                 'ok' => false,
-                'error' => $err !== '' ? mb_substr($err, 0, 240) : 'Conversione PDF fallita.',
+                'error' => mb_substr($err, 0, 240),
+                'engine' => 'soffice',
+            ];
+        }
+
+        $pdfName = preg_replace('/\.[^.]+$/', '', $safeName) . '.pdf';
+        $pdfPath = $dir . '/' . $pdfName;
+        if (!is_file($pdfPath) || filesize($pdfPath) < 1) {
+            self::cleanupDir($dir);
+            return [
+                'ok' => false,
+                'error' => 'Conversione PDF fallita (file non prodotto).',
                 'engine' => 'soffice',
             ];
         }
@@ -157,40 +165,72 @@ final class FilePreview
         if ($dir === null || $dir === '') {
             return;
         }
-        $base = realpath(App::path('storage/cache/pdf-convert'));
-        $real = realpath($dir);
-        if ($base === false || $real === false || !str_starts_with($real, $base)) {
+        $allowedRoots = [
+            App::path('storage/cache/pdf-convert'),
+            rtrim((string) sys_get_temp_dir(), "/\\") . '/bizplan-pdf-convert',
+        ];
+        $real = @realpath($dir);
+        if ($real === false) {
             return;
         }
-        self::cleanupDir($real);
+        foreach ($allowedRoots as $base) {
+            $baseReal = @realpath($base);
+            if ($baseReal !== false && str_starts_with($real, $baseReal)) {
+                self::cleanupDir($real);
+                return;
+            }
+        }
     }
 
     public static function sofficeAvailable(): bool
     {
-        return self::sofficeBinary() !== null;
+        try {
+            return self::sofficeBinary() !== null && SafeProcess::functionAllowed('proc_open');
+        } catch (\Throwable $e) {
+            SafeProcess::log('FilePreview::sofficeAvailable: ' . $e->getMessage());
+            return false;
+        }
     }
 
     private static function sofficeBinary(): ?string
     {
-        foreach ([
+        return SafeProcess::findBinary([
             '/usr/bin/soffice',
             '/usr/bin/libreoffice',
             '/snap/bin/libreoffice',
-            'soffice',
-            'libreoffice',
-        ] as $candidate) {
-            if (!str_contains($candidate, '/')) {
-                $which = trim((string) shell_exec('command -v ' . escapeshellarg($candidate) . ' 2>/dev/null'));
-                if ($which !== '' && is_executable($which)) {
-                    return $which;
-                }
+            '/usr/lib/libreoffice/program/soffice',
+            '/opt/libreoffice/program/soffice',
+        ]);
+    }
+
+    private static function tempConvertDir(): ?string
+    {
+        $candidates = [
+            App::path('storage/cache/pdf-convert'),
+            rtrim((string) sys_get_temp_dir(), "/\\") . '/bizplan-pdf-convert',
+        ];
+        foreach ($candidates as $base) {
+            if (!SafeProcess::pathAllowed($base) && self::openBasedirActive()) {
+                // /tmp is usually allowed; storage should be under app root
                 continue;
             }
-            if (is_executable($candidate)) {
-                return $candidate;
+            if (!is_dir($base) && !@mkdir($base, 0750, true) && !is_dir($base)) {
+                continue;
+            }
+            if (!is_writable($base)) {
+                continue;
+            }
+            $dir = $base . '/t' . bin2hex(random_bytes(8));
+            if (@mkdir($dir, 0750, true) || is_dir($dir)) {
+                return $dir;
             }
         }
         return null;
+    }
+
+    private static function openBasedirActive(): bool
+    {
+        return SafeProcess::openBasedir() !== null;
     }
 
     private static function cleanupDir(string $dir): void
@@ -198,7 +238,7 @@ final class FilePreview
         if (!is_dir($dir)) {
             return;
         }
-        $items = scandir($dir);
+        $items = @scandir($dir);
         if ($items === false) {
             return;
         }

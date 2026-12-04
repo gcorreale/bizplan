@@ -168,6 +168,9 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/documenti/cartelle/{id}', [AssetController::class, 'updateDocumentFolder']);
     $router->post('/documenti/cartelle/{id}/elimina', [AssetController::class, 'destroyDocumentFolder']);
     $router->post('/documenti/massive', [AssetController::class, 'bulkDocuments']);
+    $router->get('/documenti/{id}/anteprima', [AssetController::class, 'previewMetaDocument']);
+    $router->get('/documenti/{id}/contenuto', [AssetController::class, 'previewContentDocument']);
+    $router->post('/documenti/{id}/pdf', [AssetController::class, 'previewPdfDocument']);
     $router->post('/documenti/{id}/sposta', [AssetController::class, 'moveDocument']);
     $router->post('/documenti/{id}/condividi', [AssetController::class, 'updateDocument']);
     $router->post('/documenti/{id}/elimina', [AssetController::class, 'destroyDocument']);
@@ -215,6 +218,9 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/file/cartelle/{id}/elimina', [AssetController::class, 'destroyFileFolder']);
     $router->post('/file/massive', [AssetController::class, 'bulkFiles']);
     $router->get('/file/{id}/scarica', [AssetController::class, 'downloadFile']);
+    $router->get('/file/{id}/anteprima', [AssetController::class, 'previewMetaFile']);
+    $router->get('/file/{id}/contenuto', [AssetController::class, 'previewContentFile']);
+    $router->post('/file/{id}/pdf', [AssetController::class, 'previewPdfFile']);
     $router->post('/file/{id}/sposta', [AssetController::class, 'moveFile']);
     $router->post('/file/{id}/condividi', [AssetController::class, 'updateFile']);
     $router->post('/file/{id}/elimina', [AssetController::class, 'destroyFile']);

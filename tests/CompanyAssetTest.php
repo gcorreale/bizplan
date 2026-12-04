@@ -354,7 +354,9 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertStringContainsString(' Apri</a>', $html);
         $this->assertStringContainsString(' Rinomina</button>', $html);
         $this->assertMatchesRegularExpression('/asset-btn-danger[^>]*>[\s\S]*?Elimina<\/button>/', $html);
-        $this->assertStringContainsString(' Anteprima</a>', $html);
+        $this->assertMatchesRegularExpression('/Anteprima<\/(a|button)>/', $html);
+        $this->assertStringContainsString('data-file-preview', $html);
+        $this->assertStringContainsString('id="file-viewer"', $html);
         $this->assertStringContainsString(' Scarica</a>', $html);
         $this->assertStringContainsString('data-asset-toggle="11"', $html);
         $this->assertStringContainsString(' Modifica</button>', $html);

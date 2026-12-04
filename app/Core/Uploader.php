@@ -115,6 +115,10 @@ final class Uploader
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
             'application/vnd.ms-powerpoint' => 'ppt',
             'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+            'application/pkcs7-mime' => 'p7m',
+            'application/x-pkcs7-mime' => 'p7m',
+            'application/pkcs7-signature' => 'p7m',
+            'application/x-pkcs7-signature' => 'p7m',
             'text/plain' => 'txt',
             'text/csv' => 'csv',
             'application/zip' => 'zip',
@@ -134,11 +138,21 @@ final class Uploader
                 'pdf' => 'pdf', 'doc' => 'doc', 'docx' => 'docx', 'xls' => 'xls', 'xlsx' => 'xlsx',
                 'ppt' => 'ppt', 'pptx' => 'pptx', 'txt' => 'txt', 'csv' => 'csv', 'zip' => 'zip',
                 'png' => 'png', 'jpg' => 'jpg', 'jpeg' => 'jpg', 'webp' => 'webp', 'gif' => 'gif',
+                'p7m' => 'p7m', 'p7s' => 'p7m',
             ];
-            if ($mime === 'application/octet-stream' && isset($byExt[$extFromName])) {
+            if (in_array($mime, ['application/octet-stream', 'application/x-pkcs7-certificates', 'text/plain'], true)
+                && isset($byExt[$extFromName])
+            ) {
                 $ext = $byExt[$extFromName];
+                if ($ext === 'p7m' && $mime === 'text/plain') {
+                    // PEM P7M a volte rilevato come text/plain
+                    $mime = 'application/pkcs7-mime';
+                }
+            } elseif (isset($byExt[$extFromName]) && $byExt[$extFromName] === 'p7m') {
+                $ext = 'p7m';
+                $mime = 'application/pkcs7-mime';
             } else {
-                throw new \RuntimeException('Formato non consentito. Usa PDF, Office, immagini, testo o ZIP.');
+                throw new \RuntimeException('Formato non consentito. Usa PDF, Office, P7M, immagini, testo o ZIP.');
             }
         } else {
             $ext = $allowed[$mime];

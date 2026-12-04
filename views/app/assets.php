@@ -391,8 +391,8 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
             $assetId = (int) ($row['asset_id'] ?? 0);
             $manageable = !empty($row['manageable']) && $mine && $assetId > 0;
             $path = (string) ($row['path'] ?? '#');
-            $title = (string) (($row['title'] ?? '') !== '' ? $row['title'] : ($row['original_name'] ?? 'File'));
-            $original = (string) ($row['original_name'] ?? $title);
+            $itemTitle = (string) (($row['title'] ?? '') !== '' ? $row['title'] : ($row['original_name'] ?? 'File'));
+            $original = (string) ($row['original_name'] ?? $itemTitle);
             $ext = strtoupper((string) pathinfo($original, PATHINFO_EXTENSION));
             $sizeLabel = \App\Models\CompanyAsset::formatSize((int) ($row['size_bytes'] ?? 0));
             $typeLabel = file_type_label((string) ($row['file_type'] ?? ''));
@@ -411,8 +411,8 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
             $assetId = (int) ($row['id'] ?? 0);
             $manageable = $mine && $assetId > 0;
             $path = (string) ($row['path'] ?? '#');
-            $title = (string) ($row['title'] ?: $row['original_name']);
-            $original = (string) ($row['original_name'] ?? $title);
+            $itemTitle = (string) ($row['title'] ?: $row['original_name']);
+            $original = (string) ($row['original_name'] ?? $itemTitle);
             $ext = strtoupper((string) pathinfo($original, PATHINFO_EXTENSION));
             $sizeLabel = \App\Models\CompanyAsset::formatSize((int) ($row['size_bytes'] ?? 0));
             $typeLabel = '';
@@ -452,7 +452,7 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
               <span class="asset-icon"><?= e($ext !== '' ? $ext : 'FILE') ?></span>
               <span class="asset-copy">
                 <strong class="asset-title-row">
-                  <span><?= e($title) ?></span>
+                  <span><?= e($itemTitle) ?></span>
                   <?php if ($mine && in_array($mode, ['company', 'selected'], true)): ?>
                     <span
                       class="board-read-badge asset-read-badge<?= $readerCount === 0 ? ' is-empty' : '' ?>"
@@ -482,7 +482,29 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
               </span>
             </a>
             <div class="asset-actions asset-actions-labeled">
-              <a class="btn btn-ghost btn-sm" href="<?= e($path) ?>" target="_blank" rel="noopener"><?= icon('eye', 'btn-icon') ?> Anteprima</a>
+              <?php
+                $previewExt = strtolower((string) pathinfo($original, PATHINFO_EXTENSION));
+                $canInlinePreview = in_array($previewExt, [
+                    'pdf', 'docx', 'xlsx', 'p7m', 'p7s',
+                    'png', 'jpg', 'jpeg', 'webp', 'gif',
+                    'txt', 'csv', 'json', 'xml', 'md', 'log',
+                ], true);
+              ?>
+              <?php if ($canInlinePreview && ($assetId > 0 || ($path !== '' && $path !== '#'))): ?>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  data-file-preview
+                  data-preview-id="<?= (int) $assetId ?>"
+                  data-preview-kind="<?= $isDocuments ? 'document' : 'file' ?>"
+                  data-preview-name="<?= e($original) ?>"
+                  data-preview-title="<?= e($itemTitle) ?>"
+                  data-preview-path="<?= e($path) ?>"
+                  data-download-url="<?= e($downloadHref) ?>"
+                ><?= icon('eye', 'btn-icon') ?> Anteprima</button>
+              <?php else: ?>
+                <a class="btn btn-ghost btn-sm" href="<?= e($path) ?>" target="_blank" rel="noopener"><?= icon('eye', 'btn-icon') ?> Anteprima</a>
+              <?php endif; ?>
               <?php if (!$isDocuments): ?>
                 <a class="btn btn-ghost btn-sm" href="<?= e($downloadHref) ?>"<?= str_starts_with($downloadHref, '/app/file/') ? '' : ' download="' . e($original) . '"' ?>><?= icon('download', 'btn-icon') ?> Scarica</a>
               <?php endif; ?>
@@ -520,7 +542,7 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
                 <?= csrf_field() ?>
                 <div class="field">
                   <label>Titolo</label>
-                  <input name="title" value="<?= e((string) ($raw['title'] ?? $title)) ?>">
+                  <input name="title" value="<?= e((string) ($raw['title'] ?? $itemTitle)) ?>">
                 </div>
                 <?php if (!$isDocuments): ?>
                   <div class="field">
@@ -634,3 +656,38 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
     <?php endif; ?>
   <?php endif; ?>
 </section>
+
+<dialog class="file-viewer" id="file-viewer" aria-labelledby="file-viewer-title">
+  <div class="file-viewer-shell">
+    <header class="file-viewer-bar">
+      <div class="file-viewer-meta">
+        <strong id="file-viewer-title">Anteprima</strong>
+        <span class="muted" data-file-viewer-type></span>
+      </div>
+      <div class="file-viewer-tools" data-file-viewer-tools hidden>
+        <button type="button" class="btn btn-ghost btn-sm" data-fv-prev title="Pagina precedente">‹</button>
+        <span class="file-viewer-page muted" data-fv-page>1 / 1</span>
+        <button type="button" class="btn btn-ghost btn-sm" data-fv-next title="Pagina successiva">›</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fv-zoom-out title="Riduci">−</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fv-zoom-in title="Ingrandisci">+</button>
+        <label class="file-viewer-search">
+          <span class="visually-hidden">Cerca</span>
+          <input type="search" data-fv-search placeholder="Cerca…" autocomplete="off">
+        </label>
+        <button type="button" class="btn btn-ghost btn-sm" data-fv-search-go>Trova</button>
+      </div>
+      <div class="file-viewer-actions">
+        <a class="btn btn-ghost btn-sm" data-file-viewer-download href="#"><?= icon('download', 'btn-icon') ?> Scarica</a>
+        <a class="btn btn-ghost btn-sm" data-file-viewer-extract hidden href="#"><?= icon('download', 'btn-icon') ?> Estratto</a>
+        <button type="button" class="btn btn-ghost btn-sm" data-file-viewer-pdf><?= icon('page', 'btn-icon') ?> Salva come PDF</button>
+        <button type="button" class="btn btn-primary btn-sm" data-file-viewer-close><?= icon('close', 'btn-icon') ?> Chiudi</button>
+      </div>
+    </header>
+    <div class="file-viewer-sheets" data-file-viewer-sheets hidden></div>
+    <div class="file-viewer-body" data-file-viewer-body>
+      <p class="muted file-viewer-status" data-file-viewer-status>Caricamento…</p>
+    </div>
+  </div>
+</dialog>
+<script type="application/json" id="file-viewer-csrf"><?= json_encode(['token' => \App\Core\Csrf::token()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script src="/assets/js/file-viewer.js?v=1"></script>

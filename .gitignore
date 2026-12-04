@@ -7,6 +7,8 @@
 /storage/imports/*
 /public/uploads/logo/*
 /public/uploads/pages/*
+/public/uploads/files/*
+/public/uploads/documents/*
 /database/*.sqlite
 /database/*.sqlite-journal
 /database/*.sqlite-wal
@@ -29,3 +31,5 @@ Thumbs.db
 !/storage/imports/.gitkeep
 !/public/uploads/logo/.gitkeep
 !/public/uploads/pages/.gitkeep
+!/public/uploads/files/.gitkeep
+!/public/uploads/documents/.gitkeep

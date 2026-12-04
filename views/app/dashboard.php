@@ -64,16 +64,16 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
 ?>
 <section class="biz-hero">
   <div class="biz-hero-meta" data-biz-hero-meta>
+    <div class="biz-hero-meta-locale" data-biz-locale>
+      <span class="biz-hero-meta-place is-loading" data-biz-place>Posizione…</span>
+      <span class="biz-hero-meta-weather is-empty" data-biz-weather aria-hidden="true">
+        <span class="biz-hero-meta-weather-ico" data-biz-weather-icon aria-hidden="true"><?= icon('sun', 'btn-icon') ?></span>
+        <span class="biz-hero-meta-weather-temp" data-biz-weather-temp>—°</span>
+      </span>
+    </div>
     <div class="biz-hero-meta-time">
       <time class="biz-hero-meta-clock" data-biz-clock datetime="">--:--:--</time>
       <span class="biz-hero-meta-date" data-biz-date></span>
-    </div>
-    <div class="biz-hero-meta-locale" data-biz-locale>
-      <span class="biz-hero-meta-place is-loading" data-biz-place>Posizione…</span>
-      <span class="biz-hero-meta-weather" data-biz-weather hidden>
-        <span class="biz-hero-meta-weather-ico" data-biz-weather-icon aria-hidden="true"><?= icon('sun', 'btn-icon') ?></span>
-        <span data-biz-weather-temp></span>
-      </span>
     </div>
   </div>
   <div class="biz-hero-main">

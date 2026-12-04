@@ -18,6 +18,12 @@ final class DashboardHeroMetaTest extends TestCase
         $this->assertStringContainsString('data-biz-weather', $view);
         $this->assertStringContainsString('biz-hero-main', $view);
         $this->assertStringContainsString('Posizione…', $view);
+        $localePos = strpos($view, 'data-biz-locale');
+        $timePos = strpos($view, 'biz-hero-meta-time');
+        $this->assertNotFalse($localePos);
+        $this->assertNotFalse($timePos);
+        $this->assertLessThan($timePos, $localePos);
+        $this->assertStringContainsString('is-empty', $view);
     }
 
     public function testAppJsDefinesHeroMetaLogicAndCache(): void
@@ -36,7 +42,12 @@ final class DashboardHeroMetaTest extends TestCase
         $this->assertStringContainsString('fill="#b9cce3"', $appJs);
         $this->assertStringContainsString('fill="#ffd24a"', $appJs);
         $this->assertStringContainsString('cloud-moon', $appJs);
-        $this->assertStringContainsString('font-variant-numeric', (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css'));
+        $this->assertStringContainsString("classList.add('is-empty')", $appJs);
+        $this->assertStringContainsString("classList.remove('is-empty')", $appJs);
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
+        $this->assertStringContainsString('font-variant-numeric', $css);
+        $this->assertStringContainsString('flex-direction: column', $css);
+        $this->assertStringContainsString('.biz-hero-meta-weather.is-empty', $css);
     }
 
     public function testCspAllowsWeatherAndCityEndpointsWithoutInlineScripts(): void
@@ -55,11 +66,11 @@ final class DashboardHeroMetaTest extends TestCase
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertMatchesRegularExpression('/app\.css\?v=\d+/', $layout);
         $this->assertMatchesRegularExpression('/app\.js\?v=\d+/', $layout);
-        $this->assertGreaterThanOrEqual(122, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(123, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $this->assertStringContainsString('drop-shadow', $css);
         $this->assertStringContainsString('.biz-weather-icon', $css);
-        $this->assertGreaterThanOrEqual(73, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(74, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
     }
 
     public function testWeatherIconsExistInHelperSet(): void

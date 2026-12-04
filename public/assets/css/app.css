@@ -1827,11 +1827,12 @@ a.contact-abc-item:hover {
 }
 .biz-hero-meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 5px;
   min-width: 0;
+  max-width: min(100%, 28rem);
   font-size: 0.78rem;
   line-height: 1.2;
   color: color-mix(in srgb, #fff 76%, transparent);
@@ -1842,6 +1843,13 @@ a.contact-abc-item:hover {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
+}
+.biz-hero-meta-locale {
+  min-height: 28px;
+}
+.biz-hero-meta-time {
+  min-height: 1.25em;
 }
 .biz-hero-meta-clock {
   font-variant-numeric: tabular-nums;
@@ -1860,7 +1868,7 @@ a.contact-abc-item:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: min(42vw, 14rem);
+  max-width: min(52vw, 16rem);
 }
 .biz-hero-meta-place.is-loading { opacity: 0.72; }
 .biz-hero-meta-weather {
@@ -1868,12 +1876,20 @@ a.contact-abc-item:hover {
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
+  min-width: 4.25rem;
   color: #fff;
   font-size: 0.92rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   font-weight: 650;
+}
+.biz-hero-meta-weather.is-empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+.biz-hero-meta-weather-temp {
+  min-width: 2.1em;
 }
 .biz-hero-meta-weather-ico {
   display: grid;
@@ -2240,11 +2256,11 @@ a.contact-abc-item:hover {
 @media (max-width: 640px) {
   .biz-tiles { grid-template-columns: 1fr 1fr; }
   .biz-hero { padding: 14px 16px 18px; gap: 12px; }
-  .biz-hero-meta { gap: 4px 10px; font-size: 0.72rem; }
+  .biz-hero-meta { gap: 4px; font-size: 0.72rem; max-width: 100%; }
+  .biz-hero-meta-locale { min-height: 24px; }
   .biz-hero-meta-clock { font-size: 0.8rem; }
-  .biz-hero-meta-place { max-width: min(48vw, 10.5rem); }
-  .biz-hero-meta-date { display: none; }
-  .biz-hero-meta-weather { font-size: 0.84rem; gap: 5px; }
+  .biz-hero-meta-place { max-width: min(58vw, 12rem); }
+  .biz-hero-meta-weather { font-size: 0.84rem; gap: 5px; min-width: 3.9rem; }
   .biz-hero-meta-weather-ico { width: 24px; height: 24px; }
   .biz-hero-meta-weather-ico .biz-weather-icon,
   .biz-hero-meta-weather-ico .btn-icon { width: 22px; height: 22px; }

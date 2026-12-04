@@ -2872,13 +2872,16 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
       return;
     }
     if (!payload || typeof payload.temp !== 'number' || !Number.isFinite(payload.temp)) {
-      weatherWrap.hidden = true;
+      weatherWrap.classList.add('is-empty');
+      weatherWrap.setAttribute('aria-hidden', 'true');
+      weatherTempEl.textContent = '—°';
       return;
     }
     const iconKey = weatherIconForCode(payload.code, !!payload.isNight);
     weatherIconEl.innerHTML = weatherIcons[iconKey] || weatherIcons.cloud;
     weatherTempEl.textContent = Math.round(payload.temp) + '°';
-    weatherWrap.hidden = false;
+    weatherWrap.classList.remove('is-empty');
+    weatherWrap.removeAttribute('aria-hidden');
   };
 
   const readCache = () => {

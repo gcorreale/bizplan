@@ -136,6 +136,9 @@ final class FileLibrary
             'mime' => (string) ($row['mime'] ?? ''),
             'size_bytes' => (int) ($row['size_bytes'] ?? 0),
             'file_type' => (string) ($row['file_type'] ?? ''),
+            'folder_id' => isset($row['folder_id']) && $row['folder_id'] !== null && (int) $row['folder_id'] > 0
+                ? (int) $row['folder_id']
+                : null,
             'share_mode' => (string) ($row['share_mode'] ?? 'private'),
             'owner_name' => (string) ($row['owner_name'] ?? ''),
             'user_id' => (int) ($row['user_id'] ?? 0),

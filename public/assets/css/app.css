@@ -2274,6 +2274,27 @@ a.contact-abc-item:hover {
 .share-picks { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 80%, #fff); }
 .share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 8px; }
 
+.asset-breadcrumb {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 0 0 12px; font-size: 0.9rem;
+}
+.asset-breadcrumb a { color: var(--pine); text-decoration: none; font-weight: 600; }
+.asset-breadcrumb a:hover { text-decoration: underline; }
+.asset-breadcrumb-sep { color: var(--muted, #6b7280); opacity: 0.7; }
+.asset-folder-create { margin: 0 0 14px; }
+.asset-folder-create summary {
+  cursor: pointer; font-weight: 650; color: var(--pine); list-style: none;
+}
+.asset-folder-create summary::-webkit-details-marker { display: none; }
+.asset-folder-form {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px;
+}
+.asset-folder-form .field { flex: 1 1 220px; }
+.asset-icon-folder {
+  background: color-mix(in srgb, var(--pine) 14%, transparent);
+  color: var(--pine);
+}
+.asset-icon-folder .nav-icon { width: 18px; height: 18px; }
 .asset-list { display: grid; gap: 8px; }
 .asset-card {
   display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px;

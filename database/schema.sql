@@ -470,6 +470,7 @@ CREATE TABLE IF NOT EXISTS company_assets (
     mime TEXT NOT NULL DEFAULT '',
     size_bytes INTEGER NOT NULL DEFAULT 0,
     share_mode TEXT NOT NULL DEFAULT 'private',
+    folder_id INTEGER,
     supplier TEXT NOT NULL DEFAULT '',
     category TEXT NOT NULL DEFAULT '',
     cost_center TEXT NOT NULL DEFAULT '',
@@ -482,6 +483,21 @@ CREATE TABLE IF NOT EXISTS company_assets (
 );
 
 CREATE INDEX IF NOT EXISTS idx_company_assets_house ON company_assets (household_id, kind, id);
+CREATE INDEX IF NOT EXISTS idx_company_assets_folder ON company_assets (household_id, kind, folder_id);
+
+CREATE TABLE IF NOT EXISTS company_asset_folders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    parent_id INTEGER,
+    name TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_asset_folders_house ON company_asset_folders (household_id, kind, parent_id);
+CREATE INDEX IF NOT EXISTS idx_asset_folders_parent ON company_asset_folders (parent_id);
 
 CREATE TABLE IF NOT EXISTS warehouse_brands (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

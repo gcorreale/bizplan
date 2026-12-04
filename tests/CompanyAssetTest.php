@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Core\Database;
 use App\Models\CompanyAsset;
+use App\Models\CompanyAssetFolder;
 use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Household;
@@ -18,20 +19,22 @@ final class CompanyAssetTest extends DatabaseTestCase
     {
         $hu = array_column(Database::fetchAll('PRAGMA table_info(household_users)'), 'name');
         $this->assertContains('job_role', $hu);
-        $assets = Database::fetchAll("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('company_assets','company_asset_shares')");
+        $assets = Database::fetchAll("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('company_assets','company_asset_shares','company_asset_folders')");
         $this->assertEqualsCanonicalizing(
-            ['company_asset_shares', 'company_assets'],
+            ['company_asset_folders', 'company_asset_shares', 'company_assets'],
             array_column($assets, 'name')
         );
         $cols = array_column(Database::fetchAll('PRAGMA table_info(company_assets)'), 'name');
         foreach ([
             'supplier', 'category', 'cost_center', 'description', 'invoice_number',
             'document_date', 'currency', 'file_type', 'expires_on', 'remind_expiry', 'deadline_id',
+            'folder_id',
         ] as $col) {
             $this->assertContains($col, $cols);
         }
         $tables = array_column(Database::fetchAll("SELECT name FROM sqlite_master WHERE type = 'table'"), 'name');
         $this->assertContains('company_asset_reads', $tables);
+        $this->assertContains('company_asset_folders', $tables);
         $deadlineCols = array_column(Database::fetchAll('PRAGMA table_info(deadlines)'), 'name');
         $this->assertContains('cost_center', $deadlineCols);
     }
@@ -162,6 +165,80 @@ final class CompanyAssetTest extends DatabaseTestCase
         $this->assertNotEmpty($linked);
         $this->assertTrue(Contact::mayEdit($linked[0], $bea));
         $this->assertSame('Tecnico', $linked[0]['job_title']);
+    }
+
+    public function testFoldersNestMoveAndDeletePreservesAssets(): void
+    {
+        [$ada] = $this->company();
+        $hid = Household::ensure($ada);
+        $rootFolder = CompanyAssetFolder::create([
+            'household_id' => $hid,
+            'user_id' => $ada,
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'parent_id' => null,
+            'name' => 'Contratti',
+        ]);
+        $childFolder = CompanyAssetFolder::create([
+            'household_id' => $hid,
+            'user_id' => $ada,
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'parent_id' => $rootFolder,
+            'name' => '2026',
+        ]);
+        $assetId = CompanyAsset::create([
+            'user_id' => $ada,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'title' => 'NDA',
+            'original_name' => 'nda.pdf',
+            'path' => '/uploads/documents/nda.pdf',
+            'mime' => 'application/pdf',
+            'size_bytes' => 50,
+            'share_mode' => 'company',
+            'folder_id' => $childFolder,
+        ]);
+        $breadcrumb = CompanyAssetFolder::breadcrumb($childFolder, $hid, CompanyAsset::KIND_DOCUMENT);
+        $this->assertSame(['Contratti', '2026'], array_column($breadcrumb, 'name'));
+        $children = CompanyAssetFolder::childrenOf($hid, CompanyAsset::KIND_DOCUMENT, $rootFolder);
+        $this->assertSame(['2026'], array_column($children, 'name'));
+        $this->assertFalse(CompanyAssetFolder::isValidParent($childFolder, $hid, CompanyAsset::KIND_DOCUMENT, $rootFolder));
+        $this->assertTrue(CompanyAssetFolder::isValidParent($rootFolder, $hid, CompanyAsset::KIND_DOCUMENT, $childFolder));
+
+        $result = CompanyAssetFolder::deleteMovingContents($childFolder, $hid, CompanyAsset::KIND_DOCUMENT);
+        $this->assertSame($rootFolder, $result['parent_id']);
+        $this->assertNull(CompanyAssetFolder::findInHousehold($childFolder, $hid, CompanyAsset::KIND_DOCUMENT));
+        $moved = CompanyAsset::findOwned($assetId, $ada);
+        $this->assertSame($rootFolder, (int) $moved['folder_id']);
+
+        CompanyAssetFolder::deleteMovingContents($rootFolder, $hid, CompanyAsset::KIND_DOCUMENT);
+        $atRoot = CompanyAsset::findOwned($assetId, $ada);
+        $this->assertTrue($atRoot['folder_id'] === null || (int) $atRoot['folder_id'] === 0);
+    }
+
+    public function testFileFoldersAreScopedByKind(): void
+    {
+        [$ada] = $this->company();
+        $hid = Household::ensure($ada);
+        $docFolder = CompanyAssetFolder::create([
+            'household_id' => $hid,
+            'user_id' => $ada,
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'parent_id' => null,
+            'name' => 'Solo documenti',
+        ]);
+        $fileFolder = CompanyAssetFolder::create([
+            'household_id' => $hid,
+            'user_id' => $ada,
+            'kind' => CompanyAsset::KIND_FILE,
+            'parent_id' => null,
+            'name' => 'Solo file',
+        ]);
+        $this->assertNull(CompanyAssetFolder::findInHousehold($docFolder, $hid, CompanyAsset::KIND_FILE));
+        $this->assertNotNull(CompanyAssetFolder::findInHousehold($fileFolder, $hid, CompanyAsset::KIND_FILE));
+        $this->assertSame(
+            ['Solo file'],
+            array_column(CompanyAssetFolder::childrenOf($hid, CompanyAsset::KIND_FILE, null), 'name')
+        );
     }
 
     public function testAssetSharingModes(): void

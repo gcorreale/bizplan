@@ -248,6 +248,9 @@ final class Database
             46 => static function (): void {
                 self::ensurePageMenuOrderColumn();
             },
+            47 => static function (): void {
+                self::ensureCompanyAssetFolders();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -273,6 +276,7 @@ final class Database
         self::ensureCompanyAssetFileTypeColumn();
         self::ensureCompanyAssetExpiryColumns();
         self::ensureCompanyAssetReadsTable();
+        self::ensureCompanyAssetFolders();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -1053,6 +1057,52 @@ final class Database
         self::ensureColumn('company_assets', 'expires_on', 'TEXT');
         self::ensureColumn('company_assets', 'remind_expiry', 'INTEGER NOT NULL DEFAULT 1');
         self::ensureColumn('company_assets', 'deadline_id', 'INTEGER');
+    }
+
+    private static function ensureCompanyAssetFolders(): void
+    {
+        if (!self::tableExists('company_asset_folders')) {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS company_asset_folders (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        household_id INT NOT NULL,
+                        user_id INT NOT NULL,
+                        kind VARCHAR(20) NOT NULL,
+                        parent_id INT UNSIGNED NULL,
+                        name VARCHAR(160) NOT NULL,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        INDEX idx_asset_folders_house (household_id, kind, parent_id),
+                        INDEX idx_asset_folders_parent (parent_id)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS company_asset_folders (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        household_id INTEGER NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        kind TEXT NOT NULL,
+                        parent_id INTEGER,
+                        name TEXT NOT NULL,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+                self::pdo()->exec(
+                    'CREATE INDEX IF NOT EXISTS idx_asset_folders_house
+                     ON company_asset_folders (household_id, kind, parent_id)'
+                );
+                self::pdo()->exec(
+                    'CREATE INDEX IF NOT EXISTS idx_asset_folders_parent
+                     ON company_asset_folders (parent_id)'
+                );
+            }
+        }
+        if (self::tableExists('company_assets')) {
+            self::ensureColumn('company_assets', 'folder_id', 'INTEGER');
+        }
     }
 
     private static function ensureCompanyAssetReadsTable(): void

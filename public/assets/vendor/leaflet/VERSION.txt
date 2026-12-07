@@ -1,0 +1,4 @@
+1.9.4
+# Marker PNGs: images/marker-icon.png, marker-icon-2x.png, marker-shadow.png
+# App sets L.Icon.Default.imagePath + L.icon() absolute same-origin URLs
+# (Icon.Default.mergeOptions with absolute iconUrl doubles the path).

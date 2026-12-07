@@ -49,7 +49,7 @@ final class PrintPreviewTest extends TestCase
         $this->assertStringContainsString('window.location.assign(url);', $js);
 
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertGreaterThanOrEqual(77, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(80, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
     }
 
     public function testFileViewerPrintFallbackUsesPreviewConfirm(): void

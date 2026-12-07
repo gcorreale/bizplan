@@ -159,6 +159,42 @@ final class AddressLookupTest extends TestCase
         );
     }
 
+    public function testLeafletMarkerIconsUseExplicitSameOriginPaths(): void
+    {
+        $root = dirname(__DIR__);
+        $images = $root . '/public/assets/vendor/leaflet/images';
+        foreach (['marker-icon.png', 'marker-icon-2x.png', 'marker-shadow.png'] as $file) {
+            $path = $images . '/' . $file;
+            $this->assertFileExists($path);
+            $this->assertGreaterThan(100, filesize($path));
+        }
+
+        $js = (string) file_get_contents($root . '/public/assets/js/app.js');
+        $this->assertStringContainsString('L.Icon.Default.imagePath = LEAFLET_ICON_BASE', $js);
+        $this->assertStringContainsString("LEAFLET_ICON_BASE = '/assets/vendor/leaflet/images/'", $js);
+        $this->assertStringContainsString('window.L.icon({', $js);
+        $this->assertStringContainsString("LEAFLET_ICON_BASE + 'marker-icon.png'", $js);
+        $this->assertStringContainsString("LEAFLET_ICON_BASE + 'marker-icon-2x.png'", $js);
+        $this->assertStringContainsString("LEAFLET_ICON_BASE + 'marker-shadow.png'", $js);
+        $this->assertStringContainsString("draggable: true", $js);
+        // Absolute iconUrl via Icon.Default.mergeOptions is doubled by Leaflet.
+        $this->assertDoesNotMatchRegularExpression(
+            '/Icon\.Default\.mergeOptions\(\s*\{\s*iconUrl:\s*base\s*\+\s*[\'"]marker-icon\.png[\'"]/',
+            $js
+        );
+
+        $form = (string) file_get_contents($root . '/views/app/contact-form.php');
+        $show = (string) file_get_contents($root . '/views/app/contact-show.php');
+        foreach ([$form, $show] as $html) {
+            $this->assertMatchesRegularExpression('#/assets/vendor/leaflet/leaflet\.css\?v=\d+#', $html);
+            $this->assertMatchesRegularExpression('#/assets/vendor/leaflet/leaflet\.js\?v=\d+#', $html);
+        }
+
+        $csp = (string) file_get_contents($root . '/app/Middleware/SecurityHeaders.php');
+        $this->assertStringContainsString("img-src 'self'", $csp);
+        $this->assertStringContainsString('tile.openstreetmap.org', $csp);
+    }
+
     public function testContactFormExposesStructuredAddressFields(): void
     {
         $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/contact-form.php');

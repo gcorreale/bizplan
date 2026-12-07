@@ -94,7 +94,7 @@ final class DashboardHeroMetaTest extends TestCase
         $this->assertStringContainsString('.biz-weather-panel', $css);
         $this->assertStringContainsString('.cal-week', $css);
         $this->assertStringContainsString('.biz-everything-panel', $css);
-        $this->assertGreaterThanOrEqual(79, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(80, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
     }
 
     public function testWeatherForecastPanelIsCspSafeAndLocalized(): void

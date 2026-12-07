@@ -1831,19 +1831,29 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     [first, last, company].forEach((el) => el?.addEventListener('input', syncDisplay));
   }
 
-  const setupIcons = () => {
-    if (!window.L) return;
-    const base = '/assets/vendor/leaflet/images/';
-    window.L.Icon.Default.mergeOptions({
-      iconUrl: base + 'marker-icon.png',
-      iconRetinaUrl: base + 'marker-icon-2x.png',
-      shadowUrl: base + 'marker-shadow.png',
+  // Leaflet Icon.Default._getIconUrl always prepends imagePath to icon*Url.
+  // Absolute URLs via mergeOptions therefore become a broken double path
+  // (…/images//assets/vendor/leaflet/images/marker-icon.png). Use imagePath
+  // for Default + L.icon() with same-origin absolute URLs for our markers.
+  const LEAFLET_ICON_BASE = '/assets/vendor/leaflet/images/';
+  const setupLeafletIcons = () => {
+    if (!window.L) return null;
+    window.L.Icon.Default.imagePath = LEAFLET_ICON_BASE;
+    return window.L.icon({
+      iconUrl: LEAFLET_ICON_BASE + 'marker-icon.png',
+      iconRetinaUrl: LEAFLET_ICON_BASE + 'marker-icon-2x.png',
+      shadowUrl: LEAFLET_ICON_BASE + 'marker-shadow.png',
+      iconSize: [25, 41],
+      iconAnchor: [12, 41],
+      popupAnchor: [1, -34],
+      tooltipAnchor: [16, -28],
+      shadowSize: [41, 41],
     });
   };
 
   const viewMap = document.querySelector('[data-contact-map-view]');
   if (viewMap && window.L) {
-    setupIcons();
+    const markerIcon = setupLeafletIcons();
     const lat = parseFloat(viewMap.getAttribute('data-lat') || '');
     const lng = parseFloat(viewMap.getAttribute('data-lng') || '');
     if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
@@ -1852,7 +1862,7 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap',
       }).addTo(map);
-      window.L.marker([lat, lng]).addTo(map);
+      window.L.marker([lat, lng], markerIcon ? { icon: markerIcon } : undefined).addTo(map);
       setTimeout(() => map.invalidateSize(), 80);
     }
   }
@@ -1984,7 +1994,7 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
 
   const picker = document.querySelector('[data-contact-map]');
   if (!(picker && window.L && form)) return;
-  setupIcons();
+  const markerIcon = setupLeafletIcons();
   const latInput = form.querySelector('[data-contact-lat]');
   const lngInput = form.querySelector('[data-contact-lng]');
   const clearBtn = form.querySelector('[data-contact-clear-map]');
@@ -2010,6 +2020,7 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
   let pendingLat = null;
   let pendingLng = null;
   let positionCommitted = hasStart;
+  const markerOptions = () => (markerIcon ? { icon: markerIcon, draggable: true } : { draggable: true });
 
   const syncActionButtons = () => {
     const hasPending = pendingLat != null && pendingLng != null;
@@ -2044,7 +2055,7 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     if (marker) {
       marker.setLatLng([lat, lng]);
     } else {
-      marker = window.L.marker([lat, lng], { draggable: true }).addTo(map);
+      marker = window.L.marker([lat, lng], markerOptions()).addTo(map);
       marker.on('dragend', () => {
         const pos = marker.getLatLng();
         pendingLat = pos.lat;

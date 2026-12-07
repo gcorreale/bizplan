@@ -278,6 +278,6 @@ $storageQuota = (int) ($storageQuota ?? 209715200);
   <?php endif; ?>
 </section>
 <?php if ($hasPos): ?>
-  <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css">
-  <script src="/assets/vendor/leaflet/leaflet.js"></script>
+  <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css?v=2">
+  <script src="/assets/vendor/leaflet/leaflet.js?v=2"></script>
 <?php endif; ?>

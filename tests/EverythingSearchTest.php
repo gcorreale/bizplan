@@ -202,7 +202,11 @@ final class EverythingSearchTest extends DatabaseTestCase
         $view = (string) file_get_contents(dirname(__DIR__) . '/views/app/dashboard.php');
         $this->assertStringContainsString('biz-hero-actions', $view);
         $this->assertMatchesRegularExpression(
-            '/biz-hero-actions[\s\S]*data-everything-search[\s\S]*biz-hero-cta is-search[\s\S]*Everything/',
+            '/biz-hero-actions[\s\S]*is-board[\s\S]*Nuovo Post-it[\s\S]*data-everything-search[\s\S]*Everything/',
+            $view
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/biz-hero-actions[\s\S]*data-everything-search[\s\S]*Nuovo rapportino/',
             $view
         );
         $this->assertSame(1, substr_count($view, 'data-everything-search'));

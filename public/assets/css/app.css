@@ -1945,6 +1945,7 @@ a.contact-abc-item:hover {
     linear-gradient(135deg, color-mix(in srgb, var(--pine) 92%, #06261a), color-mix(in srgb, var(--moss) 70%, #0b3b2c));
   color: #f4faf7;
   box-shadow: var(--shadow);
+  overflow: visible;
 }
 .biz-hero-meta {
   display: flex;
@@ -2180,6 +2181,7 @@ a.contact-abc-item:hover {
   align-items: flex-end;
   justify-content: space-between;
   gap: 18px;
+  overflow: visible;
 }
 .biz-hero .eyebrow { color: color-mix(in srgb, #fff 70%, var(--clay)); }
 .biz-hero h2 { color: #fff; margin: 0 0 8px; font-size: clamp(1.45rem, 3vw, 2rem); }
@@ -2190,6 +2192,9 @@ a.contact-abc-item:hover {
   gap: 10px;
   flex: 0 1 24rem;
   min-width: min(100%, 20rem);
+  overflow: visible;
+  position: relative;
+  z-index: 2;
 }
 .biz-hero-cta {
   display: flex;
@@ -2282,12 +2287,14 @@ button.biz-hero-cta {
 .biz-everything {
   position: relative;
   min-width: 0;
-  /* Prima riga intera tra le azioni rapide: ben visibile */
-  grid-column: 1 / -1;
+  z-index: 3;
 }
 .biz-everything > .biz-hero-cta {
   width: 100%;
   text-align: left;
+}
+.biz-everything.is-open {
+  z-index: 30;
 }
 .biz-everything.is-open > .biz-hero-cta.is-search {
   border-color: color-mix(in srgb, #fff 65%, transparent);
@@ -2297,11 +2304,12 @@ button.biz-hero-cta {
 .biz-everything-panel {
   position: absolute;
   top: calc(100% + 8px);
-  left: 0;
+  left: auto;
   right: 0;
   z-index: 45;
-  width: 100%;
-  min-width: 0;
+  width: min(22rem, calc(100vw - 1.5rem));
+  min-width: min(18rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.25rem);
   padding: 12px;
   border-radius: 14px;
   background: #fff;
@@ -2451,12 +2459,12 @@ button.biz-hero-cta {
 
 @media (max-width: 720px) {
   .search-form-row { grid-template-columns: 1fr; }
-  .biz-everything { grid-column: 1 / -1; }
   .biz-everything-panel {
     left: 0;
     right: 0;
     width: 100%;
     min-width: 0;
+    max-width: none;
   }
   .biz-everything-form {
     grid-template-columns: 1fr;

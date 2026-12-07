@@ -107,6 +107,51 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
       <p class="lede">Oggi hai <?= (int) $appointmentsToday ?> appuntament<?= $appointmentsToday === 1 ? 'o' : 'i' ?> e <?= (int) $activeJobs ?> rapportin<?= $activeJobs === 1 ? 'o' : 'i' ?> questo mese.</p>
     </div>
     <div class="biz-hero-actions" role="group" aria-label="Azioni rapide">
+      <?php if (module_enabled($authUser ?? null, 'work_reports')): ?>
+        <a class="biz-hero-cta is-report" href="/app/rapportini/nuovo">
+          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('clipboard', 'btn-icon') ?></span>
+          <span class="biz-hero-cta-copy">
+            <strong>Nuovo rapportino</strong>
+            <small>Registra un intervento</small>
+          </span>
+        </a>
+      <?php endif; ?>
+      <?php if (module_enabled($authUser ?? null, 'deadlines')): ?>
+        <a class="biz-hero-cta is-deadline" href="/app/scadenze/nuova">
+          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('bell', 'btn-icon') ?></span>
+          <span class="biz-hero-cta-copy">
+            <strong>Nuova scadenza</strong>
+            <small>Pagamenti e promemoria</small>
+          </span>
+        </a>
+      <?php endif; ?>
+      <?php if (module_enabled($authUser ?? null, 'events')): ?>
+        <a class="biz-hero-cta is-event" href="/app/avvenimenti?nuovo=1">
+          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('calendar', 'btn-icon') ?></span>
+          <span class="biz-hero-cta-copy">
+            <strong>Nuovo appuntamento</strong>
+            <small>Aggiungi al calendario</small>
+          </span>
+        </a>
+      <?php endif; ?>
+      <?php if (module_enabled($authUser ?? null, 'transactions')): ?>
+        <a class="biz-hero-cta is-tx" href="/app/movimenti/nuovo">
+          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('wallet', 'btn-icon') ?></span>
+          <span class="biz-hero-cta-copy">
+            <strong>Nuovo movimento</strong>
+            <small>Entrate e uscite</small>
+          </span>
+        </a>
+      <?php endif; ?>
+      <?php if (company_can('board', 'edit')): ?>
+        <a class="biz-hero-cta is-board" href="/app/bacheca/nuovo">
+          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('sticky', 'btn-icon') ?></span>
+          <span class="biz-hero-cta-copy">
+            <strong>Nuovo Post-it</strong>
+            <small>Aggiungi in bacheca</small>
+          </span>
+        </a>
+      <?php endif; ?>
       <div class="biz-everything is-hero-cta" data-everything-search>
         <button
           type="button"
@@ -153,51 +198,6 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
           <p class="biz-everything-hint muted">Invio per cercare · Esc per chiudere · scorciatoia <kbd>/</kbd></p>
         </div>
       </div>
-      <?php if (module_enabled($authUser ?? null, 'work_reports')): ?>
-        <a class="biz-hero-cta is-report" href="/app/rapportini/nuovo">
-          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('clipboard', 'btn-icon') ?></span>
-          <span class="biz-hero-cta-copy">
-            <strong>Nuovo rapportino</strong>
-            <small>Registra un intervento</small>
-          </span>
-        </a>
-      <?php endif; ?>
-      <?php if (module_enabled($authUser ?? null, 'deadlines')): ?>
-        <a class="biz-hero-cta is-deadline" href="/app/scadenze/nuova">
-          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('bell', 'btn-icon') ?></span>
-          <span class="biz-hero-cta-copy">
-            <strong>Nuova scadenza</strong>
-            <small>Pagamenti e promemoria</small>
-          </span>
-        </a>
-      <?php endif; ?>
-      <?php if (module_enabled($authUser ?? null, 'events')): ?>
-        <a class="biz-hero-cta is-event" href="/app/avvenimenti?nuovo=1">
-          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('calendar', 'btn-icon') ?></span>
-          <span class="biz-hero-cta-copy">
-            <strong>Nuovo appuntamento</strong>
-            <small>Aggiungi al calendario</small>
-          </span>
-        </a>
-      <?php endif; ?>
-      <?php if (module_enabled($authUser ?? null, 'transactions')): ?>
-        <a class="biz-hero-cta is-tx" href="/app/movimenti/nuovo">
-          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('wallet', 'btn-icon') ?></span>
-          <span class="biz-hero-cta-copy">
-            <strong>Nuovo movimento</strong>
-            <small>Entrate e uscite</small>
-          </span>
-        </a>
-      <?php endif; ?>
-      <?php if (company_can('board', 'edit')): ?>
-        <a class="biz-hero-cta is-board" href="/app/bacheca/nuovo">
-          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('sticky', 'btn-icon') ?></span>
-          <span class="biz-hero-cta-copy">
-            <strong>Nuovo Post-it</strong>
-            <small>Aggiungi in bacheca</small>
-          </span>
-        </a>
-      <?php endif; ?>
     </div>
   </div>
 </section>

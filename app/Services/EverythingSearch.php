@@ -764,19 +764,30 @@ final class EverythingSearch
         $notesAgg = '(SELECT GROUP_CONCAT(cn.body, \' \') FROM contact_notes cn WHERE cn.contact_id = c.id)';
         $attAgg = '(SELECT GROUP_CONCAT(ca.original_name, \' \') FROM contact_attachments ca WHERE ca.contact_id = c.id)';
         $shareExpr = '(CASE WHEN c.shared_with_family = 1 THEN \'condiviso azienda\' ELSE \'privato\' END)';
-        $mailExpr = '(CASE WHEN c.is_mailing_address = 1 THEN \'indirizzo postale\' ELSE \'non postale\' END)';
-        $addrTypeExpr = "(CASE c.address_type
-            WHEN 'home' THEN 'abitazione'
-            WHEN 'other' THEN 'altro'
-            ELSE 'ufficio' END)";
         $params = [...$ids, $userId];
-        $cols = [
-            'c.display_as', 'c.first_name', 'c.last_name', 'c.name_title', 'c.middle_name',
-            'c.company', 'c.job_title', 'c.address',
-            'c.phone', 'c.phone_other', 'c.phone_business', 'c.phone_home', 'c.phone_business_fax', 'c.phone_mobile',
-            'c.email', 'c.email2', 'c.email3', 'c.email_display', 'c.pec', 'c.website', 'c.im_address',
-            'c.notes', 'c.birth_date', $notesAgg, $attAgg, $shareExpr, $mailExpr, $addrTypeExpr,
+        $optional = [
+            'name_title', 'middle_name', 'phone_business', 'phone_home', 'phone_business_fax', 'phone_mobile',
+            'email2', 'email3', 'email_display', 'website', 'im_address', 'is_mailing_address', 'address_type',
         ];
+        $baseCols = [
+            'c.display_as', 'c.first_name', 'c.last_name',
+            'c.company', 'c.job_title', 'c.address',
+            'c.phone', 'c.phone_other',
+            'c.email', 'c.pec',
+            'c.notes', 'c.birth_date', $notesAgg, $attAgg, $shareExpr,
+        ];
+        foreach ($optional as $col) {
+            if (Database::columnExists('contacts', $col)) {
+                if ($col === 'is_mailing_address') {
+                    $baseCols[] = '(CASE WHEN c.is_mailing_address = 1 THEN \'indirizzo postale\' ELSE \'non postale\' END)';
+                } elseif ($col === 'address_type') {
+                    $baseCols[] = "(CASE c.address_type WHEN 'home' THEN 'abitazione' WHEN 'other' THEN 'altro' ELSE 'ufficio' END)";
+                } else {
+                    $baseCols[] = 'c.' . $col;
+                }
+            }
+        }
+        $cols = $baseCols;
         $sql = 'SELECT c.*, ' . $notesAgg . ' AS notes_agg, ' . $attAgg . ' AS att_agg
              FROM contacts c
              WHERE c.user_id IN (' . self::inClause($ids) . ')

@@ -268,8 +268,18 @@ final class Database
             if ($version <= $current) {
                 continue;
             }
-            $callback();
-            self::insert('INSERT INTO schema_migrations (version) VALUES (?)', [$version]);
+            try {
+                $callback();
+                self::insert('INSERT INTO schema_migrations (version) VALUES (?)', [$version]);
+            } catch (\Throwable $e) {
+                // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
+                error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
+                if ($version === 48) {
+                    // Outlook columns: sito resta su, rubrica degrada finché la migrazione non completa.
+                    continue;
+                }
+                throw $e;
+            }
         }
         // Ripara installazioni dove la v13 risultava applicata senza la tabella.
         self::ensureColumn('transactions', 'payment_method', "TEXT NOT NULL DEFAULT ''");
@@ -289,7 +299,11 @@ final class Database
         self::ensureCompanyAssetExpiryColumns();
         self::ensureCompanyAssetReadsTable();
         self::ensureCompanyAssetFolders();
-        self::ensureContactOutlookColumns();
+        try {
+            self::ensureContactOutlookColumns();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureContactOutlookColumns fallito: ' . $e->getMessage());
+        }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -365,7 +379,7 @@ final class Database
         self::ensureColumn('contacts', 'birth_date', 'TEXT');
     }
 
-    /** Scheda contatto stile Outlook: nuovi campi + mapping retrocompatibile. */
+    /** Scheda contatto stile Outlook: nuovi campi + mapping retrocompatibile. Idempotente. */
     private static function ensureContactOutlookColumns(): void
     {
         if (!self::tableExists('contacts')) {
@@ -376,40 +390,70 @@ final class Database
         $t190 = $mysql ? "VARCHAR(190) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
         $t255 = $mysql ? "VARCHAR(255) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
         $t60 = $mysql ? "VARCHAR(60) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
+        $tMode = static function (string $default) use ($mysql): string {
+            $safe = str_replace("'", "''", $default);
 
-        self::ensureColumn('contacts', 'name_title', $t190);
-        self::ensureColumn('contacts', 'middle_name', $t190);
-        self::ensureColumn('contacts', 'photo_path', $t255);
-        self::ensureColumn('contacts', 'file_as_mode', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'last_first'" : "TEXT NOT NULL DEFAULT 'last_first'");
-        self::ensureColumn('contacts', 'email_display', $t255);
-        self::ensureColumn('contacts', 'email2', $t190);
-        self::ensureColumn('contacts', 'email3', $t190);
-        self::ensureColumn('contacts', 'website', $t255);
-        self::ensureColumn('contacts', 'im_address', $t190);
-        self::ensureColumn('contacts', 'phone_business', $t60);
-        self::ensureColumn('contacts', 'phone_home', $t60);
-        self::ensureColumn('contacts', 'phone_business_fax', $t60);
-        self::ensureColumn('contacts', 'phone_mobile', $t60);
-        self::ensureColumn('contacts', 'phone_row1_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'business'" : "TEXT NOT NULL DEFAULT 'business'");
-        self::ensureColumn('contacts', 'phone_row2_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'home'" : "TEXT NOT NULL DEFAULT 'home'");
-        self::ensureColumn('contacts', 'phone_row3_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'business_fax'" : "TEXT NOT NULL DEFAULT 'business_fax'");
-        self::ensureColumn('contacts', 'phone_row4_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'mobile'" : "TEXT NOT NULL DEFAULT 'mobile'");
-        self::ensureColumn('contacts', 'address_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'business'" : "TEXT NOT NULL DEFAULT 'business'");
-        self::ensureColumn('contacts', 'is_mailing_address', $flag);
+            return $mysql
+                ? "VARCHAR(40) NOT NULL DEFAULT '" . $safe . "'"
+                : "TEXT NOT NULL DEFAULT '" . $safe . "'";
+        };
 
-        // Mapping dati esistenti → nuovi campi (solo se ancora vuoti).
-        self::execute(
-            "UPDATE contacts SET phone_business = phone
-             WHERE COALESCE(phone_business, '') = '' AND COALESCE(phone, '') <> ''"
-        );
-        self::execute(
-            "UPDATE contacts SET phone_home = phone_other
-             WHERE COALESCE(phone_home, '') = '' AND COALESCE(phone_other, '') <> ''"
-        );
-        self::execute(
-            "UPDATE contacts SET email2 = pec
-             WHERE COALESCE(email2, '') = '' AND COALESCE(pec, '') <> ''"
-        );
+        $columns = [
+            'name_title' => $t190,
+            'middle_name' => $t190,
+            'photo_path' => $t255,
+            'file_as_mode' => $tMode('last_first'),
+            'email_display' => $t255,
+            'email2' => $t190,
+            'email3' => $t190,
+            'website' => $t255,
+            'im_address' => $t190,
+            'phone_business' => $t60,
+            'phone_home' => $t60,
+            'phone_business_fax' => $t60,
+            'phone_mobile' => $t60,
+            'phone_row1_type' => $tMode('business'),
+            'phone_row2_type' => $tMode('home'),
+            'phone_row3_type' => $tMode('business_fax'),
+            'phone_row4_type' => $tMode('mobile'),
+            'address_type' => $tMode('business'),
+            'is_mailing_address' => $flag,
+        ];
+        foreach ($columns as $name => $definition) {
+            self::ensureColumn('contacts', $name, $definition);
+            if (!self::columnExists('contacts', $name)) {
+                throw new \RuntimeException(
+                    'Migrazione contatti Outlook: colonna contacts.' . $name
+                    . ' assente dopo ALTER (verifica PRAGMA/information_schema).'
+                );
+            }
+        }
+
+        // Backfill solo dopo che TUTTE le colonne esistono (verificate sopra).
+        self::backfillContactOutlookColumn('phone_business', 'phone');
+        self::backfillContactOutlookColumn('phone_home', 'phone_other');
+        self::backfillContactOutlookColumn('email2', 'pec');
+    }
+
+    private static function backfillContactOutlookColumn(string $target, string $source): void
+    {
+        if (!self::isSafeIdent($target) || !self::isSafeIdent($source)) {
+            return;
+        }
+        if (!self::columnExists('contacts', $target) || !self::columnExists('contacts', $source)) {
+            error_log('Database::backfillContactOutlookColumn saltato: manca ' . $target . ' o ' . $source);
+
+            return;
+        }
+        try {
+            self::execute(
+                'UPDATE contacts SET ' . $target . ' = ' . $source
+                . ' WHERE COALESCE(' . $target . ", '') = '' AND COALESCE(" . $source . ", '') <> ''"
+            );
+        } catch (\Throwable $e) {
+            error_log('Database::backfillContactOutlookColumn fallita ' . $source . '→' . $target . ': ' . $e->getMessage());
+            throw $e;
+        }
     }
 
     private static function ensureAiUsageTable(): void
@@ -1808,9 +1852,15 @@ final class Database
         self::pdo()->exec($sql);
     }
 
+    /** Identificatore SQL sicuro: lettere/underscore, cifre ammesse dopo il primo carattere (email2, phone_row1_type…). */
+    public static function isSafeIdent(string $name): bool
+    {
+        return preg_match('/^[a-z_][a-z0-9_]*$/', $name) === 1;
+    }
+
     public static function tableExists(string $table): bool
     {
-        if (!preg_match('/^[a-z_]+$/', $table)) {
+        if (!self::isSafeIdent($table)) {
             return false;
         }
         if (self::driver() === 'mysql') {
@@ -1826,27 +1876,53 @@ final class Database
         return $row !== null;
     }
 
-    private static function ensureColumn(string $table, string $column, string $definition): void
+    public static function columnExists(string $table, string $column): bool
     {
-        if (!preg_match('/^[a-z_]+$/', $table) || !preg_match('/^[a-z_]+$/', $column)) {
-            return;
+        if (!self::isSafeIdent($table) || !self::isSafeIdent($column)) {
+            return false;
+        }
+        if (!self::tableExists($table)) {
+            return false;
         }
         if (self::driver() === 'mysql') {
             $row = self::fetch(
                 'SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
                 [$table, $column]
             );
-            if ((int) ($row['n'] ?? 0) > 0) {
-                return;
-            }
-            self::pdo()->exec('ALTER TABLE `' . $table . '` ADD COLUMN `' . $column . '` ' . $definition);
-            return;
+
+            return (int) ($row['n'] ?? 0) > 0;
         }
         foreach (self::fetchAll('PRAGMA table_info(' . $table . ')') as $col) {
             if (($col['name'] ?? '') === $column) {
-                return;
+                return true;
             }
         }
-        self::pdo()->exec('ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' ' . $definition);
+
+        return false;
+    }
+
+    private static function ensureColumn(string $table, string $column, string $definition): void
+    {
+        if (!self::isSafeIdent($table) || !self::isSafeIdent($column)) {
+            error_log('Database::ensureColumn: identificatore non valido table=' . $table . ' column=' . $column);
+
+            return;
+        }
+        if (!self::tableExists($table)) {
+            return;
+        }
+        if (self::columnExists($table, $column)) {
+            return;
+        }
+        try {
+            if (self::driver() === 'mysql') {
+                self::pdo()->exec('ALTER TABLE `' . $table . '` ADD COLUMN `' . $column . '` ' . $definition);
+                return;
+            }
+            self::pdo()->exec('ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' ' . $definition);
+        } catch (\Throwable $e) {
+            error_log('Database::ensureColumn fallita su ' . $table . '.' . $column . ': ' . $e->getMessage());
+            throw $e;
+        }
     }
 }

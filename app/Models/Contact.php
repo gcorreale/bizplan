@@ -104,6 +104,28 @@ final class Contact extends UserScopedModel
         return implode(' ', $bits);
     }
 
+    /**
+     * Colonne usate nella ricerca elenco; ignora quelle non ancora migrate.
+     *
+     * @return list<string>
+     */
+    public static function listSearchColumns(): array
+    {
+        $candidates = [
+            'display_as', 'first_name', 'last_name', 'middle_name', 'company', 'job_title',
+            'phone', 'phone_other', 'phone_business', 'phone_home', 'phone_mobile',
+            'email', 'email2', 'email3', 'pec', 'website', 'im_address',
+        ];
+        $out = [];
+        foreach ($candidates as $col) {
+            if (Database::columnExists('contacts', $col)) {
+                $out[] = $col;
+            }
+        }
+
+        return $out !== [] ? $out : ['display_as', 'first_name', 'last_name', 'company', 'phone', 'email'];
+    }
+
     public static function computeDisplayAs(
         string $mode,
         string $firstName,
@@ -234,32 +256,30 @@ final class Contact extends UserScopedModel
         $needle = trim($query);
         if ($needle !== '') {
             $like = '%' . mb_strtolower($needle) . '%';
-            $sql .= ' AND (
-                LOWER(COALESCE(c.display_as, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.first_name, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.last_name, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.middle_name, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.company, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.job_title, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.phone, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.phone_other, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.phone_business, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.phone_home, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.phone_mobile, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.email, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.email2, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.email3, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.pec, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.website, \'\')) LIKE ?
-                OR LOWER(COALESCE(c.im_address, \'\')) LIKE ?
-            )';
-            for ($i = 0; $i < 17; $i++) {
+            $searchCols = self::listSearchColumns();
+            $parts = [];
+            foreach ($searchCols as $col) {
+                $parts[] = 'LOWER(COALESCE(c.' . $col . ', \'\')) LIKE ?';
                 $params[] = $like;
+            }
+            if ($parts !== []) {
+                $sql .= ' AND (' . implode(' OR ', $parts) . ')';
             }
         }
         $sql .= ' ORDER BY LOWER(COALESCE(NULLIF(c.display_as, \'\'), c.company, c.last_name, c.first_name, \'\')) ASC, c.id ASC';
 
-        $rows = Database::fetchAll($sql, $params);
+        try {
+            $rows = Database::fetchAll($sql, $params);
+        } catch (\Throwable $e) {
+            error_log('Contact::listed SQL fallita: ' . $e->getMessage());
+            // Fallback minimale: niente ricerca estesa, evita 500 se manca una colonna opzionale.
+            $fallbackSql = 'SELECT c.*, u.name AS owner_name
+                 FROM contacts c
+                 LEFT JOIN users u ON u.id = c.user_id
+                 WHERE c.user_id IN (' . self::inClause($userIds) . ')' . $visSql
+                . ' ORDER BY c.id ASC';
+            $rows = Database::fetchAll($fallbackSql, [...$userIds, ...$visParams]);
+        }
         $letter = self::normalizeLetter($letter);
         if ($letter === '') {
             return $rows;

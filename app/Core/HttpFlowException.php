@@ -14,10 +14,13 @@ final class HttpFlowException extends \RuntimeException
         public readonly int $status,
         public readonly string $target = '',
         public readonly string $messageText = '',
+        public readonly string $body = '',
     ) {
-        parent::__construct($kind === 'redirect'
-            ? 'Redirect ' . $status . ' → ' . $target
-            : 'Abort ' . $status . ($messageText !== '' ? ': ' . $messageText : ''));
+        parent::__construct(match ($kind) {
+            'redirect' => 'Redirect ' . $status . ' → ' . $target,
+            'html' => 'HTML ' . $status . ' (' . strlen($body) . ' bytes)',
+            default => 'Abort ' . $status . ($messageText !== '' ? ': ' . $messageText : ''),
+        });
     }
 
     public static function redirect(string $to, int $status): self
@@ -28,5 +31,10 @@ final class HttpFlowException extends \RuntimeException
     public static function abort(int $status, string $message = ''): self
     {
         return new self('abort', $status, '', $message);
+    }
+
+    public static function html(string $body, int $status = 200): self
+    {
+        return new self('html', $status, '', '', $body);
     }
 }

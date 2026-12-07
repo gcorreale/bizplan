@@ -64,42 +64,53 @@ final class ContactController
     public function index(Request $request): void
     {
         $uid = Auth::userId();
-        Contact::syncHouseholdColleagues($uid);
-        $ids = HouseholdAccess::visibleMemberIds($uid, 'contacts');
-        $shared = array_values(array_filter(
-            Household::members($uid),
-            static fn (array $m): bool => in_array((int) $m['id'], $ids, true)
-        ));
-        [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
-        $q = mb_substr($request->string('q'), 0, 120);
-        $letter = Contact::normalizeLetter($request->string('lettera'));
-        $perPage = normalize_per_page($request->input('per_page', 25));
-        $page = max(1, $request->int('page', 1));
-        $scoped = Contact::listed($scopeIds, $uid, $q);
-        $letters = Contact::lettersPresent($scoped);
-        $filtered = $letter === ''
-            ? $scoped
-            : array_values(array_filter(
-                $scoped,
-                static fn (array $row): bool => Contact::letterOf(Contact::sortLabel($row)) === $letter
+        try {
+            Contact::syncHouseholdColleagues($uid);
+            $ids = HouseholdAccess::visibleMemberIds($uid, 'contacts');
+            $shared = array_values(array_filter(
+                Household::members($uid),
+                static fn (array $m): bool => in_array((int) $m['id'], $ids, true)
             ));
-        [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
-        View::render('app.contacts', [
-            'title' => 'Clienti',
-            'items' => $items,
-            'query' => $q,
-            'letter' => $letter,
-            'letters' => $letters,
-            'currentUserId' => $uid,
-            'chi' => $chi,
-            'scopeLabel' => $scopeLabel,
-            'shared' => $shared,
-            'perPage' => $perPage,
-            'page' => $page,
-            'totalRows' => $totalRows,
-            'totalPages' => $totalPages,
-            'showBirthdays' => Household::showBirthdays($uid),
-        ], 'app');
+            [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
+            $q = mb_substr($request->string('q'), 0, 120);
+            $letter = Contact::normalizeLetter($request->string('lettera'));
+            $perPage = normalize_per_page($request->input('per_page', 25));
+            $page = max(1, $request->int('page', 1));
+            $scoped = Contact::listed($scopeIds, $uid, $q);
+            $letters = Contact::lettersPresent($scoped);
+            $filtered = $letter === ''
+                ? $scoped
+                : array_values(array_filter(
+                    $scoped,
+                    static fn (array $row): bool => Contact::letterOf(Contact::sortLabel($row)) === $letter
+                ));
+            [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
+            View::render('app.contacts', [
+                'title' => 'Clienti',
+                'items' => $items,
+                'query' => $q,
+                'letter' => $letter,
+                'letters' => $letters,
+                'currentUserId' => $uid,
+                'chi' => $chi,
+                'scopeLabel' => $scopeLabel,
+                'shared' => $shared,
+                'perPage' => $perPage,
+                'page' => $page,
+                'totalRows' => $totalRows,
+                'totalPages' => $totalPages,
+                'showBirthdays' => Household::showBirthdays($uid),
+            ], 'app');
+        } catch (\App\Core\HttpFlowException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            error_log('ContactController::index fallita: ' . $e->getMessage());
+            Response::abort(
+                500,
+                'Impossibile caricare la Rubrica. Se hai appena aggiornato BizPlan, ricarica la pagina; '
+                . 'se il problema resta, controlla storage/logs/php.log (migrazione contatti).'
+            );
+        }
     }
 
     public function create(Request $request): void

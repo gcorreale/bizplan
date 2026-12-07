@@ -1865,12 +1865,26 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
   const addressHidden = form?.querySelector('[data-contact-address]');
   const geocodeStatus = form?.querySelector('[data-contact-geocode-status]');
   const geocodeBtn = form?.querySelector('[data-contact-geocode]');
+  const mapStatus = form?.querySelector('[data-contact-map-status]');
+  const mapCoords = form?.querySelector('[data-contact-map-coords]');
 
   const setGeocodeStatus = (message, isError) => {
     if (!(geocodeStatus instanceof HTMLElement)) return;
     geocodeStatus.textContent = message;
     geocodeStatus.classList.toggle('field-error', Boolean(isError));
     geocodeStatus.classList.toggle('muted', !isError);
+  };
+
+  const setMapStatus = (message, isError) => {
+    if (!(mapStatus instanceof HTMLElement)) return;
+    mapStatus.textContent = message;
+    mapStatus.classList.toggle('field-error', Boolean(isError));
+    mapStatus.classList.toggle('muted', !isError);
+  };
+
+  const formatCoord = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toFixed(6) : '';
   };
 
   const composeContactAddress = () => {
@@ -1956,6 +1970,11 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
         window.__contactSetMapPoint(lat, lon, 16);
       }
       setGeocodeStatus(String(data.message || 'Indirizzo trovato.') + (data.display_name ? ' · ' + data.display_name : ''), false);
+      setMapStatus(
+        'Punto dalla ricerca indirizzo: ' + formatCoord(lat) + ', ' + formatCoord(lon)
+          + '. Conferma con Salva posizione per memorizzarlo sul contatto.',
+        false
+      );
     } catch {
       setGeocodeStatus('Ricerca non riuscita (rete o timeout). Compila i campi e tocca la mappa per il punto.', true);
     } finally {
@@ -1968,9 +1987,16 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
   setupIcons();
   const latInput = form.querySelector('[data-contact-lat]');
   const lngInput = form.querySelector('[data-contact-lng]');
+  const clearBtn = form.querySelector('[data-contact-clear-map]');
+  const restoreBtn = form.querySelector('[data-contact-restore-map]');
+  const saveBtn = form.querySelector('[data-contact-save-position]');
+  const locateMeBtn = form.querySelector('[data-contact-locate-me]');
+  const useMapCenterBtn = form.querySelector('[data-contact-use-map-center]');
   let startLat = parseFloat(picker.getAttribute('data-lat') || '');
   let startLng = parseFloat(picker.getAttribute('data-lng') || '');
   const hasStart = !Number.isNaN(startLat) && !Number.isNaN(startLng);
+  const savedLat = hasStart ? startLat : null;
+  const savedLng = hasStart ? startLng : null;
   if (!hasStart) {
     startLat = 41.9028;
     startLng = 12.4964;
@@ -1981,41 +2007,247 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     attribution: '&copy; OpenStreetMap',
   }).addTo(map);
   let marker = null;
-  const setPoint = (lat, lng, zoom) => {
+  let pendingLat = null;
+  let pendingLng = null;
+  let positionCommitted = hasStart;
+
+  const syncActionButtons = () => {
+    const hasPending = pendingLat != null && pendingLng != null;
+    const hasCommitted = latInput instanceof HTMLInputElement && lngInput instanceof HTMLInputElement
+      && latInput.value.trim() !== '' && lngInput.value.trim() !== '';
+    if (clearBtn instanceof HTMLButtonElement) {
+      clearBtn.hidden = !(hasPending || hasCommitted);
+    }
+    if (restoreBtn instanceof HTMLButtonElement) {
+      const canRestore = savedLat != null && savedLng != null && (
+        !hasCommitted
+        || Math.abs(Number(latInput.value) - savedLat) > 1e-7
+        || Math.abs(Number(lngInput.value) - savedLng) > 1e-7
+        || (hasPending && (Math.abs(pendingLat - savedLat) > 1e-7 || Math.abs(pendingLng - savedLng) > 1e-7))
+      );
+      restoreBtn.hidden = !canRestore;
+    }
+  };
+
+  const updateCoordsLabel = (lat, lng, label) => {
+    if (!(mapCoords instanceof HTMLElement)) return;
+    if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      mapCoords.hidden = true;
+      mapCoords.textContent = '';
+      return;
+    }
+    mapCoords.hidden = false;
+    mapCoords.textContent = (label || 'Coordinate') + ': ' + formatCoord(lat) + ', ' + formatCoord(lng);
+  };
+
+  const placeMarker = (lat, lng, zoom) => {
     if (marker) {
       marker.setLatLng([lat, lng]);
     } else {
-      marker = window.L.marker([lat, lng]).addTo(map);
+      marker = window.L.marker([lat, lng], { draggable: true }).addTo(map);
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        pendingLat = pos.lat;
+        pendingLng = pos.lng;
+        positionCommitted = false;
+        updateCoordsLabel(pendingLat, pendingLng, 'Punto spostato (non ancora salvato)');
+        setMapStatus(
+          'Segnaposto spostato a ' + formatCoord(pendingLat) + ', ' + formatCoord(pendingLng)
+            + '. Premi Salva posizione per memorizzarlo sul contatto.',
+          false
+        );
+        syncActionButtons();
+      });
     }
+    pendingLat = lat;
+    pendingLng = lng;
+    if (zoom) map.setView([lat, lng], zoom);
+    else map.panTo([lat, lng]);
+    updateCoordsLabel(lat, lng, positionCommitted ? 'Posizione salvata sul contatto' : 'Punto sulla mappa');
+    syncActionButtons();
+  };
+
+  const commitFields = (lat, lng) => {
     if (latInput instanceof HTMLInputElement) latInput.value = String(lat);
     if (lngInput instanceof HTMLInputElement) lngInput.value = String(lng);
-    if (zoom) map.setView([lat, lng], zoom);
+    positionCommitted = true;
+    pendingLat = lat;
+    pendingLng = lng;
+    updateCoordsLabel(lat, lng, 'Posizione salvata sul contatto');
+    syncActionButtons();
   };
-  window.__contactSetMapPoint = setPoint;
-  if (hasStart) setPoint(startLat, startLng);
+
+  const setPoint = (lat, lng, zoom, options) => {
+    const opts = options && typeof options === 'object' ? options : {};
+    placeMarker(lat, lng, zoom);
+    if (opts.commit) {
+      commitFields(lat, lng);
+    } else {
+      positionCommitted = false;
+      if (latInput instanceof HTMLInputElement) latInput.value = String(lat);
+      if (lngInput instanceof HTMLInputElement) lngInput.value = String(lng);
+      // Keep fields in sync while editing so form submit still works if user forgets Salva.
+      updateCoordsLabel(lat, lng, 'Punto sulla mappa');
+      syncActionButtons();
+    }
+  };
+  window.__contactSetMapPoint = (lat, lng, zoom) => setPoint(lat, lng, zoom, { commit: false });
+
+  const reverseGeocode = async (lat, lng) => {
+    const params = new URLSearchParams();
+    params.set('lat', String(lat));
+    params.set('lon', String(lng));
+    const res = await fetch('/app/rubrica/geocode?' + params.toString(), {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+    return res.json().catch(() => null);
+  };
+
+  if (hasStart) {
+    placeMarker(startLat, startLng);
+    commitFields(startLat, startLng);
+    setMapStatus(
+      'Posizione memorizzata ripristinata: ' + formatCoord(startLat) + ', ' + formatCoord(startLng) + '.',
+      false
+    );
+  } else {
+    syncActionButtons();
+  }
+
   map.on('click', (event) => {
     setPoint(event.latlng.lat, event.latlng.lng);
+    setMapStatus(
+      'Punto fissato a ' + formatCoord(event.latlng.lat) + ', ' + formatCoord(event.latlng.lng)
+        + '. Premi Salva posizione per confermare.',
+      false
+    );
   });
   setTimeout(() => map.invalidateSize(), 80);
 
-  form.querySelector('[data-contact-clear-map]')?.addEventListener('click', () => {
+  clearBtn?.addEventListener('click', () => {
     if (marker) {
       map.removeLayer(marker);
       marker = null;
     }
+    pendingLat = null;
+    pendingLng = null;
+    positionCommitted = false;
     if (latInput instanceof HTMLInputElement) latInput.value = '';
     if (lngInput instanceof HTMLInputElement) lngInput.value = '';
+    updateCoordsLabel(null, null);
+    setMapStatus(
+      savedLat != null
+        ? 'Posizione rimossa. Usa Ripristina per tornare a quella memorizzata, oppure scegli un nuovo punto.'
+        : 'Posizione rimossa. Tocca la mappa o usa uno dei pulsanti per impostarne una nuova.',
+      false
+    );
+    syncActionButtons();
   });
 
-  form.querySelector('[data-contact-locate]')?.addEventListener('click', () => {
+  restoreBtn?.addEventListener('click', () => {
+    if (savedLat == null || savedLng == null) return;
+    setPoint(savedLat, savedLng, 16, { commit: true });
+    setMapStatus(
+      'Posizione ripristinata: ' + formatCoord(savedLat) + ', ' + formatCoord(savedLng)
+        + '. Verrà mantenuta al salvataggio del contatto.',
+      false
+    );
+  });
+
+  locateMeBtn?.addEventListener('click', () => {
     if (!navigator.geolocation) {
-      window.alert('Geolocalizzazione non disponibile su questo dispositivo.');
+      setMapStatus('Geolocalizzazione non disponibile su questo dispositivo o browser.', true);
       return;
     }
+    setMapStatus('Richiesta della tua posizione in corso…', false);
+    if (locateMeBtn instanceof HTMLButtonElement) locateMeBtn.disabled = true;
     navigator.geolocation.getCurrentPosition(
-      (pos) => setPoint(pos.coords.latitude, pos.coords.longitude, 16),
-      () => window.alert('Impossibile ottenere la posizione attuale.')
+      (pos) => {
+        if (locateMeBtn instanceof HTMLButtonElement) locateMeBtn.disabled = false;
+        setPoint(pos.coords.latitude, pos.coords.longitude, 16);
+        setMapStatus(
+          'Tua posizione (GPS/browser): ' + formatCoord(pos.coords.latitude) + ', ' + formatCoord(pos.coords.longitude)
+            + '. Premi Salva posizione per memorizzarla sul contatto.',
+          false
+        );
+      },
+      (err) => {
+        if (locateMeBtn instanceof HTMLButtonElement) locateMeBtn.disabled = false;
+        const code = err && typeof err.code === 'number' ? err.code : 0;
+        let message = 'Impossibile ottenere la tua posizione.';
+        if (code === 1) {
+          message = 'Permesso di geolocalizzazione negato. Abilitalo nelle impostazioni del browser, oppure usa «Usa posizione corrente sulla mappa».';
+        } else if (code === 2) {
+          message = 'Posizione non disponibile (segnale assente o errore del dispositivo). Prova «Usa posizione corrente sulla mappa».';
+        } else if (code === 3) {
+          message = 'Timeout nella geolocalizzazione. Riprova o usa la posizione corrente sulla mappa.';
+        }
+        setMapStatus(message, true);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
+  });
+
+  useMapCenterBtn?.addEventListener('click', () => {
+    const center = map.getCenter();
+    setPoint(center.lat, center.lng);
+    setMapStatus(
+      'Posizione corrente sulla mappa (centro): ' + formatCoord(center.lat) + ', ' + formatCoord(center.lng)
+        + '. Premi Salva posizione per memorizzarla sul contatto.',
+      false
+    );
+  });
+
+  saveBtn?.addEventListener('click', async () => {
+    let lat = pendingLat;
+    let lng = pendingLng;
+    if (lat == null || lng == null) {
+      const center = map.getCenter();
+      lat = center.lat;
+      lng = center.lng;
+      placeMarker(lat, lng);
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      setMapStatus('Nessun punto valido da salvare. Sposta la mappa o tocca per fissare un pin.', true);
+      return;
+    }
+    commitFields(lat, lng);
+    if (saveBtn instanceof HTMLButtonElement) saveBtn.disabled = true;
+    setMapStatus('Salvataggio posizione e ricerca indirizzo…', false);
+    try {
+      const data = await reverseGeocode(lat, lng);
+      if (data && typeof data === 'object' && data.ok) {
+        if (data.parts) fillAddressParts(data.parts, data.address || '');
+        else composeContactAddress();
+        const where = data.address || data.display_name || '';
+        setMapStatus(
+          'Posizione salvata sul contatto: ' + formatCoord(lat) + ', ' + formatCoord(lng)
+            + (where ? ' · ' + where : '')
+            + '. Conferma con Salva contatto/modifiche in fondo al modulo.',
+          false
+        );
+      } else {
+        composeContactAddress();
+        setMapStatus(
+          'Posizione salvata sul contatto: ' + formatCoord(lat) + ', ' + formatCoord(lng)
+            + '. Indirizzo non ricavato automaticamente'
+            + (data && data.message ? ' (' + data.message + ')' : '')
+            + '. Puoi compilare i campi a mano. Conferma con Salva in fondo al modulo.',
+          false
+        );
+      }
+    } catch {
+      composeContactAddress();
+      setMapStatus(
+        'Posizione salvata sul contatto: ' + formatCoord(lat) + ', ' + formatCoord(lng)
+          + '. Reverse geocode non riuscito; i campi indirizzo restano come sono. Conferma con Salva in fondo al modulo.',
+        false
+      );
+    } finally {
+      if (saveBtn instanceof HTMLButtonElement) saveBtn.disabled = false;
+      syncActionButtons();
+    }
   });
 })();
 

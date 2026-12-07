@@ -519,6 +519,63 @@ final class AddressLookup
     }
 
     /**
+     * Reverse geocode: da coordinate a indirizzo strutturato (Nominatim).
+     *
+     * @return array{
+     *   ok:bool,
+     *   message:string,
+     *   lat:?float,
+     *   lon:?float,
+     *   display_name:string,
+     *   query_used:string,
+     *   parts:array{street:string,number:string,postal_code:string,city:string,province:string},
+     *   address:string
+     * }
+     */
+    public static function reverse(float $lat, float $lon): array
+    {
+        $parts = self::emptyParts();
+        if ($lat < -90 || $lat > 90 || $lon < -180 || $lon > 180) {
+            return self::result(false, 'Coordinate non valide.', $parts);
+        }
+
+        $params = [
+            'format' => 'jsonv2',
+            'lat' => sprintf('%.7F', $lat),
+            'lon' => sprintf('%.7F', $lon),
+            'addressdetails' => '1',
+            'zoom' => '18',
+        ];
+        $url = 'https://nominatim.openstreetmap.org/reverse?' . http_build_query($params);
+        $raw = self::httpGet($url);
+        if ($raw === null) {
+            return self::result(false, 'Servizio di reverse geocoding non raggiungibile. La posizione resta sulle coordinate.', $parts);
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded) || isset($decoded['error'])) {
+            $msg = is_array($decoded) && isset($decoded['error'])
+                ? (string) $decoded['error']
+                : 'Nessun indirizzo trovato per queste coordinate.';
+
+            return self::result(false, $msg, $parts);
+        }
+
+        $mapped = self::mapNominatimAddress(is_array($decoded['address'] ?? null) ? $decoded['address'] : []);
+        $display = (string) ($decoded['display_name'] ?? '');
+
+        return [
+            'ok' => true,
+            'message' => 'Indirizzo ricavato dalle coordinate.',
+            'lat' => $lat,
+            'lon' => $lon,
+            'display_name' => $display,
+            'query_used' => $lat . ',' . $lon,
+            'parts' => $mapped,
+            'address' => self::formatAddress($mapped) !== '' ? self::formatAddress($mapped) : $display,
+        ];
+    }
+
+    /**
      * @param array<string, string> $query
      * @return list<array<string, mixed>>|null null = transport/HTTP error
      */

@@ -30,6 +30,25 @@ final class ContactController
             ], 429);
         }
 
+        $latRaw = trim($request->string('lat'));
+        $lonRaw = trim($request->string('lon'));
+        if ($latRaw === '') {
+            $latRaw = trim($request->string('latitude'));
+        }
+        if ($lonRaw === '') {
+            $lonRaw = trim($request->string('longitude'));
+        }
+        // Reverse: coordinate → indirizzo (stesso endpoint, parametri lat/lon).
+        if ($latRaw !== '' && $lonRaw !== '' && is_numeric($latRaw) && is_numeric($lonRaw)) {
+            if (RateLimiter::tooMany('contact-reverse:' . $uid, 20, 60)) {
+                Response::json([
+                    'ok' => false,
+                    'message' => 'Troppe richieste di reverse geocode. Attendi un minuto e riprova.',
+                ], 429);
+            }
+            Response::json(AddressLookup::reverse((float) $latRaw, (float) $lonRaw));
+        }
+
         $input = [
             'q' => mb_substr($request->string('q'), 0, 500),
             'street' => mb_substr($request->string('street'), 0, 200),

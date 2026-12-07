@@ -1913,6 +1913,14 @@ a.contact-abc-item:hover {
   gap: 8px;
   margin-bottom: 8px;
 }
+.contact-map-coords {
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+}
+.contact-map-tools [hidden] {
+  display: none !important;
+}
 .form-actions {
   display: flex;
   flex-wrap: wrap;

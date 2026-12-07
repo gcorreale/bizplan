@@ -264,12 +264,16 @@ $storageQuota = (int) ($storageQuota ?? 209715200);
         <a class="btn btn-ghost btn-sm" href="<?= e($geoNavUrl) ?>" rel="noopener">App mappe</a>
         <a class="btn btn-ghost btn-sm" href="<?= e($mapUrl) ?>" target="_blank" rel="noopener">OpenStreetMap</a>
       </div>
+      <p class="muted contact-map-coords">Coordinate salvate: <?= e(number_format((float) $latStr, 6, '.', '')) ?>, <?= e(number_format((float) $lngStr, 6, '.', '')) ?></p>
       <div
         class="contact-map"
         data-contact-map-view
         data-lat="<?= e($latStr) ?>"
         data-lng="<?= e($lngStr) ?>"
       ></div>
+      <?php if ($canEdit): ?>
+        <p class="muted field-hint">Per spostare o aggiornare il punto apri <a href="/app/rubrica/<?= (int) $contact['id'] ?>/modifica">Modifica</a> e usa Salva posizione.</p>
+      <?php endif; ?>
     </div>
   <?php endif; ?>
 </section>

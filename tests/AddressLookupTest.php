@@ -144,6 +144,15 @@ final class AddressLookupTest extends TestCase
         $this->assertStringContainsString('data-contact-cap', $js);
         $this->assertStringContainsString('data-contact-city', $js);
         $this->assertStringContainsString('data-contact-province', $js);
+        $this->assertStringContainsString('data-contact-locate-me', $js);
+        $this->assertStringContainsString('data-contact-use-map-center', $js);
+        $this->assertStringContainsString('data-contact-save-position', $js);
+        $this->assertStringContainsString('data-contact-restore-map', $js);
+        $this->assertStringContainsString('navigator.geolocation', $js);
+        $this->assertStringContainsString('getCenter()', $js);
+        $this->assertStringContainsString('draggable: true', $js);
+        $this->assertStringContainsString('params.set(\'lat\'', $js);
+        $this->assertStringContainsString('params.set(\'lon\'', $js);
         $this->assertStringNotContainsString(
             "nominatim.openstreetmap.org/search?format=json&limit=1&q=",
             $js
@@ -161,6 +170,16 @@ final class AddressLookupTest extends TestCase
         $this->assertStringContainsString('name="city"', $form);
         $this->assertStringContainsString('name="province"', $form);
         $this->assertStringContainsString('data-contact-geocode-status', $form);
+        $this->assertStringContainsString('Usa la mia posizione', $form);
+        $this->assertStringContainsString('Usa posizione corrente sulla mappa', $form);
+        $this->assertStringContainsString('Salva posizione', $form);
+        $this->assertStringContainsString('data-contact-locate-me', $form);
+        $this->assertStringContainsString('data-contact-use-map-center', $form);
+        $this->assertStringContainsString('data-contact-save-position', $form);
+        $this->assertStringContainsString('data-contact-clear-map', $form);
+        $this->assertStringContainsString('data-contact-restore-map', $form);
+        $this->assertStringContainsString('data-contact-map-status', $form);
+        $this->assertStringContainsString('data-contact-map-coords', $form);
     }
 
     public function testRouteRegistersGeocodeEndpoint(): void
@@ -168,5 +187,47 @@ final class AddressLookupTest extends TestCase
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("/rubrica/geocode", $routes);
         $this->assertStringContainsString("'geocode'", $routes);
+    }
+
+    public function testReverseGeocodeMapsNominatimPayload(): void
+    {
+        AddressLookup::setHttpClient(static function (string $url): ?string {
+            if (!str_contains($url, 'nominatim.openstreetmap.org/reverse')) {
+                return '[]';
+            }
+
+            return json_encode([
+                'lat' => '45.4642',
+                'lon' => '9.1900',
+                'display_name' => 'Piazza del Duomo, Milano, Lombardia, Italia',
+                'address' => [
+                    'road' => 'Piazza del Duomo',
+                    'house_number' => '1',
+                    'postcode' => '20121',
+                    'city' => 'Milano',
+                    'ISO3166-2-lvl6' => 'IT-MI',
+                    'country_code' => 'it',
+                ],
+            ], JSON_THROW_ON_ERROR);
+        });
+
+        $result = AddressLookup::reverse(45.4642, 9.19);
+        $this->assertTrue($result['ok']);
+        $this->assertSame(45.4642, $result['lat']);
+        $this->assertSame(9.19, $result['lon']);
+        $this->assertSame('Piazza del Duomo', $result['parts']['street']);
+        $this->assertSame('1', $result['parts']['number']);
+        $this->assertSame('20121', $result['parts']['postal_code']);
+        $this->assertSame('Milano', $result['parts']['city']);
+        $this->assertSame('MI', $result['parts']['province']);
+        $this->assertStringContainsString('Piazza del Duomo', $result['address']);
+    }
+
+    public function testReverseGeocodeRejectsInvalidCoordinates(): void
+    {
+        $result = AddressLookup::reverse(120.0, 9.0);
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('non valide', mb_strtolower($result['message']));
+        $this->assertNull($result['lat']);
     }
 }

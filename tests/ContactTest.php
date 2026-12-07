@@ -138,6 +138,49 @@ final class ContactTest extends DatabaseTestCase
         $this->assertSame(['123 Service'], array_column(Contact::listed([$ada], $ada, '', '#'), 'display_as'));
     }
 
+    public function testPersistsMapCoordinatesOnContact(): void
+    {
+        [$ada] = $this->family();
+        $id = Contact::create([
+            'user_id' => $ada,
+            'display_as' => 'Studio Legale',
+            'address' => 'Via Roma 1, 00184 Roma, (RM)',
+            'latitude' => 41.9028,
+            'longitude' => 12.4964,
+            'shared_with_family' => 0,
+        ]);
+        $row = Contact::visibleTo($id, $ada);
+        $this->assertNotNull($row);
+        $this->assertEqualsWithDelta(41.9028, (float) $row['latitude'], 0.0001);
+        $this->assertEqualsWithDelta(12.4964, (float) $row['longitude'], 0.0001);
+
+        Contact::updateById($id, [
+            'latitude' => 45.4642,
+            'longitude' => 9.19,
+        ]);
+        $updated = Contact::visibleTo($id, $ada);
+        $this->assertNotNull($updated);
+        $this->assertEqualsWithDelta(45.4642, (float) $updated['latitude'], 0.0001);
+        $this->assertEqualsWithDelta(9.19, (float) $updated['longitude'], 0.0001);
+
+        Contact::updateById($id, [
+            'latitude' => null,
+            'longitude' => null,
+        ]);
+        $cleared = Contact::visibleTo($id, $ada);
+        $this->assertNotNull($cleared);
+        $this->assertTrue($cleared['latitude'] === null || $cleared['latitude'] === '');
+        $this->assertTrue($cleared['longitude'] === null || $cleared['longitude'] === '');
+    }
+
+    public function testContactShowExposesSavedCoordinates(): void
+    {
+        $show = (string) file_get_contents(dirname(__DIR__) . '/views/app/contact-show.php');
+        $this->assertStringContainsString('data-contact-map-view', $show);
+        $this->assertStringContainsString('Coordinate salvate', $show);
+        $this->assertStringContainsString('Salva posizione', $show);
+    }
+
     public function testFamilyCanAddAttributedNotesOnSharedContacts(): void
     {
         [$ada, $bea] = $this->family();

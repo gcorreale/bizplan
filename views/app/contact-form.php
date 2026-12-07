@@ -134,8 +134,11 @@ if ($addressFormatted === '') {
       <div class="field field-span">
         <label>Posizione <span class="muted">(facoltativa)</span></label>
         <div class="contact-map-tools">
-          <button class="btn btn-ghost btn-sm" type="button" data-contact-locate><?= icon('map-pin', 'btn-icon') ?> Usa posizione attuale</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-contact-clear-map>Rimuovi</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-contact-locate-me title="Geolocalizzazione del browser"><?= icon('map-pin', 'btn-icon') ?> Usa la mia posizione</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-contact-use-map-center title="Prende il centro attuale della mappa dopo lo spostamento">Usa posizione corrente sulla mappa</button>
+          <button class="btn btn-primary btn-sm" type="button" data-contact-save-position>Salva posizione</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-contact-clear-map hidden>Rimuovi</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-contact-restore-map hidden>Ripristina</button>
         </div>
         <div
           class="contact-map"
@@ -146,7 +149,8 @@ if ($addressFormatted === '') {
         <input type="hidden" name="latitude" value="<?= e($lat) ?>" data-contact-lat>
         <input type="hidden" name="longitude" value="<?= e($lng) ?>" data-contact-lng>
         <?php if (!empty($errors['latitude'])): ?><span class="field-error"><?= e($errors['latitude']) ?></span><?php endif; ?>
-        <p class="muted field-hint">Tocca la mappa per fissare il punto. © OpenStreetMap</p>
+        <p class="muted field-hint" data-contact-map-status role="status" aria-live="polite">Sposta la mappa o tocca per il pin, trascina il segnaposto. Poi «Salva posizione» per memorizzarla sul contatto. © OpenStreetMap</p>
+        <p class="contact-map-coords muted" data-contact-map-coords hidden></p>
       </div>
       <?php if (empty($isColleague)): ?>
         <label class="check field-span">

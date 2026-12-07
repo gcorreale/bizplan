@@ -195,7 +195,9 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('Solo eventi', $html);
         $this->assertStringContainsString('Solo scadenze', $html);
         $this->assertStringContainsString('Elenco', $html);
-        $this->assertStringContainsString('Griglia', $html);
+        $this->assertStringContainsString('Mensile', $html);
+        $this->assertStringContainsString('Settimanale', $html);
+        $this->assertStringContainsString('data-cal-vista-link="settimanale"', $html);
         $this->assertStringContainsString('calendar-wrap', $html);
         $this->assertStringNotContainsString('Vista attuale:', $html);
         $calendarPos = strpos($html, 'class="calendar"');
@@ -252,6 +254,129 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('name="q" value="leasing"', $searchHtml);
         $this->assertStringContainsString('q=leasing', $searchHtml);
         $this->assertStringContainsString('Azzera', $searchHtml);
+    }
+
+    public function testWeeklyViewRendersPlannerLayoutAndKeepsFilters(): void
+    {
+        $chi = 'famiglia';
+        $year = 2026;
+        $month = 12;
+        $selectedDay = 7;
+        $vista = 'settimanale';
+        $weekStart = '2026-12-07';
+        $weekEnd = '2026-12-13';
+        $weekDates = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'];
+        $scopeLabel = 'Tutta l\'azienda';
+        $currentUserId = 1;
+        $shared = [['id' => 1, 'name' => 'Ada'], ['id' => 2, 'name' => 'Bea']];
+        $authUser = ['id' => 1];
+        $tipo = 'tutti';
+        $q = '';
+        $dateFrom = '';
+        $dateTo = '';
+        $perPage = 25;
+        $page = 1;
+        $printUrl = '/app/avvenimenti?stampa=1';
+        $events = [
+            [
+                'id' => 21,
+                'user_id' => 1,
+                'title' => 'Standup',
+                'start_at' => '2026-12-07 09:00:00',
+                'end_at' => '2026-12-07 09:30:00',
+                'all_day' => 0,
+                'color' => '#1F5C45',
+                'location' => 'Sala A',
+                'owner_name' => 'Ada',
+                'shared_with_family' => 1,
+                'remind_before_minutes' => 0,
+                'description' => '',
+            ],
+            [
+                'id' => 22,
+                'user_id' => 1,
+                'title' => 'Overlap',
+                'start_at' => '2026-12-07 09:15:00',
+                'end_at' => '2026-12-07 10:00:00',
+                'all_day' => 0,
+                'color' => '#3E5C84',
+                'location' => '',
+                'owner_name' => 'Ada',
+                'shared_with_family' => 0,
+                'remind_before_minutes' => 0,
+                'description' => '',
+            ],
+            [
+                'id' => 23,
+                'user_id' => 1,
+                'title' => 'Offsite',
+                'start_at' => '2026-12-08 00:00:00',
+                'end_at' => null,
+                'all_day' => 1,
+                'color' => '#C45C26',
+                'location' => '',
+                'owner_name' => 'Ada',
+                'shared_with_family' => 0,
+                'remind_before_minutes' => 0,
+                'description' => '',
+            ],
+        ];
+        $deadlines = [[
+            'id' => 31,
+            'user_id' => 1,
+            'title' => 'IVA',
+            'due_on' => '2026-12-09',
+            'amount' => 100,
+            'color' => '#C45C26',
+            'alert_muted' => 0,
+            'owner_name' => 'Ada',
+            'shared_with_family' => 0,
+            'remind_before_minutes' => 0,
+            'description' => '',
+            'recipient' => '',
+        ]];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/events.php';
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString('cal-week', $html);
+        $this->assertStringContainsString('data-cal-week-board', $html);
+        $this->assertStringContainsString('cal-week-block', $html);
+        $this->assertStringContainsString('data-work-start="8"', $html);
+        $this->assertStringContainsString('cal-week-hours', $html);
+        $this->assertStringContainsString('Tutto il giorno', $html);
+        $this->assertStringContainsString('Standup', $html);
+        $this->assertStringContainsString('Overlap', $html);
+        $this->assertStringContainsString('Offsite', $html);
+        $this->assertStringContainsString('IVA', $html);
+        $this->assertStringContainsString('vista=settimanale', $html);
+        $this->assertStringContainsString('settimana=2026-12-07', $html);
+        $this->assertStringContainsString('name="settimana" value="2026-12-07"', $html);
+        $this->assertStringContainsString('btn-primary', $html);
+        $this->assertStringContainsString('Settimanale', $html);
+        $this->assertStringNotContainsString('class="calendar"', $html);
+    }
+
+    public function testCalendarPackColumnsPlacesOverlapsSideBySide(): void
+    {
+        $packed = calendar_pack_columns([
+            ['title' => 'A', 'start_min' => 9 * 60, 'end_min' => 10 * 60],
+            ['title' => 'B', 'start_min' => 9 * 60 + 30, 'end_min' => 10 * 60 + 30],
+            ['title' => 'C', 'start_min' => 11 * 60, 'end_min' => 12 * 60],
+        ]);
+
+        $byTitle = [];
+        foreach ($packed as $row) {
+            $byTitle[(string) $row['title']] = $row;
+        }
+        $this->assertSame(0, (int) $byTitle['A']['col']);
+        $this->assertSame(1, (int) $byTitle['B']['col']);
+        $this->assertSame(2, (int) $byTitle['A']['cols']);
+        $this->assertSame(2, (int) $byTitle['B']['cols']);
+        $this->assertSame(0, (int) $byTitle['C']['col']);
+        $this->assertSame(1, (int) $byTitle['C']['cols']);
+        $this->assertSame('2026-12-07', week_monday('2026-12-09'));
+        $this->assertSame(9 * 60 + 15, calendar_minutes_of_day('2026-12-07 09:15:00'));
     }
 
     public function testQueryFiltersMatchTitleLocationAndRecipient(): void

@@ -22,12 +22,38 @@ $sharedOn = $hasOld
     : (int) ($event['shared_with_family'] ?? 0) === 1;
 $personFieldId = 'edit-interested';
 $shareFieldId = 'edit-share';
+$returnVista = (string) ($returnVista ?? 'griglia');
+if (!in_array($returnVista, ['griglia', 'elenco', 'settimanale'], true)) {
+    $returnVista = 'griglia';
+}
+$returnSettimana = (string) ($returnSettimana ?? '');
+$backQuery = ['chi' => 'io'];
+if ($returnVista !== 'griglia') {
+    $backQuery['vista'] = $returnVista;
+}
+if ($returnVista === 'settimanale' && $returnSettimana !== '') {
+    $backQuery['settimana'] = $returnSettimana;
+    $backQuery['year'] = (int) substr($returnSettimana, 0, 4);
+    $backQuery['month'] = (int) substr($returnSettimana, 5, 2);
+}
+if (!empty($event['start_at'])) {
+    $backWhen = strtotime((string) $event['start_at']) ?: time();
+    $backQuery['year'] = $backQuery['year'] ?? (int) date('Y', $backWhen);
+    $backQuery['month'] = $backQuery['month'] ?? (int) date('n', $backWhen);
+    $backQuery['day'] = (int) date('j', $backWhen);
+}
 ?>
 <section class="card">
-  <p><a href="/app/avvenimenti">← Calendario</a></p>
+  <p><a href="/app/avvenimenti?<?= e(http_build_query($backQuery)) ?>">← Calendario</a></p>
   <h2>Modifica avvenimento</h2>
   <form class="form" method="post" action="/app/avvenimenti/<?= (int) ($event['id'] ?? 0) ?>">
     <?= csrf_field() ?>
+    <?php if ($returnVista !== 'griglia'): ?>
+      <input type="hidden" name="vista" value="<?= e($returnVista) ?>">
+    <?php endif; ?>
+    <?php if ($returnVista === 'settimanale' && $returnSettimana !== ''): ?>
+      <input type="hidden" name="settimana" value="<?= e($returnSettimana) ?>">
+    <?php endif; ?>
     <div class="grid-2">
       <div class="field"><label>Titolo</label><input name="title" required value="<?= e($old['title'] ?? ($event['title'] ?? '')) ?>"></div>
       <div class="field"><label>Luogo</label><input name="location" value="<?= e($old['location'] ?? ($event['location'] ?? '')) ?>"></div>

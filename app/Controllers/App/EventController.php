@@ -42,7 +42,7 @@ final class EventController
             $tipo = 'tutti';
         }
         $vista = $request->string('vista', 'griglia');
-        if (!in_array($vista, ['griglia', 'elenco'], true)) {
+        if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
             $vista = 'griglia';
         }
         $perPage = normalize_per_page($request->input('per_page', 25));
@@ -53,8 +53,43 @@ final class EventController
         if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
         }
+        $weekStart = '';
+        $weekEnd = '';
+        $weekDates = [];
+        if ($vista === 'settimanale') {
+            $anchor = parse_date_ymd($request->string('settimana'));
+            if ($anchor === '') {
+                if ($selectedDay > 0) {
+                    $anchor = sprintf('%04d-%02d-%02d', $year, $month, $selectedDay);
+                } elseif ((int) $year === (int) date('Y') && (int) $month === (int) date('n')) {
+                    $anchor = date('Y-m-d');
+                } else {
+                    $anchor = sprintf('%04d-%02d-01', $year, $month);
+                }
+            }
+            [$weekStart, $weekEnd] = week_containing($anchor);
+            $weekStart = week_monday($weekStart);
+            $base = new \DateTimeImmutable($weekStart);
+            for ($i = 0; $i < 7; $i++) {
+                $weekDates[] = $base->modify('+' . $i . ' days')->format('Y-m-d');
+            }
+            $weekEnd = $weekDates[6] ?? $weekEnd;
+            $year = (int) substr($weekStart, 0, 4);
+            $month = (int) substr($weekStart, 5, 2);
+            $monthStart = sprintf('%04d-%02d-01', $year, $month);
+            $monthEnd = date('Y-m-t', strtotime($monthStart) ?: time());
+            $days = (int) date('t', strtotime($monthStart) ?: time());
+            $start = sprintf('%04d-%02d-01 00:00:00', $year, $month);
+            if ($selectedDay < 1 || $selectedDay > $days) {
+                $selectedDay = 0;
+            }
+        }
         $rangeStartDate = $monthStart;
         $rangeEndDate = $monthEnd;
+        if ($vista === 'settimanale' && $weekStart !== '' && $weekEnd !== '') {
+            $rangeStartDate = $weekStart;
+            $rangeEndDate = $weekEnd;
+        }
         if ($dateFrom !== '' && $dateFrom < $rangeStartDate) {
             $rangeStartDate = $dateFrom;
         }
@@ -99,6 +134,7 @@ final class EventController
             'dal' => $dateFrom !== '' ? $dateFrom : null,
             'al' => $dateTo !== '' ? $dateTo : null,
             'vista' => $vista !== 'griglia' ? $vista : null,
+            'settimana' => $vista === 'settimanale' && $weekStart !== '' ? $weekStart : null,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
         if ($request->string('stampa') === '1') {
@@ -137,6 +173,9 @@ final class EventController
             'daysInMonth' => $days,
             'startWeekday' => (int) date('N', strtotime($start) ?: time()),
             'selectedDay' => $selectedDay,
+            'weekStart' => $weekStart,
+            'weekEnd' => $weekEnd,
+            'weekDates' => $weekDates,
             'printUrl' => '/app/avvenimenti?' . http_build_query($printQuery),
         ], 'app');
     }
@@ -276,7 +315,12 @@ final class EventController
         $payload = $this->payload($request, $uid);
         Event::create(['user_id' => $uid, ...$payload]);
         Session::flash('success', 'Avvenimento creato.');
-        $this->redirectToEvent($payload['start_at'], $request->string('chi', 'io'));
+        $this->redirectToEvent(
+            $payload['start_at'],
+            $request->string('chi', 'io'),
+            $request->string('vista', 'griglia'),
+            $request->string('settimana')
+        );
     }
 
     /**
@@ -340,15 +384,26 @@ final class EventController
         ];
     }
 
-    private function redirectToEvent(string $startAt, string $chi = 'io'): never
+    private function redirectToEvent(string $startAt, string $chi = 'io', string $vista = 'griglia', string $settimana = ''): never
     {
         $when = strtotime($startAt) ?: time();
+        $dayIso = date('Y-m-d', $when);
+        if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
+            $vista = 'griglia';
+        }
         $query = [
             'year' => (int) date('Y', $when),
             'month' => (int) date('n', $when),
             'day' => (int) date('j', $when),
             'chi' => $chi !== '' ? $chi : 'io',
         ];
+        if ($vista !== 'griglia') {
+            $query['vista'] = $vista;
+        }
+        if ($vista === 'settimanale') {
+            $week = parse_date_ymd($settimana);
+            $query['settimana'] = week_monday($week !== '' ? $week : $dayIso);
+        }
         Response::redirect('/app/avvenimenti?' . http_build_query($query));
     }
 
@@ -356,10 +411,20 @@ final class EventController
     {
         $uid = Auth::userId();
         $event = Event::findOwned((int) $request->param('id'), $uid);
+        $returnVista = $request->string('vista', 'griglia');
+        if (!in_array($returnVista, ['griglia', 'elenco', 'settimanale'], true)) {
+            $returnVista = 'griglia';
+        }
+        $returnSettimana = parse_date_ymd($request->string('settimana'));
+        if ($returnVista === 'settimanale' && $returnSettimana === '' && !empty($event['start_at'])) {
+            $returnSettimana = week_monday(substr((string) $event['start_at'], 0, 10));
+        }
         View::render('app.event-form', [
             'title' => 'Modifica avvenimento',
             'event' => $event,
             'people' => Household::members($uid),
+            'returnVista' => $returnVista,
+            'returnSettimana' => $returnSettimana,
         ], 'app');
     }
 
@@ -370,7 +435,12 @@ final class EventController
         $payload = $this->payload($request, $uid);
         Event::updateById((int) $event['id'], $payload);
         Session::flash('success', 'Avvenimento aggiornato.');
-        $this->redirectToEvent($payload['start_at'], $request->string('chi', 'io'));
+        $this->redirectToEvent(
+            $payload['start_at'],
+            $request->string('chi', 'io'),
+            $request->string('vista', 'griglia'),
+            $request->string('settimana')
+        );
     }
 
     public function destroy(Request $request): void
@@ -380,12 +450,23 @@ final class EventController
         \App\Services\Trash::discardEvent($event, $uid);
         Session::flash('success', 'Avvenimento spostato nel cestino.');
         $when = strtotime((string) $event['start_at']) ?: time();
-        Response::redirect('/app/avvenimenti?' . http_build_query([
+        $vista = $request->string('vista', 'griglia');
+        if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
+            $vista = 'griglia';
+        }
+        $query = [
             'year' => (int) date('Y', $when),
             'month' => (int) date('n', $when),
             'day' => (int) date('j', $when),
             'chi' => 'io',
-        ]));
+        ];
+        if ($vista !== 'griglia') {
+            $query['vista'] = $vista;
+        }
+        if ($vista === 'settimanale') {
+            $query['settimana'] = week_monday(date('Y-m-d', $when));
+        }
+        Response::redirect('/app/avvenimenti?' . http_build_query($query));
     }
 
     public function duplicateForm(Request $request): void
@@ -430,6 +511,6 @@ final class EventController
             'remind_before_minutes' => remind_before_normalize($source['remind_before_minutes'] ?? 0),
         ]);
         Session::flash('success', 'Evento duplicato.');
-        $this->redirectToEvent($startAt, 'io');
+        $this->redirectToEvent($startAt, 'io', $request->string('vista', 'griglia'), $request->string('settimana'));
     }
 }

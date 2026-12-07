@@ -46,6 +46,9 @@ $selectedDay = (int) ($selectedDay ?? 0);
 $chi = $chi ?? 'famiglia';
 $tipo = (string) ($tipo ?? 'tutti');
 $vista = (string) ($vista ?? 'griglia');
+if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
+    $vista = 'griglia';
+}
 $q = trim((string) ($q ?? ''));
 $dateFrom = (string) ($dateFrom ?? '');
 $dateTo = (string) ($dateTo ?? '');
@@ -54,7 +57,25 @@ $page = max(1, (int) ($page ?? 1));
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
 $currentUserId = (int) ($currentUserId ?? 0);
 $shared = $shared ?? [];
-$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q, $dateFrom, $dateTo): string {
+$weekStart = (string) ($weekStart ?? '');
+$weekEnd = (string) ($weekEnd ?? '');
+$weekDates = $weekDates ?? [];
+if ($vista === 'settimanale') {
+    if ($weekStart === '' || $weekDates === []) {
+        $anchor = $selectedDay > 0
+            ? sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $selectedDay)
+            : (($isCurrentMonth) ? $todayIso : sprintf('%04d-%02d-01', (int) $year, (int) $month));
+        [$weekStart, $weekEnd] = week_containing($anchor);
+        $weekStart = week_monday($weekStart);
+        $base = new DateTimeImmutable($weekStart);
+        $weekDates = [];
+        for ($i = 0; $i < 7; $i++) {
+            $weekDates[] = $base->modify('+' . $i . ' days')->format('Y-m-d');
+        }
+        $weekEnd = $weekDates[6] ?? $weekEnd;
+    }
+}
+$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q, $dateFrom, $dateTo, $weekStart): string {
     $effectiveChi = array_key_exists('chi', $extra) ? (string) $extra['chi'] : (string) $chi;
     $effectiveTipo = array_key_exists('tipo', $extra) ? (string) $extra['tipo'] : $tipo;
     $effectiveVista = array_key_exists('vista', $extra) ? (string) $extra['vista'] : $vista;
@@ -62,6 +83,7 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
     $effectiveFrom = array_key_exists('dal', $extra) ? trim((string) $extra['dal']) : $dateFrom;
     $effectiveTo = array_key_exists('al', $extra) ? trim((string) $extra['al']) : $dateTo;
     $effectivePerPage = array_key_exists('per_page', $extra) ? (int) $extra['per_page'] : $perPage;
+    $effectiveWeek = array_key_exists('settimana', $extra) ? trim((string) $extra['settimana']) : $weekStart;
 
     $query = ['year' => $y, 'month' => $m, 'chi' => $effectiveChi !== '' ? $effectiveChi : 'io'];
     if ($effectiveTipo !== '' && $effectiveTipo !== 'tutti') {
@@ -82,11 +104,17 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
     if ($effectiveVista === 'elenco' && $effectivePerPage !== 25) {
         $query['per_page'] = (string) $effectivePerPage;
     }
+    if ($effectiveVista === 'settimanale') {
+        $weekAnchor = $effectiveWeek !== '' ? $effectiveWeek : sprintf('%04d-%02d-%02d', $y, $m, max(1, $day));
+        $query['settimana'] = week_monday($weekAnchor);
+        $query['year'] = (int) substr($query['settimana'], 0, 4);
+        $query['month'] = (int) substr($query['settimana'], 5, 2);
+    }
     if ($day > 0) {
         $query['day'] = $day;
     }
     foreach ($extra as $key => $value) {
-        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'dal', 'al', 'per_page'], true)) {
+        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'dal', 'al', 'per_page', 'settimana'], true)) {
             continue;
         }
         if ($value !== null && $value !== '') {
@@ -108,6 +136,30 @@ if ($nextMonth > 12) {
     $nextMonth = 1;
     $nextYear++;
 }
+$prevWeekStart = $weekStart !== '' ? (new DateTimeImmutable($weekStart))->modify('-7 days')->format('Y-m-d') : '';
+$nextWeekStart = $weekStart !== '' ? (new DateTimeImmutable($weekStart))->modify('+7 days')->format('Y-m-d') : '';
+$todayWeekStart = week_monday($todayIso);
+$weekHeading = '';
+if ($vista === 'settimanale' && $weekDates !== []) {
+    $first = $weekDates[0];
+    $last = $weekDates[6] ?? $first;
+    $fy = (int) substr($first, 0, 4);
+    $fm = (int) substr($first, 5, 2);
+    $fd = (int) substr($first, 8, 2);
+    $ly = (int) substr($last, 0, 4);
+    $lm = (int) substr($last, 5, 2);
+    $ld = (int) substr($last, 8, 2);
+    if ($fy === $ly && $fm === $lm) {
+        $weekHeading = $fd . '–' . $ld . ' ' . ($monthNames[$fm] ?? '') . ' ' . $fy;
+    } elseif ($fy === $ly) {
+        $weekHeading = $fd . ' ' . substr($monthNames[$fm] ?? '', 0, 3)
+            . ' – ' . $ld . ' ' . ($monthNames[$lm] ?? '') . ' ' . $fy;
+    } else {
+        $weekHeading = $fd . ' ' . substr($monthNames[$fm] ?? '', 0, 3) . ' ' . $fy
+            . ' – ' . $ld . ' ' . substr($monthNames[$lm] ?? '', 0, 3) . ' ' . $ly;
+    }
+}
+$headingLabel = $vista === 'settimanale' && $weekHeading !== '' ? $weekHeading : $monthLabel;
 $listItems = [];
 foreach ($events as $event) {
     $event['_kind'] = 'event';
@@ -160,15 +212,18 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
 $hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $q !== '' || $dateFrom !== '' || $dateTo !== '';
 $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
 ?>
-<section class="card calendar-toolbar">
+<section class="card calendar-toolbar" data-cal-page data-cal-vista="<?= e($vista) ?>"<?= $weekStart !== '' ? ' data-cal-week="' . e($weekStart) . '"' : '' ?>>
   <div class="section-head">
-    <h2><?= e(ucfirst($monthLabel)) ?></h2>
+    <h2><?= e(ucfirst($headingLabel)) ?></h2>
     <button class="btn btn-primary" type="button" data-new-event><?= icon('plus', 'btn-icon') ?> Nuovo evento</button>
   </div>
   <form id="cal-filters" class="filters cal-filters" method="get" action="/app/avvenimenti">
     <input type="hidden" name="year" value="<?= (int) $year ?>">
     <input type="hidden" name="month" value="<?= (int) $month ?>">
     <input type="hidden" name="vista" value="<?= e($vista) ?>">
+    <?php if ($vista === 'settimanale' && $weekStart !== ''): ?>
+      <input type="hidden" name="settimana" value="<?= e($weekStart) ?>">
+    <?php endif; ?>
     <?php if ($selectedDay > 0): ?>
       <input type="hidden" name="day" value="<?= (int) $selectedDay ?>">
     <?php endif; ?>
@@ -227,8 +282,9 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
   <div class="cal-toolbar-row">
     <div class="cal-toolbar-left">
       <div class="cal-view-toggle" role="group" aria-label="Vista calendario">
-        <a class="btn btn-sm<?= $vista === 'griglia' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'griglia'])) ?>"><?= icon('grid', 'btn-icon') ?> Griglia</a>
-        <a class="btn btn-sm<?= $vista === 'elenco' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'elenco'])) ?>"><?= icon('list', 'btn-icon') ?> Elenco</a>
+        <a class="btn btn-sm<?= $vista === 'griglia' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, $selectedDay, ['vista' => 'griglia', 'settimana' => ''])) ?>" data-cal-vista-link="griglia"><?= icon('grid', 'btn-icon') ?> Mensile</a>
+        <a class="btn btn-sm<?= $vista === 'settimanale' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, $selectedDay > 0 ? $selectedDay : ($todayDay ?: 0), ['vista' => 'settimanale', 'settimana' => $weekStart !== '' ? $weekStart : ($selectedDay > 0 ? sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $selectedDay) : ($isCurrentMonth ? $todayIso : sprintf('%04d-%02d-01', (int) $year, (int) $month)))])) ?>" data-cal-vista-link="settimanale"><?= icon('week', 'btn-icon') ?> Settimanale</a>
+        <a class="btn btn-sm<?= $vista === 'elenco' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'elenco', 'settimana' => ''])) ?>" data-cal-vista-link="elenco"><?= icon('list', 'btn-icon') ?> Elenco</a>
       </div>
       <?php if ($vista === 'elenco'): ?>
         <form class="cal-per-page" method="get" action="/app/avvenimenti">
@@ -250,9 +306,15 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
       <?php endif; ?>
     </div>
     <div class="row-actions cal-month-nav">
-      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
-      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
-      <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Succ</a>
+      <?php if ($vista === 'settimanale' && $prevWeekStart !== ''): ?>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($prevWeekStart, 0, 4), (int) substr($prevWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $prevWeekStart])) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($todayWeekStart, 0, 4), (int) substr($todayWeekStart, 5, 2), (int) date('j'), ['vista' => 'settimanale', 'settimana' => $todayWeekStart])) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($nextWeekStart, 0, 4), (int) substr($nextWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $nextWeekStart])) ?>">Succ</a>
+      <?php else: ?>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Succ</a>
+      <?php endif; ?>
     </div>
   </div>
   <?php if ($chi !== 'famiglia'): ?>
@@ -382,6 +444,8 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     </form>
   </section>
 </section>
+<?php elseif ($vista === 'settimanale'): ?>
+<?php require __DIR__ . '/../partials/calendar-week.php'; ?>
 <?php else: ?>
 <section class="card calendar-wrap" style="margin-top:18px">
   <div class="calendar">

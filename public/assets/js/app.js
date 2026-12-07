@@ -144,30 +144,48 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+const CAL_VISTA_KEY = 'bizplan.cal.vista';
+
 function closeDaySheet() {
   const sheet = document.getElementById('day-sheet');
   if (!sheet) return;
   sheet.hidden = true;
-  document.querySelectorAll('.cal-cell.is-selected').forEach((cell) => cell.classList.remove('is-selected'));
+  document.querySelectorAll('.cal-cell.is-selected, .cal-week-dayhead.is-selected').forEach((cell) => {
+    cell.classList.remove('is-selected');
+  });
 }
 
-function openDay(day) {
+function openDay(dayOrIso) {
   const sheet = document.getElementById('day-sheet');
   if (!sheet) return;
+  const token = String(dayOrIso || '');
+  const byDate = /^\d{4}-\d{2}-\d{2}$/.test(token);
   const details = sheet.querySelectorAll('.day-detail');
   let label = 'Giorno';
+  let matched = null;
   details.forEach((detail) => {
-    const match = detail.dataset.day === String(day);
+    const match = byDate
+      ? detail.dataset.date === token
+      : detail.dataset.day === token;
     detail.hidden = !match;
-    if (match) label = detail.dataset.label || label;
+    if (match) {
+      label = detail.dataset.label || label;
+      matched = detail;
+    }
   });
   const title = document.getElementById('day-sheet-title');
   if (title) title.textContent = label;
   const form = document.getElementById('event-form');
   if (form) form.hidden = true;
   sheet.hidden = false;
+  const iso = matched?.dataset.date || (byDate ? token : '');
+  const day = matched?.dataset.day || (!byDate ? token : '');
   document.querySelectorAll('.cal-cell').forEach((cell) => {
-    cell.classList.toggle('is-selected', cell.dataset.day === String(day));
+    cell.classList.toggle('is-selected', !!day && cell.dataset.day === String(day));
+  });
+  document.querySelectorAll('.cal-week-dayhead').forEach((cell) => {
+    const on = iso !== '' ? cell.dataset.date === iso : (!!day && cell.dataset.day === String(day));
+    cell.classList.toggle('is-selected', on);
   });
   sheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -191,14 +209,32 @@ document.querySelectorAll('.cal-chip').forEach((chip) => {
   chip.addEventListener('click', (event) => {
     event.stopPropagation();
     const day = chip.dataset.day || chip.closest('.cal-cell')?.dataset.day;
+    const date = chip.dataset.date || chip.closest('.cal-cell')?.dataset.date;
     document.querySelectorAll('.cal-chip.is-open').forEach((el) => el.classList.remove('is-open'));
     chip.classList.add('is-open');
-    if (day) openDay(day);
+    if (date) openDay(date);
+    else if (day) openDay(day);
   });
 });
 
 document.querySelectorAll('.cal-cell[data-day]').forEach((cell) => {
-  cell.addEventListener('click', () => openDay(cell.dataset.day));
+  cell.addEventListener('click', () => openDay(cell.dataset.date || cell.dataset.day));
+});
+
+document.querySelectorAll('.cal-week-dayhead[data-date], .cal-week-chip[data-date], .cal-week-block[data-date]').forEach((el) => {
+  el.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (el.dataset.date) openDay(el.dataset.date);
+  });
+});
+
+document.querySelectorAll('.cal-week-col[data-date]').forEach((col) => {
+  col.addEventListener('click', (event) => {
+    if (event.target !== col && !(event.target instanceof Element && event.target.classList.contains('cal-week-slot'))) {
+      return;
+    }
+    if (col.dataset.date) openDay(col.dataset.date);
+  });
 });
 
 document.querySelectorAll('[data-show-form]').forEach((button) => {
@@ -208,8 +244,15 @@ document.querySelectorAll('[data-show-form]').forEach((button) => {
 const openNewEvent = () => {
   const sheet = document.getElementById('day-sheet');
   const today = sheet?.dataset.today || '';
-  const selected = document.querySelector('.cal-cell.is-selected');
+  const todayIso = sheet?.dataset.todayIso || '';
+  const selected = document.querySelector('.cal-cell.is-selected, .cal-week-dayhead.is-selected');
+  const date = selected?.dataset.date || todayIso;
   const day = selected?.dataset.day || (today !== '0' ? today : '');
+  if (date) {
+    openDay(date);
+    showEventForm(date);
+    return;
+  }
   if (day) {
     openDay(day);
     const detail = sheet?.querySelector('.day-detail[data-day="' + day + '"]');
@@ -234,6 +277,56 @@ if (document.querySelector('[data-new-event]') && new URLSearchParams(window.loc
 }
 
 document.querySelector('[data-close-day]')?.addEventListener('click', closeDaySheet);
+
+(() => {
+  const page = document.querySelector('[data-cal-page]');
+  if (!(page instanceof HTMLElement)) return;
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = params.get('vista');
+  const allowed = ['griglia', 'elenco', 'settimanale'];
+  if (fromUrl && allowed.includes(fromUrl)) {
+    try { localStorage.setItem(CAL_VISTA_KEY, fromUrl); } catch (_) {}
+  } else {
+    let saved = '';
+    try { saved = localStorage.getItem(CAL_VISTA_KEY) || ''; } catch (_) {}
+    if (saved === 'elenco' || saved === 'settimanale') {
+      params.set('vista', saved);
+      if (saved === 'settimanale' && !params.get('settimana')) {
+        const week = page.getAttribute('data-cal-week');
+        if (week) params.set('settimana', week);
+      }
+      window.location.replace(window.location.pathname + '?' + params.toString() + window.location.hash);
+      return;
+    }
+  }
+  document.querySelectorAll('[data-cal-vista-link]').forEach((link) => {
+    link.addEventListener('click', () => {
+      const vista = link.getAttribute('data-cal-vista-link');
+      if (vista && allowed.includes(vista)) {
+        try { localStorage.setItem(CAL_VISTA_KEY, vista); } catch (_) {}
+      }
+    });
+  });
+  const board = document.querySelector('[data-cal-week-board]');
+  if (!(board instanceof HTMLElement)) return;
+  const scroll = board.querySelector('.cal-week-scroll');
+  if (!(scroll instanceof HTMLElement)) return;
+  const hourHeight = Number(board.getAttribute('data-hour-height') || 48);
+  const workStart = Number(board.getAttribute('data-work-start') || 8);
+  const target = Math.max(0, (workStart * hourHeight) - 8);
+  scroll.scrollTop = target;
+  const showNow = board.getAttribute('data-show-now') === '1';
+  const nowLine = board.querySelector('.cal-week-now');
+  if (showNow && nowLine instanceof HTMLElement) {
+    const syncNow = () => {
+      const now = new Date();
+      const minutes = now.getHours() * 60 + now.getMinutes();
+      nowLine.style.top = ((minutes / 60) * hourHeight) + 'px';
+    };
+    syncNow();
+    window.setInterval(syncNow, 60000);
+  }
+})();
 
 const templateEditor = document.querySelector('[data-template-editor]');
 if (templateEditor) {

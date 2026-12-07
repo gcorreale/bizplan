@@ -309,6 +309,118 @@ function week_containing(string $day): array
     ];
 }
 
+/** Lunedì (Y-m-d) della settimana che contiene $day. */
+function week_monday(string $day): string
+{
+    return week_containing($day)[0];
+}
+
+/**
+ * Minuti da mezzanotte per un datetime Y-m-d H:i[:s].
+ */
+function calendar_minutes_of_day(string $datetime): int
+{
+    $stamp = strtotime($datetime);
+    if ($stamp === false) {
+        return 0;
+    }
+
+    return ((int) date('G', $stamp)) * 60 + (int) date('i', $stamp);
+}
+
+/**
+ * Dispone eventi a orario in colonne affiancate in caso di sovrapposizione.
+ * Ogni voce in ingresso richiede start_min/end_min (minuti da mezzanotte, end esclusivo o escluso).
+ * Aggiunge col (0-based) e cols (larghezza cluster) a ciascuna voce.
+ *
+ * @param list<array<string, mixed>> $items
+ * @return list<array<string, mixed>>
+ */
+function calendar_pack_columns(array $items): array
+{
+    if ($items === []) {
+        return [];
+    }
+
+    $indexed = [];
+    foreach ($items as $i => $item) {
+        $start = max(0, min(24 * 60, (int) ($item['start_min'] ?? 0)));
+        $end = max($start + 1, min(24 * 60, (int) ($item['end_min'] ?? ($start + 60))));
+        $indexed[] = [
+            'i' => $i,
+            'start' => $start,
+            'end' => $end,
+            'item' => $item,
+        ];
+    }
+
+    usort($indexed, static function (array $a, array $b): int {
+        if ($a['start'] !== $b['start']) {
+            return $a['start'] <=> $b['start'];
+        }
+        if ($a['end'] !== $b['end']) {
+            return $b['end'] <=> $a['end'];
+        }
+
+        return $a['i'] <=> $b['i'];
+    });
+
+    $colEnds = [];
+    $assigned = [];
+    foreach ($indexed as $row) {
+        $col = 0;
+        while (isset($colEnds[$col]) && $colEnds[$col] > $row['start']) {
+            $col++;
+        }
+        $colEnds[$col] = $row['end'];
+        $assigned[] = $row + ['col' => $col];
+    }
+
+    $n = count($assigned);
+    $parent = range(0, max(0, $n - 1));
+    $find = static function (int $i) use (&$parent, &$find): int {
+        if ($parent[$i] !== $i) {
+            $parent[$i] = $find($parent[$i]);
+        }
+
+        return $parent[$i];
+    };
+    $union = static function (int $a, int $b) use (&$parent, $find): void {
+        $ra = $find($a);
+        $rb = $find($b);
+        if ($ra !== $rb) {
+            $parent[$rb] = $ra;
+        }
+    };
+    for ($i = 0; $i < $n; $i++) {
+        for ($j = $i + 1; $j < $n; $j++) {
+            if ($assigned[$j]['start'] >= $assigned[$i]['end']) {
+                continue;
+            }
+            if ($assigned[$i]['start'] < $assigned[$j]['end'] && $assigned[$j]['start'] < $assigned[$i]['end']) {
+                $union($i, $j);
+            }
+        }
+    }
+    $clusterCols = [];
+    for ($i = 0; $i < $n; $i++) {
+        $root = $find($i);
+        $clusterCols[$root] = max($clusterCols[$root] ?? 1, $assigned[$i]['col'] + 1);
+    }
+
+    $out = $items;
+    foreach ($assigned as $idx => $row) {
+        $item = $row['item'];
+        $item['start_min'] = $row['start'];
+        $item['end_min'] = $row['end'];
+        $item['col'] = $row['col'];
+        $item['cols'] = max(1, (int) ($clusterCols[$find($idx)] ?? 1));
+        $out[$row['i']] = $item;
+    }
+
+    return array_values($out);
+}
+
 function setting(string $key, string $default = ''): string
 {
     return \App\Core\Settings::get($key, $default);
@@ -658,6 +770,7 @@ function icon(string $name, string $class = 'nav-icon'): string
     $paths = [
         'home' => '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10.5V20h12v-9.5"/><rect x="10" y="14" width="4" height="6" rx="1" fill="currentColor" opacity=".28"/>',
         'calendar' => '<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 4v4M16 4v4M4 11h16"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/><circle cx="12.5" cy="15" r="1.2" fill="currentColor" opacity=".55"/>',
+        'week' => '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="16" rx="1.5"/><rect x="16" y="4" width="5" height="16" rx="1.5" fill="currentColor" opacity=".35"/>',
         'wallet' => '<rect x="3.5" y="7" width="17" height="12" rx="3"/><path d="M3.5 10h17"/><circle cx="16.2" cy="15.2" r="1.4" fill="currentColor"/><path d="M8 7V5.8A1.8 1.8 0 0 1 9.8 4h6.4"/>',
         'budget' => '<path d="M12 20a8 8 0 1 0-8-8"/><path d="M12 12 12 6"/><path d="M12 12l5 3"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
         'bank' => '<path d="M4 10 12 4l8 6"/><path d="M6 10v7M10 10v7M14 10v7M18 10v7"/><path d="M4 17h16M5 20h14"/>',

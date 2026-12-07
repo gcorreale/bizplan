@@ -84,7 +84,7 @@ final class DashboardHeroMetaTest extends TestCase
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertMatchesRegularExpression('/app\.css\?v=\d+/', $layout);
         $this->assertMatchesRegularExpression('/app\.js\?v=\d+/', $layout);
-        $this->assertGreaterThanOrEqual(126, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(127, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $this->assertStringContainsString('drop-shadow', $css);
         $this->assertStringContainsString('.biz-weather-icon', $css);
@@ -92,7 +92,8 @@ final class DashboardHeroMetaTest extends TestCase
         $this->assertStringContainsString('.biz-hero-meta-place', $css);
         $this->assertStringContainsString('font-size: 1rem', $css);
         $this->assertStringContainsString('.biz-weather-panel', $css);
-        $this->assertGreaterThanOrEqual(75, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertStringContainsString('.cal-week', $css);
+        $this->assertGreaterThanOrEqual(76, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
     }
 
     public function testWeatherForecastPanelIsCspSafeAndLocalized(): void

@@ -6,11 +6,17 @@ namespace Tests;
 
 use App\Core\Database;
 use App\Models\Account;
+use App\Models\Category;
 use App\Models\CommercialDoc;
+use App\Models\CompanyAsset;
 use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\Household;
+use App\Models\HouseholdAccess;
+use App\Models\HouseholdPerson;
+use App\Models\HouseholdRole;
+use App\Models\ShoppingList;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\WorkReport;
@@ -379,6 +385,234 @@ final class AiAssistantToolsTest extends DatabaseTestCase
         $this->assertTrue($result['ok']);
         $this->assertGreaterThanOrEqual(1, (int) ($result['data']['count'] ?? 0));
         $this->assertArrayHasKey('invoices', (array) ($result['data']['sections'] ?? []));
+    }
+
+    public function testListContactsAndDeadlinesCostCenter(): void
+    {
+        $uid = $this->user('Rubrica', 'ai-rubrica@example.test');
+        $user = ['id' => $uid, 'modules_json' => ''];
+        Contact::create([
+            'user_id' => $uid,
+            'first_name' => 'Luca',
+            'last_name' => 'Verdi',
+            'display_as' => 'Luca Verdi',
+            'phone' => '3334455666',
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Assicurazione auto',
+            'due_on' => '2026-12-28',
+            'amount' => 350,
+            'cost_center' => 'Flotta',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'color' => '#C45C26',
+        ]);
+        Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Affitto sede',
+            'due_on' => '2026-12-10',
+            'amount' => 1200,
+            'cost_center' => 'Sede',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'color' => '#C45C26',
+        ]);
+
+        $contacts = AiAssistantTools::run('list_contacts', [
+            'query' => 'Luca',
+            'limit' => 10,
+        ], $uid, $user);
+        $this->assertTrue($contacts['ok']);
+        $this->assertSame(1, (int) ($contacts['data']['count'] ?? 0));
+        $this->assertSame('Luca Verdi', $contacts['data']['items'][0]['name']);
+
+        $deadlines = AiAssistantTools::run('list_deadlines', [
+            'status' => 'open',
+            'cost_center' => 'Flotta',
+            'limit' => 10,
+        ], $uid, $user);
+        $this->assertTrue($deadlines['ok']);
+        $this->assertSame(1, (int) ($deadlines['data']['count'] ?? 0));
+        $this->assertSame('Assicurazione auto', $deadlines['data']['items'][0]['title']);
+        $this->assertSame('Flotta', $deadlines['data']['items'][0]['cost_center']);
+    }
+
+    public function testListDocumentsFilesPeopleRolesShoppingCategories(): void
+    {
+        $uid = $this->user('FullRead', 'ai-fullread@example.test');
+        $user = ['id' => $uid, 'modules_json' => ''];
+        $hid = Household::ensure($uid);
+        HouseholdPerson::syncFromMembers($uid);
+        HouseholdRole::ensureDefaults($hid);
+
+        CompanyAsset::create([
+            'user_id' => $uid,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'title' => 'Contratto fornitore Zeta',
+            'original_name' => 'contratto-zeta.pdf',
+            'path' => '/uploads/documents/contratto-zeta.pdf',
+            'mime' => 'application/pdf',
+            'size_bytes' => 50,
+            'share_mode' => 'private',
+            'supplier' => 'Zeta SpA',
+            'cost_center' => 'Acquisti',
+            'document_date' => '2026-12-01',
+            'currency' => 'EUR',
+        ]);
+        CompanyAsset::create([
+            'user_id' => $uid,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_FILE,
+            'title' => 'Manuale Zeta',
+            'original_name' => 'manuale-zeta.pdf',
+            'path' => '/uploads/files/manuale-zeta.pdf',
+            'mime' => 'application/pdf',
+            'size_bytes' => 40,
+            'share_mode' => 'private',
+        ]);
+        $list = ShoppingList::ensureOpen($uid);
+        ShoppingList::addItem((int) $list['id'], $uid, 'Carta A4 Zeta');
+        Category::create([
+            'user_id' => $uid,
+            'name' => 'Materiale Zeta',
+            'type' => 'expense',
+            'color' => '#336699',
+        ]);
+
+        $docs = AiAssistantTools::run('list_documents', ['query' => 'Zeta', 'limit' => 10], $uid, $user);
+        $this->assertTrue($docs['ok']);
+        $this->assertSame(1, (int) ($docs['data']['count'] ?? 0));
+        $this->assertSame('Contratto fornitore Zeta', $docs['data']['items'][0]['title']);
+
+        $files = AiAssistantTools::run('list_files', ['query' => 'Manuale', 'limit' => 10], $uid, $user);
+        $this->assertTrue($files['ok']);
+        $this->assertSame(1, (int) ($files['data']['count'] ?? 0));
+
+        $people = AiAssistantTools::run('list_people', ['query' => 'FullRead', 'limit' => 10], $uid, $user);
+        $this->assertTrue($people['ok']);
+        $this->assertGreaterThanOrEqual(1, (int) ($people['data']['count'] ?? 0));
+
+        $roles = AiAssistantTools::run('list_roles', ['limit' => 20], $uid, $user);
+        $this->assertTrue($roles['ok']);
+        $this->assertGreaterThanOrEqual(1, (int) ($roles['data']['count'] ?? 0));
+
+        $shopping = AiAssistantTools::run('list_shopping', ['query' => 'Carta', 'limit' => 20], $uid, $user);
+        $this->assertTrue($shopping['ok']);
+        $this->assertSame(1, (int) ($shopping['data']['count'] ?? 0));
+        $this->assertSame('Carta A4 Zeta', $shopping['data']['items'][0]['label']);
+
+        $categories = AiAssistantTools::run('list_categories', ['query' => 'Zeta', 'limit' => 20], $uid, $user);
+        $this->assertTrue($categories['ok']);
+        $this->assertSame(1, (int) ($categories['data']['count'] ?? 0));
+
+        $search = AiAssistantTools::run('search_app', [
+            'query' => 'Zeta',
+            'section' => 'all',
+            'limit' => 10,
+        ], $uid, $user);
+        $this->assertTrue($search['ok']);
+        $sections = (array) ($search['data']['sections'] ?? []);
+        $this->assertArrayHasKey('documents', $sections);
+        $this->assertArrayHasKey('files', $sections);
+        $this->assertArrayHasKey('shopping', $sections);
+        $this->assertArrayHasKey('categories', $sections);
+    }
+
+    public function testListDocumentsRespectsOwnershipIsolation(): void
+    {
+        $owner = $this->user('OwnerDocs', 'ai-owner-docs@example.test');
+        $stranger = $this->user('StrangerDocs', 'ai-stranger-docs@example.test');
+        $hidOwner = Household::ensure($owner);
+        Household::ensure($stranger);
+        CompanyAsset::create([
+            'user_id' => $owner,
+            'household_id' => $hidOwner,
+            'kind' => CompanyAsset::KIND_DOCUMENT,
+            'title' => 'Documento Segreto Owner',
+            'original_name' => 'segreto.pdf',
+            'path' => '/uploads/documents/segreto.pdf',
+            'mime' => 'application/pdf',
+            'size_bytes' => 10,
+            'share_mode' => 'private',
+        ]);
+
+        $result = AiAssistantTools::run('list_documents', [
+            'query' => 'Segreto',
+            'limit' => 10,
+        ], $stranger, ['id' => $stranger, 'modules_json' => '']);
+        $this->assertTrue($result['ok']);
+        $this->assertSame(0, (int) ($result['data']['count'] ?? 0));
+    }
+
+    public function testListContactsHidesPrivateSharedWithoutPermission(): void
+    {
+        $owner = $this->user('OwnerC', 'ai-owner-c@example.test');
+        $guest = $this->user('GuestC', 'ai-guest-c@example.test');
+        Household::ensure($owner);
+        Household::ensure($guest);
+        $invite = Household::invite($owner, 'ai-guest-c@example.test');
+        Household::acceptToken($guest, $invite['token']);
+        HouseholdPerson::syncFromMembers($owner);
+
+        Contact::create([
+            'user_id' => $owner,
+            'display_as' => 'Privato Owner',
+            'shared_with_family' => 0,
+        ]);
+        Contact::create([
+            'user_id' => $owner,
+            'display_as' => 'Condiviso Owner',
+            'shared_with_family' => 1,
+        ]);
+
+        $hid = Household::ensure($owner);
+        HouseholdRole::ensureDefaults($hid);
+        $collab = null;
+        foreach (HouseholdRole::listed($hid) as $role) {
+            if (($role['code'] ?? '') === 'collaboratore') {
+                $collab = $role;
+                break;
+            }
+        }
+        $this->assertNotNull($collab);
+        $perms = HouseholdAccess::defaultPermissions(true);
+        $perms['contacts'] = ['view' => false, 'edit' => false];
+        HouseholdRole::updateRole((int) $collab['id'], $hid, [
+            'name' => (string) $collab['name'],
+            'code' => (string) $collab['code'],
+            'description' => '',
+            'is_active' => 1,
+            'sort_order' => (int) $collab['sort_order'],
+            'permissions' => $perms,
+        ]);
+
+        $result = AiAssistantTools::run('list_contacts', [
+            'query' => 'Owner',
+            'limit' => 20,
+        ], $guest, ['id' => $guest, 'modules_json' => '']);
+        $this->assertTrue($result['ok']);
+        $names = array_column($result['data']['items'] ?? [], 'name');
+        $this->assertNotContains('Privato Owner', $names);
+        $this->assertNotContains('Condiviso Owner', $names);
+    }
+
+    public function testDefinitionsIncludeNewReadTools(): void
+    {
+        $uid = $this->user('Defs', 'ai-defs@example.test');
+        $tools = AiAssistantTools::definitions(['id' => $uid, 'modules_json' => '']);
+        $names = array_map(static fn (array $t): string => (string) ($t['function']['name'] ?? ''), $tools);
+        foreach ([
+            'list_contacts', 'list_documents', 'list_files', 'list_people',
+            'list_roles', 'list_shopping', 'list_categories', 'search_app',
+        ] as $expected) {
+            $this->assertContains($expected, $names);
+        }
+        $this->assertFalse(AiAssistantTools::mutatesData('list_documents'));
+        $this->assertFalse(AiAssistantTools::mutatesData('list_shopping'));
+        $this->assertFalse(AiAssistantTools::mutatesData('search_app'));
     }
 
     private function user(string $name, string $email): int

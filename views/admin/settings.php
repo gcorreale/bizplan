@@ -128,7 +128,7 @@ $kindLabel = static fn (string $k): string => match ($k) {
             <label class="check"><input type="checkbox" name="clear_ai_api_key" value="1"> Cancella API key salvata</label>
           </div>
         </div>
-        <p class="muted">Oltre il limite giornaliero l’assistente risponde «riprova più tardi». L’assistente può creare appuntamenti e leggere scadenze tramite tool collegati ai dati reali.</p>
+        <p class="muted">Oltre il limite giornaliero l’assistente risponde «riprova più tardi». L’assistente può creare (con conferma) e leggere in sola lettura i moduli BizPlan tramite tool collegati ai dati reali, rispettando moduli e permessi.</p>
         <button class="btn btn-primary" type="submit">Salva assistente AI</button>
       </form>
 

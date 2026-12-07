@@ -8,10 +8,14 @@ use App\Core\Database;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\CommercialDoc;
+use App\Models\CompanyAsset;
 use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\HouseholdAccess;
+use App\Models\HouseholdPerson;
+use App\Models\HouseholdRole;
+use App\Models\ShoppingList;
 use App\Models\Transaction;
 use App\Models\Warehouse;
 use App\Models\BoardPost;
@@ -20,7 +24,7 @@ use App\Models\WorkReport;
 use App\Models\WorkShift;
 
 /**
- * Tool OpenAI-compatible usati dall’assistente: crea eventi e cerca nei moduli BizPlan.
+ * Tool OpenAI-compatible usati dall’assistente: crea eventi e legge/cerca nei moduli BizPlan.
  */
 final class AiAssistantTools
 {
@@ -252,6 +256,10 @@ final class AiAssistantTools
                                 'type' => 'string',
                                 'description' => 'Filtro testo sul titolo (opzionale).',
                             ],
+                            'cost_center' => [
+                                'type' => 'string',
+                                'description' => 'Filtro esatto sul centro di costo (opzionale).',
+                            ],
                             'limit' => [
                                 'type' => 'integer',
                                 'description' => 'Numero massimo di scadenze da restituire (default 15, max 40).',
@@ -261,6 +269,27 @@ final class AiAssistantTools
                 ],
             ];
         }
+
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
+                'name' => 'list_contacts',
+                'description' => 'Cerca o elenca contatti in rubrica (propri e condivisi visibili).',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'Testo su nome, azienda, telefono o email.',
+                        ],
+                        'limit' => [
+                            'type' => 'integer',
+                            'description' => 'Max risultati (default 15, max 40).',
+                        ],
+                    ],
+                ],
+            ],
+        ];
 
         if ($uid > 0 && HouseholdAccess::can($uid, 'contacts', HouseholdAccess::ACTION_EDIT)) {
             $tools[] = [
@@ -470,8 +499,136 @@ final class AiAssistantTools
         $tools[] = [
             'type' => 'function',
             'function' => [
+                'name' => 'list_documents',
+                'description' => 'Cerca o elenca documenti aziendali (titolo, fornitore, categoria, centro di costo, n° fattura).',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'Testo da cercare (opzionale; se vuoto elenca i più recenti).',
+                        ],
+                        'limit' => [
+                            'type' => 'integer',
+                            'description' => 'Max risultati (default 15, max 40).',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
+                'name' => 'list_files',
+                'description' => 'Cerca o elenca file in Files (titolo, nome originale, descrizione).',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'Testo da cercare (opzionale; se vuoto elenca i più recenti).',
+                        ],
+                        'limit' => [
+                            'type' => 'integer',
+                            'description' => 'Max risultati (default 15, max 40).',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
+                'name' => 'list_people',
+                'description' => 'Cerca o elenca componenti dell’azienda (anagrafica).',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'Testo su nome, email, telefono, città o ruolo.',
+                        ],
+                        'limit' => [
+                            'type' => 'integer',
+                            'description' => 'Max risultati (default 20, max 40).',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
+                'name' => 'list_roles',
+                'description' => 'Cerca o elenca ruoli aziendali e relative descrizioni.',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'Testo su nome, codice o descrizione del ruolo.',
+                        ],
+                        'limit' => [
+                            'type' => 'integer',
+                            'description' => 'Max risultati (default 20, max 40).',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
+                'name' => 'list_shopping',
+                'description' => 'Legge la lista della spesa aperta (propria e quelle condivise dai colleghi).',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'Filtro testo sulla voce (opzionale).',
+                        ],
+                        'limit' => [
+                            'type' => 'integer',
+                            'description' => 'Max risultati (default 30, max 60).',
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        if (module_enabled($user, 'transactions')) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'list_categories',
+                    'description' => 'Elenca o cerca le categorie di prima nota dell’utente.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'query' => [
+                                'type' => 'string',
+                                'description' => 'Filtro sul nome categoria.',
+                            ],
+                            'type' => [
+                                'type' => 'string',
+                                'enum' => ['', 'income', 'expense'],
+                                'description' => 'Filtro tipo categoria (entrata/uscita).',
+                            ],
+                            'limit' => [
+                                'type' => 'integer',
+                                'description' => 'Max risultati (default 30, max 60).',
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+        }
+
+        $tools[] = [
+            'type' => 'function',
+            'function' => [
                 'name' => 'search_app',
-                'description' => 'Cerca trasversalmente nei moduli BizPlan (calendario, scadenze, rapportini, rubrica, prima nota, preventivi, ordini, fatture, DDT, magazzino, bacheca). Usalo se la sezione non è chiara.',
+                'description' => 'Cerca trasversalmente nei moduli BizPlan (stesse entità di Everything: rubrica, preventivi, ordini, fatture, DDT, scadenze, calendario, documenti, files, prima nota, magazzino, rapportini, bacheca, componenti, ruoli, turni, lista spesa, categorie). Usalo se la sezione non è chiara.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
@@ -482,8 +639,10 @@ final class AiAssistantTools
                         'section' => [
                             'type' => 'string',
                             'enum' => [
-                                'all', 'events', 'deadlines', 'work_reports', 'contacts',
-                                'transactions', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse', 'board',
+                                'all', 'contacts', 'quotes', 'orders', 'invoices', 'ddt',
+                                'deadlines', 'events', 'documents', 'files', 'transactions',
+                                'warehouse', 'work_reports', 'board', 'people', 'roles',
+                                'shifts', 'shopping', 'categories',
                             ],
                             'description' => 'Sezione da cercare. Usa all se non è chiaro.',
                         ],
@@ -514,10 +673,17 @@ final class AiAssistantTools
             'create_work_report' => self::createWorkReport($arguments, $userId, $user),
             'list_deadlines' => self::listDeadlines($arguments, $userId, $user),
             'list_events' => self::listEvents($arguments, $userId, $user),
+            'list_contacts' => self::listContacts($arguments, $userId, $user),
             'list_transactions' => self::listTransactions($arguments, $userId, $user),
             'list_work_reports' => self::listWorkReports($arguments, $userId, $user),
             'list_shifts' => self::listShifts($arguments, $userId, $user),
             'list_board' => self::listBoard($arguments, $userId, $user),
+            'list_documents' => self::listAssets('document', $arguments, $userId, $user),
+            'list_files' => self::listAssets('file', $arguments, $userId, $user),
+            'list_people' => self::listPeople($arguments, $userId, $user),
+            'list_roles' => self::listRoles($arguments, $userId, $user),
+            'list_shopping' => self::listShopping($arguments, $userId, $user),
+            'list_categories' => self::listCategories($arguments, $userId, $user),
             'search_documents' => self::searchDocuments($arguments, $userId, $user),
             'search_warehouse' => self::searchWarehouseTool($arguments, $userId, $user),
             'search_app' => self::searchApp($arguments, $userId, $user),
@@ -935,6 +1101,256 @@ final class AiAssistantTools
      * @param array<string, mixed> $arguments
      * @return array{ok:bool,message:string,data?:mixed}
      */
+    private static function listContacts(array $arguments, int $userId, ?array $user): array
+    {
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 15)));
+        $query = trim((string) ($arguments['query'] ?? ''));
+        $ids = HouseholdAccess::visibleMemberIds($userId, 'contacts');
+        $items = self::mapContacts(array_slice(Contact::listed($ids, $userId, $query), 0, $limit));
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessun contatto trovato.' : ('Trovati ' . count($items) . ' contatti.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/rubrica'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listAssets(string $kind, array $arguments, int $userId, ?array $user): array
+    {
+        $section = $kind === CompanyAsset::KIND_DOCUMENT ? 'documents' : 'files';
+        $label = $section === 'documents' ? 'documenti' : 'file';
+        $listUrl = $section === 'documents' ? '/app/documenti' : '/app/file';
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 15)));
+        $query = trim(mb_substr((string) ($arguments['query'] ?? ''), 0, 120));
+        $hid = Household::ensure($userId);
+        $memberIds = Household::memberIds($userId);
+        if ($memberIds === []) {
+            $memberIds = [$userId];
+        }
+        $rows = CompanyAsset::listed($kind, $userId, $hid, $memberIds);
+        if (!HouseholdAccess::can($userId, $section, HouseholdAccess::ACTION_VIEW)) {
+            $rows = array_values(array_filter(
+                $rows,
+                static fn (array $row): bool => (int) ($row['user_id'] ?? 0) === $userId
+            ));
+        }
+        if ($query !== '') {
+            $needle = mb_strtolower($query);
+            $rows = array_values(array_filter($rows, static function (array $row) use ($needle): bool {
+                $hay = mb_strtolower(trim(
+                    (string) ($row['title'] ?? '') . ' '
+                    . (string) ($row['original_name'] ?? '') . ' '
+                    . (string) ($row['supplier'] ?? '') . ' '
+                    . (string) ($row['category'] ?? '') . ' '
+                    . (string) ($row['cost_center'] ?? '') . ' '
+                    . (string) ($row['description'] ?? '') . ' '
+                    . (string) ($row['invoice_number'] ?? '')
+                ));
+
+                return str_contains($hay, $needle);
+            }));
+        }
+        $rows = array_slice($rows, 0, $limit);
+        $items = [];
+        foreach ($rows as $row) {
+            $title = trim((string) ($row['title'] ?? ''));
+            if ($title === '') {
+                $title = trim((string) ($row['original_name'] ?? ''));
+            }
+            if ($title === '') {
+                $title = $section === 'documents' ? 'Documento' : 'File';
+            }
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'title' => $title,
+                'supplier' => trim((string) ($row['supplier'] ?? '')),
+                'category' => trim((string) ($row['category'] ?? '')),
+                'cost_center' => trim((string) ($row['cost_center'] ?? '')),
+                'document_date' => (string) ($row['document_date'] ?? ''),
+                'owner' => (string) ($row['owner_name'] ?? ''),
+                'url' => $listUrl . '?q=' . rawurlencode($title),
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => $items === []
+                ? ('Nessun ' . ($section === 'documents' ? 'documento' : 'file') . ' trovato.')
+                : ('Trovati ' . count($items) . ' ' . $label . '.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => $listUrl],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listPeople(array $arguments, int $userId, ?array $user): array
+    {
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 20)));
+        $query = trim((string) ($arguments['query'] ?? ''));
+        $hid = Household::ensure($userId);
+        $rows = array_slice(HouseholdPerson::listed($hid, $query), 0, $limit);
+        $items = [];
+        foreach ($rows as $row) {
+            $name = HouseholdPerson::displayName($row);
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'name' => $name !== '' ? $name : ('Componente #' . (int) ($row['id'] ?? 0)),
+                'email' => trim((string) ($row['email'] ?? '')),
+                'phone' => trim((string) ($row['phone'] ?? '')),
+                'role' => trim((string) ($row['role_name'] ?? '')),
+                'city' => trim((string) ($row['city'] ?? '')),
+                'active' => (int) ($row['is_active'] ?? 1) === 1,
+                'url' => '/app/azienda/componenti/' . (int) ($row['id'] ?? 0) . '/modifica',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessun componente trovato.' : ('Trovati ' . count($items) . ' componenti.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/azienda'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listRoles(array $arguments, int $userId, ?array $user): array
+    {
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 20)));
+        $query = trim((string) ($arguments['query'] ?? ''));
+        $hid = Household::ensure($userId);
+        HouseholdRole::ensureDefaults($hid);
+        $rows = array_slice(HouseholdRole::listed($hid, $query), 0, $limit);
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'name' => (string) ($row['name'] ?? ''),
+                'code' => (string) ($row['code'] ?? ''),
+                'description' => trim(mb_substr((string) ($row['description'] ?? ''), 0, 200)),
+                'active' => (int) ($row['is_active'] ?? 1) === 1,
+                'url' => '/app/azienda/ruoli/' . (int) ($row['id'] ?? 0) . '/modifica',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessun ruolo trovato.' : ('Trovati ' . count($items) . ' ruoli.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/azienda?tab=ruoli'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listShopping(array $arguments, int $userId, ?array $user): array
+    {
+        $limit = max(1, min(60, (int) ($arguments['limit'] ?? 30)));
+        $query = trim(mb_strtolower((string) ($arguments['query'] ?? '')));
+        $items = [];
+        $open = ShoppingList::openFor($userId);
+        if ($open !== null) {
+            foreach (ShoppingList::items((int) $open['id']) as $row) {
+                $label = trim((string) ($row['label'] ?? ''));
+                if ($query !== '' && !str_contains(mb_strtolower($label), $query)) {
+                    continue;
+                }
+                $items[] = [
+                    'id' => (int) ($row['id'] ?? 0),
+                    'label' => $label,
+                    'done' => (int) ($row['is_done'] ?? 0) === 1,
+                    'owner' => 'tu',
+                    'url' => '/app/lista',
+                ];
+                if (count($items) >= $limit) {
+                    break;
+                }
+            }
+        }
+        if (count($items) < $limit) {
+            foreach (ShoppingList::sharedOpenFor($userId) as $list) {
+                $owner = (string) ($list['owner_name'] ?? 'collega');
+                foreach (($list['items'] ?? []) as $row) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+                    $label = trim((string) ($row['label'] ?? ''));
+                    if ($query !== '' && !str_contains(mb_strtolower($label), $query)) {
+                        continue;
+                    }
+                    $items[] = [
+                        'id' => (int) ($row['id'] ?? 0),
+                        'label' => $label,
+                        'done' => (int) ($row['is_done'] ?? 0) === 1,
+                        'owner' => $owner,
+                        'url' => '/app/lista',
+                    ];
+                    if (count($items) >= $limit) {
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessuna voce in lista spesa.' : ('Trovate ' . count($items) . ' voci in lista spesa.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/lista'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function listCategories(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'transactions')) {
+            return ['ok' => false, 'message' => 'Il modulo Prima nota non è attivo sul tuo profilo.'];
+        }
+        $limit = max(1, min(60, (int) ($arguments['limit'] ?? 30)));
+        $query = trim(mb_strtolower((string) ($arguments['query'] ?? '')));
+        $type = trim((string) ($arguments['type'] ?? ''));
+        $items = [];
+        foreach (Category::forUser($userId) as $row) {
+            $rowType = (string) ($row['type'] ?? '');
+            if ($type !== '' && $rowType !== $type) {
+                continue;
+            }
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($query !== '' && !str_contains(mb_strtolower($name), $query)) {
+                continue;
+            }
+            $items[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'name' => $name,
+                'type' => $rowType,
+                'url' => '/app/categorie/' . (int) ($row['id'] ?? 0),
+            ];
+            if (count($items) >= $limit) {
+                break;
+            }
+        }
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessuna categoria trovata.' : ('Trovate ' . count($items) . ' categorie.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/categorie'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
     private static function createTransaction(array $arguments, int $userId, ?array $user): array
     {
         if ($deny = self::denyUnlessCanEdit($userId, $user, 'transactions', 'transactions')) {
@@ -1186,6 +1602,7 @@ final class AiAssistantTools
             'title' => trim((string) ($arguments['title'] ?? '')),
             'date_from' => trim((string) ($arguments['date_from'] ?? '')),
             'date_to' => trim((string) ($arguments['date_to'] ?? '')),
+            'cost_center' => trim((string) ($arguments['cost_center'] ?? '')),
         ];
         if ($filters['status'] === '') {
             $filters['status'] = 'open';
@@ -1203,6 +1620,7 @@ final class AiAssistantTools
                 'due_on' => (string) ($row['due_on'] ?? ''),
                 'amount' => $amount,
                 'recipient' => trim((string) ($row['recipient'] ?? '')),
+                'cost_center' => trim((string) ($row['cost_center'] ?? '')),
                 'is_completed' => (int) ($row['is_completed'] ?? 0) === 1,
                 'is_active' => (int) ($row['is_active'] ?? 0) === 1,
                 'url' => '/app/scadenze/' . (int) ($row['id'] ?? 0),
@@ -1256,26 +1674,46 @@ final class AiAssistantTools
             return ['ok' => false, 'message' => 'Indica cosa cercare.'];
         }
         $section = trim((string) ($arguments['section'] ?? 'all'));
-        if ($section === '') {
+        if ($section === '' || $section === 'all') {
             $section = 'all';
         }
+        $labels = EverythingSearch::typeLabels();
+        if ($section !== 'all' && !isset($labels[$section])) {
+            return ['ok' => false, 'message' => 'Sezione non valida per la ricerca.'];
+        }
         $limit = max(1, min(20, (int) ($arguments['limit'] ?? 8)));
-        $sections = $section === 'all'
-            ? ['events', 'deadlines', 'work_reports', 'contacts', 'transactions', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse', 'board']
-            : [$section];
-
+        $found = EverythingSearch::search(
+            $userId,
+            $user,
+            $query,
+            $section === 'all' ? null : $section,
+            $limit
+        );
         $results = [];
-        $total = 0;
-        foreach ($sections as $key) {
-            $chunk = self::searchSection($key, $query, $userId, $user, $limit);
-            if ($chunk === null || $chunk['items'] === []) {
+        foreach ($found['items'] as $item) {
+            if (!is_array($item)) {
                 continue;
             }
-            $results[$key] = $chunk;
-            $total += count($chunk['items']);
+            $type = (string) ($item['type'] ?? '');
+            if ($type === '' || !isset($labels[$type])) {
+                continue;
+            }
+            if (!isset($results[$type])) {
+                $results[$type] = [
+                    'label' => (string) ($item['label'] ?? $labels[$type]),
+                    'url' => self::sectionListUrl($type),
+                    'items' => [],
+                ];
+            }
+            $results[$type]['items'][] = [
+                'title' => (string) ($item['title'] ?? ''),
+                'excerpt' => (string) ($item['excerpt'] ?? ''),
+                'meta' => (string) ($item['meta'] ?? ''),
+                'url' => (string) ($item['url'] ?? self::sectionListUrl($type)),
+            ];
         }
-
-        if ($total === 0) {
+        $total = (int) ($found['total'] ?? 0);
+        if ($total === 0 || $results === []) {
             return [
                 'ok' => true,
                 'message' => 'Nessun risultato per «' . $query . '».',
@@ -1288,6 +1726,31 @@ final class AiAssistantTools
             'message' => 'Trovati ' . $total . ' risultati per «' . $query . '».',
             'data' => ['query' => $query, 'sections' => $results, 'count' => $total],
         ];
+    }
+
+    private static function sectionListUrl(string $type): string
+    {
+        return match ($type) {
+            'contacts' => '/app/rubrica',
+            'quotes' => '/app/preventivi',
+            'orders' => '/app/ordini',
+            'invoices' => '/app/fatture',
+            'ddt' => '/app/ddt',
+            'deadlines' => '/app/scadenze',
+            'events' => '/app/avvenimenti',
+            'documents' => '/app/documenti',
+            'files' => '/app/file',
+            'transactions' => '/app/movimenti',
+            'warehouse' => '/app/magazzino',
+            'work_reports' => '/app/rapportini',
+            'board' => '/app/bacheca',
+            'people' => '/app/azienda',
+            'roles' => '/app/azienda?tab=ruoli',
+            'shifts' => '/app/azienda?tab=turni',
+            'shopping' => '/app/lista',
+            'categories' => '/app/categorie',
+            default => '/app/cerca',
+        };
     }
 
     /**
@@ -1470,6 +1933,7 @@ final class AiAssistantTools
                 'title' => (string) ($row['title'] ?? ''),
                 'due_on' => (string) ($row['due_on'] ?? ''),
                 'amount' => ($row['amount'] !== null && $row['amount'] !== '') ? money((float) $row['amount']) : null,
+                'cost_center' => trim((string) ($row['cost_center'] ?? '')),
                 'url' => '/app/scadenze/' . (int) ($row['id'] ?? 0),
             ];
         }

@@ -85,7 +85,7 @@ final class DashboardHeroMetaTest extends TestCase
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertMatchesRegularExpression('/app\.css\?v=\d+/', $layout);
         $this->assertMatchesRegularExpression('/app\.js\?v=\d+/', $layout);
-        $this->assertGreaterThanOrEqual(132, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(133, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $this->assertStringContainsString('drop-shadow', $css);
         $this->assertStringContainsString('.biz-weather-icon', $css);

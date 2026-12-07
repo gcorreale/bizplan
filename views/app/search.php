@@ -125,6 +125,9 @@ $filterHref = static function (?string $type) use ($q, $perPage): string {
               <li class="search-result">
                 <a class="search-result-link" href="<?= e((string) ($item['url'] ?? '/app')) ?>">
                   <span class="search-result-title"><?= e((string) ($item['title'] ?? '')) ?></span>
+                  <?php if (trim((string) ($item['match_field'] ?? '')) !== ''): ?>
+                    <span class="search-result-field muted">Campo: <?= e((string) $item['match_field']) ?></span>
+                  <?php endif; ?>
                   <?php if (trim((string) ($item['meta'] ?? '')) !== ''): ?>
                     <span class="search-result-meta muted"><?= e((string) $item['meta']) ?></span>
                   <?php endif; ?>

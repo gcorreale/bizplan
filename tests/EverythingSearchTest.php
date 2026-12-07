@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Core\Database;
+use App\Models\CommercialDoc;
 use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Event;
@@ -197,6 +199,117 @@ final class EverythingSearchTest extends DatabaseTestCase
         $this->assertSame(0, $result['total']);
     }
 
+    public function testCoverageManifestCoversEveryNonTechnicalColumnAndRequiresNotes(): void
+    {
+        $manifest = EverythingSearch::coverageManifest();
+        $this->assertNotEmpty($manifest);
+        foreach ($manifest as $key => $entry) {
+            $table = (string) ($entry['table'] ?? '');
+            $this->assertNotSame('', $table, $key);
+            $include = $entry['include'] ?? [];
+            $exclude = $entry['exclude'] ?? [];
+            $this->assertIsArray($include);
+            $this->assertIsArray($exclude);
+            $overlap = array_intersect($include, $exclude);
+            $this->assertSame([], $overlap, $key . ' include/exclude overlap');
+
+            $cols = array_column(Database::fetchAll('PRAGMA table_info(' . $table . ')'), 'name');
+            $this->assertNotEmpty($cols, $table);
+            foreach ($cols as $col) {
+                $this->assertTrue(
+                    in_array($col, $include, true) || in_array($col, $exclude, true),
+                    "Colonna non inventariata: {$table}.{$col} (manifest {$key})"
+                );
+            }
+            foreach ($include as $col) {
+                $this->assertContains($col, $cols, "Include assente nello schema: {$table}.{$col}");
+            }
+            foreach ($cols as $col) {
+                if (preg_match(EverythingSearch::NOTES_COLUMN_PATTERN, $col) !== 1) {
+                    continue;
+                }
+                $this->assertContains(
+                    $col,
+                    $include,
+                    "Campo note obbligatorio non in include: {$table}.{$col}"
+                );
+                $this->assertNotContains(
+                    $col,
+                    $exclude,
+                    "Campo note non può essere escluso: {$table}.{$col}"
+                );
+            }
+        }
+
+        $declared = EverythingSearch::declaredSearchExpressions();
+        foreach (['contacts', 'deadlines', 'events', 'documents', 'files', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse', 'work_reports', 'people', 'shifts', 'board'] as $type) {
+            $blob = strtolower(implode(' ', $declared[$type] ?? []));
+            $this->assertMatchesRegularExpression(
+                '/note|description|body|work_description|site_description|lines_json/',
+                $blob,
+                "Espressioni ricerca senza note/descrizione per {$type}"
+            );
+        }
+    }
+
+    public function testSearchFindsNotesAndReportsMatchField(): void
+    {
+        $uid = $this->user('Ada', 'ada-notes@example.test');
+        Household::ensure($uid);
+        Contact::create([
+            'user_id' => $uid,
+            'display_as' => 'Solo Titolo',
+            'notes' => 'Annotazione segreta Quetzalcoatl',
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Scadenza mute',
+            'description' => 'Centro costo Quetzalcoatl note lunghe',
+            'cost_center' => 'CC-99',
+            'amount' => 1234.56,
+            'due_on' => date('Y-m-d', strtotime('+5 days')),
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        $hid = Household::ensure($uid);
+        CommercialDoc::create([
+            'user_id' => $uid,
+            'household_id' => $hid,
+            'kind' => 'invoice',
+            'invoice_type' => 'fiscale',
+            'number' => 'FT-1',
+            'doc_date' => date('Y-m-d'),
+            'customer_name' => 'Cliente X',
+            'status' => 'bozza',
+            'currency' => 'EUR',
+            'notes' => 'Nota fattura Quetzalcoatl',
+            'lines_json' => json_encode([
+                ['description' => 'Articolo Quetzalcoatl', 'qty' => 1, 'price' => 10, 'unit' => 'Pz', 'vat' => 22, 'notes' => 'nota riga'],
+            ], JSON_UNESCAPED_UNICODE),
+            'total_amount' => 10,
+            'shared_with_family' => 0,
+        ]);
+
+        $user = User::find($uid);
+        $byNotes = EverythingSearch::search($uid, $user, 'Quetzalcoatl');
+        $this->assertGreaterThanOrEqual(3, $byNotes['total']);
+        $fields = array_column($byNotes['items'], 'match_field');
+        $this->assertNotEmpty($fields);
+        $this->assertTrue(
+            (bool) array_filter(
+                $byNotes['items'],
+                static fn (array $item): bool => str_contains((string) ($item['excerpt'] ?? ''), ':')
+                    && str_contains((string) ($item['excerpt_html'] ?? ''), 'search-hit')
+            )
+        );
+
+        $amount = EverythingSearch::search($uid, $user, '1.234,56', 'deadlines');
+        $this->assertGreaterThanOrEqual(1, $amount['total']);
+        $cost = EverythingSearch::search($uid, $user, 'CC-99', 'deadlines');
+        $this->assertGreaterThanOrEqual(1, $cost['total']);
+    }
+
     public function testDashboardEverythingMarkupIsCspSafe(): void
     {
         $view = (string) file_get_contents(dirname(__DIR__) . '/views/app/dashboard.php');
@@ -229,8 +342,11 @@ final class EverythingSearchTest extends DatabaseTestCase
 
         $searchView = (string) file_get_contents(dirname(__DIR__) . '/views/app/search.php');
         $this->assertStringContainsString('search-type-filters', $searchView);
+        $this->assertStringContainsString('match_field', $searchView);
+        $this->assertStringContainsString('Campo:', $searchView);
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $this->assertStringContainsString('search-hit', $css);
+        $this->assertStringContainsString('search-result-field', $css);
         $this->assertStringContainsString('button.biz-hero-cta', $css);
         $this->assertStringContainsString('.biz-everything {', $css);
     }

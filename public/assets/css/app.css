@@ -2442,8 +2442,12 @@ button.biz-hero-cta {
   font-weight: 650;
   line-height: 1.3;
 }
-.search-result-meta {
+.search-result-meta,
+.search-result-field {
   font-size: 0.85rem;
+}
+.search-result-field {
+  font-weight: 600;
 }
 .search-result-excerpt {
   font-size: 0.92rem;

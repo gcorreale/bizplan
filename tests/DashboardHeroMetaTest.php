@@ -77,6 +77,7 @@ final class DashboardHeroMetaTest extends TestCase
         $this->assertStringContainsString("script-src 'self'", $headers);
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $headers);
         $this->assertStringContainsString('geolocation=(self)', $headers);
+        $this->assertStringContainsString('microphone=(self)', $headers);
     }
 
     public function testAppLayoutCacheBustsHeroAssets(): void
@@ -84,7 +85,7 @@ final class DashboardHeroMetaTest extends TestCase
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertMatchesRegularExpression('/app\.css\?v=\d+/', $layout);
         $this->assertMatchesRegularExpression('/app\.js\?v=\d+/', $layout);
-        $this->assertGreaterThanOrEqual(131, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(132, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $this->assertStringContainsString('drop-shadow', $css);
         $this->assertStringContainsString('.biz-weather-icon', $css);
@@ -103,7 +104,7 @@ final class DashboardHeroMetaTest extends TestCase
             '/\.biz-everything\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/',
             $css
         );
-        $this->assertGreaterThanOrEqual(81, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(82, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
     }
 
     public function testWeatherForecastPanelIsCspSafeAndLocalized(): void

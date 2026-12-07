@@ -2686,10 +2686,14 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
 
   const isOpen = () => !panel.hasAttribute('hidden');
   let listening = false;
-  let micBusy = false;
-  let mediaRecorder = null;
-  let mediaStream = null;
-  let audioChunks = [];
+  let wantListen = false;
+  let micStarting = false;
+  let recognition = null;
+  let draftBase = '';
+  let fatalMicError = false;
+  let submitAfterStop = false;
+  let restartTimer = 0;
+  let emptyRestarts = 0;
   const defaultPlaceholder = 'Scrivi o parla…';
   const HISTORY_KEY = 'bizplan-ai-chat';
   const HISTORY_TTL_MS = 8 * 60 * 60 * 1000;
@@ -2702,11 +2706,6 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   const resetPlaceholder = () => {
     const input = messageInput();
     if (input) input.placeholder = defaultPlaceholder;
-  };
-
-  const csrfToken = () => {
-    const token = form.querySelector('input[name="_csrf"]');
-    return token instanceof HTMLInputElement ? token.value : '';
   };
 
   const setOpen = (open) => {
@@ -2722,7 +2721,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
       panel.setAttribute('hidden', '');
       dock.classList.remove('is-open');
       openBtn.setAttribute('aria-expanded', 'false');
-      stopRecording(false);
+      stopListening(true);
     }
   };
 
@@ -2790,150 +2789,312 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     if (!el.dataset.raw) el.dataset.raw = el.textContent || '';
   });
 
+  const clearRestartTimer = () => {
+    if (restartTimer) {
+      window.clearTimeout(restartTimer);
+      restartTimer = 0;
+    }
+  };
+
+  const setMicErrorVisual = (on) => {
+    if (!(micBtn instanceof HTMLElement)) return;
+    micBtn.classList.toggle('is-error', !!on);
+  };
+
   const setListening = (on) => {
     listening = on;
     if (!(micBtn instanceof HTMLElement)) return;
     micBtn.classList.toggle('is-listening', on);
+    if (on) setMicErrorVisual(false);
     micBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     micBtn.title = on ? 'Ferma e invia' : 'Parla';
-    micBtn.setAttribute('aria-label', on ? 'Ferma registrazione' : 'Detta con la voce');
+    micBtn.setAttribute('aria-label', on ? 'Interrompi dettatura' : 'Detta con la voce');
   };
 
-  const releaseStream = () => {
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((track) => track.stop());
-      mediaStream = null;
+  const micErrorMessage = (code) => {
+    switch (code) {
+      case 'not-allowed':
+        return 'Permesso microfono negato. Ricarica la pagina, tocca di nuovo il microfono e scegli «Consenti». Se resta bloccato, nel lucchetto della barra indirizzi imposta Microfono su Consenti.';
+      case 'service-not-allowed':
+        return 'Il browser non consente il riconoscimento vocale su questo sito (permessi o policy). Verifica HTTPS e che il microfono non sia bloccato.';
+      case 'audio-capture':
+        return 'Nessun microfono disponibile su questo dispositivo.';
+      case 'network':
+        return 'Riconoscimento vocale non raggiungibile (serve connessione). Riprova tra poco.';
+      case 'language-not-supported':
+        return 'Questo browser non supporta l’italiano (it-IT) per la dettatura.';
+      case 'no-speech':
+        return 'Non ho sentito nulla. Parla più vicino al microfono e riprova.';
+      default:
+        return 'Non riesco ad ascoltare. Controlla il microfono e riprova.';
     }
   };
 
-  const pickMime = () => {
-    if (typeof MediaRecorder === 'undefined') return '';
-    const candidates = [
-      'audio/webm;codecs=opus',
-      'audio/webm',
-      'audio/mp4',
-      'audio/ogg;codecs=opus',
-    ];
-    for (const type of candidates) {
-      if (MediaRecorder.isTypeSupported(type)) return type;
-    }
-    return '';
-  };
-
-  const stopRecording = (shouldUpload) => {
-    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
-      setListening(false);
-      releaseStream();
-      if (!shouldUpload) resetPlaceholder();
-      return;
-    }
-    mediaRecorder.onstop = () => {
-      const chunks = audioChunks.slice();
-      audioChunks = [];
-      releaseStream();
-      setListening(false);
-      if (!shouldUpload) {
-        resetPlaceholder();
-        return;
-      }
-      const mime = mediaRecorder?.mimeType || 'audio/webm';
-      const blob = new Blob(chunks, { type: mime });
-      mediaRecorder = null;
-      uploadAudio(blob);
-    };
-    try { mediaRecorder.stop(); } catch (_) {
-      mediaRecorder = null;
-      releaseStream();
-      setListening(false);
-      resetPlaceholder();
-    }
-  };
-
-  const uploadAudio = async (blob) => {
+  const applyFieldText = (value) => {
     const input = messageInput();
-    if (input) input.placeholder = 'Trascrivo…';
-    micBusy = true;
-    const body = new FormData();
-    body.set('_csrf', csrfToken());
-    const ext = (blob.type || '').includes('mp4') ? 'm4a' : ((blob.type || '').includes('ogg') ? 'ogg' : 'webm');
-    body.set('audio', blob, 'voice.' + ext);
-    try {
-      const res = await fetch('/app/assistente/trascrivi', { method: 'POST', body, credentials: 'same-origin' });
-      const data = await res.json();
-      if (!(data && data.ok && data.text)) {
-        append((data && data.error) || (data && data.limit ? 'Riprova più tardi.' : 'Trascrizione non riuscita. Riprova.'), 'bot');
-        resetPlaceholder();
-        return;
-      }
-      if (!input) return;
-      input.value = String(data.text).trim();
-      input.placeholder = defaultPlaceholder;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      if (input.value) form.requestSubmit();
-    } catch (_) {
-      append('Connessione non riuscita durante la trascrizione.', 'bot');
-      resetPlaceholder();
-    } finally {
-      micBusy = false;
-    }
+    if (!input) return;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-  const startRecording = async () => {
-    if (!window.isSecureContext) {
-      append('La voce funziona solo su HTTPS.', 'bot');
-      return;
+  const syncTranscript = (finalChunk, interimChunk) => {
+    if (finalChunk) {
+      const piece = finalChunk.trim();
+      if (piece) {
+        draftBase = draftBase ? (draftBase.replace(/\s+$/, '') + ' ' + piece) : piece;
+      }
     }
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      append('Questo browser non supporta la registrazione audio.', 'bot');
-      return;
-    }
+    const interim = (interimChunk || '').trim();
+    const shown = interim
+      ? (draftBase ? (draftBase.replace(/\s+$/, '') + ' ' + interim) : interim)
+      : draftBase;
+    applyFieldText(shown);
+  };
+
+  const finishAfterStop = () => {
+    setListening(false);
+    micStarting = false;
     const input = messageInput();
-    if (input) input.placeholder = 'Attendo il microfono…';
-    micBusy = true;
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = pickMime();
-      audioChunks = [];
-      mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
-      mediaRecorder.addEventListener('dataavailable', (event) => {
-        if (event.data && event.data.size > 0) audioChunks.push(event.data);
-      });
-      mediaRecorder.start(250);
-      setListening(true);
-      if (input) input.placeholder = 'Registrazione… tocca di nuovo per inviare';
-    } catch (err) {
-      releaseStream();
-      setListening(false);
-      resetPlaceholder();
-      const name = String(err?.name || '');
-      if (name === 'NotAllowedError' || name === 'SecurityError') {
-        append('Il browser blocca ancora il microfono. Ricarica la pagina, poi tocca di nuovo l’icona e scegli «Consenti». Se resta bloccato, nelle impostazioni del sito (lucchetto nella barra indirizzi) imposta Microfono su Consenti.', 'bot');
-      } else if (name === 'NotFoundError') {
-        append('Nessun microfono trovato su questo dispositivo.', 'bot');
+    if (input) {
+      if (draftBase.trim()) {
+        applyFieldText(draftBase.trim());
+        input.placeholder = defaultPlaceholder;
+      } else if (!input.value.trim()) {
+        resetPlaceholder();
       } else {
-        append('Non riesco ad avviare il microfono. Riprova o digita il messaggio.', 'bot');
+        input.placeholder = defaultPlaceholder;
       }
-    } finally {
-      micBusy = false;
+    }
+    if (submitAfterStop) {
+      submitAfterStop = false;
+      const ready = messageInput();
+      if (ready && ready.value.trim()) {
+        window.setTimeout(() => form.requestSubmit(), 60);
+      }
     }
   };
+
+  const stopListening = (silent) => {
+    wantListen = false;
+    clearRestartTimer();
+    micStarting = false;
+    // Chiusura pannello / submit form: mai auto-inviare dalla dettatura.
+    if (silent) submitAfterStop = false;
+    if (recognition) {
+      try { recognition.stop(); } catch (_) {
+        try { recognition.abort(); } catch (__) {}
+      }
+    }
+    if (!listening) {
+      setListening(false);
+      if (silent) resetPlaceholder();
+      else finishAfterStop();
+    }
+  };
+
+  const ensureMicPermission = async () => {
+    if (!window.isSecureContext) {
+      const err = new Error('insecure');
+      err.name = 'InsecureContextError';
+      throw err;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      return;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => track.stop());
+  };
+
+  const startRecognitionSafe = () => {
+    if (!recognition || !wantListen || fatalMicError) return;
+    try {
+      recognition.start();
+    } catch (err) {
+      const name = String(err?.name || '');
+      // Already started: ignore. Otherwise surface.
+      if (name !== 'InvalidStateError') {
+        wantListen = false;
+        micStarting = false;
+        setListening(false);
+        setMicErrorVisual(true);
+        append('Non riesco ad avviare la dettatura. Riprova o digita il messaggio.', 'bot');
+        resetPlaceholder();
+      }
+    }
+  };
+
+  const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const isFirefox = /\b(Firefox|FxiOS)\b/i.test(navigator.userAgent || '');
 
   if (micBtn instanceof HTMLElement) {
-    const voiceOk = !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined');
-    if (!voiceOk) {
+    if (!window.isSecureContext) {
       micBtn.classList.add('is-unsupported');
-      micBtn.title = !window.isSecureContext ? 'La voce richiede HTTPS' : 'Registrazione non supportata';
+      micBtn.title = 'La dettatura richiede HTTPS';
       micBtn.setAttribute('aria-disabled', 'true');
-    } else {
+    } else if (!SpeechRecognitionAPI) {
+      micBtn.classList.add('is-unsupported');
+      micBtn.title = isFirefox
+        ? 'Firefox non supporta la dettatura Web Speech: usa Chrome, Edge o Safari'
+        : 'Dettatura non supportata in questo browser';
+      micBtn.setAttribute('aria-disabled', 'true');
       micBtn.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (micBusy) return;
-        if (listening) {
-          stopRecording(true);
+        append(
+          isFirefox
+            ? 'Firefox non supporta l’API di riconoscimento vocale. Per dettare usa Chrome, Edge o Safari su HTTPS, con permesso microfono.'
+            : 'Questo browser non supporta la dettatura vocale. Usa Chrome, Edge o Safari.',
+          'bot'
+        );
+      });
+    } else {
+      recognition = new SpeechRecognitionAPI();
+      recognition.lang = 'it-IT';
+      recognition.interimResults = true;
+      recognition.continuous = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.addEventListener('start', () => {
+        micStarting = false;
+        fatalMicError = false;
+        setListening(true);
+        setMicErrorVisual(false);
+        const input = messageInput();
+        if (input) input.placeholder = 'Ti ascolto… parla pure (tocca di nuovo per inviare)';
+      });
+
+      recognition.addEventListener('result', (event) => {
+        emptyRestarts = 0;
+        let finalText = '';
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const chunk = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) finalText += chunk;
+          else interim += chunk;
+        }
+        syncTranscript(finalText, interim);
+      });
+
+      recognition.addEventListener('error', (event) => {
+        const code = String(event?.error || '');
+        micStarting = false;
+        clearRestartTimer();
+
+        if (code === 'aborted') {
           return;
         }
-        startRecording();
+
+        if (code === 'no-speech') {
+          // With continuous mode the engine may end on silence; we restart via onend.
+          // Soft notice only if we are not about to keep listening.
+          if (!wantListen) {
+            append(micErrorMessage('no-speech'), 'bot');
+            setMicErrorVisual(true);
+          }
+          return;
+        }
+
+        // Fatal / user-facing errors: stop auto-restart.
+        fatalMicError = true;
+        wantListen = false;
+        submitAfterStop = false;
+        setListening(false);
+        setMicErrorVisual(true);
+        resetPlaceholder();
+        append(micErrorMessage(code), 'bot');
+      });
+
+      recognition.addEventListener('end', () => {
+        micStarting = false;
+        clearRestartTimer();
+
+        if (wantListen && !fatalMicError) {
+          emptyRestarts += 1;
+          if (emptyRestarts > 8) {
+            wantListen = false;
+            setMicErrorVisual(true);
+            append(micErrorMessage('no-speech'), 'bot');
+            finishAfterStop();
+            return;
+          }
+          // Silence ended the session: restart, guarded against loops.
+          restartTimer = window.setTimeout(() => {
+            restartTimer = 0;
+            if (!wantListen || fatalMicError) {
+              finishAfterStop();
+              return;
+            }
+            startRecognitionSafe();
+          }, 260);
+          return;
+        }
+
+        finishAfterStop();
+      });
+
+      micBtn.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (listening || micStarting || wantListen) {
+          // Secondo click: stop e invia il testo accumulato.
+          submitAfterStop = true;
+          wantListen = false;
+          clearRestartTimer();
+          try { recognition.stop(); } catch (_) {
+            try { recognition.abort(); } catch (__) {}
+            finishAfterStop();
+          }
+          return;
+        }
+
+        const input = messageInput();
+        draftBase = input ? input.value.trim() : '';
+        fatalMicError = false;
+        emptyRestarts = 0;
+        submitAfterStop = false;
+        setMicErrorVisual(false);
+        if (input) input.placeholder = 'Attendo il microfono…';
+        micStarting = true;
+        wantListen = true;
+
+        try {
+          await ensureMicPermission();
+          startRecognitionSafe();
+        } catch (err) {
+          wantListen = false;
+          micStarting = false;
+          setListening(false);
+          setMicErrorVisual(true);
+          resetPlaceholder();
+          const name = String(err?.name || '');
+          if (name === 'InsecureContextError' || String(err?.message || '') === 'insecure') {
+            append('La dettatura funziona solo su connessione sicura (HTTPS).', 'bot');
+          } else if (name === 'NotAllowedError' || name === 'SecurityError') {
+            append(micErrorMessage('not-allowed'), 'bot');
+          } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+            append(micErrorMessage('audio-capture'), 'bot');
+          } else {
+            append('Microfono non disponibile. Riprova o digita il messaggio.', 'bot');
+          }
+        }
+      });
+
+      const teardownMic = () => {
+        wantListen = false;
+        submitAfterStop = false;
+        clearRestartTimer();
+        if (recognition) {
+          try { recognition.abort(); } catch (_) {
+            try { recognition.stop(); } catch (__) {}
+          }
+        }
+        setListening(false);
+      };
+
+      window.addEventListener('pagehide', teardownMic);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') teardownMic();
       });
     }
   }
@@ -2948,7 +3109,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   });
 
   document.addEventListener('pointerdown', (event) => {
-    if (!isOpen() || listening || micBusy) return;
+    if (!isOpen() || listening || micStarting || wantListen) return;
     const target = event.target;
     if (!(target instanceof Node)) return;
     if (dock.contains(target)) return;
@@ -3023,7 +3184,7 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    stopRecording(false);
+    stopListening(true);
     clearConfirmBars();
     const input = messageInput();
     if (!input) return;

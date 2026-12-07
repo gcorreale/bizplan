@@ -15,6 +15,26 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $conta
 $lat = (string) $current('latitude', '');
 $lng = (string) $current('longitude', '');
 $sharedOn = (string) $current('shared_with_family', '0') === '1';
+$addressParts = \App\Services\AddressLookup::partsFromInput([
+    'street' => (string) $current('address_street', ''),
+    'number' => (string) $current('address_number', ''),
+    'postal_code' => (string) $current('postal_code', ''),
+    'city' => (string) $current('city', ''),
+    'province' => (string) $current('province', ''),
+    'q' => (string) $current('address', ''),
+]);
+if (
+    $addressParts['street'] === ''
+    && $addressParts['city'] === ''
+    && $addressParts['postal_code'] === ''
+    && trim((string) $current('address', '')) !== ''
+) {
+    $addressParts['street'] = trim((string) $current('address', ''));
+}
+$addressFormatted = \App\Services\AddressLookup::formatAddress($addressParts);
+if ($addressFormatted === '') {
+    $addressFormatted = trim((string) $current('address', ''));
+}
 ?>
 <section class="card">
   <p><a href="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>">← Indietro</a></p>
@@ -57,8 +77,31 @@ $sharedOn = (string) $current('shared_with_family', '0') === '1';
         <input id="contact-job" name="job_title" maxlength="160" value="<?= e($current('job_title')) ?>" autocomplete="organization-title">
       </div>
       <div class="field field-span">
-        <label for="contact-address">Indirizzo</label>
-        <textarea id="contact-address" name="address" rows="2" maxlength="500" data-contact-address><?= e($current('address')) ?></textarea>
+        <label for="contact-street">Via / piazza</label>
+        <input id="contact-street" name="address_street" maxlength="200" value="<?= e($addressParts['street']) ?>" data-contact-street autocomplete="address-line1" placeholder="Es. Via Roma">
+      </div>
+      <div class="field">
+        <label for="contact-number">Civico</label>
+        <input id="contact-number" name="address_number" maxlength="40" value="<?= e($addressParts['number']) ?>" data-contact-number autocomplete="address-line2" placeholder="Es. 12/A">
+      </div>
+      <div class="field">
+        <label for="contact-cap">CAP</label>
+        <input id="contact-cap" name="postal_code" maxlength="20" value="<?= e($addressParts['postal_code']) ?>" data-contact-cap autocomplete="postal-code" inputmode="numeric" placeholder="00100">
+      </div>
+      <div class="field">
+        <label for="contact-city">Città</label>
+        <input id="contact-city" name="city" maxlength="120" value="<?= e($addressParts['city']) ?>" data-contact-city autocomplete="address-level2">
+      </div>
+      <div class="field">
+        <label for="contact-province">Provincia</label>
+        <input id="contact-province" name="province" maxlength="10" value="<?= e($addressParts['province']) ?>" data-contact-province autocomplete="address-level1" placeholder="ES. RM">
+      </div>
+      <input type="hidden" name="address" value="<?= e($addressFormatted) ?>" data-contact-address>
+      <div class="field field-span">
+        <div class="contact-map-tools contact-address-tools">
+          <button class="btn btn-ghost btn-sm" type="button" data-contact-geocode><?= icon('search', 'btn-icon') ?> Cerca indirizzo</button>
+        </div>
+        <p class="muted field-hint" data-contact-geocode-status role="status" aria-live="polite">Cerca con Nominatim (OpenStreetMap, Italia). Se non trova nulla puoi comunque compilare i campi e fissare il punto sulla mappa.</p>
       </div>
       <div class="field">
         <label for="contact-phone">Telefono</label>
@@ -93,7 +136,6 @@ $sharedOn = (string) $current('shared_with_family', '0') === '1';
         <div class="contact-map-tools">
           <button class="btn btn-ghost btn-sm" type="button" data-contact-locate><?= icon('map-pin', 'btn-icon') ?> Usa posizione attuale</button>
           <button class="btn btn-ghost btn-sm" type="button" data-contact-clear-map>Rimuovi</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-contact-geocode>Cerca dall’indirizzo</button>
         </div>
         <div
           class="contact-map"

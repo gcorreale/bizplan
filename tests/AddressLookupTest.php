@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Services\AddressLookup;
+use PHPUnit\Framework\TestCase;
+
+final class AddressLookupTest extends TestCase
+{
+    protected function tearDown(): void
+    {
+        AddressLookup::setHttpClient(null);
+        parent::tearDown();
+    }
+
+    public function testNormalizesItalianAbbreviationsAndHouseNumbers(): void
+    {
+        $this->assertSame(
+            'Via Dante, Piazza Duomo, Corso Italia, Viale Europa, Largo Augusto',
+            AddressLookup::normalizeAbbreviations('V. Dante, P.zza Duomo, C.so Italia, V.le Europa, L.go Augusto')
+        );
+        $this->assertSame('12/A', AddressLookup::normalizeHouseNumber('n. 12/A'));
+        $this->assertSame('12A', AddressLookup::alternateHouseNumber('12/A'));
+        $this->assertSame('12/B', AddressLookup::alternateHouseNumber('12B'));
+        $this->assertSame('00184', AddressLookup::normalizePostalCode('00184'));
+        $this->assertSame('RM', AddressLookup::normalizeProvince('rm'));
+    }
+
+    public function testParsesRestrictiveFreeTextIntoParts(): void
+    {
+        $parts = AddressLookup::parseFreeText('Via Roma n. 12/A 00184 Roma (RM)');
+        $this->assertSame('Via Roma', $parts['street']);
+        $this->assertSame('12/A', $parts['number']);
+        $this->assertSame('00184', $parts['postal_code']);
+        $this->assertSame('Roma', $parts['city']);
+        $this->assertSame('RM', $parts['province']);
+        $this->assertSame('Via Roma 12/A, 00184 Roma, (RM)', AddressLookup::formatAddress($parts));
+    }
+
+    public function testParsesAbbreviatedCommaSeparatedAddress(): void
+    {
+        $parts = AddressLookup::parseFreeText('P.zza Navona 1, 00186 Roma');
+        $this->assertSame('Piazza Navona', $parts['street']);
+        $this->assertSame('1', $parts['number']);
+        $this->assertSame('00186', $parts['postal_code']);
+        $this->assertSame('Roma', $parts['city']);
+    }
+
+    public function testBuildQueryFallbacksAreProgressive(): void
+    {
+        $queries = AddressLookup::buildQueryFallbacks([
+            'street' => 'Via Garibaldi',
+            'number' => '12/A',
+            'postal_code' => '20121',
+            'city' => 'Milano',
+            'province' => 'MI',
+        ]);
+        $this->assertNotEmpty($queries);
+        $this->assertSame('Via Garibaldi 12/A', $queries[0]['street'] ?? null);
+        $this->assertSame('20121', $queries[0]['postalcode'] ?? null);
+        $this->assertSame('Milano', $queries[0]['city'] ?? null);
+        $this->assertSame('Italia', $queries[0]['country'] ?? null);
+
+        $encoded = array_map(static fn (array $q): string => json_encode($q, JSON_UNESCAPED_UNICODE) ?: '', $queries);
+        $this->assertTrue((bool) preg_grep('/"street":"Via Garibaldi"/', $encoded), 'Deve esistere un fallback senza civico');
+        $this->assertTrue((bool) preg_grep('/"q":"Via Garibaldi, Milano"/', $encoded), 'Deve esistere un fallback via+città');
+    }
+
+    public function testSearchUsesFallbacksUntilHit(): void
+    {
+        $calls = [];
+        AddressLookup::setHttpClient(static function (string $url) use (&$calls): ?string {
+            $calls[] = $url;
+            if (str_contains($url, 'street=Via+Roma+12%2FA') && str_contains($url, 'postalcode=00184')) {
+                return '[]';
+            }
+            if (str_contains($url, 'street=Via+Roma') && str_contains($url, 'city=Roma') && !str_contains($url, '12')) {
+                return json_encode([[
+                    'lat' => '41.9',
+                    'lon' => '12.5',
+                    'display_name' => 'Via Roma, Roma, Italia',
+                    'address' => [
+                        'road' => 'Via Roma',
+                        'city' => 'Roma',
+                        'postcode' => '00184',
+                        'ISO3166-2-lvl6' => 'IT-RM',
+                        'country_code' => 'it',
+                    ],
+                ]], JSON_THROW_ON_ERROR);
+            }
+
+            return '[]';
+        });
+
+        $result = AddressLookup::search([
+            'street' => 'Via Roma',
+            'number' => '12/A',
+            'postal_code' => '00184',
+            'city' => 'Roma',
+            'province' => 'RM',
+        ], false);
+
+        $this->assertTrue($result['ok']);
+        $this->assertSame(41.9, $result['lat']);
+        $this->assertSame(12.5, $result['lon']);
+        $this->assertSame('Via Roma', $result['parts']['street']);
+        $this->assertSame('12/A', $result['parts']['number']);
+        $this->assertSame('00184', $result['parts']['postal_code']);
+        $this->assertSame('Roma', $result['parts']['city']);
+        $this->assertSame('RM', $result['parts']['province']);
+        $this->assertSame('Via Roma 12/A, 00184 Roma, (RM)', $result['address']);
+        $this->assertGreaterThan(1, count($calls));
+        $this->assertStringContainsString('countrycodes=it', $calls[0]);
+    }
+
+    public function testSearchReportsEmptyAndKeepsManualParts(): void
+    {
+        AddressLookup::setHttpClient(static fn (string $url): string => '[]');
+        $result = AddressLookup::search([
+            'q' => 'Via Inesistente 99999, Zzzville ZZ',
+        ], false);
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('Nessun risultato', $result['message']);
+        $this->assertStringContainsString('mappa', mb_strtolower($result['message']));
+        $this->assertNull($result['lat']);
+    }
+
+    public function testSearchRequiresMinimumInput(): void
+    {
+        $result = AddressLookup::search([], false);
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('almeno', mb_strtolower($result['message']));
+    }
+
+    public function testMapJsUsesServerGeocodeEndpoint(): void
+    {
+        $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
+        $this->assertStringContainsString('/app/rubrica/geocode', $js);
+        $this->assertStringContainsString('data-contact-geocode-status', $js);
+        $this->assertStringContainsString('data-contact-street', $js);
+        $this->assertStringContainsString('data-contact-number', $js);
+        $this->assertStringContainsString('data-contact-cap', $js);
+        $this->assertStringContainsString('data-contact-city', $js);
+        $this->assertStringContainsString('data-contact-province', $js);
+        $this->assertStringNotContainsString(
+            "nominatim.openstreetmap.org/search?format=json&limit=1&q=",
+            $js
+        );
+    }
+
+    public function testContactFormExposesStructuredAddressFields(): void
+    {
+        $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/contact-form.php');
+        $this->assertStringContainsString('data-contact-geocode', $form);
+        $this->assertStringContainsString('Cerca indirizzo', $form);
+        $this->assertStringContainsString('name="address_street"', $form);
+        $this->assertStringContainsString('name="address_number"', $form);
+        $this->assertStringContainsString('name="postal_code"', $form);
+        $this->assertStringContainsString('name="city"', $form);
+        $this->assertStringContainsString('name="province"', $form);
+        $this->assertStringContainsString('data-contact-geocode-status', $form);
+    }
+
+    public function testRouteRegistersGeocodeEndpoint(): void
+    {
+        $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
+        $this->assertStringContainsString("/rubrica/geocode", $routes);
+        $this->assertStringContainsString("'geocode'", $routes);
+    }
+}

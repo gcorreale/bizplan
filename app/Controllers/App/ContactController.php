@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\App;
 
 use App\Core\Auth;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -14,10 +15,33 @@ use App\Core\Uploader;
 use App\Models\Contact;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Services\AddressLookup;
 use App\Services\StorageQuota;
 
 final class ContactController
 {
+    public function geocode(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (RateLimiter::tooMany('contact-geocode:' . $uid, 20, 60)) {
+            Response::json([
+                'ok' => false,
+                'message' => 'Troppe ricerche indirizzo. Attendi un minuto e riprova, oppure inserisci il punto sulla mappa.',
+            ], 429);
+        }
+
+        $input = [
+            'q' => mb_substr($request->string('q'), 0, 500),
+            'street' => mb_substr($request->string('street'), 0, 200),
+            'number' => mb_substr($request->string('number'), 0, 40),
+            'postal_code' => mb_substr($request->string('postal_code'), 0, 20),
+            'city' => mb_substr($request->string('city'), 0, 120),
+            'province' => mb_substr($request->string('province'), 0, 10),
+        ];
+        $result = AddressLookup::search($input, true);
+        Response::json($result);
+    }
+
     public function index(Request $request): void
     {
         $uid = Auth::userId();
@@ -299,13 +323,15 @@ final class ContactController
             Validator::fail($request, $errors);
         }
 
+        $address = $this->composeAddress($request);
+
         return [
             'first_name' => $first,
             'last_name' => $last,
             'company' => $company,
             'display_as' => $display,
             'job_title' => mb_substr(trim($request->string('job_title')), 0, 160),
-            'address' => mb_substr(trim($request->string('address')), 0, 500),
+            'address' => $address,
             'phone' => mb_substr(trim($request->string('phone')), 0, 60),
             'phone_other' => mb_substr(trim($request->string('phone_other')), 0, 60),
             'email' => $email,
@@ -316,6 +342,24 @@ final class ContactController
             'longitude' => $longitude,
             'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'contacts', $request->bool('shared_with_family')),
         ];
+    }
+
+    private function composeAddress(Request $request): string
+    {
+        $parts = AddressLookup::partsFromInput([
+            'street' => $request->string('address_street'),
+            'number' => $request->string('address_number'),
+            'postal_code' => $request->string('postal_code'),
+            'city' => $request->string('city'),
+            'province' => $request->string('province'),
+            'q' => $request->string('address'),
+        ]);
+        $formatted = AddressLookup::formatAddress($parts);
+        if ($formatted !== '') {
+            return mb_substr($formatted, 0, 500);
+        }
+
+        return mb_substr(trim($request->string('address')), 0, 500);
     }
 
     private function storeAttachments(Request $request, int $contactId, int $userId): void

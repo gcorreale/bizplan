@@ -1857,12 +1857,117 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     }
   }
 
+  const streetInput = form?.querySelector('[data-contact-street]');
+  const numberInput = form?.querySelector('[data-contact-number]');
+  const capInput = form?.querySelector('[data-contact-cap]');
+  const cityInput = form?.querySelector('[data-contact-city]');
+  const provinceInput = form?.querySelector('[data-contact-province]');
+  const addressHidden = form?.querySelector('[data-contact-address]');
+  const geocodeStatus = form?.querySelector('[data-contact-geocode-status]');
+  const geocodeBtn = form?.querySelector('[data-contact-geocode]');
+
+  const setGeocodeStatus = (message, isError) => {
+    if (!(geocodeStatus instanceof HTMLElement)) return;
+    geocodeStatus.textContent = message;
+    geocodeStatus.classList.toggle('field-error', Boolean(isError));
+    geocodeStatus.classList.toggle('muted', !isError);
+  };
+
+  const composeContactAddress = () => {
+    const street = (streetInput instanceof HTMLInputElement ? streetInput.value : '').trim();
+    const number = (numberInput instanceof HTMLInputElement ? numberInput.value : '').trim();
+    const cap = (capInput instanceof HTMLInputElement ? capInput.value : '').trim();
+    const city = (cityInput instanceof HTMLInputElement ? cityInput.value : '').trim();
+    const province = (provinceInput instanceof HTMLInputElement ? provinceInput.value : '').trim().toUpperCase();
+    const line = [street, number].filter(Boolean).join(' ');
+    const capCity = [cap, city].filter(Boolean).join(' ');
+    const bits = [];
+    if (line) bits.push(line);
+    if (capCity) bits.push(capCity);
+    if (province) bits.push('(' + province + ')');
+    const value = bits.join(', ');
+    if (addressHidden instanceof HTMLInputElement) addressHidden.value = value;
+    return value;
+  };
+
+  const fillAddressParts = (parts, address) => {
+    if (!(parts && typeof parts === 'object')) return;
+    if (streetInput instanceof HTMLInputElement && parts.street != null) streetInput.value = String(parts.street);
+    if (numberInput instanceof HTMLInputElement && parts.number != null) numberInput.value = String(parts.number);
+    if (capInput instanceof HTMLInputElement && parts.postal_code != null) capInput.value = String(parts.postal_code);
+    if (cityInput instanceof HTMLInputElement && parts.city != null) cityInput.value = String(parts.city);
+    if (provinceInput instanceof HTMLInputElement && parts.province != null) provinceInput.value = String(parts.province);
+    if (addressHidden instanceof HTMLInputElement) {
+      addressHidden.value = address ? String(address) : composeContactAddress();
+    }
+  };
+
+  [streetInput, numberInput, capInput, cityInput, provinceInput].forEach((el) => {
+    el?.addEventListener('input', composeContactAddress);
+  });
+
+  geocodeBtn?.addEventListener('click', async () => {
+    composeContactAddress();
+    const params = new URLSearchParams();
+    const street = (streetInput instanceof HTMLInputElement ? streetInput.value : '').trim();
+    const number = (numberInput instanceof HTMLInputElement ? numberInput.value : '').trim();
+    const cap = (capInput instanceof HTMLInputElement ? capInput.value : '').trim();
+    const city = (cityInput instanceof HTMLInputElement ? cityInput.value : '').trim();
+    const province = (provinceInput instanceof HTMLInputElement ? provinceInput.value : '').trim();
+    const address = (addressHidden instanceof HTMLInputElement ? addressHidden.value : '').trim();
+    if (!(street || city || cap || address)) {
+      setGeocodeStatus('Compila almeno via e città (o un indirizzo), poi riprova. In alternativa tocca la mappa.', true);
+      return;
+    }
+    if (street) params.set('street', street);
+    if (number) params.set('number', number);
+    if (cap) params.set('postal_code', cap);
+    if (city) params.set('city', city);
+    if (province) params.set('province', province);
+    if (address) params.set('q', address);
+    if (geocodeBtn instanceof HTMLButtonElement) geocodeBtn.disabled = true;
+    setGeocodeStatus('Ricerca in corso…', false);
+    try {
+      const res = await fetch('/app/rubrica/geocode?' + params.toString(), {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => null);
+      if (!data || typeof data !== 'object') {
+        setGeocodeStatus('Risposta non valida dal server. Puoi inserire l’indirizzo a mano e toccare la mappa.', true);
+        return;
+      }
+      if (data.parts) fillAddressParts(data.parts, data.address || '');
+      else composeContactAddress();
+      if (!data.ok || data.lat == null || data.lon == null) {
+        setGeocodeStatus(
+          String(data.message || 'Nessun risultato. Puoi lasciare i campi compilati e fissare il punto sulla mappa.'),
+          true
+        );
+        return;
+      }
+      const lat = Number(data.lat);
+      const lon = Number(data.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        setGeocodeStatus('Coordinate non valide. Prova a toccare la mappa.', true);
+        return;
+      }
+      if (typeof window.__contactSetMapPoint === 'function') {
+        window.__contactSetMapPoint(lat, lon, 16);
+      }
+      setGeocodeStatus(String(data.message || 'Indirizzo trovato.') + (data.display_name ? ' · ' + data.display_name : ''), false);
+    } catch {
+      setGeocodeStatus('Ricerca non riuscita (rete o timeout). Compila i campi e tocca la mappa per il punto.', true);
+    } finally {
+      if (geocodeBtn instanceof HTMLButtonElement) geocodeBtn.disabled = false;
+    }
+  });
+
   const picker = document.querySelector('[data-contact-map]');
   if (!(picker && window.L && form)) return;
   setupIcons();
   const latInput = form.querySelector('[data-contact-lat]');
   const lngInput = form.querySelector('[data-contact-lng]');
-  const address = form.querySelector('[data-contact-address]');
   let startLat = parseFloat(picker.getAttribute('data-lat') || '');
   let startLng = parseFloat(picker.getAttribute('data-lng') || '');
   const hasStart = !Number.isNaN(startLat) && !Number.isNaN(startLng);
@@ -1886,6 +1991,7 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     if (lngInput instanceof HTMLInputElement) lngInput.value = String(lng);
     if (zoom) map.setView([lat, lng], zoom);
   };
+  window.__contactSetMapPoint = setPoint;
   if (hasStart) setPoint(startLat, startLng);
   map.on('click', (event) => {
     setPoint(event.latlng.lat, event.latlng.lng);
@@ -1910,27 +2016,6 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
       (pos) => setPoint(pos.coords.latitude, pos.coords.longitude, 16),
       () => window.alert('Impossibile ottenere la posizione attuale.')
     );
-  });
-
-  form.querySelector('[data-contact-geocode]')?.addEventListener('click', async () => {
-    const q = (address instanceof HTMLTextAreaElement ? address.value : '').trim();
-    if (q === '') {
-      window.alert('Scrivi prima un indirizzo.');
-      return;
-    }
-    try {
-      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q);
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error('lookup failed');
-      const rows = await res.json();
-      if (!Array.isArray(rows) || rows.length < 1) {
-        window.alert('Indirizzo non trovato.');
-        return;
-      }
-      setPoint(parseFloat(rows[0].lat), parseFloat(rows[0].lon), 16);
-    } catch {
-      window.alert('Ricerca indirizzo non riuscita. Prova a toccare la mappa.');
-    }
   });
 })();
 

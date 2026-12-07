@@ -66,7 +66,8 @@ final class Trash
             (string) ($row['title'] ?? 'Appuntamento'),
             (string) ($row['start_at'] ?? '')
         );
-        Event::deleteOwned($id, $userId);
+        // Cancella per titolare del record (il referente può aver autorizzato la delete).
+        self::deleteRecordRow(Event::class, $row);
 
         return $trashId;
     }
@@ -81,7 +82,7 @@ final class Trash
             (string) ($row['title'] ?? 'Scadenza'),
             trim((string) ($row['due_on'] ?? '') . ' ' . (string) ($row['recipient'] ?? ''))
         );
-        Deadline::deleteOwned($id, $userId);
+        self::deleteRecordRow(Deadline::class, $row);
 
         return $trashId;
     }
@@ -107,7 +108,7 @@ final class Trash
         if (Database::tableExists('contact_attachments')) {
             Database::execute('DELETE FROM contact_attachments WHERE contact_id = ?', [$id]);
         }
-        Contact::deleteOwned($id, $userId);
+        self::deleteRecordRow(Contact::class, $row);
 
         return $trashId;
     }
@@ -125,7 +126,7 @@ final class Trash
             ['attachments' => $attachments]
         );
         Database::execute('DELETE FROM transaction_attachments WHERE transaction_id = ?', [$id]);
-        Transaction::deleteOwned($id, $userId);
+        self::deleteRecordRow(Transaction::class, $row);
 
         return $trashId;
     }
@@ -150,7 +151,7 @@ final class Trash
             ['attachments' => $attachments]
         );
         Database::execute('DELETE FROM work_report_attachments WHERE work_report_id = ?', [$id]);
-        WorkReport::deleteOwned($id, $userId);
+        self::deleteRecordRow(WorkReport::class, $row);
 
         return $trashId;
     }
@@ -167,7 +168,7 @@ final class Trash
             trim($label . ' ' . (string) ($row['number'] ?? '')),
             trim((string) ($row['customer_name'] ?? '') . ' · ' . (string) ($row['doc_date'] ?? ''))
         );
-        CommercialDoc::deleteOwned($id, $userId);
+        self::deleteRecordRow(CommercialDoc::class, $row);
 
         return $trashId;
     }
@@ -197,7 +198,7 @@ final class Trash
             Database::execute('DELETE FROM board_post_attachments WHERE post_id = ?', [$id]);
         }
         BoardPost::deleteReadsForPost($id);
-        BoardPost::deleteOwned($id, $userId);
+        self::deleteRecordRow(BoardPost::class, $row);
 
         return $trashId;
     }
@@ -237,9 +238,34 @@ final class Trash
         );
         CompanyAsset::deleteReadsForAsset($id);
         Database::execute('DELETE FROM company_asset_shares WHERE asset_id = ?', [$id]);
-        Database::execute('DELETE FROM company_assets WHERE id = ? AND user_id = ?', [$id, $userId]);
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        $deleted = Database::execute(
+            'DELETE FROM company_assets WHERE id = ? AND user_id = ?',
+            [$id, $ownerId]
+        );
+        if ($deleted < 1) {
+            // Fallback se user_id assente/incoerente: cancella per id (già autorizzato a monte).
+            Database::execute('DELETE FROM company_assets WHERE id = ?', [$id]);
+        }
 
         return $trashId;
+    }
+
+    /**
+     * Elimina il record con lo user_id del titolare (non dell'attore che ha autorizzato).
+     * Evita 404 quando il referente sposta nel cestino una voce di un sottoutente.
+     *
+     * @param class-string<Event|Deadline|Contact|Transaction|WorkReport|CommercialDoc|BoardPost> $model
+     * @param array<string, mixed> $row
+     */
+    private static function deleteRecordRow(string $model, array $row): void
+    {
+        $id = (int) ($row['id'] ?? 0);
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        if ($id < 1 || $ownerId < 1) {
+            throw new RuntimeException('Elemento non valido per il cestino.');
+        }
+        $model::deleteOwned($id, $ownerId);
     }
 
     public static function restore(int $trashId, int $userId): void

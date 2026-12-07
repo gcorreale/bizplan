@@ -409,11 +409,11 @@ composer install
 vendor/bin/phpunit
 ```
 
-Coprono inviti azienda, anagrafica componenti e ruoli, permessi sul condiviso, ownership del referente sulle voci dei sottoutenti (`PrincipalRecordAccessTest`), isolamento dei movimenti, blocco della cancellazione di un conto con movimenti e il limite dei tentativi 2FA.
+Coprono inviti azienda, anagrafica componenti e ruoli, permessi sul condiviso, ownership del referente sulle voci dei sottoutenti (`PrincipalRecordAccessTest`), eliminazioni/modifiche end-to-end sui controller (`PrincipalDestroyControllerTest`: POST destroy/bulk del referente su record di sottoutente, cestino senza 404), isolamento dei movimenti, blocco della cancellazione di un conto con movimenti e il limite dei tentativi 2FA.
 
 ### Matrice permessi (referente / sottoutente / altro account)
 
-Helper centralizzato: `HouseholdAccess::isPrincipalOf`, `canViewRecord`, `canEditRecord`, `canViewAsset`, `canEditAsset`, `ownOrSharedSql`; UI via `company_can_manage()`.
+Helper centralizzato: `HouseholdAccess::isPrincipalOf`, `canViewRecord`, `canEditRecord`, `canViewAsset`, `canEditAsset`, `ownOrSharedSql`; UI via `company_can_manage()`. Il cestino (`Trash::discard*`) cancella col `user_id` del titolare del record (non dell’attore), così il referente non prende 404 dopo Elimina.
 
 | Entità | Referente su voce sottoutente | Sottoutente su voce altrui/owner | Altro account |
 | --- | --- | --- | --- |

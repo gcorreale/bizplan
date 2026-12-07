@@ -31,6 +31,9 @@ final class Response
                 $to = '/';
             }
         }
+        if (self::throwInTests()) {
+            throw HttpFlowException::redirect($to, $status);
+        }
         http_response_code($status);
         header('Location: ' . $to);
         exit;
@@ -38,6 +41,9 @@ final class Response
 
     public static function abort(int $status, string $message = ''): never
     {
+        if (self::throwInTests()) {
+            throw HttpFlowException::abort($status, $message);
+        }
         if ($status === 404) {
             View::render('public.error', [
                 'title' => 'Pagina non trovata',
@@ -64,6 +70,11 @@ final class Response
             'code' => $status,
             'message' => $message !== '' ? $message : 'Si è verificato un errore.',
         ], 'public', $status);
+    }
+
+    private static function throwInTests(): bool
+    {
+        return Env::get('APP_ENV') === 'testing';
     }
 
     public static function text(string $body, string $contentType, int $status = 200): never

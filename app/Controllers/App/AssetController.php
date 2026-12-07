@@ -873,6 +873,8 @@ final class AssetController
                 }
                 $this->flashInFolder('Documento eliminato', $redirect, $folderId, $hid, CompanyAsset::KIND_DOCUMENT);
             }
+        } catch (\App\Core\HttpFlowException $e) {
+            throw $e;
         } catch (\Throwable) {
             Session::flash('error', 'File non trovato.');
             Response::redirect($redirect);
@@ -985,6 +987,8 @@ final class AssetController
         }
         try {
             \App\Services\Trash::discardDeadline($row, $actorId);
+        } catch (\App\Core\HttpFlowException $e) {
+            throw $e;
         } catch (\Throwable) {
             Deadline::deleteManageable($deadlineId, $actorId, 'deadlines');
         }
@@ -1191,6 +1195,12 @@ final class AssetController
                         }
                     }
                     $deleted++;
+                } catch (\App\Core\HttpFlowException $e) {
+                    // Solo abort "non trovato" su singolo id: non interrompere il massivo.
+                    if ($e->kind === 'abort') {
+                        continue;
+                    }
+                    throw $e;
                 } catch (\Throwable) {
                     continue;
                 }

@@ -285,16 +285,17 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .flash-warn ul { margin: 8px 0 0; padding-left: 18px; }
 .field-error { color: #8b2e2e; font-size: 0.8rem; }
 
-.app-shell, .admin-shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+.app-shell, .admin-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; width: 100%; max-width: 100%; }
 .sidebar {
   background: var(--chrome); color: #f3f7f4; padding: 22px 14px; display: flex; flex-direction: column; gap: 18px;
+  min-width: 0;
 }
 .sidebar a, .sidebar button { color: inherit; }
 .side-nav { display: grid; gap: 4px; }
 .side-nav a { border-radius: 12px; opacity: 0.82; }
 .side-nav a:hover, .side-nav a.is-active { background: rgba(255,255,255,0.1); opacity: 1; }
 .side-nav:has(.nav-group) { gap: 12px; }
-.main { padding: 28px; overflow-x: clip; max-width: 100%; }
+.main { padding: 28px; overflow-x: clip; max-width: 100%; min-width: 0; width: 100%; box-sizing: border-box; }
 .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
 .topbar-actions, .mobile-bar-actions { display: flex; align-items: center; gap: 8px; }
 .alert-bell-form { margin: 0; }
@@ -1769,9 +1770,11 @@ html[data-theme="dark"] .site-footer a {
   gap: 12px;
   align-items: flex-end;
   margin: 0 0 14px;
+  max-width: 100%;
+  min-width: 0;
 }
-.contact-toolbar .field { margin: 0; min-width: 140px; }
-.contact-toolbar .contact-search { flex: 1; min-width: 180px; }
+.contact-toolbar .field { margin: 0; min-width: 0; flex: 1 1 140px; }
+.contact-toolbar .contact-search { flex: 1 1 160px; min-width: 0; }
 .contact-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1823,6 +1826,9 @@ a.contact-abc-item:hover {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: color-mix(in srgb, var(--card) 92%, var(--pine) 8%);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .contact-main {
   display: flex;
@@ -1838,9 +1844,11 @@ a.contact-abc-item:hover {
 .contact-meta { font-size: 0.85rem; }
 .contact-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   flex-shrink: 0;
+  max-width: 100%;
 }
 .contact-actions form { margin: 0; }
 .contact-details {
@@ -1867,35 +1875,56 @@ a.contact-abc-item:hover {
 .contact-outlook-show {
   display: grid;
   gap: 14px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.card:has(.contact-outlook-form),
+.card:has(.contact-outlook-show),
+.card:has(.contact-list) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 .contact-outlook-panel {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: color-mix(in srgb, var(--card) 96%, var(--pine) 4%);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .contact-outlook-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 140px);
   gap: 16px 20px;
   align-items: start;
+  max-width: 100%;
+  min-width: 0;
 }
 .contact-outlook-mid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
+  max-width: 100%;
+  min-width: 0;
 }
 .contact-outlook-identity {
   display: grid;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
 }
 .contact-outlook-row {
   display: grid;
-  grid-template-columns: minmax(120px, 150px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr);
   gap: 8px 12px;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
 }
 .contact-outlook-row-top { align-items: start; }
 .contact-outlook-label {
@@ -1928,16 +1957,22 @@ a.contact-abc-item:hover {
 }
 .contact-email-wrap,
 .contact-address-type-wrap {
-  grid-template-columns: minmax(100px, 130px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 130px) minmax(0, 1fr);
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
 }
 .contact-file-as-wrap {
-  grid-template-columns: minmax(150px, 200px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
 }
 .contact-file-as-block {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
+  max-width: 100%;
+  min-width: 0;
 }
 .contact-file-as-preview {
   margin: 0;
@@ -1947,6 +1982,9 @@ a.contact-abc-item:hover {
   background: color-mix(in srgb, var(--paper) 90%, var(--pine) 10%);
   font-size: 0.92rem;
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .contact-file-as-preview strong {
   color: var(--ink);
@@ -1960,6 +1998,7 @@ a.contact-abc-item:hover {
   letter-spacing: 0.01em;
 }
 .contact-outlook-photo {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -1968,11 +2007,19 @@ a.contact-abc-item:hover {
   border-radius: 12px;
   background: color-mix(in srgb, var(--paper) 88%, var(--pine) 12%);
   align-self: stretch;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 0;
 }
 .contact-photo-preview,
 .contact-photo-placeholder {
-  width: 118px;
-  height: 118px;
+  width: min(118px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  max-width: 118px;
   border-radius: 10px;
   object-fit: cover;
 }
@@ -1983,20 +2030,35 @@ a.contact-abc-item:hover {
   color: var(--muted);
 }
 .contact-photo-placeholder svg { width: 42px; height: 42px; }
+/* Niente overlay: solo la label .contact-photo-btn apre il file picker. */
 .contact-photo-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  overflow: hidden;
+  display: none !important;
 }
-.contact-photo-btn { cursor: pointer; }
+.contact-photo-btn {
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+}
 .contact-photo-remove { font-size: 0.85rem; }
+.contact-outlook-row-title {
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr);
+}
+.contact-outlook-row select.contact-title-select,
+.contact-title-select {
+  width: 120px !important;
+  max-width: 100%;
+  min-width: 0;
+  justify-self: start;
+}
 .contact-outlook-section {
   margin: 0;
   display: grid;
   gap: 8px;
   align-content: start;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .contact-outlook-section > legend,
 .contact-outlook-section > h3 {
@@ -2098,18 +2160,45 @@ a.contact-abc-item:hover {
   align-items: center;
 }
 .contact-map {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 260px;
   border-radius: 16px;
   border: 1px solid var(--line);
   overflow: hidden;
   background: color-mix(in srgb, var(--paper) 88%, var(--pine) 12%);
   z-index: 0;
+  box-sizing: border-box;
+  isolation: isolate;
+  contain: layout paint;
+}
+.contact-map .leaflet-container,
+.contact-map .leaflet-pane,
+.contact-map .leaflet-map-pane {
+  max-width: 100%;
+}
+.contact-map .leaflet-container {
+  width: 100% !important;
+  max-width: 100%;
+  height: 100% !important;
+  overflow: hidden !important;
 }
 .contact-map-tools {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.contact-map-tools .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  height: auto;
+  min-height: 36px;
 }
 .contact-map-coords {
   margin: 6px 0 0;
@@ -3000,10 +3089,28 @@ button.biz-hero-cta {
 .contact-card.is-colleague { border-color: color-mix(in srgb, var(--pine) 28%, var(--line)); }
 
 .upload-hero { overflow: hidden; }
-.upload-dropzone { display: grid; gap: 16px; margin-top: 8px; }
+.upload-dropzone {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
 .report-upload { margin-top: 10px; position: relative; }
 .report-attachments { margin: 0 0 12px; padding-left: 18px; }
-.upload-input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+/* Non usare position:absolute+width:100% (sovrascritto dalle righe form): nascondi e apri solo via label. */
+.upload-input,
+.contact-outlook-row input.upload-input,
+.contact-outlook-control input.upload-input {
+  display: none !important;
+  position: static;
+  width: auto;
+  height: auto;
+  opacity: 1;
+  pointer-events: none;
+}
 .upload-panel {
   display: grid; place-items: center; gap: 8px; text-align: center;
   min-height: 168px; padding: 28px 20px; border-radius: 20px; cursor: pointer;

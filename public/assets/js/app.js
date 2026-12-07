@@ -1894,6 +1894,12 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
         }
       });
     });
+    title?.addEventListener('change', () => {
+      syncDisplay();
+      if (emailDisplay instanceof HTMLInputElement && !emailDisplay.dataset.touched) {
+        emailDisplay.value = fullName() || display?.value || '';
+      }
+    });
     fileAsMode?.addEventListener('change', syncDisplay);
     display?.addEventListener('input', () => {
       if (fileAsMode instanceof HTMLSelectElement) fileAsMode.value = 'custom';

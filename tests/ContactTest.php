@@ -253,11 +253,39 @@ final class ContactTest extends DatabaseTestCase
         $this->assertStringContainsString('data-contact-geocode', $form);
         $this->assertStringNotContainsString('onclick=', $form);
         $this->assertStringNotContainsString('Archivia come', $form);
+        $this->assertStringContainsString('name="name_title"', $form);
+        $this->assertStringContainsString('data-contact-title', $form);
+        $this->assertStringContainsString('contact-title-select', $form);
+        $this->assertStringContainsString('for="contact-photo"', $form);
+        $this->assertMatchesRegularExpression('/contact-photo-input[^>]*display:\s*none|class="[^"]*contact-photo-input/', $form);
         $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
         $this->assertStringContainsString('data-contact-file-as-mode', $js);
         $this->assertStringContainsString('syncFileAsOptions', $js);
         $this->assertStringContainsString('data-contact-file-as-value', $js);
+        $this->assertStringContainsString('data-contact-title', $js);
         $this->assertStringNotContainsString('data-contact-name-toggle', $js);
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
+        $this->assertStringContainsString('grid-template-columns: 248px minmax(0, 1fr)', $css);
+        $this->assertStringContainsString('.contact-map .leaflet-container', $css);
+        $this->assertStringContainsString('.contact-photo-input', $css);
+        $this->assertStringContainsString('display: none', $css);
+        $this->assertStringContainsString('.contact-title-select', $css);
+        $this->assertStringContainsString('width: 120px !important', $css);
+        $this->assertStringContainsString('.contact-outlook-row input.upload-input', $css);
+    }
+
+    public function testContactPhotoInputIsNotAnOverlay(): void
+    {
+        $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/contact-form.php');
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
+        // L'input file non deve restare position:absolute/opaco sopra le altre righe.
+        $this->assertStringContainsString('display: none !important', $css);
+        $this->assertDoesNotMatchRegularExpression(
+            '/\.contact-photo-input\s*\{[^}]*position:\s*absolute/s',
+            $css
+        );
+        $this->assertStringContainsString('contact-photo-btn', $form);
+        $this->assertStringContainsString('Carica foto', $form);
     }
 
     public function testFileAsOptionLabelsAndSplitDisplayName(): void

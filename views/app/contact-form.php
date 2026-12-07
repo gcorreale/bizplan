@@ -123,9 +123,9 @@ $nameTitles = ['', 'Sig.', 'Sig.ra', 'Dott.', 'Dott.ssa', 'Ing.', 'Avv.', 'Prof.
 
     <div class="contact-outlook-panel contact-outlook-top">
       <div class="contact-outlook-identity">
-        <div class="contact-outlook-row">
+        <div class="contact-outlook-row contact-outlook-row-title">
           <label class="contact-outlook-label" for="contact-title">Titolo</label>
-          <select id="contact-title" name="name_title" data-contact-title>
+          <select id="contact-title" class="contact-title-select" name="name_title" data-contact-title>
             <?php foreach ($nameTitles as $titleOpt): ?>
               <option value="<?= e($titleOpt) ?>" <?= (string) $current('name_title') === $titleOpt ? 'selected' : '' ?>><?= e($titleOpt !== '' ? $titleOpt : '—') ?></option>
             <?php endforeach; ?>
@@ -175,8 +175,8 @@ $nameTitles = ['', 'Sig.', 'Sig.ra', 'Dott.', 'Dott.ssa', 'Ing.', 'Avv.', 'Prof.
           <div class="contact-photo-placeholder" data-contact-photo-placeholder aria-hidden="true"><?= icon('user') ?></div>
           <img class="contact-photo-preview" src="" alt="" data-contact-photo-preview hidden>
         <?php endif; ?>
-        <label class="btn btn-ghost btn-sm contact-photo-btn" for="contact-photo">Cambia foto</label>
-        <input id="contact-photo" class="contact-photo-input" type="file" name="photo" accept="image/png,image/jpeg,image/webp" data-contact-photo-input>
+        <input id="contact-photo" class="contact-photo-input" type="file" name="photo" accept="image/png,image/jpeg,image/webp" data-contact-photo-input tabindex="-1" aria-hidden="true">
+        <label class="btn btn-ghost btn-sm contact-photo-btn" for="contact-photo"><?= $photoUrl !== '' ? 'Cambia foto' : 'Carica foto' ?></label>
         <?php if ($photoUrl !== ''): ?>
           <label class="check contact-photo-remove"><input type="checkbox" name="remove_photo" value="1"> Rimuovi</label>
         <?php endif; ?>

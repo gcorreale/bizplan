@@ -119,6 +119,7 @@ final class ContactController
     {
         $uid = Auth::userId();
         $payload = $this->payload($request);
+        $payload = $this->applyPhoto($request, $payload, null);
         $id = Contact::create(['user_id' => $uid, ...$payload]);
         $this->storeAttachments($request, $id, $uid);
         Session::flash('success', 'Contatto salvato.');
@@ -209,6 +210,7 @@ final class ContactController
             Response::abort(404, 'Contatto non trovato.');
         }
         $payload = $this->payload($request);
+        $payload = $this->applyPhoto($request, $payload, $contact);
         // Le schede collega restano condivise e collegate all'utente azienda.
         if (Contact::isColleagueCard($contact)) {
             $payload['shared_with_family'] = 1;
@@ -297,22 +299,39 @@ final class ContactController
     {
         $first = mb_substr(trim($request->string('first_name')), 0, 120);
         $last = mb_substr(trim($request->string('last_name')), 0, 120);
+        $middle = mb_substr(trim($request->string('middle_name')), 0, 120);
+        $nameTitle = mb_substr(trim($request->string('name_title')), 0, 40);
         $company = mb_substr(trim($request->string('company')), 0, 160);
+        $modes = Contact::fileAsModes();
+        $fileAsMode = trim($request->string('file_as_mode', 'last_first'));
+        if (!isset($modes[$fileAsMode])) {
+            $fileAsMode = 'last_first';
+        }
         $display = mb_substr(trim($request->string('display_as')), 0, 200);
-        if ($display === '') {
-            $display = Contact::defaultDisplayAs($first, $last, $company);
+        if ($fileAsMode !== 'custom' || $display === '') {
+            $display = Contact::computeDisplayAs($fileAsMode, $first, $last, $company, $display);
         }
         $errors = [];
         if ($display === '' && $first === '' && $last === '' && $company === '') {
-            $errors['display_as'] = 'Indica almeno nome, cognome, ragione sociale o come memorizzarlo.';
+            $errors['display_as'] = 'Indica almeno nome, cognome, società o come archiviarlo.';
         }
         $email = mb_substr(trim($request->string('email')), 0, 190);
-        $pec = mb_substr(trim($request->string('pec')), 0, 190);
-        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = 'Indirizzo email non valido.';
+        $email2 = mb_substr(trim($request->string('email2')), 0, 190);
+        $email3 = mb_substr(trim($request->string('email3')), 0, 190);
+        // Retrocompatibilità: pec resta allineata a email2 se non inviata separatamente.
+        $pecRaw = trim($request->string('pec'));
+        $pec = mb_substr($pecRaw !== '' ? $pecRaw : $email2, 0, 190);
+        if ($email2 === '' && $pec !== '') {
+            $email2 = $pec;
         }
-        if ($pec !== '' && !filter_var($pec, FILTER_VALIDATE_EMAIL)) {
-            $errors['pec'] = 'Indirizzo PEC non valido.';
+        foreach ([['email', $email], ['email2', $email2], ['email3', $email3], ['pec', $pec]] as [$key, $value]) {
+            if ($value !== '' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
+                $errors[$key === 'email2' ? 'email' : $key] = 'Indirizzo email non valido.';
+            }
+        }
+        $website = mb_substr(trim($request->string('website')), 0, 255);
+        if ($website !== '' && !preg_match('#^(https?://)?[\w.-]+\.[a-z]{2,}(/.*)?$#i', $website)) {
+            $errors['website'] = 'Indirizzo web non valido.';
         }
         $birthRaw = trim($request->string('birth_date'));
         $birthDate = null;
@@ -343,24 +362,101 @@ final class ContactController
         }
 
         $address = $this->composeAddress($request);
+        $addressTypes = Contact::addressTypes();
+        $addressType = trim($request->string('address_type', 'business'));
+        if (!isset($addressTypes[$addressType])) {
+            $addressType = 'business';
+        }
+
+        $phoneRows = [];
+        $rawRows = $request->input('phone_rows');
+        if (is_array($rawRows)) {
+            foreach ($rawRows as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $phoneRows[] = [
+                    'type' => (string) ($row['type'] ?? ''),
+                    'value' => (string) ($row['value'] ?? ''),
+                ];
+            }
+        }
+        if ($phoneRows === []) {
+            $phoneRows = [
+                ['type' => 'business', 'value' => $request->string('phone')],
+                ['type' => 'home', 'value' => $request->string('phone_other')],
+                ['type' => 'business_fax', 'value' => ''],
+                ['type' => 'mobile', 'value' => ''],
+            ];
+        }
+        $phones = Contact::phonesFromRows($phoneRows);
+
+        $emailDisplay = mb_substr(trim($request->string('email_display')), 0, 200);
+        if ($emailDisplay === '' && $email !== '') {
+            $emailDisplay = $display !== '' ? $display : Contact::fullName([
+                'name_title' => $nameTitle,
+                'first_name' => $first,
+                'middle_name' => $middle,
+                'last_name' => $last,
+            ]);
+        }
 
         return [
             'first_name' => $first,
             'last_name' => $last,
+            'middle_name' => $middle,
+            'name_title' => $nameTitle,
             'company' => $company,
             'display_as' => $display,
+            'file_as_mode' => $fileAsMode,
             'job_title' => mb_substr(trim($request->string('job_title')), 0, 160),
             'address' => $address,
-            'phone' => mb_substr(trim($request->string('phone')), 0, 60),
-            'phone_other' => mb_substr(trim($request->string('phone_other')), 0, 60),
+            'address_type' => $addressType,
+            'is_mailing_address' => $request->bool('is_mailing_address') ? 1 : 0,
+            ...$phones,
             'email' => $email,
+            'email2' => $email2,
+            'email3' => $email3,
+            'email_display' => $emailDisplay,
             'pec' => $pec,
+            'website' => $website,
+            'im_address' => mb_substr(trim($request->string('im_address')), 0, 190),
             'notes' => mb_substr(trim($request->string('notes')), 0, 2000),
             'birth_date' => $birthDate,
             'latitude' => $latitude,
             'longitude' => $longitude,
             'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'contacts', $request->bool('shared_with_family')),
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<string, mixed>|null $existing
+     * @return array<string, mixed>
+     */
+    private function applyPhoto(Request $request, array $payload, ?array $existing): array
+    {
+        $photo = $request->file('photo');
+        if ($photo !== null && ($photo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $path = Uploader::image($photo, 'contacts', 3145728);
+                $old = trim((string) ($existing['photo_path'] ?? ''));
+                if ($old !== '' && $old !== $path) {
+                    Contact::unlinkPhoto($old);
+                }
+                $payload['photo_path'] = $path;
+            } catch (\RuntimeException $e) {
+                Session::flash('warn', $e->getMessage());
+            }
+        } elseif ($request->string('remove_photo') === '1') {
+            $old = trim((string) ($existing['photo_path'] ?? ''));
+            if ($old !== '') {
+                Contact::unlinkPhoto($old);
+            }
+            $payload['photo_path'] = '';
+        }
+
+        return $payload;
     }
 
     private function composeAddress(Request $request): string

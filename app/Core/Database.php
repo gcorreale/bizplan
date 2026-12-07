@@ -260,6 +260,9 @@ final class Database
             47 => static function (): void {
                 self::ensureCompanyAssetFolders();
             },
+            48 => static function (): void {
+                self::ensureContactOutlookColumns();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -286,6 +289,7 @@ final class Database
         self::ensureCompanyAssetExpiryColumns();
         self::ensureCompanyAssetReadsTable();
         self::ensureCompanyAssetFolders();
+        self::ensureContactOutlookColumns();
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -359,6 +363,53 @@ final class Database
             return;
         }
         self::ensureColumn('contacts', 'birth_date', 'TEXT');
+    }
+
+    /** Scheda contatto stile Outlook: nuovi campi + mapping retrocompatibile. */
+    private static function ensureContactOutlookColumns(): void
+    {
+        if (!self::tableExists('contacts')) {
+            return;
+        }
+        $mysql = self::driver() === 'mysql';
+        $flag = $mysql ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+        $t190 = $mysql ? "VARCHAR(190) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
+        $t255 = $mysql ? "VARCHAR(255) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
+        $t60 = $mysql ? "VARCHAR(60) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
+
+        self::ensureColumn('contacts', 'name_title', $t190);
+        self::ensureColumn('contacts', 'middle_name', $t190);
+        self::ensureColumn('contacts', 'photo_path', $t255);
+        self::ensureColumn('contacts', 'file_as_mode', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'last_first'" : "TEXT NOT NULL DEFAULT 'last_first'");
+        self::ensureColumn('contacts', 'email_display', $t255);
+        self::ensureColumn('contacts', 'email2', $t190);
+        self::ensureColumn('contacts', 'email3', $t190);
+        self::ensureColumn('contacts', 'website', $t255);
+        self::ensureColumn('contacts', 'im_address', $t190);
+        self::ensureColumn('contacts', 'phone_business', $t60);
+        self::ensureColumn('contacts', 'phone_home', $t60);
+        self::ensureColumn('contacts', 'phone_business_fax', $t60);
+        self::ensureColumn('contacts', 'phone_mobile', $t60);
+        self::ensureColumn('contacts', 'phone_row1_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'business'" : "TEXT NOT NULL DEFAULT 'business'");
+        self::ensureColumn('contacts', 'phone_row2_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'home'" : "TEXT NOT NULL DEFAULT 'home'");
+        self::ensureColumn('contacts', 'phone_row3_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'business_fax'" : "TEXT NOT NULL DEFAULT 'business_fax'");
+        self::ensureColumn('contacts', 'phone_row4_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'mobile'" : "TEXT NOT NULL DEFAULT 'mobile'");
+        self::ensureColumn('contacts', 'address_type', $mysql ? "VARCHAR(40) NOT NULL DEFAULT 'business'" : "TEXT NOT NULL DEFAULT 'business'");
+        self::ensureColumn('contacts', 'is_mailing_address', $flag);
+
+        // Mapping dati esistenti → nuovi campi (solo se ancora vuoti).
+        self::execute(
+            "UPDATE contacts SET phone_business = phone
+             WHERE COALESCE(phone_business, '') = '' AND COALESCE(phone, '') <> ''"
+        );
+        self::execute(
+            "UPDATE contacts SET phone_home = phone_other
+             WHERE COALESCE(phone_home, '') = '' AND COALESCE(phone_other, '') <> ''"
+        );
+        self::execute(
+            "UPDATE contacts SET email2 = pec
+             WHERE COALESCE(email2, '') = '' AND COALESCE(pec, '') <> ''"
+        );
     }
 
     private static function ensureAiUsageTable(): void

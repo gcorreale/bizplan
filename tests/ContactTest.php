@@ -21,6 +21,57 @@ final class ContactTest extends DatabaseTestCase
         $this->assertContains('phone_other', $names);
         $this->assertContains('pec', $names);
         $this->assertContains('linked_user_id', $names);
+        $this->assertContains('name_title', $names);
+        $this->assertContains('middle_name', $names);
+        $this->assertContains('photo_path', $names);
+        $this->assertContains('file_as_mode', $names);
+        $this->assertContains('email2', $names);
+        $this->assertContains('email3', $names);
+        $this->assertContains('email_display', $names);
+        $this->assertContains('website', $names);
+        $this->assertContains('im_address', $names);
+        $this->assertContains('phone_business', $names);
+        $this->assertContains('phone_home', $names);
+        $this->assertContains('phone_business_fax', $names);
+        $this->assertContains('phone_mobile', $names);
+        $this->assertContains('address_type', $names);
+        $this->assertContains('is_mailing_address', $names);
+    }
+
+    public function testOutlookFieldsMapLegacyPhonesAndEmails(): void
+    {
+        [$ada] = $this->family();
+        $id = Contact::create([
+            'user_id' => $ada,
+            'first_name' => 'Mario',
+            'last_name' => 'Rossi',
+            'company' => 'Acme',
+            'display_as' => 'Rossi, Mario',
+            'file_as_mode' => 'last_first',
+            'phone' => '061111',
+            'phone_other' => '333222',
+            'phone_business' => '061111',
+            'phone_home' => '333222',
+            'phone_mobile' => '333999',
+            'email' => 'mario@example.test',
+            'email2' => 'pec@example.test',
+            'pec' => 'pec@example.test',
+            'website' => 'https://acme.example',
+            'im_address' => 'mario@im',
+            'address_type' => 'business',
+            'is_mailing_address' => 1,
+            'shared_with_family' => 0,
+        ]);
+        $row = Contact::visibleTo($id, $ada);
+        $this->assertNotNull($row);
+        $this->assertSame('Rossi, Mario', Contact::computeDisplayAs('last_first', 'Mario', 'Rossi', 'Acme'));
+        $this->assertSame('Mario Rossi', Contact::defaultDisplayAs('Mario', 'Rossi'));
+        $rows = Contact::phoneRows($row);
+        $this->assertCount(4, $rows);
+        $this->assertSame('061111', $rows[0]['value']);
+        $this->assertSame('333222', $rows[1]['value']);
+        $found = Contact::listed([$ada], $ada, 'acme.example');
+        $this->assertNotEmpty($found);
     }
 
     public function testFamilySeesOnlySharedContacts(): void
@@ -180,6 +231,25 @@ final class ContactTest extends DatabaseTestCase
         $this->assertStringContainsString('data-contact-map-view', $show);
         $this->assertStringContainsString('Coordinate salvate', $show);
         $this->assertStringContainsString('Salva posizione', $show);
+        $this->assertStringContainsString('Archivia come', $show);
+        $this->assertStringContainsString('Numeri di telefono', $show);
+        $this->assertStringContainsString('Indirizzo postale', $show);
+    }
+
+    public function testContactFormUsesOutlookLayout(): void
+    {
+        $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/contact-form.php');
+        $this->assertStringContainsString('data-contact-name-toggle', $form);
+        $this->assertStringContainsString('Archivia come', $form);
+        $this->assertStringContainsString('data-contact-email-slot', $form);
+        $this->assertStringContainsString('phone_rows', $form);
+        $this->assertStringContainsString('is_mailing_address', $form);
+        $this->assertStringContainsString('data-contact-photo-input', $form);
+        $this->assertStringContainsString('data-contact-geocode', $form);
+        $this->assertStringNotContainsString('onclick=', $form);
+        $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
+        $this->assertStringContainsString('data-contact-name-toggle', $js);
+        $this->assertStringContainsString('data-contact-file-as-mode', $js);
     }
 
     public function testFamilyCanAddAttributedNotesOnSharedContacts(): void

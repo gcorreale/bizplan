@@ -12,10 +12,209 @@ final class Contact extends UserScopedModel
 {
     protected static string $table = 'contacts';
     protected static array $fillable = [
-        'user_id', 'linked_user_id', 'first_name', 'last_name', 'company', 'display_as', 'job_title',
-        'address', 'phone', 'phone_other', 'email', 'pec', 'notes', 'birth_date',
-        'latitude', 'longitude', 'shared_with_family',
+        'user_id', 'linked_user_id', 'first_name', 'last_name', 'name_title', 'middle_name',
+        'company', 'display_as', 'file_as_mode', 'job_title', 'photo_path',
+        'address', 'address_type', 'is_mailing_address',
+        'phone', 'phone_other', 'phone_business', 'phone_home', 'phone_business_fax', 'phone_mobile',
+        'phone_row1_type', 'phone_row2_type', 'phone_row3_type', 'phone_row4_type',
+        'email', 'email2', 'email3', 'email_display', 'pec', 'website', 'im_address',
+        'notes', 'birth_date', 'latitude', 'longitude', 'shared_with_family',
     ];
+
+    /** @return array<string, string> */
+    public static function phoneTypeLabels(): array
+    {
+        return [
+            'business' => 'Ufficio',
+            'home' => 'Abitazione',
+            'business_fax' => 'Fax (uff.)',
+            'mobile' => 'Cellulare',
+            'assistant' => 'Assistente',
+            'callback' => 'Richiamata',
+            'car' => 'Auto',
+            'company' => 'Aziendale',
+            'home_fax' => 'Fax (ab.)',
+            'other' => 'Altro',
+            'pager' => 'Cercapersone',
+            'primary' => 'Principale',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function phoneTypeColumns(): array
+    {
+        return [
+            'business' => 'phone_business',
+            'home' => 'phone_home',
+            'business_fax' => 'phone_business_fax',
+            'mobile' => 'phone_mobile',
+            'assistant' => 'phone_other',
+            'callback' => 'phone_other',
+            'car' => 'phone_other',
+            'company' => 'phone_business',
+            'home_fax' => 'phone_home',
+            'other' => 'phone_other',
+            'pager' => 'phone_other',
+            'primary' => 'phone',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function fileAsModes(): array
+    {
+        return [
+            'last_first' => 'Cognome, Nome',
+            'first_last' => 'Nome Cognome',
+            'company' => 'Società',
+            'last_first_company' => 'Cognome, Nome (Società)',
+            'company_last_first' => 'Società (Cognome, Nome)',
+            'custom' => 'Personalizzato',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function addressTypes(): array
+    {
+        return [
+            'business' => 'Ufficio',
+            'home' => 'Abitazione',
+            'other' => 'Altro',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function emailSlotLabels(): array
+    {
+        return [
+            '1' => 'Email',
+            '2' => 'Email 2',
+            '3' => 'Email 3',
+        ];
+    }
+
+    public static function fullName(array $row): string
+    {
+        $bits = array_filter([
+            trim((string) ($row['name_title'] ?? '')),
+            trim((string) ($row['first_name'] ?? '')),
+            trim((string) ($row['middle_name'] ?? '')),
+            trim((string) ($row['last_name'] ?? '')),
+        ], static fn (string $v): bool => $v !== '');
+
+        return implode(' ', $bits);
+    }
+
+    public static function computeDisplayAs(
+        string $mode,
+        string $firstName,
+        string $lastName,
+        string $company = '',
+        string $custom = ''
+    ): string {
+        $first = trim($firstName);
+        $last = trim($lastName);
+        $co = trim($company);
+        $nameComma = $last !== '' && $first !== ''
+            ? $last . ', ' . $first
+            : trim($last . ' ' . $first);
+        $nameSpace = trim($first . ' ' . $last);
+        return match ($mode) {
+            'first_last' => $nameSpace !== '' ? $nameSpace : $co,
+            'company' => $co !== '' ? $co : ($nameSpace !== '' ? $nameSpace : $nameComma),
+            'last_first_company' => $nameComma !== ''
+                ? ($co !== '' ? $nameComma . ' (' . $co . ')' : $nameComma)
+                : $co,
+            'company_last_first' => $co !== ''
+                ? ($nameComma !== '' ? $co . ' (' . $nameComma . ')' : $co)
+                : $nameComma,
+            'custom' => trim($custom) !== '' ? trim($custom) : ($nameSpace !== '' ? $nameSpace : $co),
+            default => $nameComma !== '' ? $nameComma : ($nameSpace !== '' ? $nameSpace : $co),
+        };
+    }
+
+    public static function photoUrl(array $contact): string
+    {
+        $path = trim((string) ($contact['photo_path'] ?? ''));
+        if ($path !== '' && str_starts_with($path, '/uploads/')) {
+            return $path;
+        }
+
+        return '';
+    }
+
+    /**
+     * Valori telefono per i 4 slot UI (tipo + numero).
+     *
+     * @return list<array{type:string,value:string}>
+     */
+    public static function phoneRows(array $contact): array
+    {
+        $defaults = ['business', 'home', 'business_fax', 'mobile'];
+        $rows = [];
+        for ($i = 1; $i <= 4; $i++) {
+            $type = trim((string) ($contact['phone_row' . $i . '_type'] ?? ''));
+            if ($type === '' || !isset(self::phoneTypeLabels()[$type])) {
+                $type = $defaults[$i - 1];
+            }
+            $col = self::phoneTypeColumns()[$type] ?? 'phone_other';
+            $value = trim((string) ($contact[$col] ?? ''));
+            // Fallback legacy sulle prime due righe.
+            if ($value === '' && $i === 1) {
+                $value = trim((string) ($contact['phone'] ?? ''));
+            }
+            if ($value === '' && $i === 2) {
+                $value = trim((string) ($contact['phone_other'] ?? ''));
+            }
+            $rows[] = ['type' => $type, 'value' => $value];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param list<array{type?:string,value?:string}> $rows
+     * @return array<string, string>
+     */
+    public static function phonesFromRows(array $rows): array
+    {
+        $out = [
+            'phone_business' => '',
+            'phone_home' => '',
+            'phone_business_fax' => '',
+            'phone_mobile' => '',
+            'phone_other' => '',
+            'phone_row1_type' => 'business',
+            'phone_row2_type' => 'home',
+            'phone_row3_type' => 'business_fax',
+            'phone_row4_type' => 'mobile',
+        ];
+        $labels = self::phoneTypeLabels();
+        $columns = self::phoneTypeColumns();
+        $defaults = ['business', 'home', 'business_fax', 'mobile'];
+        foreach (array_values($rows) as $i => $row) {
+            if ($i > 3) {
+                break;
+            }
+            $type = trim((string) ($row['type'] ?? ''));
+            if ($type === '' || !isset($labels[$type])) {
+                $type = $defaults[$i];
+            }
+            $value = mb_substr(trim((string) ($row['value'] ?? '')), 0, 60);
+            $out['phone_row' . ($i + 1) . '_type'] = $type;
+            $col = $columns[$type] ?? 'phone_other';
+            if ($value !== '') {
+                $out[$col] = $value;
+            }
+        }
+        $out['phone'] = $out['phone_business'] !== '' ? $out['phone_business'] : ($out['phone_mobile'] !== '' ? $out['phone_mobile'] : $out['phone_home']);
+        if ($out['phone_other'] === '') {
+            $out['phone_other'] = $out['phone_mobile'] !== '' && $out['phone_mobile'] !== $out['phone']
+                ? $out['phone_mobile']
+                : $out['phone_home'];
+        }
+
+        return $out;
+    }
 
     /**
      * @param list<int> $userIds
@@ -39,13 +238,22 @@ final class Contact extends UserScopedModel
                 LOWER(COALESCE(c.display_as, \'\')) LIKE ?
                 OR LOWER(COALESCE(c.first_name, \'\')) LIKE ?
                 OR LOWER(COALESCE(c.last_name, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.middle_name, \'\')) LIKE ?
                 OR LOWER(COALESCE(c.company, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.job_title, \'\')) LIKE ?
                 OR LOWER(COALESCE(c.phone, \'\')) LIKE ?
                 OR LOWER(COALESCE(c.phone_other, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.phone_business, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.phone_home, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.phone_mobile, \'\')) LIKE ?
                 OR LOWER(COALESCE(c.email, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.email2, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.email3, \'\')) LIKE ?
                 OR LOWER(COALESCE(c.pec, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.website, \'\')) LIKE ?
+                OR LOWER(COALESCE(c.im_address, \'\')) LIKE ?
             )';
-            for ($i = 0; $i < 8; $i++) {
+            for ($i = 0; $i < 17; $i++) {
                 $params[] = $like;
             }
         }
@@ -184,12 +392,12 @@ final class Contact extends UserScopedModel
 
     public static function defaultDisplayAs(string $firstName, string $lastName, string $company = ''): string
     {
-        $name = trim(trim($firstName) . ' ' . trim($lastName));
-        if ($name !== '') {
-            return $name;
-        }
+        return self::computeDisplayAs('first_last', $firstName, $lastName, $company);
+    }
 
-        return trim($company);
+    public static function unlinkPhoto(string $path): void
+    {
+        self::unlinkUpload($path);
     }
 
     /** @return list<array<string, mixed>> */

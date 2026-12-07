@@ -1817,18 +1817,118 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
   if (form) {
     const first = form.querySelector('[data-contact-first]');
     const last = form.querySelector('[data-contact-last]');
+    const middle = form.querySelector('[data-contact-middle]');
+    const title = form.querySelector('[data-contact-title]');
     const company = form.querySelector('[data-contact-company]');
     const display = form.querySelector('[data-contact-display]');
-    let displayTouched = display instanceof HTMLInputElement && display.value.trim() !== '';
-    display?.addEventListener('input', () => {
-      displayTouched = true;
-    });
-    const syncDisplay = () => {
-      if (!(display instanceof HTMLInputElement) || displayTouched) return;
-      const name = [first?.value, last?.value].map((v) => (v || '').trim()).filter(Boolean).join(' ');
-      display.value = name || (company?.value || '').trim();
+    const fileAsMode = form.querySelector('[data-contact-file-as-mode]');
+    const nameSummary = form.querySelector('[data-contact-fullname-summary]');
+    const nameToggle = form.querySelector('[data-contact-name-toggle]');
+    const namePanel = form.querySelector('[data-contact-name-panel]');
+    const emailSlot = form.querySelector('[data-contact-email-slot]');
+    const emailVisible = form.querySelector('[data-contact-email-visible]');
+    const email1 = form.querySelector('[data-contact-email-1]');
+    const email2 = form.querySelector('[data-contact-email-2]');
+    const email3 = form.querySelector('[data-contact-email-3]');
+    const emailDisplay = form.querySelector('[data-contact-email-display]');
+    const photoInput = form.querySelector('[data-contact-photo-input]');
+    const photoPreview = form.querySelector('[data-contact-photo-preview]');
+    const photoPlaceholder = form.querySelector('[data-contact-photo-placeholder]');
+
+    const fullName = () => [title?.value, first?.value, middle?.value, last?.value]
+      .map((v) => (v || '').trim())
+      .filter(Boolean)
+      .join(' ');
+
+    const syncNameSummary = () => {
+      if (!(nameSummary instanceof HTMLElement)) return;
+      const value = fullName();
+      nameSummary.textContent = value || 'Specifica nome…';
     };
-    [first, last, company].forEach((el) => el?.addEventListener('input', syncDisplay));
+
+    const computeFileAs = (mode, firstName, lastName, companyName, custom) => {
+      const firstV = (firstName || '').trim();
+      const lastV = (lastName || '').trim();
+      const co = (companyName || '').trim();
+      const nameComma = lastV && firstV ? lastV + ', ' + firstV : (lastV + ' ' + firstV).trim();
+      const nameSpace = (firstV + ' ' + lastV).trim();
+      if (mode === 'first_last') return nameSpace || co;
+      if (mode === 'company') return co || nameSpace || nameComma;
+      if (mode === 'last_first_company') return nameComma ? (co ? nameComma + ' (' + co + ')' : nameComma) : co;
+      if (mode === 'company_last_first') return co ? (nameComma ? co + ' (' + nameComma + ')' : co) : nameComma;
+      if (mode === 'custom') return (custom || '').trim() || nameSpace || co;
+      return nameComma || nameSpace || co;
+    };
+
+    const syncDisplay = () => {
+      if (!(display instanceof HTMLInputElement)) return;
+      const mode = fileAsMode instanceof HTMLSelectElement ? fileAsMode.value : 'last_first';
+      display.readOnly = mode !== 'custom';
+      if (mode === 'custom') return;
+      display.value = computeFileAs(mode, first?.value, last?.value, company?.value, display.value);
+    };
+
+    nameToggle?.addEventListener('click', () => {
+      if (!(namePanel instanceof HTMLElement) || !(nameToggle instanceof HTMLButtonElement)) return;
+      const open = namePanel.hasAttribute('hidden');
+      if (open) namePanel.removeAttribute('hidden');
+      else namePanel.setAttribute('hidden', '');
+      nameToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    [title, first, middle, last, company].forEach((el) => {
+      el?.addEventListener('input', () => {
+        syncNameSummary();
+        syncDisplay();
+        if (emailDisplay instanceof HTMLInputElement && !emailDisplay.dataset.touched) {
+          emailDisplay.value = fullName() || display?.value || '';
+        }
+      });
+    });
+    fileAsMode?.addEventListener('change', syncDisplay);
+    display?.addEventListener('input', () => {
+      if (fileAsMode instanceof HTMLSelectElement) fileAsMode.value = 'custom';
+      if (display instanceof HTMLInputElement) display.readOnly = false;
+    });
+    emailDisplay?.addEventListener('input', () => {
+      if (emailDisplay instanceof HTMLInputElement) emailDisplay.dataset.touched = '1';
+    });
+    syncNameSummary();
+    syncDisplay();
+
+    const emailHiddenFor = (slot) => {
+      if (slot === '2') return email2;
+      if (slot === '3') return email3;
+      return email1;
+    };
+    let activeEmailSlot = emailSlot instanceof HTMLSelectElement ? emailSlot.value : '1';
+    const syncEmailVisibleFromHidden = () => {
+      if (!(emailVisible instanceof HTMLInputElement)) return;
+      const hidden = emailHiddenFor(activeEmailSlot);
+      emailVisible.value = hidden instanceof HTMLInputElement ? hidden.value : '';
+    };
+    const syncEmailHiddenFromVisible = () => {
+      if (!(emailVisible instanceof HTMLInputElement)) return;
+      const hidden = emailHiddenFor(activeEmailSlot);
+      if (hidden instanceof HTMLInputElement) hidden.value = emailVisible.value;
+    };
+    emailSlot?.addEventListener('change', () => {
+      syncEmailHiddenFromVisible();
+      activeEmailSlot = emailSlot instanceof HTMLSelectElement ? emailSlot.value : '1';
+      syncEmailVisibleFromHidden();
+    });
+    emailVisible?.addEventListener('input', syncEmailHiddenFromVisible);
+    form.addEventListener('submit', syncEmailHiddenFromVisible);
+
+    photoInput?.addEventListener('change', () => {
+      if (!(photoInput instanceof HTMLInputElement) || !photoInput.files || !photoInput.files[0]) return;
+      const url = URL.createObjectURL(photoInput.files[0]);
+      if (photoPreview instanceof HTMLImageElement) {
+        photoPreview.src = url;
+        photoPreview.hidden = false;
+      }
+      if (photoPlaceholder instanceof HTMLElement) photoPlaceholder.hidden = true;
+    });
   }
 
   // Leaflet Icon.Default._getIconUrl always prepends imagePath to icon*Url.

@@ -57,11 +57,16 @@ final class EverythingSearch
             'contacts' => [
                 'table' => 'contacts',
                 'include' => [
-                    'first_name', 'last_name', 'company', 'display_as', 'job_title',
-                    'address', 'phone', 'phone_other', 'email', 'pec', 'notes', 'birth_date',
-                    'shared_with_family',
+                    'first_name', 'last_name', 'name_title', 'middle_name', 'company', 'display_as', 'job_title',
+                    'address', 'phone', 'phone_other', 'phone_business', 'phone_home', 'phone_business_fax', 'phone_mobile',
+                    'email', 'email2', 'email3', 'email_display', 'pec', 'website', 'im_address',
+                    'notes', 'birth_date', 'shared_with_family', 'is_mailing_address', 'address_type',
                 ],
-                'exclude' => ['id', 'user_id', 'linked_user_id', 'latitude', 'longitude', 'created_at', 'updated_at'],
+                'exclude' => [
+                    'id', 'user_id', 'linked_user_id', 'latitude', 'longitude', 'created_at', 'updated_at',
+                    'photo_path', 'file_as_mode',
+                    'phone_row1_type', 'phone_row2_type', 'phone_row3_type', 'phone_row4_type',
+                ],
             ],
             'contact_notes' => [
                 'table' => 'contact_notes',
@@ -759,11 +764,18 @@ final class EverythingSearch
         $notesAgg = '(SELECT GROUP_CONCAT(cn.body, \' \') FROM contact_notes cn WHERE cn.contact_id = c.id)';
         $attAgg = '(SELECT GROUP_CONCAT(ca.original_name, \' \') FROM contact_attachments ca WHERE ca.contact_id = c.id)';
         $shareExpr = '(CASE WHEN c.shared_with_family = 1 THEN \'condiviso azienda\' ELSE \'privato\' END)';
+        $mailExpr = '(CASE WHEN c.is_mailing_address = 1 THEN \'indirizzo postale\' ELSE \'non postale\' END)';
+        $addrTypeExpr = "(CASE c.address_type
+            WHEN 'home' THEN 'abitazione'
+            WHEN 'other' THEN 'altro'
+            ELSE 'ufficio' END)";
         $params = [...$ids, $userId];
         $cols = [
-            'c.display_as', 'c.first_name', 'c.last_name', 'c.company', 'c.job_title', 'c.address',
-            'c.phone', 'c.phone_other', 'c.email', 'c.pec', 'c.notes', 'c.birth_date',
-            $notesAgg, $attAgg, $shareExpr,
+            'c.display_as', 'c.first_name', 'c.last_name', 'c.name_title', 'c.middle_name',
+            'c.company', 'c.job_title', 'c.address',
+            'c.phone', 'c.phone_other', 'c.phone_business', 'c.phone_home', 'c.phone_business_fax', 'c.phone_mobile',
+            'c.email', 'c.email2', 'c.email3', 'c.email_display', 'c.pec', 'c.website', 'c.im_address',
+            'c.notes', 'c.birth_date', $notesAgg, $attAgg, $shareExpr, $mailExpr, $addrTypeExpr,
         ];
         $sql = 'SELECT c.*, ' . $notesAgg . ' AS notes_agg, ' . $attAgg . ' AS att_agg
              FROM contacts c
@@ -784,19 +796,43 @@ final class EverythingSearch
             if ($title === '') {
                 $title = 'Contatto #' . (int) $row['id'];
             }
+            $phones = trim(implode(' ', array_filter([
+                (string) ($row['phone'] ?? ''),
+                (string) ($row['phone_other'] ?? ''),
+                (string) ($row['phone_business'] ?? ''),
+                (string) ($row['phone_home'] ?? ''),
+                (string) ($row['phone_business_fax'] ?? ''),
+                (string) ($row['phone_mobile'] ?? ''),
+            ])));
+            $emails = trim(implode(' ', array_filter([
+                (string) ($row['email'] ?? ''),
+                (string) ($row['email2'] ?? ''),
+                (string) ($row['email3'] ?? ''),
+                (string) ($row['pec'] ?? ''),
+            ])));
             $fields = [
                 ['label' => 'Note', 'value' => (string) ($row['notes'] ?? '')],
                 ['label' => 'Note contatto', 'value' => (string) ($row['notes_agg'] ?? '')],
                 ['label' => 'Nome', 'value' => $title],
+                ['label' => 'Titolo', 'value' => (string) ($row['name_title'] ?? '')],
+                ['label' => 'Secondo nome', 'value' => (string) ($row['middle_name'] ?? '')],
                 ['label' => 'Azienda', 'value' => (string) ($row['company'] ?? '')],
-                ['label' => 'Ruolo', 'value' => (string) ($row['job_title'] ?? '')],
+                ['label' => 'Posizione', 'value' => (string) ($row['job_title'] ?? '')],
                 ['label' => 'Indirizzo', 'value' => (string) ($row['address'] ?? '')],
-                ['label' => 'Telefono', 'value' => trim((string) ($row['phone'] ?? '') . ' ' . (string) ($row['phone_other'] ?? ''))],
-                ['label' => 'Email', 'value' => (string) ($row['email'] ?? '')],
-                ['label' => 'PEC', 'value' => (string) ($row['pec'] ?? '')],
+                ['label' => 'Tipo indirizzo', 'value' => match ((string) ($row['address_type'] ?? 'business')) {
+                    'home' => 'Abitazione',
+                    'other' => 'Altro',
+                    default => 'Ufficio',
+                }],
+                ['label' => 'Telefono', 'value' => $phones],
+                ['label' => 'Email', 'value' => $emails],
+                ['label' => 'Visualizza come', 'value' => (string) ($row['email_display'] ?? '')],
+                ['label' => 'Web', 'value' => (string) ($row['website'] ?? '')],
+                ['label' => 'IM', 'value' => (string) ($row['im_address'] ?? '')],
                 ['label' => 'Data di nascita', 'value' => self::dateSearchText((string) ($row['birth_date'] ?? ''))],
                 ['label' => 'Allegati', 'value' => (string) ($row['att_agg'] ?? '')],
                 ['label' => 'Condivisione', 'value' => self::boolLabel((int) ($row['shared_with_family'] ?? 0) === 1, 'Condiviso azienda', 'Privato')],
+                ['label' => 'Indirizzo postale', 'value' => self::boolLabel((int) ($row['is_mailing_address'] ?? 1) === 1, 'Indirizzo postale', 'Non postale')],
             ];
             $match = self::matchExcerpt($fields, $tokenGroups, $title);
             $out[] = [

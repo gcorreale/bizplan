@@ -756,8 +756,12 @@ final class UserDataPortability
     private static function exportContacts(int $userId): array
     {
         $contacts = Database::fetchAll(
-            'SELECT c.id, c.first_name, c.last_name, c.company, c.display_as, c.job_title, c.address,
-                    c.phone, c.phone_other, c.email, c.pec, c.notes, c.latitude, c.longitude,
+            'SELECT c.id, c.first_name, c.last_name, c.name_title, c.middle_name, c.company, c.display_as,
+                    c.file_as_mode, c.job_title, c.photo_path, c.address, c.address_type, c.is_mailing_address,
+                    c.phone, c.phone_other, c.phone_business, c.phone_home, c.phone_business_fax, c.phone_mobile,
+                    c.phone_row1_type, c.phone_row2_type, c.phone_row3_type, c.phone_row4_type,
+                    c.email, c.email2, c.email3, c.email_display, c.pec, c.website, c.im_address,
+                    c.notes, c.birth_date, c.latitude, c.longitude,
                     c.shared_with_family, c.created_at, c.updated_at, lu.email AS linked_email
              FROM contacts c
              LEFT JOIN users lu ON lu.id = c.linked_user_id
@@ -1464,20 +1468,44 @@ final class UserDataPortability
             $linked = self::resolvePerson(self::clip($row['linked_email'] ?? '', 160), $userId, $emailMap, $ownerEmail);
             $lat = self::coordinate($row['latitude'] ?? null, -90, 90);
             $lng = self::coordinate($row['longitude'] ?? null, -180, 180);
+            $phoneBusiness = self::clip($row['phone_business'] ?? ($row['phone'] ?? ''), 40);
+            $phoneHome = self::clip($row['phone_home'] ?? ($row['phone_other'] ?? ''), 40);
+            $email2 = self::clip($row['email2'] ?? ($row['pec'] ?? ''), 160);
+            $pec = self::clip($row['pec'] ?? $email2, 160);
             $id = self::insertRow('contacts', [
                 'user_id' => $userId,
                 'linked_user_id' => $linked,
                 'first_name' => $first,
                 'last_name' => $last,
+                'name_title' => self::clip($row['name_title'] ?? '', 40),
+                'middle_name' => self::clip($row['middle_name'] ?? '', 80),
                 'company' => $company,
                 'display_as' => $display,
+                'file_as_mode' => self::clip($row['file_as_mode'] ?? 'last_first', 40) ?: 'last_first',
                 'job_title' => self::clip($row['job_title'] ?? '', 120),
+                'photo_path' => '',
                 'address' => self::clip($row['address'] ?? '', 500),
-                'phone' => self::clip($row['phone'] ?? '', 40),
-                'phone_other' => self::clip($row['phone_other'] ?? '', 40),
+                'address_type' => self::clip($row['address_type'] ?? 'business', 40) ?: 'business',
+                'is_mailing_address' => self::flag($row['is_mailing_address'] ?? 1),
+                'phone' => self::clip($row['phone'] ?? $phoneBusiness, 40),
+                'phone_other' => self::clip($row['phone_other'] ?? $phoneHome, 40),
+                'phone_business' => $phoneBusiness,
+                'phone_home' => $phoneHome,
+                'phone_business_fax' => self::clip($row['phone_business_fax'] ?? '', 40),
+                'phone_mobile' => self::clip($row['phone_mobile'] ?? '', 40),
+                'phone_row1_type' => self::clip($row['phone_row1_type'] ?? 'business', 40) ?: 'business',
+                'phone_row2_type' => self::clip($row['phone_row2_type'] ?? 'home', 40) ?: 'home',
+                'phone_row3_type' => self::clip($row['phone_row3_type'] ?? 'business_fax', 40) ?: 'business_fax',
+                'phone_row4_type' => self::clip($row['phone_row4_type'] ?? 'mobile', 40) ?: 'mobile',
                 'email' => self::clip($row['email'] ?? '', 160),
-                'pec' => self::clip($row['pec'] ?? '', 160),
+                'email2' => $email2,
+                'email3' => self::clip($row['email3'] ?? '', 160),
+                'email_display' => self::clip($row['email_display'] ?? '', 200),
+                'pec' => $pec,
+                'website' => self::clip($row['website'] ?? '', 255),
+                'im_address' => self::clip($row['im_address'] ?? '', 160),
                 'notes' => self::clip(is_scalar($row['notes'] ?? null) ? ($row['notes'] ?? '') : '', 8000),
+                'birth_date' => self::dateTime($row['birth_date'] ?? null, true),
                 'latitude' => $lat,
                 'longitude' => $lng,
                 'shared_with_family' => self::flag($row['shared_with_family'] ?? 0),
@@ -1932,7 +1960,8 @@ final class UserDataPortability
         }
         $cols = array_keys($data);
         foreach ($cols as $col) {
-            if (preg_match('/^[a-z_]+$/', $col) !== 1) {
+            // Identificatori SQL sicuri: lettere/underscore, cifre ammesse dopo il primo char (email2, phone_row1_type…).
+            if (preg_match('/^[a-z_][a-z0-9_]*$/', $col) !== 1) {
                 throw new \RuntimeException('Importazione non riuscita.');
             }
         }

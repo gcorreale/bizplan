@@ -8,11 +8,16 @@ $currentUserId = (int) ($currentUserId ?? 0);
 $errors = is_array($errors ?? null) ? $errors : [];
 $old = is_array($old ?? null) ? $old : [];
 $label = (string) ($contact['display_as'] !== '' ? $contact['display_as'] : ($contact['company'] ?: trim(($contact['first_name'] ?? '') . ' ' . ($contact['last_name'] ?? ''))));
-$phone = (string) ($contact['phone'] ?? '');
-$phoneOther = (string) ($contact['phone_other'] ?? '');
-$phoneHref = $phone !== '' ? phone_href($phone) : '';
-$phoneOtherHref = $phoneOther !== '' ? phone_href($phoneOther) : '';
+$fullName = \App\Models\Contact::fullName($contact);
+$phoneRows = \App\Models\Contact::phoneRows($contact);
+$phoneTypes = \App\Models\Contact::phoneTypeLabels();
+$addressTypes = \App\Models\Contact::addressTypes();
+$fileAsModes = \App\Models\Contact::fileAsModes();
+$fileAsMode = (string) ($contact['file_as_mode'] ?? 'last_first');
+$addressType = (string) ($contact['address_type'] ?? 'business');
 $email = (string) ($contact['email'] ?? '');
+$email2 = trim((string) ($contact['email2'] ?? '')) !== '' ? (string) $contact['email2'] : (string) ($contact['pec'] ?? '');
+$email3 = (string) ($contact['email3'] ?? '');
 $pec = (string) ($contact['pec'] ?? '');
 $ownerName = (string) ($contact['owner_name'] ?? 'Familiare');
 $ownerNote = trim((string) ($contact['notes'] ?? ''));
@@ -46,8 +51,13 @@ $isBirthday = $showBirthdays && \App\Models\Contact::isBirthdayToday($contact);
 $attachments = is_array($attachments ?? null) ? $attachments : [];
 $storageUsed = (int) ($storageUsed ?? 0);
 $storageQuota = (int) ($storageQuota ?? 209715200);
+$photoUrl = \App\Models\Contact::photoUrl($contact);
+$website = trim((string) ($contact['website'] ?? ''));
+$imAddress = trim((string) ($contact['im_address'] ?? ''));
+$emailDisplay = trim((string) ($contact['email_display'] ?? ''));
+$websiteHref = $website !== '' ? (preg_match('#^https?://#i', $website) ? $website : 'https://' . $website) : '';
 ?>
-<section class="card">
+<section class="card contact-outlook-show">
   <p><a href="/app/rubrica">← Rubrica</a></p>
   <div class="section-head">
     <div>
@@ -80,56 +90,113 @@ $storageQuota = (int) ($storageQuota ?? 209715200);
     <?php endif; ?>
   </div>
 
-  <dl class="contact-details">
-    <?php if (trim((string) ($contact['first_name'] ?? '')) !== '' || trim((string) ($contact['last_name'] ?? '')) !== ''): ?>
-      <div><dt>Nome</dt><dd><?= e(trim(($contact['first_name'] ?? '') . ' ' . ($contact['last_name'] ?? ''))) ?></dd></div>
-    <?php endif; ?>
-    <?php if (trim((string) ($contact['company'] ?? '')) !== ''): ?>
-      <div><dt>Ragione sociale</dt><dd><?= e((string) $contact['company']) ?></dd></div>
-    <?php endif; ?>
-    <?php if (trim((string) ($contact['job_title'] ?? '')) !== ''): ?>
-      <div><dt>Lavoro</dt><dd><?= e((string) $contact['job_title']) ?></dd></div>
-    <?php endif; ?>
-    <?php if ($showBirthdays && $birthFull !== ''): ?>
-      <div>
-        <dt>Compleanno</dt>
-        <dd><?= icon('cake', 'btn-icon') ?> <?= e(date('d/m/Y', strtotime($birthFull) ?: time())) ?><?= $isBirthday ? ' · oggi' : '' ?></dd>
+  <div class="contact-outlook-top contact-outlook-top-readonly">
+    <dl class="contact-outlook-identity contact-details contact-outlook-details">
+      <?php if ($fullName !== ''): ?>
+        <div class="contact-outlook-row"><dt>Nome e cognome</dt><dd><?= e($fullName) ?></dd></div>
+      <?php endif; ?>
+      <?php if (trim((string) ($contact['company'] ?? '')) !== ''): ?>
+        <div class="contact-outlook-row"><dt>Società</dt><dd><?= e((string) $contact['company']) ?></dd></div>
+      <?php endif; ?>
+      <?php if (trim((string) ($contact['job_title'] ?? '')) !== ''): ?>
+        <div class="contact-outlook-row"><dt>Posizione</dt><dd><?= e((string) $contact['job_title']) ?></dd></div>
+      <?php endif; ?>
+      <div class="contact-outlook-row">
+        <dt>Archivia come</dt>
+        <dd><?= e($label) ?><?php if (isset($fileAsModes[$fileAsMode])): ?> <span class="muted">(<?= e($fileAsModes[$fileAsMode]) ?>)</span><?php endif; ?></dd>
       </div>
-    <?php endif; ?>
-    <?php if (trim((string) ($contact['address'] ?? '')) !== ''): ?>
-      <div><dt>Indirizzo</dt><dd><?= nl2br(e((string) $contact['address'])) ?></dd></div>
-    <?php endif; ?>
-    <?php if ($phone !== ''): ?>
-      <div>
-        <dt>Telefono</dt>
+      <?php if ($showBirthdays && $birthFull !== ''): ?>
+        <div class="contact-outlook-row">
+          <dt>Compleanno</dt>
+          <dd><?= icon('cake', 'btn-icon') ?> <?= e(date('d/m/Y', strtotime($birthFull) ?: time())) ?><?= $isBirthday ? ' · oggi' : '' ?></dd>
+        </div>
+      <?php endif; ?>
+    </dl>
+    <div class="contact-outlook-photo is-readonly">
+      <?php if ($photoUrl !== ''): ?>
+        <img class="contact-photo-preview" src="<?= e($photoUrl) ?>" alt="">
+      <?php else: ?>
+        <div class="contact-photo-placeholder" aria-hidden="true"><?= icon('user') ?></div>
+      <?php endif; ?>
+    </div>
+  </div>
+
+  <section class="contact-outlook-section">
+    <h3>Internet</h3>
+    <dl class="contact-outlook-details">
+      <?php if ($email !== ''): ?>
+        <div class="contact-outlook-row"><dt>Email</dt><dd><a href="mailto:<?= e($email) ?>"><?= e($email) ?></a></dd></div>
+      <?php endif; ?>
+      <?php if ($email2 !== ''): ?>
+        <div class="contact-outlook-row"><dt>Email 2<?= $pec !== '' && $pec === $email2 ? ' / PEC' : '' ?></dt><dd><a href="mailto:<?= e($email2) ?>"><?= e($email2) ?></a></dd></div>
+      <?php elseif ($pec !== ''): ?>
+        <div class="contact-outlook-row"><dt>PEC</dt><dd><a href="mailto:<?= e($pec) ?>"><?= e($pec) ?></a></dd></div>
+      <?php endif; ?>
+      <?php if ($email3 !== ''): ?>
+        <div class="contact-outlook-row"><dt>Email 3</dt><dd><a href="mailto:<?= e($email3) ?>"><?= e($email3) ?></a></dd></div>
+      <?php endif; ?>
+      <?php if ($emailDisplay !== ''): ?>
+        <div class="contact-outlook-row"><dt>Visualizza come</dt><dd><?= e($emailDisplay) ?></dd></div>
+      <?php endif; ?>
+      <?php if ($website !== ''): ?>
+        <div class="contact-outlook-row"><dt>Indirizzo pagina Web</dt><dd><a href="<?= e($websiteHref) ?>" target="_blank" rel="noopener"><?= e($website) ?></a></dd></div>
+      <?php endif; ?>
+      <?php if ($imAddress !== ''): ?>
+        <div class="contact-outlook-row"><dt>Indirizzo IM</dt><dd><?= e($imAddress) ?></dd></div>
+      <?php endif; ?>
+    </dl>
+  </section>
+
+  <section class="contact-outlook-section">
+    <h3>Numeri di telefono</h3>
+    <dl class="contact-outlook-details contact-phone-grid">
+      <?php
+      $shownPhones = false;
+      foreach ($phoneRows as $row):
+        $value = trim((string) ($row['value'] ?? ''));
+        if ($value === '') {
+            continue;
+        }
+        $shownPhones = true;
+        $typeLabel = $phoneTypes[$row['type']] ?? 'Telefono';
+        $href = phone_href($value);
+      ?>
+        <div class="contact-outlook-row">
+          <dt><?= e($typeLabel) ?></dt>
+          <dd>
+            <?php if ($href !== ''): ?>
+              <a class="contact-call" href="<?= e($href) ?>"><?= icon('phone', 'btn-icon') ?> <?= e($value) ?></a>
+            <?php else: ?>
+              <?= e($value) ?>
+            <?php endif; ?>
+          </dd>
+        </div>
+      <?php endforeach; ?>
+      <?php if (!$shownPhones): ?>
+        <p class="muted">Nessun numero.</p>
+      <?php endif; ?>
+    </dl>
+  </section>
+
+  <section class="contact-outlook-section">
+    <h3>Indirizzi</h3>
+    <dl class="contact-outlook-details">
+      <div class="contact-outlook-row">
+        <dt>Tipo</dt>
         <dd>
-          <?php if ($phoneHref !== ''): ?>
-            <a class="contact-call" href="<?= e($phoneHref) ?>"><?= icon('phone', 'btn-icon') ?> <?= e($phone) ?></a>
-          <?php else: ?>
-            <?= e($phone) ?>
+          <?= e($addressTypes[$addressType] ?? 'Ufficio') ?>
+          <?php if ((int) ($contact['is_mailing_address'] ?? 1) === 1): ?>
+            <span class="muted">· Indirizzo postale</span>
           <?php endif; ?>
         </dd>
       </div>
-    <?php endif; ?>
-    <?php if ($phoneOther !== ''): ?>
-      <div>
-        <dt>Altro telefono</dt>
-        <dd>
-          <?php if ($phoneOtherHref !== ''): ?>
-            <a class="contact-call" href="<?= e($phoneOtherHref) ?>"><?= icon('phone', 'btn-icon') ?> <?= e($phoneOther) ?></a>
-          <?php else: ?>
-            <?= e($phoneOther) ?>
-          <?php endif; ?>
-        </dd>
-      </div>
-    <?php endif; ?>
-    <?php if ($email !== ''): ?>
-      <div><dt>Email</dt><dd><a href="mailto:<?= e($email) ?>"><?= e($email) ?></a></dd></div>
-    <?php endif; ?>
-    <?php if ($pec !== ''): ?>
-      <div><dt>PEC</dt><dd><a href="mailto:<?= e($pec) ?>"><?= e($pec) ?></a></dd></div>
-    <?php endif; ?>
-  </dl>
+      <?php if (trim((string) ($contact['address'] ?? '')) !== ''): ?>
+        <div class="contact-outlook-row"><dt>Indirizzo</dt><dd><?= nl2br(e((string) $contact['address'])) ?></dd></div>
+      <?php else: ?>
+        <p class="muted">Nessun indirizzo.</p>
+      <?php endif; ?>
+    </dl>
+  </section>
 
   <div class="contact-attachments" id="allegati">
     <div class="section-head">

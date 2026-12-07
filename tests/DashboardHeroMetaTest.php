@@ -84,7 +84,7 @@ final class DashboardHeroMetaTest extends TestCase
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertMatchesRegularExpression('/app\.css\?v=\d+/', $layout);
         $this->assertMatchesRegularExpression('/app\.js\?v=\d+/', $layout);
-        $this->assertGreaterThanOrEqual(129, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
+        $this->assertGreaterThanOrEqual(130, (int) (preg_match('/app\.css\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $this->assertStringContainsString('drop-shadow', $css);
         $this->assertStringContainsString('.biz-weather-icon', $css);
@@ -94,6 +94,11 @@ final class DashboardHeroMetaTest extends TestCase
         $this->assertStringContainsString('.biz-weather-panel', $css);
         $this->assertStringContainsString('.cal-week', $css);
         $this->assertStringContainsString('.biz-everything-panel', $css);
+<<<<<<< HEAD
+=======
+        $this->assertStringContainsString('button.biz-hero-cta', $css);
+        $this->assertStringContainsString('grid-column: 1 / -1', $css);
+>>>>>>> a6e0920 (Rende Everything ben visibile tra le azioni rapide)
         $this->assertGreaterThanOrEqual(80, (int) (preg_match('/app\.js\?v=(\d+)/', $layout, $m) ? $m[1] : 0));
     }
 

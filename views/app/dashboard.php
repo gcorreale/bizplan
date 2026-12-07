@@ -107,7 +107,7 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
       <p class="lede">Oggi hai <?= (int) $appointmentsToday ?> appuntament<?= $appointmentsToday === 1 ? 'o' : 'i' ?> e <?= (int) $activeJobs ?> rapportin<?= $activeJobs === 1 ? 'o' : 'i' ?> questo mese.</p>
     </div>
     <div class="biz-hero-actions" role="group" aria-label="Azioni rapide">
-      <div class="biz-everything" data-everything-search>
+      <div class="biz-everything is-hero-cta" data-everything-search>
         <button
           type="button"
           class="biz-hero-cta is-search"
@@ -115,6 +115,7 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
           aria-expanded="false"
           aria-controls="biz-everything-panel"
           aria-haspopup="dialog"
+          aria-label="Everything: cerca in tutto il sistema"
         >
           <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('search', 'btn-icon') ?></span>
           <span class="biz-hero-cta-copy">
@@ -141,9 +142,13 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
               placeholder="Contatti, documenti, scadenze…"
               maxlength="200"
               autocomplete="off"
+              enterkeyhint="search"
               data-everything-input
             >
-            <button class="btn btn-accent btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
+            <button class="btn btn-accent biz-everything-submit" type="submit">
+              <?= icon('search', 'btn-icon') ?>
+              <span>Cerca</span>
+            </button>
           </form>
           <p class="biz-everything-hint muted">Invio per cercare · Esc per chiudere · scorciatoia <kbd>/</kbd></p>
         </div>

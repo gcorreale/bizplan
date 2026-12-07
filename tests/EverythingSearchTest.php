@@ -200,9 +200,16 @@ final class EverythingSearchTest extends DatabaseTestCase
     public function testDashboardEverythingMarkupIsCspSafe(): void
     {
         $view = (string) file_get_contents(dirname(__DIR__) . '/views/app/dashboard.php');
-        $this->assertStringContainsString('data-everything-search', $view);
-        $this->assertStringContainsString('Everything', $view);
+        $this->assertStringContainsString('biz-hero-actions', $view);
+        $this->assertMatchesRegularExpression(
+            '/biz-hero-actions[\s\S]*data-everything-search[\s\S]*biz-hero-cta is-search[\s\S]*Everything/',
+            $view
+        );
+        $this->assertSame(1, substr_count($view, 'data-everything-search'));
+        $this->assertSame(1, substr_count($view, 'id="biz-everything-panel"'));
         $this->assertStringContainsString('action="/app/cerca"', $view);
+        $this->assertStringContainsString('biz-everything-submit', $view);
+        $this->assertStringContainsString('>Cerca</span>', $view);
         $this->assertStringNotContainsString('onclick=', $view);
         $this->assertStringNotContainsString('<script>', $view);
 
@@ -210,6 +217,7 @@ final class EverythingSearchTest extends DatabaseTestCase
         $this->assertStringContainsString('initEverythingSearch', $js);
         $this->assertStringContainsString('data-everything-toggle', $js);
         $this->assertStringContainsString("event.key === 'Escape'", $js);
+        $this->assertSame(1, substr_count($js, 'function initEverythingSearch'));
 
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("'/cerca'", $routes);
@@ -217,7 +225,10 @@ final class EverythingSearchTest extends DatabaseTestCase
 
         $searchView = (string) file_get_contents(dirname(__DIR__) . '/views/app/search.php');
         $this->assertStringContainsString('search-type-filters', $searchView);
-        $this->assertStringContainsString('search-hit', (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css'));
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
+        $this->assertStringContainsString('search-hit', $css);
+        $this->assertStringContainsString('button.biz-hero-cta', $css);
+        $this->assertStringContainsString('.biz-everything {', $css);
     }
 
     private function user(string $name, string $email): int

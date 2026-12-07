@@ -36,11 +36,27 @@ $addressFormatted = \App\Services\AddressLookup::formatAddress($addressParts);
 if ($addressFormatted === '') {
     $addressFormatted = trim((string) $current('address', ''));
 }
-$fileAsModes = \App\Models\Contact::fileAsModes();
 $fileAsMode = (string) $current('file_as_mode', 'last_first');
+$fileAsModes = \App\Models\Contact::fileAsModes();
 if (!isset($fileAsModes[$fileAsMode])) {
     $fileAsMode = 'last_first';
 }
+$fileAsOptions = \App\Models\Contact::fileAsOptionLabels(
+    (string) $current('first_name'),
+    (string) $current('last_name'),
+    (string) $current('company')
+);
+$displayPreview = (string) $current('display_as');
+if ($displayPreview === '' || $fileAsMode !== 'custom') {
+    $displayPreview = \App\Models\Contact::computeDisplayAs(
+        $fileAsMode,
+        (string) $current('first_name'),
+        (string) $current('last_name'),
+        (string) $current('company'),
+        (string) $current('display_as')
+    );
+}
+$nameTogether = trim(trim((string) $current('first_name')) . ' ' . trim((string) $current('last_name')));
 $phoneTypes = \App\Models\Contact::phoneTypeLabels();
 $addressTypes = \App\Models\Contact::addressTypes();
 $addressType = (string) $current('address_type', 'business');
@@ -75,12 +91,6 @@ if (isset($old['phone_rows']) && is_array($old['phone_rows'])) {
         $phoneRows[] = ['type' => ['business', 'home', 'business_fax', 'mobile'][count($phoneRows)], 'value' => ''];
     }
 }
-$fullName = \App\Models\Contact::fullName([
-    'name_title' => (string) $current('name_title'),
-    'first_name' => (string) $current('first_name'),
-    'middle_name' => (string) $current('middle_name'),
-    'last_name' => (string) $current('last_name'),
-]);
 $photoUrl = '';
 if ($editing) {
     $photoUrl = \App\Models\Contact::photoUrl(is_array($contact) ? $contact : []);
@@ -105,43 +115,33 @@ $nameTitles = ['', 'Sig.', 'Sig.ra', 'Dott.', 'Dott.ssa', 'Ing.', 'Avv.', 'Prof.
   <?php if (!empty($isColleague)): ?>
     <p class="muted">Scheda collega dell'azienda: puoi aggiornare tutti i campi della Rubrica. Resta condivisa con i componenti.</p>
   <?php else: ?>
-    <p class="muted">Scheda stile Outlook: «Archivia come» decide come compare in elenco. La posizione sulla mappa è facoltativa.</p>
+    <p class="muted">Scheda stile Outlook: Nome e Cognome separati; «Memorizza come» decide come compare in elenco.</p>
   <?php endif; ?>
 
   <form class="form contact-form contact-outlook-form" method="post" action="<?= $editing ? '/app/rubrica/' . (int) $contact['id'] : '/app/rubrica' ?>" enctype="multipart/form-data" data-contact-form>
     <?= csrf_field() ?>
 
-    <div class="contact-outlook-top">
+    <div class="contact-outlook-panel contact-outlook-top">
       <div class="contact-outlook-identity">
         <div class="contact-outlook-row">
-          <label class="contact-outlook-label" for="contact-fullname-trigger">Nome e cognome</label>
-          <div class="contact-outlook-control">
-            <button class="contact-fullname-trigger" type="button" id="contact-fullname-trigger" data-contact-name-toggle aria-expanded="false" aria-controls="contact-name-panel">
-              <span data-contact-fullname-summary><?= e($fullName !== '' ? $fullName : 'Specifica nome…') ?></span>
-            </button>
-            <div class="contact-name-panel" id="contact-name-panel" data-contact-name-panel hidden>
-              <div class="contact-outlook-row">
-                <label class="contact-outlook-label" for="contact-title">Titolo</label>
-                <select id="contact-title" name="name_title" data-contact-title>
-                  <?php foreach ($nameTitles as $titleOpt): ?>
-                    <option value="<?= e($titleOpt) ?>" <?= (string) $current('name_title') === $titleOpt ? 'selected' : '' ?>><?= e($titleOpt !== '' ? $titleOpt : '—') ?></option>
-                  <?php endforeach; ?>
-                </select>
-              </div>
-              <div class="contact-outlook-row">
-                <label class="contact-outlook-label" for="contact-first">Nome</label>
-                <input id="contact-first" name="first_name" maxlength="120" value="<?= e($current('first_name')) ?>" data-contact-first autocomplete="given-name">
-              </div>
-              <div class="contact-outlook-row">
-                <label class="contact-outlook-label" for="contact-middle">Secondo nome</label>
-                <input id="contact-middle" name="middle_name" maxlength="120" value="<?= e($current('middle_name')) ?>" data-contact-middle autocomplete="additional-name">
-              </div>
-              <div class="contact-outlook-row">
-                <label class="contact-outlook-label" for="contact-last">Cognome</label>
-                <input id="contact-last" name="last_name" maxlength="120" value="<?= e($current('last_name')) ?>" data-contact-last autocomplete="family-name">
-              </div>
-            </div>
-          </div>
+          <label class="contact-outlook-label" for="contact-title">Titolo</label>
+          <select id="contact-title" name="name_title" data-contact-title>
+            <?php foreach ($nameTitles as $titleOpt): ?>
+              <option value="<?= e($titleOpt) ?>" <?= (string) $current('name_title') === $titleOpt ? 'selected' : '' ?>><?= e($titleOpt !== '' ? $titleOpt : '—') ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="contact-outlook-row">
+          <label class="contact-outlook-label" for="contact-first">Nome</label>
+          <input id="contact-first" name="first_name" maxlength="120" value="<?= e($current('first_name')) ?>" data-contact-first autocomplete="given-name">
+        </div>
+        <div class="contact-outlook-row">
+          <label class="contact-outlook-label" for="contact-last">Cognome</label>
+          <input id="contact-last" name="last_name" maxlength="120" value="<?= e($current('last_name')) ?>" data-contact-last autocomplete="family-name">
+        </div>
+        <div class="contact-outlook-row">
+          <label class="contact-outlook-label" for="contact-middle">Secondo nome</label>
+          <input id="contact-middle" name="middle_name" maxlength="120" value="<?= e($current('middle_name')) ?>" data-contact-middle autocomplete="additional-name">
         </div>
         <div class="contact-outlook-row">
           <label class="contact-outlook-label" for="contact-company">Società</label>
@@ -151,15 +151,19 @@ $nameTitles = ['', 'Sig.', 'Sig.ra', 'Dott.', 'Dott.ssa', 'Ing.', 'Avv.', 'Prof.
           <label class="contact-outlook-label" for="contact-job">Posizione</label>
           <input id="contact-job" name="job_title" maxlength="160" value="<?= e($current('job_title')) ?>" autocomplete="organization-title">
         </div>
-        <div class="contact-outlook-row">
-          <label class="contact-outlook-label" for="contact-file-as">Archivia come</label>
-          <div class="contact-outlook-control contact-file-as-wrap">
-            <select id="contact-file-as" name="file_as_mode" data-contact-file-as-mode>
-              <?php foreach ($fileAsModes as $mode => $label): ?>
-                <option value="<?= e($mode) ?>" <?= $fileAsMode === $mode ? 'selected' : '' ?>><?= e($label) ?></option>
+        <div class="contact-outlook-row contact-outlook-row-top">
+          <label class="contact-outlook-label" for="contact-file-as">Memorizza come</label>
+          <div class="contact-outlook-control contact-file-as-block">
+            <select id="contact-file-as" name="file_as_mode" data-contact-file-as-mode aria-describedby="contact-file-as-preview">
+              <?php foreach ($fileAsOptions as $mode => $label): ?>
+                <option value="<?= e($mode) ?>" <?= $fileAsMode === $mode ? 'selected' : '' ?> data-file-as-base="<?= e($fileAsModes[$mode] ?? $mode) ?>"><?= e($label) ?></option>
               <?php endforeach; ?>
             </select>
-            <input id="contact-display" name="display_as" maxlength="200" value="<?= e($current('display_as')) ?>" data-contact-display autocomplete="nickname" <?= $fileAsMode === 'custom' ? '' : 'readonly' ?> title="Valore archiviato">
+            <input id="contact-display" name="display_as" maxlength="200" value="<?= e($displayPreview) ?>" data-contact-display autocomplete="nickname" <?= $fileAsMode === 'custom' ? '' : 'readonly' ?> title="Valore memorizzato in rubrica">
+            <p class="contact-file-as-preview muted" id="contact-file-as-preview" data-contact-file-as-preview role="status" aria-live="polite">
+              In rubrica: <strong data-contact-file-as-value><?= e($displayPreview !== '' ? $displayPreview : '—') ?></strong>
+              <span class="contact-name-together" data-contact-name-together><?= $nameTogether !== '' ? ' · Nome e cognome: ' . e($nameTogether) : '' ?></span>
+            </p>
             <?php if (!empty($errors['display_as'])): ?><span class="field-error"><?= e($errors['display_as']) ?></span><?php endif; ?>
           </div>
         </div>
@@ -179,58 +183,60 @@ $nameTitles = ['', 'Sig.', 'Sig.ra', 'Dott.', 'Dott.ssa', 'Ing.', 'Avv.', 'Prof.
       </div>
     </div>
 
-    <fieldset class="contact-outlook-section">
-      <legend>Internet</legend>
-      <div class="contact-outlook-row">
-        <label class="contact-outlook-label" for="contact-email-slot">Posta elettronica</label>
-        <div class="contact-outlook-control contact-email-wrap">
-          <select id="contact-email-slot" data-contact-email-slot aria-label="Tipo email">
-            <option value="1" <?= $emailSlot === '1' ? 'selected' : '' ?>>Email</option>
-            <option value="2" <?= $emailSlot === '2' ? 'selected' : '' ?>>Email 2</option>
-            <option value="3" <?= $emailSlot === '3' ? 'selected' : '' ?>>Email 3</option>
-          </select>
-          <input id="contact-email-visible" type="email" maxlength="190" value="<?= e($emailSlot === '2' ? $current('email2', $current('pec')) : ($emailSlot === '3' ? $current('email3') : $current('email'))) ?>" data-contact-email-visible autocomplete="email">
-          <input type="hidden" name="email" value="<?= e($current('email')) ?>" data-contact-email-1>
-          <input type="hidden" name="email2" value="<?= e($current('email2', $current('pec'))) ?>" data-contact-email-2>
-          <input type="hidden" name="email3" value="<?= e($current('email3')) ?>" data-contact-email-3>
-          <?php if (!empty($errors['email'])): ?><span class="field-error"><?= e($errors['email']) ?></span><?php endif; ?>
-          <?php if (!empty($errors['pec'])): ?><span class="field-error"><?= e($errors['pec']) ?></span><?php endif; ?>
-        </div>
-      </div>
-      <div class="contact-outlook-row">
-        <label class="contact-outlook-label" for="contact-email-display">Visualizza come</label>
-        <input id="contact-email-display" name="email_display" maxlength="200" value="<?= e($current('email_display')) ?>" data-contact-email-display>
-      </div>
-      <div class="contact-outlook-row">
-        <label class="contact-outlook-label" for="contact-website">Indirizzo pagina Web</label>
-        <input id="contact-website" name="website" maxlength="255" value="<?= e($current('website')) ?>" inputmode="url" placeholder="https://">
-        <?php if (!empty($errors['website'])): ?><span class="field-error"><?= e($errors['website']) ?></span><?php endif; ?>
-      </div>
-      <div class="contact-outlook-row">
-        <label class="contact-outlook-label" for="contact-im">Indirizzo IM</label>
-        <input id="contact-im" name="im_address" maxlength="190" value="<?= e($current('im_address')) ?>">
-      </div>
-    </fieldset>
-
-    <fieldset class="contact-outlook-section">
-      <legend>Numeri di telefono</legend>
-      <div class="contact-phone-grid">
-        <?php foreach ($phoneRows as $idx => $row): ?>
-          <div class="contact-outlook-row contact-phone-row" data-contact-phone-row>
-            <label class="contact-outlook-label" for="contact-phone-type-<?= (int) $idx ?>">
-              <select id="contact-phone-type-<?= (int) $idx ?>" name="phone_rows[<?= (int) $idx ?>][type]" data-contact-phone-type aria-label="Tipo telefono <?= (int) $idx + 1 ?>">
-                <?php foreach ($phoneTypes as $type => $label): ?>
-                  <option value="<?= e($type) ?>" <?= $row['type'] === $type ? 'selected' : '' ?>><?= e($label) ?></option>
-                <?php endforeach; ?>
-              </select>
-            </label>
-            <input name="phone_rows[<?= (int) $idx ?>][value]" maxlength="60" value="<?= e($row['value']) ?>" inputmode="tel" data-contact-phone-value autocomplete="tel">
+    <div class="contact-outlook-mid">
+      <fieldset class="contact-outlook-panel contact-outlook-section">
+        <legend>Internet</legend>
+        <div class="contact-outlook-row">
+          <label class="contact-outlook-label" for="contact-email-slot">Posta elettronica</label>
+          <div class="contact-outlook-control contact-email-wrap">
+            <select id="contact-email-slot" data-contact-email-slot aria-label="Tipo email">
+              <option value="1" <?= $emailSlot === '1' ? 'selected' : '' ?>>Email</option>
+              <option value="2" <?= $emailSlot === '2' ? 'selected' : '' ?>>Email 2</option>
+              <option value="3" <?= $emailSlot === '3' ? 'selected' : '' ?>>Email 3</option>
+            </select>
+            <input id="contact-email-visible" type="email" maxlength="190" value="<?= e($emailSlot === '2' ? $current('email2', $current('pec')) : ($emailSlot === '3' ? $current('email3') : $current('email'))) ?>" data-contact-email-visible autocomplete="email">
+            <input type="hidden" name="email" value="<?= e($current('email')) ?>" data-contact-email-1>
+            <input type="hidden" name="email2" value="<?= e($current('email2', $current('pec'))) ?>" data-contact-email-2>
+            <input type="hidden" name="email3" value="<?= e($current('email3')) ?>" data-contact-email-3>
+            <?php if (!empty($errors['email'])): ?><span class="field-error"><?= e($errors['email']) ?></span><?php endif; ?>
+            <?php if (!empty($errors['pec'])): ?><span class="field-error"><?= e($errors['pec']) ?></span><?php endif; ?>
           </div>
-        <?php endforeach; ?>
-      </div>
-    </fieldset>
+        </div>
+        <div class="contact-outlook-row">
+          <label class="contact-outlook-label" for="contact-email-display">Visualizza come</label>
+          <input id="contact-email-display" name="email_display" maxlength="200" value="<?= e($current('email_display')) ?>" data-contact-email-display>
+        </div>
+        <div class="contact-outlook-row">
+          <label class="contact-outlook-label" for="contact-website">Indirizzo pagina Web</label>
+          <input id="contact-website" name="website" maxlength="255" value="<?= e($current('website')) ?>" inputmode="url" placeholder="https://">
+          <?php if (!empty($errors['website'])): ?><span class="field-error"><?= e($errors['website']) ?></span><?php endif; ?>
+        </div>
+        <div class="contact-outlook-row">
+          <label class="contact-outlook-label" for="contact-im">Indirizzo IM</label>
+          <input id="contact-im" name="im_address" maxlength="190" value="<?= e($current('im_address')) ?>">
+        </div>
+      </fieldset>
 
-    <fieldset class="contact-outlook-section">
+      <fieldset class="contact-outlook-panel contact-outlook-section">
+        <legend>Numeri di telefono</legend>
+        <div class="contact-phone-stack">
+          <?php foreach ($phoneRows as $idx => $row): ?>
+            <div class="contact-outlook-row contact-phone-row" data-contact-phone-row>
+              <label class="contact-outlook-label" for="contact-phone-type-<?= (int) $idx ?>">
+                <select id="contact-phone-type-<?= (int) $idx ?>" name="phone_rows[<?= (int) $idx ?>][type]" data-contact-phone-type aria-label="Tipo telefono <?= (int) $idx + 1 ?>">
+                  <?php foreach ($phoneTypes as $type => $label): ?>
+                    <option value="<?= e($type) ?>" <?= $row['type'] === $type ? 'selected' : '' ?>><?= e($label) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <input name="phone_rows[<?= (int) $idx ?>][value]" maxlength="60" value="<?= e($row['value']) ?>" inputmode="tel" data-contact-phone-value autocomplete="tel">
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </fieldset>
+    </div>
+
+    <fieldset class="contact-outlook-panel contact-outlook-section">
       <legend>Indirizzi</legend>
       <div class="contact-outlook-row">
         <label class="contact-outlook-label" for="contact-address-type">Tipo</label>
@@ -270,22 +276,8 @@ $nameTitles = ['', 'Sig.', 'Sig.ra', 'Dott.', 'Dott.ssa', 'Ing.', 'Avv.', 'Prof.
         <button class="btn btn-ghost btn-sm" type="button" data-contact-geocode><?= icon('search', 'btn-icon') ?> Cerca indirizzo</button>
       </div>
       <p class="muted field-hint" data-contact-geocode-status role="status" aria-live="polite">Cerca con Nominatim (OpenStreetMap, Italia). Se non trova nulla puoi comunque compilare i campi e fissare il punto sulla mappa.</p>
-    </fieldset>
-
-    <fieldset class="contact-outlook-section">
-      <legend>Altro</legend>
-      <div class="contact-outlook-row">
-        <label class="contact-outlook-label" for="contact-birth">Data di nascita</label>
-        <input id="contact-birth" type="date" name="birth_date" value="<?= e((string) $current('birth_date')) ?>">
-        <?php if (!empty($errors['birth_date'])): ?><span class="field-error"><?= e($errors['birth_date']) ?></span><?php endif; ?>
-      </div>
       <div class="contact-outlook-row contact-outlook-row-top">
-        <label class="contact-outlook-label" for="contact-notes">Note</label>
-        <textarea id="contact-notes" name="notes" rows="3" maxlength="2000"><?= e($current('notes')) ?></textarea>
-      </div>
-      <p class="muted field-hint">Queste note restano firmate a tuo nome. Sulla scheda del contatto anche l'azienda può aggiungere altre note.</p>
-      <div class="contact-outlook-row contact-outlook-row-top">
-        <span class="contact-outlook-label">Posizione <span class="muted">(facoltativa)</span></span>
+        <span class="contact-outlook-label">Mappa <span class="muted">(facoltativa)</span></span>
         <div class="contact-outlook-control">
           <div class="contact-map-tools">
             <button class="btn btn-ghost btn-sm" type="button" data-contact-locate-me title="Geolocalizzazione del browser"><?= icon('map-pin', 'btn-icon') ?> Usa la mia posizione</button>
@@ -303,10 +295,24 @@ $nameTitles = ['', 'Sig.', 'Sig.ra', 'Dott.', 'Dott.ssa', 'Ing.', 'Avv.', 'Prof.
           <input type="hidden" name="latitude" value="<?= e($lat) ?>" data-contact-lat>
           <input type="hidden" name="longitude" value="<?= e($lng) ?>" data-contact-lng>
           <?php if (!empty($errors['latitude'])): ?><span class="field-error"><?= e($errors['latitude']) ?></span><?php endif; ?>
-          <p class="muted field-hint" data-contact-map-status role="status" aria-live="polite">Sposta la mappa o tocca per il pin, trascina il segnaposto. Poi «Salva posizione» per memorizzarla sul contatto. © OpenStreetMap</p>
+          <p class="muted field-hint" data-contact-map-status role="status" aria-live="polite">Sposta la mappa o tocca per il pin, trascina il segnaposto. Poi «Salva posizione». © OpenStreetMap</p>
           <p class="contact-map-coords muted" data-contact-map-coords hidden></p>
         </div>
       </div>
+    </fieldset>
+
+    <fieldset class="contact-outlook-panel contact-outlook-section">
+      <legend>Note</legend>
+      <div class="contact-outlook-row">
+        <label class="contact-outlook-label" for="contact-birth">Data di nascita</label>
+        <input id="contact-birth" type="date" name="birth_date" value="<?= e((string) $current('birth_date')) ?>">
+        <?php if (!empty($errors['birth_date'])): ?><span class="field-error"><?= e($errors['birth_date']) ?></span><?php endif; ?>
+      </div>
+      <div class="contact-outlook-row contact-outlook-row-top">
+        <label class="contact-outlook-label" for="contact-notes">Note</label>
+        <textarea id="contact-notes" name="notes" rows="4" maxlength="2000"><?= e($current('notes')) ?></textarea>
+      </div>
+      <p class="muted field-hint">Queste note restano firmate a tuo nome. Sulla scheda del contatto anche l'azienda può aggiungere altre note.</p>
       <?php if (empty($isColleague)): ?>
         <label class="check">
           <input type="checkbox" name="shared_with_family" value="1" <?= $sharedOn ? 'checked' : '' ?>>

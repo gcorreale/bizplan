@@ -69,6 +69,10 @@ $websiteHref = $website !== '' ? (preg_match('#^https?://#i', $website) ? $websi
           </span>
         <?php endif; ?>
       </h2>
+      <?php $nameTogether = \App\Models\Contact::givenAndFamily($contact); ?>
+      <?php if ($nameTogether !== ''): ?>
+        <p class="contact-show-name-line" data-contact-show-name-together><?= e($nameTogether) ?></p>
+      <?php endif; ?>
       <?php if ($isColleague): ?>
         <p class="muted">Collega dell'azienda · scheda Rubrica condivisa</p>
       <?php elseif ((int) ($contact['shared_with_family'] ?? 0) === 1): ?>
@@ -90,10 +94,22 @@ $websiteHref = $website !== '' ? (preg_match('#^https?://#i', $website) ? $websi
     <?php endif; ?>
   </div>
 
-  <div class="contact-outlook-top contact-outlook-top-readonly">
+  <div class="contact-outlook-panel contact-outlook-top contact-outlook-top-readonly">
     <dl class="contact-outlook-identity contact-details contact-outlook-details">
-      <?php if ($fullName !== ''): ?>
-        <div class="contact-outlook-row"><dt>Nome e cognome</dt><dd><?= e($fullName) ?></dd></div>
+      <?php if (trim((string) ($contact['name_title'] ?? '')) !== ''): ?>
+        <div class="contact-outlook-row"><dt>Titolo</dt><dd><?= e((string) $contact['name_title']) ?></dd></div>
+      <?php endif; ?>
+      <?php if (trim((string) ($contact['first_name'] ?? '')) !== ''): ?>
+        <div class="contact-outlook-row"><dt>Nome</dt><dd><?= e((string) $contact['first_name']) ?></dd></div>
+      <?php endif; ?>
+      <?php if (trim((string) ($contact['last_name'] ?? '')) !== ''): ?>
+        <div class="contact-outlook-row"><dt>Cognome</dt><dd><?= e((string) $contact['last_name']) ?></dd></div>
+      <?php endif; ?>
+      <?php if (trim((string) ($contact['middle_name'] ?? '')) !== ''): ?>
+        <div class="contact-outlook-row"><dt>Secondo nome</dt><dd><?= e((string) $contact['middle_name']) ?></dd></div>
+      <?php endif; ?>
+      <?php if (trim((string) ($contact['first_name'] ?? '')) === '' && trim((string) ($contact['last_name'] ?? '')) === '' && $fullName !== ''): ?>
+        <div class="contact-outlook-row"><dt>Nome</dt><dd><?= e($fullName) ?></dd></div>
       <?php endif; ?>
       <?php if (trim((string) ($contact['company'] ?? '')) !== ''): ?>
         <div class="contact-outlook-row"><dt>Società</dt><dd><?= e((string) $contact['company']) ?></dd></div>
@@ -102,7 +118,7 @@ $websiteHref = $website !== '' ? (preg_match('#^https?://#i', $website) ? $websi
         <div class="contact-outlook-row"><dt>Posizione</dt><dd><?= e((string) $contact['job_title']) ?></dd></div>
       <?php endif; ?>
       <div class="contact-outlook-row">
-        <dt>Archivia come</dt>
+        <dt>Memorizza come</dt>
         <dd><?= e($label) ?><?php if (isset($fileAsModes[$fileAsMode])): ?> <span class="muted">(<?= e($fileAsModes[$fileAsMode]) ?>)</span><?php endif; ?></dd>
       </div>
       <?php if ($showBirthdays && $birthFull !== ''): ?>
@@ -121,64 +137,66 @@ $websiteHref = $website !== '' ? (preg_match('#^https?://#i', $website) ? $websi
     </div>
   </div>
 
-  <section class="contact-outlook-section">
-    <h3>Internet</h3>
-    <dl class="contact-outlook-details">
-      <?php if ($email !== ''): ?>
-        <div class="contact-outlook-row"><dt>Email</dt><dd><a href="mailto:<?= e($email) ?>"><?= e($email) ?></a></dd></div>
-      <?php endif; ?>
-      <?php if ($email2 !== ''): ?>
-        <div class="contact-outlook-row"><dt>Email 2<?= $pec !== '' && $pec === $email2 ? ' / PEC' : '' ?></dt><dd><a href="mailto:<?= e($email2) ?>"><?= e($email2) ?></a></dd></div>
-      <?php elseif ($pec !== ''): ?>
-        <div class="contact-outlook-row"><dt>PEC</dt><dd><a href="mailto:<?= e($pec) ?>"><?= e($pec) ?></a></dd></div>
-      <?php endif; ?>
-      <?php if ($email3 !== ''): ?>
-        <div class="contact-outlook-row"><dt>Email 3</dt><dd><a href="mailto:<?= e($email3) ?>"><?= e($email3) ?></a></dd></div>
-      <?php endif; ?>
-      <?php if ($emailDisplay !== ''): ?>
-        <div class="contact-outlook-row"><dt>Visualizza come</dt><dd><?= e($emailDisplay) ?></dd></div>
-      <?php endif; ?>
-      <?php if ($website !== ''): ?>
-        <div class="contact-outlook-row"><dt>Indirizzo pagina Web</dt><dd><a href="<?= e($websiteHref) ?>" target="_blank" rel="noopener"><?= e($website) ?></a></dd></div>
-      <?php endif; ?>
-      <?php if ($imAddress !== ''): ?>
-        <div class="contact-outlook-row"><dt>Indirizzo IM</dt><dd><?= e($imAddress) ?></dd></div>
-      <?php endif; ?>
-    </dl>
-  </section>
+  <div class="contact-outlook-mid">
+    <section class="contact-outlook-panel contact-outlook-section">
+      <h3>Internet</h3>
+      <dl class="contact-outlook-details">
+        <?php if ($email !== ''): ?>
+          <div class="contact-outlook-row"><dt>Email</dt><dd><a href="mailto:<?= e($email) ?>"><?= e($email) ?></a></dd></div>
+        <?php endif; ?>
+        <?php if ($email2 !== ''): ?>
+          <div class="contact-outlook-row"><dt>Email 2<?= $pec !== '' && $pec === $email2 ? ' / PEC' : '' ?></dt><dd><a href="mailto:<?= e($email2) ?>"><?= e($email2) ?></a></dd></div>
+        <?php elseif ($pec !== ''): ?>
+          <div class="contact-outlook-row"><dt>PEC</dt><dd><a href="mailto:<?= e($pec) ?>"><?= e($pec) ?></a></dd></div>
+        <?php endif; ?>
+        <?php if ($email3 !== ''): ?>
+          <div class="contact-outlook-row"><dt>Email 3</dt><dd><a href="mailto:<?= e($email3) ?>"><?= e($email3) ?></a></dd></div>
+        <?php endif; ?>
+        <?php if ($emailDisplay !== ''): ?>
+          <div class="contact-outlook-row"><dt>Visualizza come</dt><dd><?= e($emailDisplay) ?></dd></div>
+        <?php endif; ?>
+        <?php if ($website !== ''): ?>
+          <div class="contact-outlook-row"><dt>Indirizzo pagina Web</dt><dd><a href="<?= e($websiteHref) ?>" target="_blank" rel="noopener"><?= e($website) ?></a></dd></div>
+        <?php endif; ?>
+        <?php if ($imAddress !== ''): ?>
+          <div class="contact-outlook-row"><dt>Indirizzo IM</dt><dd><?= e($imAddress) ?></dd></div>
+        <?php endif; ?>
+      </dl>
+    </section>
 
-  <section class="contact-outlook-section">
-    <h3>Numeri di telefono</h3>
-    <dl class="contact-outlook-details contact-phone-grid">
-      <?php
-      $shownPhones = false;
-      foreach ($phoneRows as $row):
-        $value = trim((string) ($row['value'] ?? ''));
-        if ($value === '') {
-            continue;
-        }
-        $shownPhones = true;
-        $typeLabel = $phoneTypes[$row['type']] ?? 'Telefono';
-        $href = phone_href($value);
-      ?>
-        <div class="contact-outlook-row">
-          <dt><?= e($typeLabel) ?></dt>
-          <dd>
-            <?php if ($href !== ''): ?>
-              <a class="contact-call" href="<?= e($href) ?>"><?= icon('phone', 'btn-icon') ?> <?= e($value) ?></a>
-            <?php else: ?>
-              <?= e($value) ?>
-            <?php endif; ?>
-          </dd>
-        </div>
-      <?php endforeach; ?>
-      <?php if (!$shownPhones): ?>
-        <p class="muted">Nessun numero.</p>
-      <?php endif; ?>
-    </dl>
-  </section>
+    <section class="contact-outlook-panel contact-outlook-section">
+      <h3>Numeri di telefono</h3>
+      <dl class="contact-outlook-details contact-phone-stack">
+        <?php
+        $shownPhones = false;
+        foreach ($phoneRows as $row):
+          $value = trim((string) ($row['value'] ?? ''));
+          if ($value === '') {
+              continue;
+          }
+          $shownPhones = true;
+          $typeLabel = $phoneTypes[$row['type']] ?? 'Telefono';
+          $href = phone_href($value);
+        ?>
+          <div class="contact-outlook-row">
+            <dt><?= e($typeLabel) ?></dt>
+            <dd>
+              <?php if ($href !== ''): ?>
+                <a class="contact-call" href="<?= e($href) ?>"><?= icon('phone', 'btn-icon') ?> <?= e($value) ?></a>
+              <?php else: ?>
+                <?= e($value) ?>
+              <?php endif; ?>
+            </dd>
+          </div>
+        <?php endforeach; ?>
+        <?php if (!$shownPhones): ?>
+          <p class="muted">Nessun numero.</p>
+        <?php endif; ?>
+      </dl>
+    </section>
+  </div>
 
-  <section class="contact-outlook-section">
+  <section class="contact-outlook-panel contact-outlook-section">
     <h3>Indirizzi</h3>
     <dl class="contact-outlook-details">
       <div class="contact-outlook-row">

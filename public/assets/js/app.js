@@ -1822,9 +1822,8 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     const company = form.querySelector('[data-contact-company]');
     const display = form.querySelector('[data-contact-display]');
     const fileAsMode = form.querySelector('[data-contact-file-as-mode]');
-    const nameSummary = form.querySelector('[data-contact-fullname-summary]');
-    const nameToggle = form.querySelector('[data-contact-name-toggle]');
-    const namePanel = form.querySelector('[data-contact-name-panel]');
+    const fileAsValue = form.querySelector('[data-contact-file-as-value]');
+    const nameTogetherEl = form.querySelector('[data-contact-name-together]');
     const emailSlot = form.querySelector('[data-contact-email-slot]');
     const emailVisible = form.querySelector('[data-contact-email-visible]');
     const email1 = form.querySelector('[data-contact-email-1]');
@@ -1840,11 +1839,9 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
       .filter(Boolean)
       .join(' ');
 
-    const syncNameSummary = () => {
-      if (!(nameSummary instanceof HTMLElement)) return;
-      const value = fullName();
-      nameSummary.textContent = value || 'Specifica nome…';
-    };
+    const givenAndFamily = () => [(first?.value || '').trim(), (last?.value || '').trim()]
+      .filter(Boolean)
+      .join(' ');
 
     const computeFileAs = (mode, firstName, lastName, companyName, custom) => {
       const firstV = (firstName || '').trim();
@@ -1860,25 +1857,37 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
       return nameComma || nameSpace || co;
     };
 
+    const syncFileAsOptions = () => {
+      if (!(fileAsMode instanceof HTMLSelectElement)) return;
+      Array.from(fileAsMode.options).forEach((opt) => {
+        const base = opt.getAttribute('data-file-as-base') || opt.value;
+        if (opt.value === 'custom') {
+          opt.textContent = base;
+          return;
+        }
+        const value = computeFileAs(opt.value, first?.value, last?.value, company?.value, '');
+        opt.textContent = value ? base + ' — ' + value : base;
+      });
+    };
+
     const syncDisplay = () => {
       if (!(display instanceof HTMLInputElement)) return;
       const mode = fileAsMode instanceof HTMLSelectElement ? fileAsMode.value : 'last_first';
       display.readOnly = mode !== 'custom';
-      if (mode === 'custom') return;
-      display.value = computeFileAs(mode, first?.value, last?.value, company?.value, display.value);
+      if (mode !== 'custom') {
+        display.value = computeFileAs(mode, first?.value, last?.value, company?.value, display.value);
+      }
+      const shown = (display.value || '').trim() || '—';
+      if (fileAsValue instanceof HTMLElement) fileAsValue.textContent = shown;
+      if (nameTogetherEl instanceof HTMLElement) {
+        const together = givenAndFamily();
+        nameTogetherEl.textContent = together ? ' · Nome e cognome: ' + together : '';
+      }
+      syncFileAsOptions();
     };
-
-    nameToggle?.addEventListener('click', () => {
-      if (!(namePanel instanceof HTMLElement) || !(nameToggle instanceof HTMLButtonElement)) return;
-      const open = namePanel.hasAttribute('hidden');
-      if (open) namePanel.removeAttribute('hidden');
-      else namePanel.setAttribute('hidden', '');
-      nameToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
 
     [title, first, middle, last, company].forEach((el) => {
       el?.addEventListener('input', () => {
-        syncNameSummary();
         syncDisplay();
         if (emailDisplay instanceof HTMLInputElement && !emailDisplay.dataset.touched) {
           emailDisplay.value = fullName() || display?.value || '';
@@ -1889,11 +1898,11 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     display?.addEventListener('input', () => {
       if (fileAsMode instanceof HTMLSelectElement) fileAsMode.value = 'custom';
       if (display instanceof HTMLInputElement) display.readOnly = false;
+      syncDisplay();
     });
     emailDisplay?.addEventListener('input', () => {
       if (emailDisplay instanceof HTMLInputElement) emailDisplay.dataset.touched = '1';
     });
-    syncNameSummary();
     syncDisplay();
 
     const emailHiddenFor = (slot) => {

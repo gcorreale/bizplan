@@ -172,4 +172,32 @@ final class ContactOutlookUpgradeTest extends DatabaseTestCase
         $rows = Contact::listed([$uid], $uid, 'Studio');
         $this->assertCount(1, $rows);
     }
+
+    public function testMigrateStep49BackfillsNamesFromDisplayAs(): void
+    {
+        $uid = User::create([
+            'name' => 'Clara Names',
+            'email' => 'clara-outlook-names@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        $id = Contact::create([
+            'user_id' => $uid,
+            'display_as' => 'Verdi, Lucia',
+            'first_name' => '',
+            'last_name' => '',
+            'shared_with_family' => 0,
+        ]);
+        Database::execute(
+            'UPDATE contacts SET first_name = ?, last_name = ?, middle_name = ? WHERE id = ?',
+            ['', '', '', $id]
+        );
+        Database::execute('DELETE FROM schema_migrations WHERE version >= 49');
+        Database::migrate();
+        $row = Database::fetch('SELECT first_name, last_name, middle_name FROM contacts WHERE id = ?', [$id]);
+        $this->assertNotNull($row);
+        $this->assertSame('Lucia', (string) $row['first_name']);
+        $this->assertSame('Verdi', (string) $row['last_name']);
+        $this->assertGreaterThanOrEqual(49, (int) (Database::fetch('SELECT MAX(version) AS v FROM schema_migrations')['v'] ?? 0));
+    }
 }

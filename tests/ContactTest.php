@@ -231,7 +231,8 @@ final class ContactTest extends DatabaseTestCase
         $this->assertStringContainsString('data-contact-map-view', $show);
         $this->assertStringContainsString('Coordinate salvate', $show);
         $this->assertStringContainsString('Salva posizione', $show);
-        $this->assertStringContainsString('Archivia come', $show);
+        $this->assertStringContainsString('Memorizza come', $show);
+        $this->assertStringContainsString('data-contact-show-name-together', $show);
         $this->assertStringContainsString('Numeri di telefono', $show);
         $this->assertStringContainsString('Indirizzo postale', $show);
     }
@@ -239,17 +240,47 @@ final class ContactTest extends DatabaseTestCase
     public function testContactFormUsesOutlookLayout(): void
     {
         $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/contact-form.php');
-        $this->assertStringContainsString('data-contact-name-toggle', $form);
-        $this->assertStringContainsString('Archivia come', $form);
+        $this->assertStringContainsString('data-contact-first', $form);
+        $this->assertStringContainsString('data-contact-last', $form);
+        $this->assertStringContainsString('Memorizza come', $form);
+        $this->assertStringContainsString('data-contact-file-as-preview', $form);
+        $this->assertStringContainsString('data-contact-file-as-value', $form);
+        $this->assertStringContainsString('data-contact-name-together', $form);
         $this->assertStringContainsString('data-contact-email-slot', $form);
         $this->assertStringContainsString('phone_rows', $form);
         $this->assertStringContainsString('is_mailing_address', $form);
         $this->assertStringContainsString('data-contact-photo-input', $form);
         $this->assertStringContainsString('data-contact-geocode', $form);
         $this->assertStringNotContainsString('onclick=', $form);
+        $this->assertStringNotContainsString('Archivia come', $form);
         $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
-        $this->assertStringContainsString('data-contact-name-toggle', $js);
         $this->assertStringContainsString('data-contact-file-as-mode', $js);
+        $this->assertStringContainsString('syncFileAsOptions', $js);
+        $this->assertStringContainsString('data-contact-file-as-value', $js);
+        $this->assertStringNotContainsString('data-contact-name-toggle', $js);
+    }
+
+    public function testFileAsOptionLabelsAndSplitDisplayName(): void
+    {
+        $labels = Contact::fileAsOptionLabels('Mario', 'Rossi', 'Acme');
+        $this->assertStringContainsString('Rossi, Mario', $labels['last_first']);
+        $this->assertStringContainsString('Mario Rossi', $labels['first_last']);
+        $this->assertStringContainsString('Acme', $labels['company']);
+        $this->assertStringContainsString('Rossi, Mario (Acme)', $labels['last_first_company']);
+        $this->assertSame('Personalizzato', $labels['custom']);
+
+        $this->assertSame(
+            ['first_name' => 'Mario', 'last_name' => 'Rossi', 'middle_name' => ''],
+            Contact::splitDisplayName('Rossi, Mario')
+        );
+        $this->assertSame(
+            ['first_name' => 'Mario', 'last_name' => 'Rossi', 'middle_name' => 'Luigi'],
+            Contact::splitDisplayName('Mario Luigi Rossi')
+        );
+        $this->assertSame('Mario Rossi', Contact::givenAndFamily([
+            'first_name' => 'Mario',
+            'last_name' => 'Rossi',
+        ]));
     }
 
     public function testFamilyCanAddAttributedNotesOnSharedContacts(): void

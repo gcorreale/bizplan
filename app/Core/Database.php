@@ -263,6 +263,9 @@ final class Database
             48 => static function (): void {
                 self::ensureContactOutlookColumns();
             },
+            49 => static function (): void {
+                self::backfillContactNamesFromDisplayAs();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -274,8 +277,8 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version === 48) {
-                    // Outlook columns: sito resta su, rubrica degrada finché la migrazione non completa.
+                if ($version === 48 || $version === 49) {
+                    // Outlook columns / name backfill: sito resta su, rubrica degrada finché completa.
                     continue;
                 }
                 throw $e;
@@ -303,6 +306,11 @@ final class Database
             self::ensureContactOutlookColumns();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureContactOutlookColumns fallito: ' . $e->getMessage());
+        }
+        try {
+            self::backfillContactNamesFromDisplayAs();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair backfillContactNamesFromDisplayAs fallito: ' . $e->getMessage());
         }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -453,6 +461,40 @@ final class Database
         } catch (\Throwable $e) {
             error_log('Database::backfillContactOutlookColumn fallita ' . $source . '→' . $target . ': ' . $e->getMessage());
             throw $e;
+        }
+    }
+
+    /** Retrofill first/last/middle da display_as quando i campi nome sono vuoti. Idempotente. */
+    private static function backfillContactNamesFromDisplayAs(): void
+    {
+        if (!self::tableExists('contacts')) {
+            return;
+        }
+        foreach (['first_name', 'last_name', 'middle_name', 'display_as'] as $col) {
+            if (!self::columnExists('contacts', $col)) {
+                return;
+            }
+        }
+        $rows = self::fetchAll(
+            "SELECT id, display_as, first_name, last_name, middle_name FROM contacts
+             WHERE COALESCE(display_as, '') <> ''
+               AND COALESCE(first_name, '') = ''
+               AND COALESCE(last_name, '') = ''"
+        );
+        foreach ($rows as $row) {
+            $parts = \App\Models\Contact::splitDisplayName((string) ($row['display_as'] ?? ''));
+            if ($parts['first_name'] === '' && $parts['last_name'] === '') {
+                continue;
+            }
+            self::execute(
+                'UPDATE contacts SET first_name = ?, last_name = ?, middle_name = ? WHERE id = ?',
+                [
+                    $parts['first_name'],
+                    $parts['last_name'],
+                    $parts['middle_name'] !== '' ? $parts['middle_name'] : (string) ($row['middle_name'] ?? ''),
+                    (int) $row['id'],
+                ]
+            );
         }
     }
 

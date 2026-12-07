@@ -72,6 +72,63 @@ final class Contact extends UserScopedModel
         ];
     }
 
+    /**
+     * Etichette select «Memorizza come» con valore calcolato dai campi.
+     *
+     * @return array<string, string> mode => label con anteprima
+     */
+    public static function fileAsOptionLabels(string $firstName, string $lastName, string $company = ''): array
+    {
+        $out = [];
+        foreach (self::fileAsModes() as $mode => $base) {
+            if ($mode === 'custom') {
+                $out[$mode] = $base;
+                continue;
+            }
+            $value = self::computeDisplayAs($mode, $firstName, $lastName, $company);
+            $out[$mode] = $value !== '' ? $base . ' — ' . $value : $base;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Divide un nome visualizzato in nome/cognome (retrofill).
+     *
+     * @return array{first_name:string,last_name:string,middle_name:string}
+     */
+    public static function splitDisplayName(string $raw): array
+    {
+        $raw = trim(preg_replace('/\s+/u', ' ', $raw) ?? '');
+        if ($raw === '') {
+            return ['first_name' => '', 'last_name' => '', 'middle_name' => ''];
+        }
+        // "Rossi, Mario" / "Rossi, Mario Luigi"
+        if (str_contains($raw, ',')) {
+            [$last, $rest] = array_map('trim', explode(',', $raw, 2));
+            $parts = $rest !== '' ? (preg_split('/\s+/u', $rest) ?: []) : [];
+            $first = (string) ($parts[0] ?? '');
+            $middle = trim(implode(' ', array_slice($parts, 1)));
+
+            return ['first_name' => $first, 'last_name' => $last, 'middle_name' => $middle];
+        }
+        $parts = preg_split('/\s+/u', $raw) ?: [];
+        if (count($parts) === 1) {
+            return ['first_name' => $parts[0], 'last_name' => '', 'middle_name' => ''];
+        }
+        $last = (string) array_pop($parts);
+        $first = (string) array_shift($parts);
+        $middle = trim(implode(' ', $parts));
+
+        return ['first_name' => $first, 'last_name' => $last, 'middle_name' => $middle];
+    }
+
+    /** Nome + cognome senza titolo (per intestazioni). */
+    public static function givenAndFamily(array $row): string
+    {
+        return trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
+    }
+
     /** @return array<string, string> */
     public static function addressTypes(): array
     {

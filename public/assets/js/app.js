@@ -3693,3 +3693,84 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     }
   })();
 })();
+
+(function initEverythingSearch() {
+  const roots = document.querySelectorAll('[data-everything-search]');
+  if (!roots.length) return;
+
+  const isTypingTarget = (el) => {
+    if (!(el instanceof Element)) return false;
+    const tag = el.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return el.isContentEditable;
+  };
+
+  roots.forEach((root) => {
+    if (!(root instanceof HTMLElement)) return;
+    const toggle = root.querySelector('[data-everything-toggle]');
+    const panel = root.querySelector('[data-everything-panel]');
+    const input = root.querySelector('[data-everything-input]');
+    if (!(toggle instanceof HTMLElement) || !(panel instanceof HTMLElement)) return;
+
+    let open = false;
+
+    const setOpen = (next) => {
+      open = !!next;
+      if (open) {
+        panel.removeAttribute('hidden');
+        root.classList.add('is-open');
+        toggle.setAttribute('aria-expanded', 'true');
+        window.setTimeout(() => {
+          if (input instanceof HTMLInputElement) {
+            input.focus();
+            input.select();
+          }
+        }, 0);
+      } else {
+        panel.setAttribute('hidden', '');
+        root.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded', 'false');
+      }
+    };
+
+    toggle.addEventListener('click', (event) => {
+      event.preventDefault();
+      setOpen(!open);
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!open) return;
+      const target = event.target;
+      if (target instanceof Node && root.contains(target)) return;
+      setOpen(false);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (!open) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isTypingTarget(event.target)) return;
+    const root = document.querySelector('[data-everything-search]');
+    if (!(root instanceof HTMLElement)) return;
+    const toggle = root.querySelector('[data-everything-toggle]');
+    const panel = root.querySelector('[data-everything-panel]');
+    if (!(toggle instanceof HTMLElement) || !(panel instanceof HTMLElement)) return;
+    event.preventDefault();
+    panel.removeAttribute('hidden');
+    root.classList.add('is-open');
+    toggle.setAttribute('aria-expanded', 'true');
+    const input = root.querySelector('[data-everything-input]');
+    if (input instanceof HTMLInputElement) {
+      input.focus();
+      input.select();
+    }
+  });
+})();

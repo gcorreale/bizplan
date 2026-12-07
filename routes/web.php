@@ -21,6 +21,7 @@ use App\Controllers\App\ContactController;
 use App\Controllers\App\DashboardController;
 use App\Controllers\App\DataPortabilityController;
 use App\Controllers\App\DeadlineController;
+use App\Controllers\App\SearchController;
 use App\Controllers\App\EventController;
 use App\Controllers\App\MemberController;
 use App\Controllers\App\ProfileController;
@@ -86,6 +87,7 @@ $router->group('', [CsrfMiddleware::class], function (Router $router): void {
 
 $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class], function (Router $router): void {
     $router->get('/', [DashboardController::class, 'index']);
+    $router->get('/cerca', [SearchController::class, 'index']);
     $router->get('/conti', [AccountController::class, 'index']);
     $router->get('/conti/nuovo', [AccountController::class, 'create']);
     $router->post('/conti', [AccountController::class, 'store']);

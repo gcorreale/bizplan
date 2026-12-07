@@ -38,12 +38,21 @@ final class Database
                 self::$pdo = new PDO('sqlite:' . $path, null, null, self::options());
                 self::$pdo->exec('PRAGMA foreign_keys = ON');
                 self::$pdo->exec('PRAGMA journal_mode = WAL');
+                self::registerSqliteFoldFunction(self::$pdo);
             }
         } catch (PDOException $e) {
             throw new RuntimeException('Impossibile connettersi al database.');
         }
 
         return self::$pdo;
+    }
+
+    /** Fold accenti + lower per ricerca tollerante (SQLite non ha unaccent). */
+    private static function registerSqliteFoldFunction(PDO $pdo): void
+    {
+        $pdo->sqliteCreateFunction('fold_ci', static function (mixed $value): string {
+            return \App\Services\EverythingSearch::fold((string) ($value ?? ''));
+        }, 1);
     }
 
     public static function pdo(): PDO

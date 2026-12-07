@@ -107,6 +107,47 @@ $recentReports = is_array($hub['recentReports'] ?? null) ? $hub['recentReports']
       <p class="lede">Oggi hai <?= (int) $appointmentsToday ?> appuntament<?= $appointmentsToday === 1 ? 'o' : 'i' ?> e <?= (int) $activeJobs ?> rapportin<?= $activeJobs === 1 ? 'o' : 'i' ?> questo mese.</p>
     </div>
     <div class="biz-hero-actions" role="group" aria-label="Azioni rapide">
+      <div class="biz-everything" data-everything-search>
+        <button
+          type="button"
+          class="biz-hero-cta is-search"
+          data-everything-toggle
+          aria-expanded="false"
+          aria-controls="biz-everything-panel"
+          aria-haspopup="dialog"
+        >
+          <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('search', 'btn-icon') ?></span>
+          <span class="biz-hero-cta-copy">
+            <strong>Everything</strong>
+            <small>Cerca in tutto il sistema</small>
+          </span>
+        </button>
+        <div
+          id="biz-everything-panel"
+          class="biz-everything-panel"
+          data-everything-panel
+          role="dialog"
+          aria-modal="false"
+          aria-label="Cerca in tutto"
+          hidden
+        >
+          <form class="biz-everything-form" method="get" action="/app/cerca" role="search" data-everything-form>
+            <label class="sr-only" for="biz-everything-q">Cerca qualsiasi cosa</label>
+            <input
+              id="biz-everything-q"
+              class="biz-everything-input"
+              type="search"
+              name="q"
+              placeholder="Contatti, documenti, scadenze…"
+              maxlength="200"
+              autocomplete="off"
+              data-everything-input
+            >
+            <button class="btn btn-accent btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Cerca</button>
+          </form>
+          <p class="biz-everything-hint muted">Invio per cercare · Esc per chiudere · scorciatoia <kbd>/</kbd></p>
+        </div>
+      </div>
       <?php if (module_enabled($authUser ?? null, 'work_reports')): ?>
         <a class="biz-hero-cta is-report" href="/app/rapportini/nuovo">
           <span class="biz-hero-cta-ico" aria-hidden="true"><?= icon('clipboard', 'btn-icon') ?></span>

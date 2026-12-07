@@ -1,4 +1,4 @@
   </article>
-  <script src="/assets/js/print-sheet.js?v=2"></script>
+  <script src="/assets/js/print-sheet.js?v=3"></script>
 </body>
 </html>

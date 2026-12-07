@@ -500,15 +500,41 @@
       window.alert('Consenti i popup per salvare in PDF, oppure usa la stampa del browser.');
       return;
     }
-    win.document.write('<!doctype html><html><head><title>' + filename + '</title>');
-    win.document.write('<style>body{font:14px/1.45 system-ui,sans-serif;padding:24px;color:#111}');
-    win.document.write('table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 6px}');
-    win.document.write('@media print{body{padding:0}}</style></head><body>');
+    win.document.write('<!doctype html><html><head><title>Anteprima · ' + filename + '</title>');
+    win.document.write('<link rel="stylesheet" href="/assets/css/print-sheet.css?v=1">');
+    win.document.write('<style id="print-page-rule">@page { size: A4 portrait; }</style>');
+    win.document.write('</head><body>');
+    win.document.write('<div class="actions" role="toolbar" aria-label="Anteprima di stampa">');
+    win.document.write('<span class="actions-label">Anteprima di stampa</span>');
+    win.document.write('<label class="orient">Orientamento <select data-print-orientation aria-label="Orientamento pagina">');
+    win.document.write('<option value="portrait" selected>Verticale</option>');
+    win.document.write('<option value="landscape">Orizzontale</option></select></label>');
+    win.document.write('<button class="primary" type="button" data-print-action="print">Stampa</button>');
+    win.document.write('<button type="button" data-print-action="close">Chiudi</button></div>');
+    win.document.write('<article class="sheet" data-print-preview-sheet>');
     win.document.write(sourceHtml);
-    win.document.write('</body></html>');
+    win.document.write('</article></body></html>');
     win.document.close();
     win.focus();
-    setTimeout(() => win.print(), 300);
+    const pageRule = win.document.getElementById('print-page-rule');
+    const orient = win.document.querySelector('[data-print-orientation]');
+    const applyOrient = (value) => {
+      const landscape = value === 'landscape';
+      win.document.body.classList.toggle('print-landscape', landscape);
+      if (pageRule) {
+        pageRule.textContent = landscape
+          ? '@page { size: A4 landscape; }'
+          : '@page { size: A4 portrait; }';
+      }
+    };
+    orient?.addEventListener('change', () => applyOrient(orient.value));
+    win.document.querySelector('[data-print-action="print"]')?.addEventListener('click', () => {
+      try { win.focus(); } catch (_) {}
+      win.print();
+    });
+    win.document.querySelector('[data-print-action="close"]')?.addEventListener('click', () => {
+      try { win.close(); } catch (_) {}
+    });
   };
 
   document.querySelectorAll('[data-file-preview]').forEach((btn) => {

@@ -177,6 +177,10 @@ final class WorkReportTest extends DatabaseTestCase
         $this->assertStringContainsString('Personale presente', $html);
         $this->assertStringContainsString('Montaggio', $html);
         $this->assertStringContainsString('Operaio', $html);
+        $this->assertStringContainsString('Anteprima di stampa', $html);
+        $this->assertStringContainsString('data-print-action="print"', $html);
+        $this->assertStringContainsString('data-print-orientation', $html);
+        $this->assertStringContainsString('/assets/js/print-sheet.js?v=3', $html);
     }
 
     public function testFormAllowsCameraAndFileUpload(): void

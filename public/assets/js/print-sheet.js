@@ -1,7 +1,21 @@
 (() => {
   const params = new URLSearchParams(window.location.search);
-  const auto = params.get('auto') !== '0';
+  // Anteprima sempre: stampa solo su conferma. auto=1 resta per debug/legacy.
+  const auto = params.get('auto') === '1';
   let printed = false;
+
+  const pageRule = document.getElementById('print-page-rule');
+  const orientSelect = document.querySelector('[data-print-orientation]');
+
+  const applyOrientation = (value) => {
+    const landscape = value === 'landscape';
+    document.body.classList.toggle('print-landscape', landscape);
+    if (pageRule instanceof HTMLStyleElement) {
+      pageRule.textContent = landscape
+        ? '@page { size: A4 landscape; }'
+        : '@page { size: A4 portrait; }';
+    }
+  };
 
   const closePrint = () => {
     const openedForPrint = window.name === 'bizplan-print';
@@ -41,6 +55,13 @@
   };
 
   document.addEventListener('DOMContentLoaded', () => {
+    if (orientSelect instanceof HTMLSelectElement) {
+      applyOrientation(orientSelect.value);
+      orientSelect.addEventListener('change', () => {
+        applyOrientation(orientSelect.value);
+      });
+    }
+
     document.querySelector('[data-print-action="print"]')?.addEventListener('click', () => {
       printed = false;
       printSheet();
@@ -48,15 +69,11 @@
     document.querySelector('[data-print-action="close"]')?.addEventListener('click', closePrint);
   });
 
-  window.addEventListener('afterprint', () => {
-    if (window.name === 'bizplan-print') {
-      closePrint();
-    }
-  });
+  // Non chiudere l'anteprima al termine/annullo della dialog di sistema:
+  // resta aperta finché l'utente non preme Chiudi.
 
   window.addEventListener('load', () => {
     if (!auto) return;
-    // Lascia dipingere il foglio prima della dialog (evita pagina bianca / anteprima bloccata).
     window.requestAnimationFrame(() => {
       window.setTimeout(printSheet, 250);
     });

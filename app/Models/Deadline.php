@@ -48,7 +48,7 @@ final class Deadline extends UserScopedModel
 
     /**
      * @param list<int> $userIds
-     * @param array{recipient?:string,recipient_type?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,date_from?:string,date_to?:string,include_inactive?:bool,status?:string,title?:string} $filters
+     * @param array{recipient?:string,recipient_type?:string,cost_center?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,date_from?:string,date_to?:string,include_inactive?:bool,status?:string,title?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
@@ -88,6 +88,11 @@ final class Deadline extends UserScopedModel
         if ($recipientType !== '') {
             $sql .= ' AND LOWER(COALESCE(d.recipient_type, \'\')) = ?';
             $params[] = mb_strtolower($recipientType);
+        }
+        $costCenter = trim((string) ($filters['cost_center'] ?? ''));
+        if ($costCenter !== '') {
+            $sql .= ' AND LOWER(TRIM(COALESCE(d.cost_center, \'\'))) = ?';
+            $params[] = mb_strtolower($costCenter);
         }
         $payer = trim((string) ($filters['payer'] ?? ''));
         if ($payer !== '') {
@@ -137,6 +142,38 @@ final class Deadline extends UserScopedModel
         $sql .= ' ORDER BY d.is_completed ASC, d.is_active DESC, d.due_on ASC, d.id ASC';
 
         return self::withInstallmentProgress(Database::fetchAll($sql, $params));
+    }
+
+    /**
+     * Centri di costo già usati nelle scadenze visibili all’utente.
+     *
+     * @param list<int> $userIds
+     * @return list<string>
+     */
+    public static function costCenters(array $userIds, int $viewerId): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        $rows = Database::fetchAll(
+            'SELECT DISTINCT TRIM(d.cost_center) AS cost_center
+             FROM deadlines d
+             WHERE d.user_id IN (' . self::inClause($userIds) . ')
+               AND (d.user_id = ? OR d.shared_with_family = 1)
+               AND TRIM(COALESCE(d.cost_center, \'\')) <> \'\'',
+            [...$userIds, $viewerId]
+        );
+        $names = [];
+        foreach ($rows as $row) {
+            $value = trim((string) ($row['cost_center'] ?? ''));
+            if ($value !== '') {
+                $names[$value] = $value;
+            }
+        }
+        $list = array_values($names);
+        usort($list, static fn (string $a, string $b): int => strcasecmp($a, $b));
+
+        return $list;
     }
 
     /**
@@ -244,7 +281,7 @@ final class Deadline extends UserScopedModel
     }
 
     /**
-     * Scadenze attive il cui reminder è scattato (o già passate), non silenziate.
+     * Scadenze attive il cui reminder è scattato (o già scadute), non silenziate.
      *
      * @param list<int> $userIds
      * @return list<array<string, mixed>>

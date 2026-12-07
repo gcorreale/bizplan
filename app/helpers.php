@@ -701,7 +701,7 @@ function deadline_payer_label(array $row, int $viewerId = 0, array $people = [])
     return 'Io';
 }
 
-/** Giorni dalla data di oggi alla scadenza (negativi = già passata). */
+/** Giorni dalla data di oggi alla scadenza (negativi = già scaduta). */
 function deadline_days_left(string $dueOn, ?string $today = null): int
 {
     $today = $today ?? date('Y-m-d');

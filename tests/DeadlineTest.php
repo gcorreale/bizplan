@@ -90,7 +90,7 @@ final class DeadlineTest extends DatabaseTestCase
         Household::ensure($uid);
         $past = Deadline::create([
             'user_id' => $uid,
-            'title' => 'Passata',
+            'title' => 'Oltre data',
             'due_on' => '2026-11-20',
             'is_active' => 1,
             'alert_muted' => 0,
@@ -131,7 +131,7 @@ final class DeadlineTest extends DatabaseTestCase
 
         // Il filtro SQL usa $today; il reminder della "Vicina" parte 1 giorno prima.
         $titles = array_column(Deadline::alerting([$uid], $uid, '2026-11-26'), 'title');
-        $this->assertEqualsCanonicalizing(['Passata', 'Vicina'], $titles);
+        $this->assertEqualsCanonicalizing(['Oltre data', 'Vicina'], $titles);
 
         Deadline::updateById($past, ['alert_muted' => 1]);
         $after = array_column(Deadline::alerting([$uid], $uid, '2026-11-26'), 'title');
@@ -333,7 +333,7 @@ final class DeadlineTest extends DatabaseTestCase
         Household::ensure($uid);
         $past = Deadline::create([
             'user_id' => $uid,
-            'title' => 'Passata auto',
+            'title' => 'Oltre data auto',
             'due_on' => '2026-11-20',
             'is_active' => 1,
             'is_completed' => 0,
@@ -370,7 +370,7 @@ final class DeadlineTest extends DatabaseTestCase
             array_column(Deadline::listed($ids, $uid, true, ['status' => 'open']), 'title')
         );
         $this->assertSame(
-            ['Passata auto'],
+            ['Oltre data auto'],
             array_column(Deadline::listed($ids, $uid, true, ['status' => 'completed']), 'title')
         );
         $alerts = Deadline::alerting([$uid], $uid, '2026-11-26');
@@ -574,6 +574,110 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Importo: 88,50', $printHtml);
     }
 
+    public function testCostCenterFilterAndOptions(): void
+    {
+        [$ada] = $this->family();
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Bar luce',
+            'due_on' => '2026-12-01',
+            'cost_center' => 'Bar',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Sede affitto',
+            'due_on' => '2026-12-02',
+            'cost_center' => 'Sede',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $ada,
+            'title' => 'Senza CdC',
+            'due_on' => '2026-12-03',
+            'cost_center' => '',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'shared_with_family' => 0,
+        ]);
+        $ids = Household::memberIds($ada);
+        $this->assertSame(['Bar', 'Sede'], Deadline::costCenters($ids, $ada));
+        $this->assertSame(
+            ['Bar luce'],
+            array_column(Deadline::listed($ids, $ada, true, ['cost_center' => 'Bar']), 'title')
+        );
+        $this->assertSame(
+            ['Sede affitto'],
+            array_column(Deadline::listed($ids, $ada, true, ['cost_center' => 'sede']), 'title')
+        );
+
+        $costCenterFilter = 'Bar';
+        $costCenterOptions = Deadline::costCenters($ids, $ada);
+        $items = Deadline::listed($ids, $ada, true, ['cost_center' => $costCenterFilter, 'status' => 'open']);
+        $alerts = [];
+        $today = '2026-11-30';
+        $currentUserId = $ada;
+        $authUser = ['id' => $ada];
+        $showMonthTotal = false;
+        $month = '2026-12';
+        $monthTotal = ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
+        $monthOptions = [];
+        $titleFilter = '';
+        $dateFrom = '';
+        $dateTo = '';
+        $recipientFilter = '';
+        $recipientTypeFilter = '';
+        $payerFilter = '';
+        $amountFilter = '';
+        $statusFilter = 'aperte';
+        $perPage = 25;
+        $page = 1;
+        $totalRows = 1;
+        $totalPages = 1;
+        $chi = 'famiglia';
+        $scopeLabel = 'Tutta l\'azienda';
+        $shared = [['id' => $ada, 'name' => 'Ada']];
+        $canEditDeadlines = true;
+        $printUrl = '/app/scadenze?' . http_build_query([
+            'centro_costo' => $costCenterFilter,
+            'stato' => $statusFilter,
+            'chi' => 'famiglia',
+            'stampa' => '1',
+        ]);
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadlines.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('name="centro_costo"', $html);
+        $this->assertStringContainsString('value="Bar" selected', $html);
+        $this->assertStringContainsString('Bar luce', $html);
+        $this->assertStringNotContainsString('Sede affitto', $html);
+        $this->assertMatchesRegularExpression('/name="to" value="[^"]*centro_costo=Bar/', $html);
+        $this->assertStringContainsString('centro_costo=Bar', $html);
+
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadlines-print.php';
+        $printHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('Centro di costo: Bar', $printHtml);
+        $this->assertStringContainsString('Bar luce', $printHtml);
+        $this->assertStringNotContainsString('Sede affitto', $printHtml);
+
+        $controller = new \App\Controllers\App\DeadlineController();
+        $method = new \ReflectionMethod($controller, 'listUrlFromFilters');
+        $method->setAccessible(true);
+        $req = new \App\Core\Request('POST', '/app/scadenze/massive', [], [
+            'centro_costo' => 'Bar',
+            'stato' => 'tutte',
+        ], []);
+        $this->assertSame(
+            '/app/scadenze?centro_costo=Bar&stato=tutte',
+            $method->invoke($controller, $req)
+        );
+    }
+
     public function testRecipientTypeFilter(): void
     {
         [$ada] = $this->family();
@@ -745,8 +849,13 @@ final class DeadlineTest extends DatabaseTestCase
         require dirname(__DIR__) . '/views/app/deadlines.php';
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('Rata auto', $html);
-        $this->assertStringContainsString('Passata', $html);
+        $this->assertStringContainsString('Scaduta', $html);
+        $this->assertStringNotContainsString('>Passata<', $html);
+        $this->assertStringNotContainsString("'past' => 'Passata'", $html);
         $this->assertStringContainsString('scaduta da 6 giorni', $html);
+        $this->assertStringContainsString('Centro di costo', $html);
+        $this->assertStringContainsString('name="centro_costo"', $html);
+        $this->assertStringContainsString('for="deadline-centro-costo"', $html);
         $this->assertStringContainsString('Rata 3/12', $html);
         $this->assertStringContainsString('Dealer Auto', $html);
         $this->assertStringContainsString('Totale mese', $html);
@@ -860,6 +969,8 @@ final class DeadlineTest extends DatabaseTestCase
         $dateTo = '2026-12-31';
         $recipientFilter = 'Enel';
         $recipientTypeFilter = 'fornitore';
+        $costCenterFilter = 'Sede';
+        $costCenterOptions = ['Bar', 'Sede'];
         $payerFilter = 'Ada';
         $amountFilter = '50';
         $statusFilter = 'tutte';
@@ -879,6 +990,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('name="to"', $html);
         $this->assertMatchesRegularExpression('/name="to" value="[^"]*titolo=Filtro/', $html);
         $this->assertMatchesRegularExpression('/name="to" value="[^"]*destinatario=Enel/', $html);
+        $this->assertMatchesRegularExpression('/name="to" value="[^"]*centro_costo=Sede/', $html);
         $this->assertMatchesRegularExpression('/name="to" value="[^"]*page=2/', $html);
         $this->assertMatchesRegularExpression('/name="to" value="[^"]*per_page=10/', $html);
         $this->assertMatchesRegularExpression('/name="to" value="[^"]*chi=io/', $html);

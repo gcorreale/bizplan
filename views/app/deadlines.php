@@ -12,6 +12,8 @@ $dateFrom = (string) ($dateFrom ?? '');
 $dateTo = (string) ($dateTo ?? '');
 $recipientFilter = (string) ($recipientFilter ?? '');
 $recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
+$costCenterFilter = (string) ($costCenterFilter ?? '');
+$costCenterOptions = is_array($costCenterOptions ?? null) ? $costCenterOptions : [];
 $payerFilter = (string) ($payerFilter ?? '');
 $amountFilter = (string) ($amountFilter ?? '');
 $statusFilter = (string) ($statusFilter ?? 'aperte');
@@ -46,7 +48,7 @@ $statusOf = static function (array $row) use ($today, $soon): string {
     return 'ok';
 };
 $labels = [
-    'past' => 'Passata',
+    'past' => 'Scaduta',
     'today' => 'Oggi',
     'soon' => 'Vicina',
     'ok' => 'In programma',
@@ -76,6 +78,7 @@ $queryBase = array_filter([
     'al' => $dateTo !== '' ? $dateTo : null,
     'destinatario' => $recipientFilter !== '' ? $recipientFilter : null,
     'tipo_destinatario' => $recipientTypeFilter !== '' ? $recipientTypeFilter : null,
+    'centro_costo' => $costCenterFilter !== '' ? $costCenterFilter : null,
     'chi_paga' => $payerFilter !== '' ? $payerFilter : null,
     'importo' => $amountFilter !== '' ? $amountFilter : null,
     'stato' => $statusFilter !== 'aperte' ? $statusFilter : null,
@@ -104,6 +107,7 @@ $hasFilters = $showMonthTotal
     || $dateTo !== ''
     || $recipientFilter !== ''
     || $recipientTypeFilter !== ''
+    || $costCenterFilter !== ''
     || $payerFilter !== ''
     || $amountFilter !== ''
     || $statusFilter !== 'aperte'
@@ -144,6 +148,15 @@ $hasFilters = $showMonthTotal
             <option value="">Tutti</option>
             <?php foreach (deadline_recipient_types() as $value => $label): ?>
               <option value="<?= e($value) ?>" <?= $recipientTypeFilter === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="field" style="margin:0">
+          <label for="deadline-centro-costo">Centro di costo</label>
+          <select id="deadline-centro-costo" name="centro_costo">
+            <option value="">Tutti</option>
+            <?php foreach ($costCenterOptions as $option): ?>
+              <option value="<?= e((string) $option) ?>" <?= $costCenterFilter === (string) $option ? 'selected' : '' ?>><?= e((string) $option) ?></option>
             <?php endforeach; ?>
           </select>
         </div>

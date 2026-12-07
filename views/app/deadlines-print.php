@@ -12,6 +12,7 @@ $dateFrom = (string) ($dateFrom ?? '');
 $dateTo = (string) ($dateTo ?? '');
 $recipientFilter = (string) ($recipientFilter ?? '');
 $recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
+$costCenterFilter = (string) ($costCenterFilter ?? '');
 $payerFilter = (string) ($payerFilter ?? '');
 $amountFilter = (string) ($amountFilter ?? '');
 $statusLabels = [
@@ -53,6 +54,9 @@ if ($recipientFilter !== '') {
 $recipientTypeLabel = deadline_recipient_type_label($recipientTypeFilter);
 if ($recipientTypeLabel !== '') {
     $metaBits[] = 'Tipo destinatario: ' . e($recipientTypeLabel);
+}
+if ($costCenterFilter !== '') {
+    $metaBits[] = 'Centro di costo: ' . e($costCenterFilter);
 }
 if ($payerFilter !== '') {
     $metaBits[] = 'Chi paga: ' . e($payerFilter);

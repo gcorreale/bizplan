@@ -46,6 +46,7 @@ final class DeadlineController
         if (!array_key_exists($recipientType, deadline_recipient_types())) {
             $recipientType = '';
         }
+        $costCenter = mb_substr(trim($request->string('centro_costo')), 0, 120);
         $payer = mb_substr($request->string('chi_paga'), 0, 120);
         $amountRaw = mb_substr(trim($request->string('importo')), 0, 40);
         $amount = $amountRaw !== '' ? parse_amount_it($amountRaw) : null;
@@ -55,12 +56,25 @@ final class DeadlineController
         }
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
+        $costCenterOptions = Deadline::costCenters($scopeIds, $uid);
+        if ($costCenter !== '' && !in_array($costCenter, $costCenterOptions, true)) {
+            // Accetta anche valore digitato/case diverso già presente (match case-insensitive).
+            $matched = '';
+            foreach ($costCenterOptions as $option) {
+                if (mb_strtolower($option) === mb_strtolower($costCenter)) {
+                    $matched = $option;
+                    break;
+                }
+            }
+            $costCenter = $matched;
+        }
         $listFilters = [
             'title' => $titleFilter,
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
             'recipient' => $recipient,
             'recipient_type' => $recipientType,
+            'cost_center' => $costCenter,
             'payer' => $payer,
             'amount_raw' => $amountRaw,
             'amount' => $amount,
@@ -88,6 +102,7 @@ final class DeadlineController
             'al' => $dateTo !== '' ? $dateTo : null,
             'destinatario' => $recipient !== '' ? $recipient : null,
             'tipo_destinatario' => $recipientType !== '' ? $recipientType : null,
+            'centro_costo' => $costCenter !== '' ? $costCenter : null,
             'chi_paga' => $payer !== '' ? $payer : null,
             'importo' => $amountRaw !== '' ? $amountRaw : null,
             'stato' => $status,
@@ -112,6 +127,7 @@ final class DeadlineController
                 'dateTo' => $dateTo,
                 'recipientFilter' => $recipient,
                 'recipientTypeFilter' => $recipientType,
+                'costCenterFilter' => $costCenter,
                 'payerFilter' => $payer,
                 'amountFilter' => $amountRaw,
             ], '');
@@ -131,6 +147,8 @@ final class DeadlineController
             'dateTo' => $dateTo,
             'recipientFilter' => $recipient,
             'recipientTypeFilter' => $recipientType,
+            'costCenterFilter' => $costCenter,
+            'costCenterOptions' => $costCenterOptions,
             'payerFilter' => $payer,
             'amountFilter' => $amountRaw,
             'statusFilter' => $status,
@@ -817,7 +835,7 @@ final class DeadlineController
     {
         $keys = [
             'totale', 'mese', 'titolo', 'dal', 'al', 'destinatario', 'tipo_destinatario',
-            'chi_paga', 'importo', 'stato', 'per_page', 'page', 'chi',
+            'centro_costo', 'chi_paga', 'importo', 'stato', 'per_page', 'page', 'chi',
         ];
         $query = [];
         $found = false;

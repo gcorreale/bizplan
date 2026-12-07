@@ -190,6 +190,35 @@ function url(string $path = '/'): string
     return App::url($path);
 }
 
+/**
+ * Accetta solo path interni sotto /app (con query string opzionale).
+ * Rifiuta URL assoluti, protocol-relative e path fuori da /app → niente open redirect.
+ */
+function safe_app_path(string $path, string $fallback = '/app'): string
+{
+    $path = trim($path);
+    if ($path === '' || str_contains($path, "\r") || str_contains($path, "\n")) {
+        return $fallback;
+    }
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $path) === 1 || str_starts_with($path, '//')) {
+        return $fallback;
+    }
+    if (!str_starts_with($path, '/')) {
+        return $fallback;
+    }
+    $parts = parse_url($path);
+    if ($parts === false || isset($parts['scheme']) || isset($parts['host'])) {
+        return $fallback;
+    }
+    $cleanPath = (string) ($parts['path'] ?? '');
+    if ($cleanPath !== '/app' && !str_starts_with($cleanPath, '/app/')) {
+        return $fallback;
+    }
+    $query = isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : '';
+
+    return $cleanPath . $query;
+}
+
 function money(float $amount, string $currency = 'EUR'): string
 {
     $formatted = number_format($amount, 2, ',', '.');

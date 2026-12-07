@@ -90,6 +90,14 @@ $pageHref = static function (int $target) use ($queryBase): string {
 
     return '/app/scadenze' . ($query !== [] ? '?' . http_build_query($query) : '');
 };
+$listUrl = $pageHref($page);
+$withReturn = static function (string $path) use ($listUrl): string {
+    if ($listUrl === '/app/scadenze') {
+        return $path;
+    }
+
+    return $path . (str_contains($path, '?') ? '&' : '?') . http_build_query(['to' => $listUrl]);
+};
 $hasFilters = $showMonthTotal
     || $titleFilter !== ''
     || $dateFrom !== ''
@@ -100,11 +108,12 @@ $hasFilters = $showMonthTotal
     || $amountFilter !== ''
     || $statusFilter !== 'aperte'
     || $chi !== 'famiglia'
-    || $perPage !== 25;
+    || $perPage !== 25
+    || $page > 1;
 ?>
 <div class="page-action page-action-mobile-sticky page-action-deadlines">
   <a class="btn btn-ghost" href="/app/scadenze/importa"><?= icon('download', 'btn-icon') ?> Importa da Excel</a>
-  <a class="btn btn-accent" href="/app/scadenze/nuova"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
+  <a class="btn btn-accent" href="<?= e($withReturn('/app/scadenze/nuova')) ?>"><?= icon('plus', 'btn-icon') ?> Nuova scadenza</a>
 </div>
 
 <section class="card">
@@ -243,7 +252,7 @@ $hasFilters = $showMonthTotal
     </h2>
     <form id="mute-all-alerts" method="post" action="/app/scadenze/silenzia">
       <?= csrf_field() ?>
-      <input type="hidden" name="to" value="/app/scadenze">
+      <input type="hidden" name="to" value="<?= e($listUrl) ?>">
       <button class="btn btn-ghost btn-sm" type="submit"><?= icon('bell-off', 'btn-icon') ?> Disattiva allarmi</button>
     </form>
   </div>
@@ -272,6 +281,7 @@ $hasFilters = $showMonthTotal
         ?>
           <form method="post" action="/app/scadenze/<?= (int) $row['id'] ?>/silenzia">
             <?= csrf_field() ?>
+            <input type="hidden" name="to" value="<?= e($listUrl) ?>">
             <button class="alert-bell is-ringing" type="submit" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
           </form>
         <?php endif; ?>
@@ -301,6 +311,7 @@ $hasFilters = $showMonthTotal
   <?php else: ?>
     <form method="post" action="/app/scadenze/massive" data-deadline-bulk>
       <?= csrf_field() ?>
+      <input type="hidden" name="to" value="<?= e($listUrl) ?>">
       <?php if ($manageCount > 0): ?>
         <div class="deadline-bulk-bar">
           <label class="check">
@@ -385,8 +396,8 @@ $hasFilters = $showMonthTotal
                 <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scadenza' : 'Segna come completata' ?>">
                   <?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?>
                 </button>
-                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
                 <label class="switch switch-sm" title="<?= $active ? 'Disattiva' : 'Riattiva' ?>">
                   <input type="checkbox" <?= $active ? 'checked' : '' ?> data-deadline-active-toggle formaction="/app/scadenze/<?= (int) $row['id'] ?>/attiva" aria-label="<?= $active ? 'Disattiva scadenza' : 'Riattiva scadenza' ?>">
                   <span class="switch-ui" aria-hidden="true"></span>
@@ -396,8 +407,8 @@ $hasFilters = $showMonthTotal
                   <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
                 <?php endif; ?>
               <?php else: ?>
-                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
-                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $row['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
+                <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
               <?php endif; ?>
             </div>
           </li>

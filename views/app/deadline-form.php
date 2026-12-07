@@ -33,19 +33,26 @@ $amountMode = (string) $current('amount_mode', 'repeat');
 $canEditDeadline = !empty($canEditDeadline ?? true);
 $readOnly = $editing && !$canEditDeadline;
 $duplicating = !empty($duplicating);
+$backTo = safe_app_path((string) ($backTo ?? '/app/scadenze'), '/app/scadenze');
+$completeReturn = $editing
+    ? safe_app_path(
+        '/app/scadenze/' . (int) $deadline['id'] . ($backTo !== '/app/scadenze' ? '?' . http_build_query(['to' => $backTo]) : ''),
+        '/app/scadenze/' . (int) $deadline['id']
+    )
+    : $backTo;
 $formTitle = $duplicating
     ? 'Duplica scadenza'
     : ($editing ? ($readOnly ? 'Dettaglio scadenza' : 'Modifica scadenza') : 'Nuova scadenza');
 $submitLabel = $duplicating ? 'Crea duplicato' : ($editing ? 'Salva' : 'Crea');
 ?>
 <section class="card">
-  <p><a href="/app/scadenze">← Tutte le scadenze</a></p>
+  <p><a href="<?= e($backTo) ?>">← Tutte le scadenze</a></p>
   <div class="section-head">
     <h2><?= e($formTitle) ?></h2>
     <?php if ($editing && $canEditDeadline): ?>
       <form method="post" action="/app/scadenze/<?= (int) $deadline['id'] ?>/completa">
         <?= csrf_field() ?>
-        <input type="hidden" name="to" value="/app/scadenze/<?= (int) $deadline['id'] ?>">
+        <input type="hidden" name="to" value="<?= e($completeReturn) ?>">
         <button class="btn btn-ghost btn-sm" type="submit">
           <?= icon('check', 'btn-icon') ?> <?= $isCompleted ? 'Riapri' : 'Completata' ?>
         </button>
@@ -62,6 +69,9 @@ $submitLabel = $duplicating ? 'Crea duplicato' : ($editing ? 'Salva' : 'Crea');
   <?php endif; ?>
   <form class="form deadline-form" method="post" action="<?= $editing ? '/app/scadenze/' . (int) $deadline['id'] : '/app/scadenze' ?>"<?= $readOnly ? ' onsubmit="return false;"' : '' ?>>
     <?= csrf_field() ?>
+    <?php if ($backTo !== '/app/scadenze'): ?>
+      <input type="hidden" name="to" value="<?= e($backTo === '/app/avvenimenti' ? 'calendario' : $backTo) ?>">
+    <?php endif; ?>
     <input type="hidden" name="is_active_present" value="1">
     <div class="grid-2 deadline-form-grid">
       <div class="field">

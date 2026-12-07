@@ -204,6 +204,7 @@ final class DeadlineController
             'deadline' => null,
             'people' => Household::members($uid),
             'currentUserId' => $uid,
+            'backTo' => $this->backTo($request, '/app/scadenze'),
         ], 'app');
     }
 
@@ -218,7 +219,7 @@ final class DeadlineController
                 ? 'Create ' . $created . ' scadenze a rate.'
                 : 'Scadenza creata.'
         );
-        Response::redirect('/app/scadenze');
+        Response::redirect($this->backTo($request, '/app/scadenze'));
     }
 
     public function edit(Request $request): void
@@ -233,6 +234,7 @@ final class DeadlineController
             'people' => Household::members($uid),
             'currentUserId' => $uid,
             'canEditDeadline' => $canEdit,
+            'backTo' => $this->backTo($request, '/app/scadenze'),
         ], 'app');
     }
 
@@ -247,7 +249,7 @@ final class DeadlineController
         }
         Deadline::updateById((int) $deadline['id'], $payload);
         Session::flash('success', 'Scadenza aggiornata.');
-        Response::redirect('/app/scadenze');
+        Response::redirect($this->backTo($request, '/app/scadenze'));
     }
 
     public function toggle(Request $request): void
@@ -317,11 +319,11 @@ final class DeadlineController
         $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         if ((int) ($deadline['user_id'] ?? 0) !== $uid) {
             Session::flash('error', 'Puoi eliminare solo le scadenze di cui sei autore.');
-            Response::redirect('/app/scadenze');
+            Response::redirect($this->backTo($request, '/app/scadenze'));
         }
         \App\Services\Trash::discardDeadline($deadline, $uid);
         Session::flash('success', 'Scadenza spostata nel cestino.');
-        Response::redirect('/app/scadenze');
+        Response::redirect($this->backTo($request, '/app/scadenze'));
     }
 
     public function bulk(Request $request): void
@@ -342,7 +344,7 @@ final class DeadlineController
         $ids = array_values(array_unique($ids));
         if ($ids === [] || !in_array($azione, ['annulla', 'completa', 'elimina', 'condividi', 'nascondi'], true)) {
             Session::flash('error', 'Seleziona almeno una scadenza.');
-            Response::redirect('/app/scadenze');
+            Response::redirect($this->backTo($request, '/app/scadenze'));
         }
         $canEditShared = HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT);
         $done = 0;
@@ -410,7 +412,7 @@ final class DeadlineController
             default => $done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.',
         };
         Session::flash('success', $msg);
-        Response::redirect('/app/scadenze');
+        Response::redirect($this->backTo($request, '/app/scadenze'));
     }
 
     public function duplicateForm(Request $request): void
@@ -455,6 +457,7 @@ final class DeadlineController
             'people' => Household::members($uid),
             'currentUserId' => $uid,
             'canEditDeadline' => true,
+            'backTo' => $this->backTo($request, '/app/scadenze'),
         ], 'app');
     }
 
@@ -795,10 +798,51 @@ final class DeadlineController
         if ($to === 'calendario') {
             return '/app/avvenimenti';
         }
-        if ($to !== '' && str_starts_with($to, '/app')) {
-            return $to;
+        if ($to !== '') {
+            return safe_app_path($to, $fallback);
+        }
+
+        $fromFilters = $this->listUrlFromFilters($request);
+        if ($fromFilters !== null) {
+            return $fromFilters;
         }
 
         return $fallback;
+    }
+
+    /**
+     * Ricostruisce l’URL elenco dai campi filtro postati (fallback se manca `to`).
+     */
+    private function listUrlFromFilters(Request $request): ?string
+    {
+        $keys = [
+            'totale', 'mese', 'titolo', 'dal', 'al', 'destinatario', 'tipo_destinatario',
+            'chi_paga', 'importo', 'stato', 'per_page', 'page', 'chi',
+        ];
+        $query = [];
+        $found = false;
+        foreach ($keys as $key) {
+            if (!$request->has($key)) {
+                continue;
+            }
+            $raw = $request->input($key);
+            if (!is_scalar($raw)) {
+                continue;
+            }
+            $value = trim((string) $raw);
+            if ($value === '') {
+                continue;
+            }
+            $query[$key] = $value;
+            $found = true;
+        }
+        if (!$found) {
+            return null;
+        }
+
+        return safe_app_path(
+            '/app/scadenze' . ($query !== [] ? '?' . http_build_query($query) : ''),
+            '/app/scadenze'
+        );
     }
 }

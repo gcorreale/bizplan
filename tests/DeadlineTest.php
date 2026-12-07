@@ -818,6 +818,108 @@ final class DeadlineTest extends DatabaseTestCase
         ));
     }
 
+    public function testSafeAppPathRejectsOpenRedirects(): void
+    {
+        $this->assertSame('/app/scadenze?titolo=x&page=2', safe_app_path('/app/scadenze?titolo=x&page=2', '/app/scadenze'));
+        $this->assertSame('/app', safe_app_path('/app', '/app/scadenze'));
+        $this->assertSame('/app/scadenze', safe_app_path('https://evil.example/phish', '/app/scadenze'));
+        $this->assertSame('/app/scadenze', safe_app_path('//evil.example/phish', '/app/scadenze'));
+        $this->assertSame('/app/scadenze', safe_app_path('/login', '/app/scadenze'));
+        $this->assertSame('/app/scadenze', safe_app_path('/application', '/app/scadenze'));
+        $this->assertSame('/app/scadenze', safe_app_path(" /app/scadenze\r\nLocation: https://evil.example", '/app/scadenze'));
+    }
+
+    public function testListAndFormKeepFiltersAfterEditActions(): void
+    {
+        $items = [[
+            'id' => 42,
+            'user_id' => 7,
+            'title' => 'Filtro test',
+            'description' => '',
+            'due_on' => '2026-12-15',
+            'amount' => 50,
+            'color' => '#C45C26',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'shared_with_family' => 0,
+            'payment_method' => '',
+            'recipient' => 'Enel',
+            'is_completed' => 0,
+            'owner_name' => 'Ada',
+        ]];
+        $alerts = [];
+        $today = '2026-12-01';
+        $currentUserId = 7;
+        $authUser = ['id' => 7];
+        $showMonthTotal = false;
+        $month = '2026-12';
+        $monthTotal = ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
+        $monthOptions = [];
+        $titleFilter = 'Filtro';
+        $dateFrom = '2026-12-01';
+        $dateTo = '2026-12-31';
+        $recipientFilter = 'Enel';
+        $recipientTypeFilter = 'fornitore';
+        $payerFilter = 'Ada';
+        $amountFilter = '50';
+        $statusFilter = 'tutte';
+        $perPage = 10;
+        $page = 2;
+        $totalRows = 12;
+        $totalPages = 2;
+        $chi = 'io';
+        $scopeLabel = 'Solo tu';
+        $shared = [['id' => 7, 'name' => 'Ada']];
+        $canEditDeadlines = true;
+        $printUrl = '/app/scadenze?stampa=1';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadlines.php';
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString('name="to"', $html);
+        $this->assertMatchesRegularExpression('/name="to" value="[^"]*titolo=Filtro/', $html);
+        $this->assertMatchesRegularExpression('/name="to" value="[^"]*destinatario=Enel/', $html);
+        $this->assertMatchesRegularExpression('/name="to" value="[^"]*page=2/', $html);
+        $this->assertMatchesRegularExpression('/name="to" value="[^"]*per_page=10/', $html);
+        $this->assertMatchesRegularExpression('/name="to" value="[^"]*chi=io/', $html);
+        $this->assertMatchesRegularExpression('/href="\/app\/scadenze\/42\?to=[^"]*titolo%3DFiltro/', $html);
+        $this->assertMatchesRegularExpression('/href="\/app\/scadenze\/42\/duplica\?to=[^"]*page%3D2/', $html);
+        $this->assertMatchesRegularExpression('/href="\/app\/scadenze\/nuova\?to=[^"]*stato%3Dtutte/', $html);
+
+        $listReturn = '/app/scadenze?titolo=Filtro&destinatario=Enel&stato=tutte&per_page=10&page=2&chi=io';
+        $deadline = $items[0];
+        $old = [];
+        $errors = [];
+        $people = $shared;
+        $canEditDeadline = true;
+        $backTo = $listReturn;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadline-form.php';
+        $form = (string) ob_get_clean();
+        $this->assertStringContainsString('href="' . e($listReturn) . '"', $form);
+        $this->assertStringContainsString('name="to"', $form);
+        $this->assertStringContainsString('value="' . e($listReturn) . '"', $form);
+
+        $controller = new \App\Controllers\App\DeadlineController();
+        $method = new \ReflectionMethod($controller, 'backTo');
+        $method->setAccessible(true);
+        $req = new \App\Core\Request('POST', '/app/scadenze/42', [], ['to' => $listReturn], []);
+        $this->assertSame($listReturn, $method->invoke($controller, $req, '/app/scadenze'));
+        $evil = new \App\Core\Request('POST', '/app/scadenze/42', [], ['to' => 'https://evil.example'], []);
+        $this->assertSame('/app/scadenze', $method->invoke($controller, $evil, '/app/scadenze'));
+        $fromFilters = new \App\Core\Request('POST', '/app/scadenze/massive', [], [
+            'titolo' => 'Filtro',
+            'stato' => 'tutte',
+            'page' => '2',
+        ], []);
+        $this->assertSame(
+            '/app/scadenze?titolo=Filtro&stato=tutte&page=2',
+            $method->invoke($controller, $fromFilters, '/app/scadenze')
+        );
+        $cal = new \App\Core\Request('POST', '/app/scadenze/42/duplica', [], ['to' => 'calendario'], []);
+        $this->assertSame('/app/avvenimenti', $method->invoke($controller, $cal, '/app/scadenze'));
+    }
+
     /** @return array{0:int,1:int} */
     private function family(): array
     {

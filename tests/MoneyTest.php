@@ -171,9 +171,10 @@ final class MoneyTest extends DatabaseTestCase
         ]);
         $ids = Household::memberIds($ada);
 
-        $this->assertCount(1, Transaction::filtered($ids, [], 300, $ada));
+        // Il referente vede anche i movimenti nascosti dei sottoutenti.
+        $this->assertCount(2, Transaction::filtered($ids, [], 300, $ada));
         $this->assertCount(2, Transaction::filtered($ids, [], 300, $bea));
-        $this->assertSame(10.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $ada));
+        $this->assertSame(50.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $ada));
         $this->assertSame(50.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $bea));
     }
 
@@ -245,8 +246,10 @@ final class MoneyTest extends DatabaseTestCase
         foreach (Transaction::byCategory($ids, 'expense', '2026-09-01', '2026-09-30', $ada) as $row) {
             $visibleToAda[(string) $row['name']] = (float) $row['total'];
         }
-        $this->assertArrayNotHasKey('Debiti', $visibleToAda);
-        $this->assertCount(10, $visibleToAda);
+        // Il referente vede anche le categorie nascoste dei sottoutenti.
+        $this->assertArrayHasKey('Debiti', $visibleToAda);
+        $this->assertSame(9.0, $visibleToAda['Debiti']);
+        $this->assertCount(11, $visibleToAda);
 
         $family = [];
         foreach (Transaction::byCategory($ids, 'expense', '2026-09-01', '2026-09-30', 0) as $row) {
@@ -256,7 +259,7 @@ final class MoneyTest extends DatabaseTestCase
         $this->assertSame(7.0, $family['Vestiti']);
         $this->assertSame(9.0, $family['Debiti']);
         $this->assertCount(11, $family);
-        $this->assertEquals(29.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $ada));
+        $this->assertEquals(38.0, Transaction::sumForUsers($ids, 'expense', '2026-09-01', '2026-09-30', $ada));
     }
 
     public function testCategoryFilterMatchesTheSameNameAcrossTheFamily(): void

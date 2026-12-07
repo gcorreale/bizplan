@@ -172,7 +172,7 @@ $initialsOf = static function (string $name): string {
             <?php if ($canEdit): ?>
               <a class="icon-action" href="/app/rubrica/<?= (int) $row['id'] ?>/modifica" aria-label="Modifica <?= e($label) ?>" title="Modifica"><?= icon('pencil') ?></a>
             <?php endif; ?>
-            <?php if ($mine && !$isColleague): ?>
+            <?php if ($canEdit && !$isColleague): ?>
               <form method="post" action="/app/rubrica/<?= (int) $row['id'] ?>/elimina" data-confirm="Eliminare questo contatto?">
                 <?= csrf_field() ?>
                 <button class="icon-action icon-action-danger" type="submit" aria-label="Elimina <?= e($label) ?>" title="Elimina"><?= icon('trash') ?></button>

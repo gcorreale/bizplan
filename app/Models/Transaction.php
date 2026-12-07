@@ -642,6 +642,10 @@ final class Transaction extends UserScopedModel
         if ($viewerId <= 0) {
             return ['', []];
         }
+        // Il referente vede anche i movimenti nascosti dei sottoutenti.
+        if (Household::isOwner($viewerId)) {
+            return ['', []];
+        }
 
         return [' AND (' . $alias . 'hide_from_family = 0 OR ' . $alias . 'user_id = ?)', [$viewerId]];
     }
@@ -705,13 +709,24 @@ final class Transaction extends UserScopedModel
     public static function deleteAttachmentOwned(int $attachmentId, int $userId): void
     {
         $row = Database::fetch(
-            'SELECT id, path FROM transaction_attachments WHERE id = ? AND user_id = ? LIMIT 1',
-            [$attachmentId, $userId]
+            'SELECT a.id, a.path, a.user_id AS uploader_id, t.user_id AS tx_owner
+             FROM transaction_attachments a
+             INNER JOIN transactions t ON t.id = a.transaction_id
+             WHERE a.id = ? LIMIT 1',
+            [$attachmentId]
         );
         if ($row === null) {
             Response::abort(404, 'Allegato non trovato.');
         }
-        Database::execute('DELETE FROM transaction_attachments WHERE id = ? AND user_id = ?', [$attachmentId, $userId]);
+        $owner = (int) ($row['tx_owner'] ?? 0);
+        $uploader = (int) ($row['uploader_id'] ?? 0);
+        if ($owner !== $userId
+            && $uploader !== $userId
+            && !HouseholdAccess::isPrincipalOf($userId, $owner)
+        ) {
+            Response::abort(403, 'Non puoi eliminare questo allegato.');
+        }
+        Database::execute('DELETE FROM transaction_attachments WHERE id = ?', [$attachmentId]);
         self::unlinkUpload((string) ($row['path'] ?? ''));
     }
 

@@ -59,6 +59,20 @@ function company_can(string $section, string $action = 'view'): bool
     return \App\Models\HouseholdAccess::canCurrent($section, $action);
 }
 
+/**
+ * UI/server: l'attore può modificare/cancellare il record (proprio, referente, o condiviso+edit).
+ *
+ * @param array<string, mixed> $row
+ */
+function company_can_manage(array $row, ?string $section, ?int $actorId = null): bool
+{
+    $actorId = $actorId ?? \App\Core\Auth::userId();
+    $ownerId = (int) ($row['user_id'] ?? 0);
+    $shared = \App\Models\HouseholdAccess::rowIsShared($row);
+
+    return \App\Models\HouseholdAccess::canEditRecord($actorId, $ownerId, $section, $shared);
+}
+
 /** @return list<int> 0 = Tutti */
 function per_page_choices(): array
 {

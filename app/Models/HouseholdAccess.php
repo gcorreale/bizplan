@@ -220,4 +220,217 @@ final class HouseholdAccess
 
         return self::can($userId, $section, self::ACTION_EDIT) ? 1 : 0;
     }
+
+    /**
+     * Referente (owner) della stessa azienda del titolare del record.
+     * Isolamento tra aziende: fuori household → false.
+     */
+    public static function isPrincipalOf(int $actorId, int $recordOwnerId): bool
+    {
+        if ($actorId < 1 || $recordOwnerId < 1) {
+            return false;
+        }
+        if (!Household::isOwner($actorId)) {
+            return false;
+        }
+        if ($actorId === $recordOwnerId) {
+            return true;
+        }
+
+        return in_array($recordOwnerId, Household::memberIds($actorId), true);
+    }
+
+    /**
+     * Visibilità di un record user-scoped (shared_with_family o equivalente).
+     * - proprio: sempre
+     * - referente sulla stessa azienda: sempre (anche privato)
+     * - altrimenti: condiviso + permesso view (se sezione nota) + stesso household
+     */
+    public static function canViewRecord(
+        int $actorId,
+        int $recordOwnerId,
+        ?string $section,
+        bool $isShared
+    ): bool {
+        if ($actorId < 1 || $recordOwnerId < 1) {
+            return false;
+        }
+        if ($actorId === $recordOwnerId) {
+            return true;
+        }
+        if (self::isPrincipalOf($actorId, $recordOwnerId)) {
+            return true;
+        }
+        if (!$isShared) {
+            return false;
+        }
+        if (!in_array($recordOwnerId, Household::memberIds($actorId), true)) {
+            return false;
+        }
+        if ($section === null) {
+            return true;
+        }
+
+        return self::can($actorId, $section, self::ACTION_VIEW);
+    }
+
+    /**
+     * Mutazione (edit/update/delete/complete/move) di un record user-scoped.
+     * - proprio: sempre
+     * - referente sulla stessa azienda: sempre (anche privato dei sottoutenti)
+     * - altrimenti: condiviso + permesso edit + stesso household
+     */
+    public static function canEditRecord(
+        int $actorId,
+        int $recordOwnerId,
+        ?string $section,
+        bool $isShared
+    ): bool {
+        if ($actorId < 1 || $recordOwnerId < 1) {
+            return false;
+        }
+        if ($actorId === $recordOwnerId) {
+            return true;
+        }
+        if (self::isPrincipalOf($actorId, $recordOwnerId)) {
+            return true;
+        }
+        if (!$isShared) {
+            return false;
+        }
+        if (!in_array($recordOwnerId, Household::memberIds($actorId), true)) {
+            return false;
+        }
+        if ($section === null) {
+            return false;
+        }
+
+        return self::can($actorId, $section, self::ACTION_EDIT);
+    }
+
+    /**
+     * Frammento SQL per elenchi: propri + condivisi; il referente vede tutti
+     * i record già limitati dall'IN dei member id (nessun filtro extra).
+     *
+     * @return array{0:string,1:list<mixed>}
+     */
+    public static function ownOrSharedSql(string $userCol, string $sharedCol, int $viewerId): array
+    {
+        if ($viewerId < 1) {
+            return [' AND 1 = 0', []];
+        }
+        if (Household::isOwner($viewerId)) {
+            return ['', []];
+        }
+
+        return [' AND (' . $userCol . ' = ? OR ' . $sharedCol . ' = 1)', [$viewerId]];
+    }
+
+    /** Interpreta shared_with_family / share_mode / hide_from_family su una riga. */
+    public static function rowIsShared(array $row): bool
+    {
+        if (array_key_exists('shared_with_family', $row)) {
+            return (int) ($row['shared_with_family'] ?? 0) === 1;
+        }
+        if (array_key_exists('share_mode', $row)) {
+            return (string) ($row['share_mode'] ?? 'private') === 'company';
+        }
+        if (array_key_exists('hide_from_family', $row)) {
+            return (int) ($row['hide_from_family'] ?? 0) === 0;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, mixed>|null $row
+     * @return array<string, mixed>
+     */
+    public static function assertCanEditRow(
+        ?array $row,
+        int $actorId,
+        ?string $section,
+        string $notFound = 'Risorsa non trovata.',
+        string $forbidden = 'Non hai il permesso di modificare questa risorsa.'
+    ): array {
+        if ($row === null) {
+            Response::abort(404, $notFound);
+        }
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        $shared = self::rowIsShared($row);
+        if (self::canEditRecord($actorId, $ownerId, $section, $shared)) {
+            return $row;
+        }
+        if (self::canViewRecord($actorId, $ownerId, $section, $shared)) {
+            Response::abort(403, $forbidden);
+        }
+        Response::abort(404, $notFound);
+    }
+
+    /**
+     * Visibilità file/documenti con share_mode private|company|selected.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function canViewAsset(int $actorId, array $row): bool
+    {
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        if ($actorId < 1 || $ownerId < 1) {
+            return false;
+        }
+        if ($actorId === $ownerId || self::isPrincipalOf($actorId, $ownerId)) {
+            return true;
+        }
+        if (!in_array($ownerId, Household::memberIds($actorId), true)) {
+            return false;
+        }
+        $kind = (string) ($row['kind'] ?? '');
+        $section = $kind === CompanyAsset::KIND_DOCUMENT ? 'documents' : 'files';
+        if (!self::can($actorId, $section, self::ACTION_VIEW)) {
+            return false;
+        }
+        $mode = (string) ($row['share_mode'] ?? 'private');
+        if ($mode === 'company') {
+            return true;
+        }
+        if ($mode === 'selected') {
+            $assetId = (int) ($row['id'] ?? 0);
+            if ($assetId < 1) {
+                return false;
+            }
+            $share = Database::fetch(
+                'SELECT id FROM company_asset_shares WHERE asset_id = ? AND user_id = ? LIMIT 1',
+                [$assetId, $actorId]
+            );
+
+            return $share !== null;
+        }
+
+        return false;
+    }
+
+    /**
+     * Mutazione file/documenti: proprio, referente, oppure company + edit sezione.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function canEditAsset(int $actorId, array $row): bool
+    {
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        if ($actorId < 1 || $ownerId < 1) {
+            return false;
+        }
+        if ($actorId === $ownerId || self::isPrincipalOf($actorId, $ownerId)) {
+            return true;
+        }
+        $kind = (string) ($row['kind'] ?? '');
+        $section = $kind === CompanyAsset::KIND_DOCUMENT ? 'documents' : 'files';
+
+        return self::canEditRecord(
+            $actorId,
+            $ownerId,
+            $section,
+            (string) ($row['share_mode'] ?? 'private') === 'company'
+        );
+    }
 }

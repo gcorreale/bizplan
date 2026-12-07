@@ -66,13 +66,13 @@ final class CommercialDoc extends UserScopedModel
         if ($userIds === []) {
             return [];
         }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('d.user_id', 'd.shared_with_family', $viewerId);
         $sql = 'SELECT d.*, u.name AS owner_name
              FROM commercial_docs d
              LEFT JOIN users u ON u.id = d.user_id
              WHERE d.kind = ?
-               AND d.user_id IN (' . self::inClause($userIds) . ')
-               AND (d.user_id = ? OR d.shared_with_family = 1)';
-        $params = [$kind, ...$userIds, $viewerId];
+               AND d.user_id IN (' . self::inClause($userIds) . ')' . $visSql;
+        $params = [$kind, ...$userIds, ...$visParams];
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
             $sql .= ' AND (
@@ -189,27 +189,28 @@ final class CommercialDoc extends UserScopedModel
     }
 
     /** @return array<string, mixed> */
-    public static function findAccessible(int $id, int $userId, string $section): array
-    {
+    public static function findAccessible(
+        int $id,
+        int $userId,
+        string $section,
+        string $action = HouseholdAccess::ACTION_VIEW
+    ): array {
         $row = Database::fetch('SELECT * FROM commercial_docs WHERE id = ? LIMIT 1', [$id]);
         if ($row === null) {
             Response::abort(404, 'Documento non trovato.');
         }
-        if ((int) ($row['user_id'] ?? 0) === $userId) {
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        $ok = $action === HouseholdAccess::ACTION_EDIT
+            ? HouseholdAccess::canEditRecord($userId, $ownerId, $section, $shared)
+            : HouseholdAccess::canViewRecord($userId, $ownerId, $section, $shared);
+        if ($ok) {
             return $row;
         }
-        if ((int) ($row['shared_with_family'] ?? 0) !== 1) {
-            Response::abort(404, 'Documento non trovato.');
+        if (HouseholdAccess::canViewRecord($userId, $ownerId, $section, $shared)) {
+            Response::abort(403, 'Non hai il permesso su questo documento.');
         }
-        if (!HouseholdAccess::can($userId, $section, HouseholdAccess::ACTION_VIEW)) {
-            Response::abort(403, 'Non hai il permesso di vedere questo documento.');
-        }
-        $members = Household::memberIds($userId);
-        if (!in_array((int) ($row['user_id'] ?? 0), $members, true)) {
-            Response::abort(404, 'Documento non trovato.');
-        }
-
-        return $row;
+        Response::abort(404, 'Documento non trovato.');
     }
 
     /**

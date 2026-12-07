@@ -244,8 +244,12 @@ final class DeadlineController
     {
         $uid = Auth::userId();
         $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
-        $canEdit = ((int) ($deadline['user_id'] ?? 0) === $uid)
-            || HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT);
+        $canEdit = HouseholdAccess::canEditRecord(
+            $uid,
+            (int) ($deadline['user_id'] ?? 0),
+            'deadlines',
+            (int) ($deadline['shared_with_family'] ?? 0) === 1
+        );
         View::render('app.deadline-form', [
             'title' => 'Modifica scadenza',
             'deadline' => $deadline,
@@ -320,9 +324,8 @@ final class DeadlineController
         $today = date('Y-m-d');
         $canEditShared = HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT);
         foreach (Deadline::alerting($ids, $uid, $today) as $row) {
-            $mine = (int) $row['user_id'] === $uid;
             $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
-            if (!$mine && !($shared && $canEditShared)) {
+            if (!HouseholdAccess::canEditRecord($uid, (int) ($row['user_id'] ?? 0), 'deadlines', $shared)) {
                 continue;
             }
             Deadline::updateById((int) $row['id'], ['alert_muted' => 1]);
@@ -335,10 +338,6 @@ final class DeadlineController
     {
         $uid = Auth::userId();
         $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
-        if ((int) ($deadline['user_id'] ?? 0) !== $uid) {
-            Session::flash('error', 'Puoi eliminare solo le scadenze di cui sei autore.');
-            Response::redirect($this->backTo($request, '/app/scadenze'));
-        }
         \App\Services\Trash::discardDeadline($deadline, $uid);
         Session::flash('success', 'Scadenza spostata nel cestino.');
         Response::redirect($this->backTo($request, '/app/scadenze'));
@@ -364,26 +363,21 @@ final class DeadlineController
             Session::flash('error', 'Seleziona almeno una scadenza.');
             Response::redirect($this->backTo($request, '/app/scadenze'));
         }
-        $canEditShared = HouseholdAccess::can($uid, 'deadlines', HouseholdAccess::ACTION_EDIT);
         $done = 0;
         foreach ($ids as $id) {
-            $row = Deadline::owned($id, $uid);
-            if ($row === null && $canEditShared) {
-                $candidate = Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$id]);
-                if (
-                    is_array($candidate)
-                    && (int) ($candidate['shared_with_family'] ?? 0) === 1
-                    && in_array((int) ($candidate['user_id'] ?? 0), Household::memberIds($uid), true)
-                ) {
-                    $row = $candidate;
-                }
-            }
-            if ($row === null) {
+            $row = Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$id]);
+            if (!is_array($row)) {
                 continue;
             }
-            $isOwner = (int) ($row['user_id'] ?? 0) === $uid;
+            $recordOwner = (int) ($row['user_id'] ?? 0);
+            $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+            if (!HouseholdAccess::canEditRecord($uid, $recordOwner, 'deadlines', $shared)) {
+                continue;
+            }
+            $isAuthor = $recordOwner === $uid;
+            $isPrincipal = HouseholdAccess::isPrincipalOf($uid, $recordOwner);
             if ($azione === 'elimina') {
-                if (!$isOwner) {
+                if (!$isAuthor && !$isPrincipal) {
                     continue;
                 }
                 \App\Services\Trash::discardDeadline($row, $uid);
@@ -399,7 +393,7 @@ final class DeadlineController
                 continue;
             }
             if ($azione === 'condividi') {
-                if (!$isOwner) {
+                if (!$isAuthor && !$isPrincipal) {
                     continue;
                 }
                 Deadline::updateById($id, [
@@ -409,7 +403,7 @@ final class DeadlineController
                 continue;
             }
             if ($azione === 'nascondi') {
-                if (!$isOwner) {
+                if (!$isAuthor && !$isPrincipal) {
                     continue;
                 }
                 Deadline::updateById($id, ['shared_with_family' => 0]);

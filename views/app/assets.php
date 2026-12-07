@@ -389,7 +389,9 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
             $mine = (int) ($row['user_id'] ?? 0) === $currentUserId;
             $mode = (string) ($row['share_mode'] ?? 'private');
             $assetId = (int) ($row['asset_id'] ?? 0);
-            $manageable = !empty($row['manageable']) && $mine && $assetId > 0;
+            $manageable = !empty($row['manageable']) && $assetId > 0 && (
+                $mine || \App\Models\HouseholdAccess::isPrincipalOf($currentUserId, (int) ($row['user_id'] ?? 0))
+            );
             $path = (string) ($row['path'] ?? '#');
             $itemTitle = (string) (($row['title'] ?? '') !== '' ? $row['title'] : ($row['original_name'] ?? 'File'));
             $original = (string) ($row['original_name'] ?? $itemTitle);
@@ -409,7 +411,9 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
             $mine = (int) ($row['user_id'] ?? 0) === $currentUserId;
             $mode = (string) ($row['share_mode'] ?? 'private');
             $assetId = (int) ($row['id'] ?? 0);
-            $manageable = $mine && $assetId > 0;
+            $manageable = $assetId > 0 && (
+                $mine || \App\Models\HouseholdAccess::canEditAsset($currentUserId, $row)
+            );
             $path = (string) ($row['path'] ?? '#');
             $itemTitle = (string) ($row['title'] ?: $row['original_name']);
             $original = (string) ($row['original_name'] ?? $itemTitle);

@@ -107,6 +107,7 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
     <div class="report-list" style="margin-top:14px">
       <?php foreach ($items as $row):
         $mine = (int) ($row['user_id'] ?? 0) === $currentUserId;
+        $canManageRow = company_can_manage($row, 'work_reports', $currentUserId);
         $duration = \App\Models\WorkReport::formatDuration((int) ($row['duration_minutes'] ?? 0));
         $dateLabel = (string) ($row['report_date'] ?? '');
         try {
@@ -134,7 +135,7 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
           </div>
           <div class="row-actions report-card-actions">
             <a class="btn btn-ghost btn-sm" href="/app/rapportini/<?= (int) $row['id'] ?>" title="Visualizza"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
-            <?php if ($mine): ?>
+            <?php if ($canManageRow): ?>
               <a class="btn btn-ghost btn-sm" href="/app/rapportini/<?= (int) $row['id'] ?>/modifica" title="Modifica"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
             <?php endif; ?>
           </div>

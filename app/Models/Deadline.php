@@ -29,21 +29,18 @@ final class Deadline extends UserScopedModel
         if ($row === null) {
             Response::abort(404, 'Scadenza non trovata.');
         }
-        if ((int) ($row['user_id'] ?? 0) === $userId) {
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        $ok = $action === HouseholdAccess::ACTION_EDIT
+            ? HouseholdAccess::canEditRecord($userId, $ownerId, 'deadlines', $shared)
+            : HouseholdAccess::canViewRecord($userId, $ownerId, 'deadlines', $shared);
+        if ($ok) {
             return $row;
         }
-        if ((int) ($row['shared_with_family'] ?? 0) !== 1) {
-            Response::abort(404, 'Scadenza non trovata.');
+        if (HouseholdAccess::canViewRecord($userId, $ownerId, 'deadlines', $shared)) {
+            Response::abort(403, 'Non hai il permesso su questa scadenza.');
         }
-        if (!HouseholdAccess::can($userId, 'deadlines', $action)) {
-            Response::abort(403, 'Non hai il permesso su questa scadenza condivisa.');
-        }
-        $members = Household::memberIds($userId);
-        if (!in_array((int) ($row['user_id'] ?? 0), $members, true)) {
-            Response::abort(404, 'Scadenza non trovata.');
-        }
-
-        return $row;
+        Response::abort(404, 'Scadenza non trovata.');
     }
 
     /**
@@ -57,13 +54,13 @@ final class Deadline extends UserScopedModel
             return [];
         }
         $active = ($filters['include_inactive'] ?? $includeInactive) ? '' : ' AND d.is_active = 1';
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('d.user_id', 'd.shared_with_family', $viewerId);
         $sql = 'SELECT d.*, u.name AS owner_name
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
              LEFT JOIN users pu ON pu.id = d.payer_user_id
-             WHERE d.user_id IN (' . self::inClause($userIds) . ')
-               AND (d.user_id = ? OR d.shared_with_family = 1)' . $active;
-        $params = [...$userIds, $viewerId];
+             WHERE d.user_id IN (' . self::inClause($userIds) . ')' . $visSql . $active;
+        $params = [...$userIds, ...$visParams];
         $title = trim((string) ($filters['title'] ?? ''));
         if ($title !== '') {
             $sql .= ' AND LOWER(COALESCE(d.title, \'\')) LIKE ?';
@@ -155,13 +152,13 @@ final class Deadline extends UserScopedModel
         if ($userIds === []) {
             return [];
         }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('d.user_id', 'd.shared_with_family', $viewerId);
         $rows = Database::fetchAll(
             'SELECT DISTINCT TRIM(d.cost_center) AS cost_center
              FROM deadlines d
-             WHERE d.user_id IN (' . self::inClause($userIds) . ')
-               AND (d.user_id = ? OR d.shared_with_family = 1)
+             WHERE d.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
                AND TRIM(COALESCE(d.cost_center, \'\')) <> \'\'',
-            [...$userIds, $viewerId]
+            [...$userIds, ...$visParams]
         );
         $names = [];
         foreach ($rows as $row) {
@@ -266,17 +263,18 @@ final class Deadline extends UserScopedModel
             return [];
         }
 
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('d.user_id', 'd.shared_with_family', $viewerId);
+
         return self::withInstallmentProgress(Database::fetchAll(
             'SELECT d.*, u.name AS owner_name
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
-             WHERE d.user_id IN (' . self::inClause($userIds) . ')
-               AND (d.user_id = ? OR d.shared_with_family = 1)
+             WHERE d.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
                AND d.is_active = 1
                AND d.is_completed = 0
                AND d.due_on >= ? AND d.due_on <= ?
              ORDER BY d.due_on ASC, d.id ASC',
-            [...$userIds, $viewerId, $from, $to]
+            [...$userIds, ...$visParams, $from, $to]
         ));
     }
 
@@ -292,18 +290,18 @@ final class Deadline extends UserScopedModel
             return [];
         }
         $until = (new \DateTimeImmutable($today))->modify('+' . max(0, $soonDays) . ' days')->format('Y-m-d');
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('d.user_id', 'd.shared_with_family', $viewerId);
         $rows = Database::fetchAll(
             'SELECT d.*, u.name AS owner_name
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
-             WHERE d.user_id IN (' . self::inClause($userIds) . ')
-               AND (d.user_id = ? OR d.shared_with_family = 1)
+             WHERE d.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
                AND d.is_active = 1
                AND d.is_completed = 0
                AND d.alert_muted = 0
                AND d.due_on <= ?
              ORDER BY d.due_on ASC, d.id ASC',
-            [...$userIds, $viewerId, $until]
+            [...$userIds, ...$visParams, $until]
         );
         $now = strtotime($today . ' 12:00:00') ?: time();
         $out = [];

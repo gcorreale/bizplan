@@ -225,7 +225,7 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
           <td class="num<?= in_array($type, ['savings', 'withdrawal'], true) && $amountClass !== '' ? ' ' . e($amountClass) : '' ?>"><?= in_array($type, ['savings', 'withdrawal'], true) ? e($formatted) : '' ?></td>
         <?php endif; ?>
         <td>
-          <?php if ((int) $tx['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+          <?php if (company_can_manage($tx, 'transactions', (int) ($authUser['id'] ?? 0))): ?>
           <div class="row-actions">
             <a class="btn btn-ghost btn-sm" href="/app/movimenti/<?= (int) $tx['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
             <form method="post" action="/app/movimenti/<?= (int) $tx['id'] ?>/elimina" data-confirm="Eliminare il movimento?">

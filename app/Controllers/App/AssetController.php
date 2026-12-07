@@ -792,7 +792,7 @@ final class AssetController
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
-        $owned = CompanyAsset::findOwned($id, $uid);
+        $owned = CompanyAsset::findManageableAsset($id, $uid);
         $defaultShare = (string) ($owned['kind'] ?? '') === CompanyAsset::KIND_DOCUMENT ? 'company' : 'private';
         [$shareMode, $shareIds] = $this->sharePayload($request, $uid, $section, $defaultShare);
         $title = mb_substr(trim($request->string('title')), 0, 200);
@@ -822,7 +822,7 @@ final class AssetController
             CompanyAsset::replaceShares($id, []);
         }
         if ($kind === CompanyAsset::KIND_DOCUMENT) {
-            $fresh = CompanyAsset::findOwned($id, $uid);
+            $fresh = CompanyAsset::findManageableAsset($id, $uid);
             $this->syncDocumentDeadline(
                 $id,
                 $uid,
@@ -857,7 +857,7 @@ final class AssetController
         $kind = '';
         try {
             $id = (int) $request->param('id');
-            $owned = CompanyAsset::findOwned($id, $uid);
+            $owned = CompanyAsset::findManageableAsset($id, $uid);
             $kind = (string) ($owned['kind'] ?? '');
             $folderId = isset($owned['folder_id']) && $owned['folder_id'] !== null && (int) $owned['folder_id'] > 0
                 ? (int) $owned['folder_id']
@@ -891,22 +891,23 @@ final class AssetController
         array $meta,
         int $existingDeadlineId = 0
     ): void {
-        $owned = CompanyAsset::owned($assetId, $userId);
-        if ($owned === null) {
+        $row = \App\Core\Database::fetch('SELECT * FROM company_assets WHERE id = ? LIMIT 1', [$assetId]);
+        if ($row === null || !HouseholdAccess::canEditAsset($userId, $row)) {
             return;
         }
+        $assetOwnerId = (int) ($row['user_id'] ?? $userId);
         $deadlineId = $existingDeadlineId > 0
             ? $existingDeadlineId
-            : (int) ($owned['deadline_id'] ?? 0);
-        $remind = (int) ($meta['remind_expiry'] ?? $owned['remind_expiry'] ?? 0) === 1;
-        $expiresOn = (string) ($meta['expires_on'] ?? $owned['expires_on'] ?? '');
+            : (int) ($row['deadline_id'] ?? 0);
+        $remind = (int) ($meta['remind_expiry'] ?? $row['remind_expiry'] ?? 0) === 1;
+        $expiresOn = (string) ($meta['expires_on'] ?? $row['expires_on'] ?? '');
         if ($expiresOn !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $expiresOn) !== 1) {
             $expiresOn = '';
         }
 
         if (!$remind || $expiresOn === '') {
             if ($deadlineId > 0) {
-                $this->deleteLinkedDeadline($deadlineId, $userId);
+                $this->deleteLinkedDeadline($deadlineId, $userId, $assetOwnerId);
                 CompanyAsset::updateById($assetId, ['deadline_id' => null]);
             }
 
@@ -915,8 +916,8 @@ final class AssetController
 
         $deadlineTitle = 'Documento: ' . ($title !== '' ? $title : 'aziendale');
         $bits = array_filter([
-            trim((string) ($meta['supplier'] ?? $owned['supplier'] ?? '')),
-            trim((string) ($meta['description'] ?? $owned['description'] ?? '')),
+            trim((string) ($meta['supplier'] ?? $row['supplier'] ?? '')),
+            trim((string) ($meta['description'] ?? $row['description'] ?? '')),
         ], static fn (string $v): bool => $v !== '');
         $description = $bits !== [] ? implode(' · ', $bits) : 'Scadenza da documento aziendale';
         $shared = $shareMode === 'company' || $shareMode === 'selected' ? 1 : 0;
@@ -931,9 +932,9 @@ final class AssetController
             'shared_with_family' => $shared,
             'remind_before_minutes' => 0,
             'payment_method' => '',
-            'recipient' => mb_substr((string) ($meta['supplier'] ?? $owned['supplier'] ?? ''), 0, 200),
+            'recipient' => mb_substr((string) ($meta['supplier'] ?? $row['supplier'] ?? ''), 0, 200),
             'recipient_type' => 'altro',
-            'cost_center' => mb_substr((string) ($meta['cost_center'] ?? $owned['cost_center'] ?? ''), 0, 120),
+            'cost_center' => mb_substr((string) ($meta['cost_center'] ?? $row['cost_center'] ?? ''), 0, 120),
             'payer_mode' => 'self',
             'payer_user_id' => null,
             'payer_other' => '',
@@ -942,10 +943,16 @@ final class AssetController
         ];
 
         if ($deadlineId > 0) {
-            $existing = Deadline::owned($deadlineId, $userId);
+            $existing = Deadline::owned($deadlineId, $assetOwnerId);
+            if ($existing === null && HouseholdAccess::isPrincipalOf($userId, $assetOwnerId)) {
+                $existing = \App\Core\Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$deadlineId]);
+                if ($existing !== null && (int) ($existing['user_id'] ?? 0) !== $assetOwnerId) {
+                    $existing = null;
+                }
+            }
             if ($existing !== null) {
                 Deadline::updateById($deadlineId, $payload);
-                if ((int) ($owned['deadline_id'] ?? 0) !== $deadlineId) {
+                if ((int) ($row['deadline_id'] ?? 0) !== $deadlineId) {
                     CompanyAsset::updateById($assetId, ['deadline_id' => $deadlineId]);
                 }
 
@@ -954,25 +961,32 @@ final class AssetController
         }
 
         $newId = Deadline::create([
-            'user_id' => $userId,
+            'user_id' => $assetOwnerId,
             ...$payload,
         ]);
         CompanyAsset::updateById($assetId, ['deadline_id' => $newId]);
     }
 
-    private function deleteLinkedDeadline(int $deadlineId, int $userId): void
+    private function deleteLinkedDeadline(int $deadlineId, int $actorId, ?int $assetOwnerId = null): void
     {
         if ($deadlineId < 1) {
             return;
         }
-        $row = Deadline::owned($deadlineId, $userId);
+        $ownerId = $assetOwnerId ?? $actorId;
+        $row = Deadline::owned($deadlineId, $ownerId);
+        if ($row === null && HouseholdAccess::isPrincipalOf($actorId, $ownerId)) {
+            $row = \App\Core\Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$deadlineId]);
+            if ($row !== null && (int) ($row['user_id'] ?? 0) !== $ownerId) {
+                $row = null;
+            }
+        }
         if ($row === null) {
             return;
         }
         try {
-            \App\Services\Trash::discardDeadline($row, $userId);
+            \App\Services\Trash::discardDeadline($row, $actorId);
         } catch (\Throwable) {
-            Deadline::deleteOwned($deadlineId, $userId);
+            Deadline::deleteManageable($deadlineId, $actorId, 'deadlines');
         }
     }
 
@@ -1075,7 +1089,7 @@ final class AssetController
         }
         $id = (int) $request->param('id');
         try {
-            $owned = CompanyAsset::findOwned($id, $uid);
+            $owned = CompanyAsset::findManageableAsset($id, $uid);
         } catch (\Throwable) {
             Session::flash('error', $kind === CompanyAsset::KIND_DOCUMENT ? 'Documento non trovato.' : 'File non trovato.');
             Response::redirect($redirect);
@@ -1136,7 +1150,7 @@ final class AssetController
             $moved = 0;
             foreach ($ids as $id) {
                 try {
-                    $owned = CompanyAsset::findOwned($id, $uid);
+                    $owned = CompanyAsset::findManageableAsset($id, $uid);
                 } catch (\Throwable) {
                     continue;
                 }
@@ -1163,7 +1177,7 @@ final class AssetController
             $deleted = 0;
             foreach ($ids as $id) {
                 try {
-                    $owned = CompanyAsset::findOwned($id, $uid);
+                    $owned = CompanyAsset::findManageableAsset($id, $uid);
                     if ((string) ($owned['kind'] ?? '') !== $kind || (int) ($owned['household_id'] ?? 0) !== $hid) {
                         continue;
                     }

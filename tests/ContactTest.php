@@ -51,8 +51,9 @@ final class ContactTest extends DatabaseTestCase
 
         $ids = Household::memberIds($ada);
         // Include le schede collega auto-generate (Ada, Bea) oltre ai contatti manuali.
+        // Il referente vede anche i contatti privati dei sottoutenti.
         $this->assertEqualsCanonicalizing(
-            ['Ada', 'Bea', 'Lucia Verdi', 'Mario Rossi'],
+            ['Ada', 'Bea', 'Bea Studio', 'Lucia Verdi', 'Mario Rossi'],
             array_column(Contact::listed($ids, $ada), 'display_as')
         );
         $this->assertEqualsCanonicalizing(

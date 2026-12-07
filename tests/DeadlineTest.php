@@ -66,8 +66,9 @@ final class DeadlineTest extends DatabaseTestCase
         ]);
 
         $ids = Household::memberIds($ada);
+        // Il referente vede anche le scadenze private dei sottoutenti.
         $this->assertEqualsCanonicalizing(
-            ['Bolletta Ada privata', 'Mutuo condiviso', 'Vecchia'],
+            ['Bolletta Ada privata', 'Mutuo condiviso', 'Vecchia', 'Assicurazione Bea'],
             array_column(Deadline::listed($ids, $ada), 'title')
         );
         $this->assertEqualsCanonicalizing(
@@ -79,7 +80,7 @@ final class DeadlineTest extends DatabaseTestCase
             array_column(Deadline::inRange($ids, '2026-11-01', '2026-11-30', $bea), 'title')
         );
         $this->assertEqualsCanonicalizing(
-            ['Bolletta Ada privata', 'Mutuo condiviso'],
+            ['Bolletta Ada privata', 'Mutuo condiviso', 'Assicurazione Bea'],
             array_column(Deadline::inRange($ids, '2026-11-01', '2026-11-30', $ada), 'title')
         );
     }

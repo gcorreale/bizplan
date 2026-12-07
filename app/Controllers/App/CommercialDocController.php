@@ -149,8 +149,12 @@ final class CommercialDocController
             'basePath' => $base,
             'doc' => $doc,
             'lines' => CommercialDoc::decodeLines($doc['lines_json'] ?? '[]'),
-            'canEdit' => ((int) ($doc['user_id'] ?? 0) === $uid)
-                || HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
+            'canEdit' => HouseholdAccess::canEditRecord(
+                $uid,
+                (int) ($doc['user_id'] ?? 0),
+                $section,
+                (int) ($doc['shared_with_family'] ?? 0) === 1
+            ),
             'isOwner' => (int) ($doc['user_id'] ?? 0) === $uid,
         ], 'app');
     }
@@ -166,7 +170,12 @@ final class CommercialDocController
             Response::abort(404);
         }
         $isOwner = (int) ($doc['user_id'] ?? 0) === $uid;
-        $canEdit = $isOwner || HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT);
+        $canEdit = HouseholdAccess::canEditRecord(
+            $uid,
+            (int) ($doc['user_id'] ?? 0),
+            $section,
+            (int) ($doc['shared_with_family'] ?? 0) === 1
+        );
         if (!$canEdit) {
             Response::redirect($base . '/' . (int) $doc['id']);
         }
@@ -197,13 +206,15 @@ final class CommercialDocController
         $uid = Auth::userId();
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
         $id = (int) $request->param('id');
-        $doc = CommercialDoc::findAccessible($id, $uid, $section);
+        $doc = CommercialDoc::findAccessible($id, $uid, $section, HouseholdAccess::ACTION_EDIT);
         if ((string) ($doc['kind'] ?? '') !== $kind) {
             Response::abort(404);
         }
         $payload = $this->payload($request, $kind, $uid);
         unset($payload['user_id'], $payload['household_id'], $payload['kind']);
-        if ((int) ($doc['user_id'] ?? 0) !== $uid) {
+        if ((int) ($doc['user_id'] ?? 0) !== $uid
+            && !HouseholdAccess::isPrincipalOf($uid, (int) ($doc['user_id'] ?? 0))
+        ) {
             unset($payload['shared_with_family']);
         }
         CommercialDoc::updateById($id, $payload);
@@ -217,7 +228,7 @@ final class CommercialDocController
         $this->guardModule($module);
         $uid = Auth::userId();
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
-        $doc = CommercialDoc::findOwned((int) $request->param('id'), $uid);
+        $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section, HouseholdAccess::ACTION_EDIT);
         \App\Services\Trash::discardCommercialDoc($doc, $uid);
         Session::flash('success', 'Documento spostato nel cestino.');
         Response::redirect($base);

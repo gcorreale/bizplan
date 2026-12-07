@@ -39,15 +39,20 @@ $listUrl = !empty($archived) ? '/app/lista/archivio/' . (int) $list['id'] : '/ap
   <?php foreach ($sharedLists ?? [] as $shared): ?>
     <section class="card shop-shared">
       <h2>Lista di <?= e((string) $shared['owner_name']) ?></h2>
-      <p class="muted">Puoi segnare le voci già prese. Aggiunta, modifica e archivio restano a chi ha condiviso la lista.</p>
       <?php
         $list = $shared;
         $items = $shared['items'] ?? [];
         $editingId = 0;
         $listUrl = '/app/lista';
-        $canManage = false;
-        require __DIR__ . '/../partials/shopping-items.php';
+        $canManage = \App\Models\HouseholdAccess::isPrincipalOf(
+            (int) ($authUser['id'] ?? 0),
+            (int) ($shared['user_id'] ?? 0)
+        );
       ?>
+      <p class="muted"><?= $canManage
+        ? 'Come referente puoi gestire anche le voci di questa lista.'
+        : 'Puoi segnare le voci già prese. Aggiunta, modifica e archivio restano a chi ha condiviso la lista.' ?></p>
+      <?php require __DIR__ . '/../partials/shopping-items.php'; ?>
     </section>
   <?php endforeach; ?>
 <?php endif; ?>

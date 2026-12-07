@@ -65,7 +65,7 @@ final class BudgetController
         if ($errors !== []) {
             Validator::fail($request, $errors);
         }
-        Category::findOwned($request->int('category_id'), $uid);
+        Category::findManageable($request->int('category_id'), $uid, null, 'Categoria non trovata.');
         Budget::create([
             'user_id' => $uid,
             'category_id' => $request->int('category_id'),

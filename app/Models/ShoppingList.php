@@ -83,12 +83,15 @@ final class ShoppingList extends UserScopedModel
             return [];
         }
         $placeholders = implode(', ', array_fill(0, count($others), '?'));
+        // Referente: anche liste private aperte dei sottoutenti.
+        $shareSql = Household::isOwner($viewerId)
+            ? ''
+            : ' AND l.shared_with_family = 1';
         $lists = Database::fetchAll(
             'SELECT l.*, u.name AS owner_name
              FROM shopping_lists l
              JOIN users u ON u.id = l.user_id
-             WHERE l.user_id IN (' . $placeholders . ')
-               AND l.shared_with_family = 1
+             WHERE l.user_id IN (' . $placeholders . ')' . $shareSql . '
                AND l.archived_at IS NULL
              ORDER BY u.name ASC, l.id DESC',
             $others
@@ -113,19 +116,20 @@ final class ShoppingList extends UserScopedModel
         if ($row === null) {
             return false;
         }
-        if ((int) $row['owner_id'] === $userId) {
+        $ownerId = (int) $row['owner_id'];
+        if ($ownerId === $userId || HouseholdAccess::isPrincipalOf($userId, $ownerId)) {
             return true;
         }
         if ((int) $row['shared_with_family'] !== 1 || ($row['archived_at'] ?? null) !== null) {
             return false;
         }
 
-        return in_array((int) $row['owner_id'], Household::memberIds($userId), true);
+        return in_array($ownerId, Household::memberIds($userId), true);
     }
 
     public static function addItem(int $listId, int $userId, string $label): int
     {
-        self::findOwned($listId, $userId);
+        self::findManageable($listId, $userId, null);
 
         return Database::insert(
             'INSERT INTO shopping_items (list_id, user_id, label, is_done) VALUES (?, ?, ?, 0)',
@@ -137,14 +141,19 @@ final class ShoppingList extends UserScopedModel
     public static function itemOwned(int $itemId, int $userId): array
     {
         $row = Database::fetch(
-            'SELECT i.*, l.archived_at, l.user_id AS owner_id
+            'SELECT i.*, l.archived_at, l.user_id AS owner_id, l.shared_with_family
              FROM shopping_items i
              JOIN shopping_lists l ON l.id = i.list_id
-             WHERE i.id = ? AND l.user_id = ?
+             WHERE i.id = ?
              LIMIT 1',
-            [$itemId, $userId]
+            [$itemId]
         );
         if ($row === null) {
+            Response::abort(404, 'Risorsa non trovata.');
+        }
+        $ownerId = (int) ($row['owner_id'] ?? 0);
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        if (!HouseholdAccess::canEditRecord($userId, $ownerId, null, $shared)) {
             Response::abort(404, 'Risorsa non trovata.');
         }
 
@@ -221,8 +230,8 @@ final class ShoppingList extends UserScopedModel
 
     public static function deleteList(int $id, int $userId): void
     {
-        self::findOwned($id, $userId);
+        self::findManageable($id, $userId, null);
         Database::execute('DELETE FROM shopping_items WHERE list_id = ?', [$id]);
-        self::deleteOwned($id, $userId);
+        self::deleteManageable($id, $userId, null);
     }
 }

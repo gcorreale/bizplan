@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\Response;
 
 final class Event extends UserScopedModel
 {
@@ -17,6 +18,7 @@ final class Event extends UserScopedModel
 
     /**
      * I propri avvenimenti si vedono sempre. Quelli degli altri solo se condivisi.
+     * Il referente vede anche i privati dei sottoutenti.
      *
      * @param list<int> $userIds
      * @return list<array<string, mixed>>
@@ -26,18 +28,18 @@ final class Event extends UserScopedModel
         if ($userIds === []) {
             return [];
         }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('e.user_id', 'e.shared_with_family', $viewerId);
 
         return Database::fetchAll(
             'SELECT e.*, u.name AS owner_name, iu.name AS interested_name
              FROM events e
              LEFT JOIN users u ON u.id = e.user_id
              LEFT JOIN users iu ON iu.id = e.interested_user_id
-             WHERE e.user_id IN (' . self::inClause($userIds) . ')
-               AND (e.user_id = ? OR e.shared_with_family = 1)
+             WHERE e.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
                AND e.start_at >= ?
              ORDER BY e.start_at ASC
              LIMIT ' . (int) $limit,
-            [...$userIds, $viewerId, date('Y-m-d H:i:s')]
+            [...$userIds, ...$visParams, date('Y-m-d H:i:s')]
         );
     }
 
@@ -50,18 +52,39 @@ final class Event extends UserScopedModel
         if ($userIds === []) {
             return [];
         }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('e.user_id', 'e.shared_with_family', $viewerId);
 
         return Database::fetchAll(
             'SELECT e.*, u.name AS owner_name, iu.name AS interested_name
              FROM events e
              LEFT JOIN users u ON u.id = e.user_id
              LEFT JOIN users iu ON iu.id = e.interested_user_id
-             WHERE e.user_id IN (' . self::inClause($userIds) . ')
-               AND (e.user_id = ? OR e.shared_with_family = 1)
+             WHERE e.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
                AND e.start_at >= ? AND e.start_at <= ?
              ORDER BY e.start_at ASC',
-            [...$userIds, $viewerId, $from, $to]
+            [...$userIds, ...$visParams, $from, $to]
         );
+    }
+
+    /** @return array<string, mixed> */
+    public static function findAccessible(int $id, int $userId, string $action = HouseholdAccess::ACTION_VIEW): array
+    {
+        $row = Database::fetch('SELECT * FROM events WHERE id = ? LIMIT 1', [$id]);
+        if ($row === null) {
+            Response::abort(404, 'Avvenimento non trovato.');
+        }
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        $ok = $action === HouseholdAccess::ACTION_EDIT
+            ? HouseholdAccess::canEditRecord($userId, $ownerId, 'events', $shared)
+            : HouseholdAccess::canViewRecord($userId, $ownerId, 'events', $shared);
+        if ($ok) {
+            return $row;
+        }
+        if (HouseholdAccess::canViewRecord($userId, $ownerId, 'events', $shared)) {
+            Response::abort(403, 'Non hai il permesso su questo avvenimento.');
+        }
+        Response::abort(404, 'Avvenimento non trovato.');
     }
 
     /** @param list<int> $ids */

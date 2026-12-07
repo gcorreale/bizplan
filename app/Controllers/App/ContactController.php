@@ -251,7 +251,7 @@ final class ContactController
     public function destroy(Request $request): void
     {
         $uid = Auth::userId();
-        $contact = Contact::findOwned((int) $request->param('id'), $uid);
+        $contact = Contact::findManageable((int) $request->param('id'), $uid, 'contacts', 'Contatto non trovato.');
         if (Contact::isColleagueCard($contact)) {
             Session::flash('error', 'La scheda di un collega non si elimina dalla Rubrica. Rimuovilo da Azienda.');
             Response::redirect('/app/rubrica/' . (int) $contact['id']);

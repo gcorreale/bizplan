@@ -28,15 +28,16 @@ final class WorkReport extends UserScopedModel
             return [];
         }
 
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('w.user_id', 'w.shared_with_family', $viewerId);
+
         return Database::fetchAll(
             'SELECT w.*, u.name AS owner_name
              FROM work_reports w
              LEFT JOIN users u ON u.id = w.user_id
-             WHERE w.user_id IN (' . self::inClause($userIds) . ')
-               AND (w.user_id = ? OR w.shared_with_family = 1)
+             WHERE w.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
              ORDER BY w.report_date DESC, w.id DESC
              LIMIT ' . (int) $limit,
-            [...$userIds, $viewerId]
+            [...$userIds, ...$visParams]
         );
     }
 
@@ -59,12 +60,12 @@ final class WorkReport extends UserScopedModel
             return [];
         }
 
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('w.user_id', 'w.shared_with_family', $viewerId);
         $sql = 'SELECT w.*, u.name AS owner_name
              FROM work_reports w
              LEFT JOIN users u ON u.id = w.user_id
-             WHERE w.user_id IN (' . self::inClause($ownerIds) . ')
-               AND (w.user_id = ? OR w.shared_with_family = 1)';
-        $params = [...$ownerIds, $viewerId];
+             WHERE w.user_id IN (' . self::inClause($ownerIds) . ')' . $visSql;
+        $params = [...$ownerIds, ...$visParams];
         $from = trim((string) ($filters['from'] ?? ''));
         $to = trim((string) ($filters['to'] ?? ''));
         $q = mb_strtolower(trim((string) ($filters['q'] ?? '')));
@@ -107,12 +108,20 @@ final class WorkReport extends UserScopedModel
              FROM work_reports w
              LEFT JOIN users u ON u.id = w.user_id
              WHERE w.id = ?
-               AND w.user_id IN (' . self::inClause($memberIds) . ')
-               AND (w.user_id = ? OR w.shared_with_family = 1)
              LIMIT 1',
-            [$id, ...$memberIds, $viewerId]
+            [$id]
         );
         if ($row === null) {
+            Response::abort(404, 'Rapportino non trovato.');
+        }
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        if (!in_array($ownerId, $memberIds, true)
+            && !HouseholdAccess::isPrincipalOf($viewerId, $ownerId)
+        ) {
+            Response::abort(404, 'Rapportino non trovato.');
+        }
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        if (!HouseholdAccess::canViewRecord($viewerId, $ownerId, 'work_reports', $shared)) {
             Response::abort(404, 'Rapportino non trovato.');
         }
 
@@ -124,10 +133,10 @@ final class WorkReport extends UserScopedModel
         if ($userIds === []) {
             return 0;
         }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('w.user_id', 'w.shared_with_family', $viewerId);
         $sql = 'SELECT COUNT(*) AS c FROM work_reports w
-             WHERE w.user_id IN (' . self::inClause($userIds) . ')
-               AND (w.user_id = ? OR w.shared_with_family = 1)';
-        $params = [...$userIds, $viewerId];
+             WHERE w.user_id IN (' . self::inClause($userIds) . ')' . $visSql;
+        $params = [...$userIds, ...$visParams];
         if ($from !== null && $from !== '') {
             $sql .= ' AND w.report_date >= ?';
             $params[] = $from;
@@ -218,13 +227,24 @@ final class WorkReport extends UserScopedModel
     public static function deleteAttachmentOwned(int $attachmentId, int $userId): void
     {
         $row = Database::fetch(
-            'SELECT id, path FROM work_report_attachments WHERE id = ? AND user_id = ? LIMIT 1',
-            [$attachmentId, $userId]
+            'SELECT a.id, a.path, a.user_id AS uploader_id, w.user_id AS report_owner
+             FROM work_report_attachments a
+             INNER JOIN work_reports w ON w.id = a.work_report_id
+             WHERE a.id = ? LIMIT 1',
+            [$attachmentId]
         );
         if ($row === null) {
             Response::abort(404, 'Allegato non trovato.');
         }
-        Database::execute('DELETE FROM work_report_attachments WHERE id = ? AND user_id = ?', [$attachmentId, $userId]);
+        $owner = (int) ($row['report_owner'] ?? 0);
+        $uploader = (int) ($row['uploader_id'] ?? 0);
+        if ($owner !== $userId
+            && $uploader !== $userId
+            && !HouseholdAccess::isPrincipalOf($userId, $owner)
+        ) {
+            Response::abort(403, 'Non puoi eliminare questo allegato.');
+        }
+        Database::execute('DELETE FROM work_report_attachments WHERE id = ?', [$attachmentId]);
         self::unlinkUpload((string) ($row['path'] ?? ''));
     }
 

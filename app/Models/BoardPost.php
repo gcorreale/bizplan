@@ -54,22 +54,30 @@ final class BoardPost extends UserScopedModel
         if (!in_array($status, ['attivi', 'nascosti', 'tutti'], true)) {
             $status = 'attivi';
         }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('p.user_id', 'p.shared_with_family', $viewerId);
         $sql = 'SELECT p.*, u.name AS owner_name
              FROM board_posts p
              LEFT JOIN users u ON u.id = p.user_id
-             WHERE p.user_id IN (' . self::inClause($userIds) . ')
-               AND (p.user_id = ? OR p.shared_with_family = 1)';
-        $params = [...$userIds, $viewerId];
+             WHERE p.user_id IN (' . self::inClause($userIds) . ')' . $visSql;
+        $params = [...$userIds, ...$visParams];
         if ($status === 'attivi') {
             $sql .= ' AND COALESCE(p.is_hidden, 0) = 0';
         } elseif ($status === 'nascosti') {
-            // Nascosti: solo i propri (gli altri non devono vedere i tuoi nascosti).
-            $sql .= ' AND p.user_id = ? AND COALESCE(p.is_hidden, 0) = 1';
-            $params[] = $viewerId;
+            // Nascosti: propri; il referente vede anche quelli dei sottoutenti.
+            if (Household::isOwner($viewerId)) {
+                $sql .= ' AND COALESCE(p.is_hidden, 0) = 1';
+            } else {
+                $sql .= ' AND p.user_id = ? AND COALESCE(p.is_hidden, 0) = 1';
+                $params[] = $viewerId;
+            }
         } else {
-            // Tutti: attivi di tutti + nascosti solo propri.
-            $sql .= ' AND (COALESCE(p.is_hidden, 0) = 0 OR p.user_id = ?)';
-            $params[] = $viewerId;
+            // Tutti: attivi di tutti + nascosti propri (o tutti se referente).
+            if (Household::isOwner($viewerId)) {
+                $sql .= '';
+            } else {
+                $sql .= ' AND (COALESCE(p.is_hidden, 0) = 0 OR p.user_id = ?)';
+                $params[] = $viewerId;
+            }
         }
         $needle = trim($query);
         if ($needle !== '') {
@@ -88,7 +96,7 @@ final class BoardPost extends UserScopedModel
 
     public static function setHidden(int $id, int $userId, bool $hidden): void
     {
-        self::findOwned($id, $userId);
+        self::findManageable($id, $userId, 'board', 'Post-it non trovato.');
         self::updateById($id, ['is_hidden' => $hidden ? 1 : 0]);
     }
 
@@ -105,20 +113,15 @@ final class BoardPost extends UserScopedModel
         if ($row === null) {
             return null;
         }
-        if ((int) ($row['user_id'] ?? 0) === $viewerId) {
-            return $row;
-        }
-        if ((int) ($row['is_hidden'] ?? 0) === 1) {
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        if ((int) ($row['is_hidden'] ?? 0) === 1
+            && $ownerId !== $viewerId
+            && !HouseholdAccess::isPrincipalOf($viewerId, $ownerId)
+        ) {
             return null;
         }
-        if ((int) ($row['shared_with_family'] ?? 0) !== 1) {
-            return null;
-        }
-        $members = HouseholdAccess::visibleMemberIds($viewerId, 'board');
-        if (!in_array((int) ($row['user_id'] ?? 0), $members, true)) {
-            return null;
-        }
-        if (!HouseholdAccess::can($viewerId, 'board', HouseholdAccess::ACTION_VIEW)) {
+        if (!HouseholdAccess::canViewRecord($viewerId, $ownerId, 'board', $shared)) {
             return null;
         }
 
@@ -283,7 +286,7 @@ final class BoardPost extends UserScopedModel
     public static function deleteAttachmentOwned(int $attachmentId, int $userId): void
     {
         $row = Database::fetch(
-            'SELECT a.id, a.path, a.post_id, p.user_id AS post_owner
+            'SELECT a.id, a.path, a.post_id, a.user_id AS uploader_id, p.user_id AS post_owner
              FROM board_post_attachments a
              INNER JOIN board_posts p ON p.id = a.post_id
              WHERE a.id = ? LIMIT 1',
@@ -293,8 +296,11 @@ final class BoardPost extends UserScopedModel
             Response::abort(404, 'Allegato non trovato.');
         }
         $owner = (int) ($row['post_owner'] ?? 0);
-        $uploader = (int) ($row['user_id'] ?? 0);
-        if ($owner !== $userId && $uploader !== $userId) {
+        $uploader = (int) ($row['uploader_id'] ?? 0);
+        if ($owner !== $userId
+            && $uploader !== $userId
+            && !HouseholdAccess::isPrincipalOf($userId, $owner)
+        ) {
             Response::abort(403, 'Non puoi eliminare questo allegato.');
         }
         Database::execute('DELETE FROM board_post_attachments WHERE id = ?', [$attachmentId]);

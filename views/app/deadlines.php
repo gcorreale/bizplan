@@ -62,11 +62,10 @@ $mineCount = 0;
 $manageCount = 0;
 foreach ($items as $row) {
     $rowMine = (int) ($row['user_id'] ?? 0) === $currentUserId;
-    $rowShared = (int) ($row['shared_with_family'] ?? 0) === 1;
     if ($rowMine) {
         $mineCount++;
     }
-    if ($rowMine || ($rowShared && $canEditDeadlines)) {
+    if (company_can_manage($row, 'deadlines', $currentUserId)) {
         $manageCount++;
     }
 }
@@ -288,9 +287,7 @@ $hasFilters = $showMonthTotal
           </p>
         </div>
         <?php
-          $alertMine = (int) $row['user_id'] === $currentUserId;
-          $alertShared = (int) ($row['shared_with_family'] ?? 0) === 1;
-          if ($alertMine || ($alertShared && $canEditDeadlines)):
+          if (company_can_manage($row, 'deadlines', $currentUserId)):
         ?>
           <form method="post" action="/app/scadenze/<?= (int) $row['id'] ?>/silenzia">
             <?= csrf_field() ?>
@@ -348,7 +345,7 @@ $hasFilters = $showMonthTotal
           $status = $statusOf($row);
           $mine = (int) $row['user_id'] === $currentUserId;
           $sharedRow = (int) ($row['shared_with_family'] ?? 0) === 1;
-          $canManage = $mine || ($sharedRow && $canEditDeadlines);
+          $canManage = company_can_manage($row, 'deadlines', $currentUserId);
           $dueLabel = date('d/m/Y', strtotime((string) $row['due_on']) ?: time());
           $days = deadline_days_left((string) $row['due_on'], $today);
           $pay = deadline_payment_label($row);
@@ -416,7 +413,7 @@ $hasFilters = $showMonthTotal
                   <span class="switch-ui" aria-hidden="true"></span>
                   <span class="switch-label"><?= $active ? 'Attiva' : 'Off' ?></span>
                 </label>
-                <?php if ($mine): ?>
+                <?php if ($canManage): ?>
                   <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
                 <?php endif; ?>
               <?php else: ?>

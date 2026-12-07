@@ -94,7 +94,12 @@ final class WorkReportController
         $ids = HouseholdAccess::visibleMemberIds($uid, 'work_reports');
         $report = WorkReport::findVisible((int) $request->param('id'), $uid, $ids);
         $lines = WorkReport::decodeLines($report);
-        $canEdit = (int) ($report['user_id'] ?? 0) === $uid;
+        $canEdit = HouseholdAccess::canEditRecord(
+            $uid,
+            (int) ($report['user_id'] ?? 0),
+            'work_reports',
+            (int) ($report['shared_with_family'] ?? 0) === 1
+        );
         $attachments = WorkReport::attachments((int) $report['id']);
         $printUrl = '/app/rapportini/' . (int) $report['id'] . '?stampa=1';
         if ($request->string('stampa') === '1') {
@@ -119,7 +124,7 @@ final class WorkReportController
     public function edit(Request $request): void
     {
         $uid = Auth::userId();
-        $report = WorkReport::findOwned((int) $request->param('id'), $uid);
+        $report = WorkReport::findManageable((int) $request->param('id'), $uid, 'work_reports', 'Rapportino non trovato.');
         View::render('app.work-report-form', [
             'title' => 'Modifica rapportino',
             'report' => $report,
@@ -132,7 +137,7 @@ final class WorkReportController
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
-        WorkReport::findOwned($id, $uid);
+        WorkReport::findManageable($id, $uid, 'work_reports', 'Rapportino non trovato.');
         WorkReport::updateById($id, $this->payload($request));
         $this->storeAttachments($request, $id, $uid);
         $remove = $request->input('remove_attachments');
@@ -152,7 +157,7 @@ final class WorkReportController
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
-        $report = WorkReport::findOwned($id, $uid);
+        $report = WorkReport::findManageable($id, $uid, 'work_reports', 'Rapportino non trovato.');
         \App\Services\Trash::discardWorkReport($report, $uid);
         Session::flash('success', 'Rapportino spostato nel cestino.');
         Response::redirect('/app/rapportini');

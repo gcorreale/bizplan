@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\Response;
 
 final class CompanyAsset extends UserScopedModel
 {
@@ -29,7 +30,20 @@ final class CompanyAsset extends UserScopedModel
         if ($memberIds === []) {
             return [];
         }
-        $rows = Database::fetchAll(
+        if (Household::isOwner($viewerId)) {
+            return Database::fetchAll(
+                'SELECT a.*, u.name AS owner_name
+                 FROM company_assets a
+                 LEFT JOIN users u ON u.id = a.user_id
+                 WHERE a.kind = ?
+                   AND a.household_id = ?
+                   AND a.user_id IN (' . implode(',', array_fill(0, count($memberIds), '?')) . ')
+                 ORDER BY a.id DESC',
+                [$kind, $householdId, ...$memberIds]
+            );
+        }
+
+        return Database::fetchAll(
             'SELECT a.*, u.name AS owner_name
              FROM company_assets a
              LEFT JOIN users u ON u.id = a.user_id
@@ -46,8 +60,6 @@ final class CompanyAsset extends UserScopedModel
              ORDER BY a.id DESC',
             [$kind, $householdId, $viewerId, $viewerId]
         );
-
-        return $rows;
     }
 
     /** @return array<string, mixed>|null */
@@ -64,28 +76,11 @@ final class CompanyAsset extends UserScopedModel
         if ($row === null) {
             return null;
         }
-        if ((int) $row['user_id'] === $viewerId) {
-            return $row;
-        }
-        $members = Household::memberIds($viewerId);
-        if (!in_array((int) $row['user_id'], $members, true)) {
+        if (!HouseholdAccess::canViewAsset($viewerId, $row)) {
             return null;
         }
-        $mode = (string) ($row['share_mode'] ?? 'private');
-        if ($mode === 'company') {
-            return $row;
-        }
-        if ($mode === 'selected') {
-            $share = Database::fetch(
-                'SELECT id FROM company_asset_shares WHERE asset_id = ? AND user_id = ? LIMIT 1',
-                [$id, $viewerId]
-            );
-            if ($share !== null) {
-                return $row;
-            }
-        }
 
-        return null;
+        return $row;
     }
 
     /** @return list<int> */
@@ -114,13 +109,24 @@ final class CompanyAsset extends UserScopedModel
         }
     }
 
-    public static function deleteWithShares(int $id, int $ownerId): void
+    /** @return array<string, mixed> */
+    public static function findManageableAsset(int $id, int $actorId): array
     {
-        $row = self::findOwned($id, $ownerId);
+        $row = Database::fetch('SELECT * FROM company_assets WHERE id = ? LIMIT 1', [$id]);
+        if ($row === null || !HouseholdAccess::canEditAsset($actorId, $row)) {
+            Response::abort(404, 'Risorsa non trovata.');
+        }
+
+        return $row;
+    }
+
+    public static function deleteWithShares(int $id, int $actorId): void
+    {
+        $row = self::findManageableAsset($id, $actorId);
         $path = (string) ($row['path'] ?? '');
         self::deleteReadsForAsset($id);
         Database::execute('DELETE FROM company_asset_shares WHERE asset_id = ?', [$id]);
-        Database::execute('DELETE FROM company_assets WHERE id = ? AND user_id = ?', [$id, $ownerId]);
+        Database::execute('DELETE FROM company_assets WHERE id = ?', [$id]);
         if ($path !== '' && str_starts_with($path, '/uploads/')) {
             $full = \App\Core\App::path('public' . $path);
             if (is_file($full)) {

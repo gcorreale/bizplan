@@ -45,6 +45,34 @@ abstract class UserScopedModel extends Model
         }
     }
 
+    /**
+     * Carica un record mutabile dall'attore: proprio, referente azienda, o condiviso con edit.
+     *
+     * @return array<string, mixed>
+     */
+    public static function findManageable(
+        int $id,
+        int $actorId,
+        ?string $section = null,
+        string $notFound = 'Risorsa non trovata.'
+    ): array {
+        $row = Database::fetch(
+            'SELECT * FROM ' . static::$table . ' WHERE id = ? LIMIT 1',
+            [$id]
+        );
+
+        return HouseholdAccess::assertCanEditRow($row, $actorId, $section, $notFound);
+    }
+
+    public static function deleteManageable(int $id, int $actorId, ?string $section = null): void
+    {
+        self::findManageable($id, $actorId, $section);
+        $deleted = Database::execute('DELETE FROM ' . static::$table . ' WHERE id = ?', [$id]);
+        if ($deleted < 1) {
+            Response::abort(404, 'Risorsa non trovata.');
+        }
+    }
+
     public static function countFor(int $userId): int
     {
         $row = Database::fetch('SELECT COUNT(*) AS c FROM ' . static::$table . ' WHERE user_id = ?', [$userId]);

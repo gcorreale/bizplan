@@ -32,7 +32,7 @@ final class ShoppingListController
     {
         $uid = Auth::userId();
         $listId = $request->int('list_id');
-        $list = ShoppingList::findOwned($listId, $uid);
+        $list = ShoppingList::findManageable($listId, $uid, null);
         $label = $this->label($request);
         ShoppingList::addItem($listId, $uid, $label);
         Session::flash('success', 'Voce aggiunta.');
@@ -94,7 +94,7 @@ final class ShoppingListController
     public function showArchived(Request $request): void
     {
         $uid = Auth::userId();
-        $list = ShoppingList::findOwned((int) $request->param('id'), $uid);
+        $list = ShoppingList::findManageable((int) $request->param('id'), $uid, null);
         if (($list['archived_at'] ?? null) === null) {
             Response::redirect('/app/lista');
         }

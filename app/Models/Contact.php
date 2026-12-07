@@ -26,12 +26,12 @@ final class Contact extends UserScopedModel
         if ($userIds === []) {
             return [];
         }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('c.user_id', 'c.shared_with_family', $viewerId);
         $sql = 'SELECT c.*, u.name AS owner_name
              FROM contacts c
              LEFT JOIN users u ON u.id = c.user_id
-             WHERE c.user_id IN (' . self::inClause($userIds) . ')
-               AND (c.user_id = ? OR c.shared_with_family = 1)';
-        $params = [...$userIds, $viewerId];
+             WHERE c.user_id IN (' . self::inClause($userIds) . ')' . $visSql;
+        $params = [...$userIds, ...$visParams];
         $needle = trim($query);
         if ($needle !== '') {
             $like = '%' . mb_strtolower($needle) . '%';
@@ -173,13 +173,9 @@ final class Contact extends UserScopedModel
         if ($row === null) {
             return null;
         }
-        if ((int) $row['user_id'] === $viewerId) {
-            return $row;
-        }
-        if ((int) ($row['shared_with_family'] ?? 0) !== 1) {
-            return null;
-        }
-        if (!in_array((int) $row['user_id'], Household::memberIds($viewerId), true)) {
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        if (!HouseholdAccess::canViewRecord($viewerId, $ownerId, 'contacts', $shared)) {
             return null;
         }
 
@@ -242,8 +238,10 @@ final class Contact extends UserScopedModel
             return false;
         }
         $isAuthor = (int) $note['user_id'] === $actorId;
-        $isOwner = (int) $note['contact_owner_id'] === $actorId;
-        if (!$isAuthor && !$isOwner) {
+        $contactOwnerId = (int) $note['contact_owner_id'];
+        $isContactOwner = $contactOwnerId === $actorId;
+        $isPrincipal = HouseholdAccess::isPrincipalOf($actorId, $contactOwnerId);
+        if (!$isAuthor && !$isContactOwner && !$isPrincipal) {
             return false;
         }
         Database::execute('DELETE FROM contact_notes WHERE id = ?', [$noteId]);
@@ -258,32 +256,29 @@ final class Contact extends UserScopedModel
 
     public static function mayWriteNotes(array $contact, int $viewerId): bool
     {
-        if ((int) ($contact['user_id'] ?? 0) === $viewerId) {
-            return true;
-        }
-        if ((int) ($contact['shared_with_family'] ?? 0) !== 1) {
-            return false;
-        }
+        $ownerId = (int) ($contact['user_id'] ?? 0);
+        $shared = (int) ($contact['shared_with_family'] ?? 0) === 1;
 
-        return in_array((int) $contact['user_id'], Household::memberIds($viewerId), true);
+        return HouseholdAccess::canViewRecord($viewerId, $ownerId, 'contacts', $shared);
     }
 
     public static function mayEdit(array $contact, int $viewerId): bool
     {
-        if ((int) ($contact['user_id'] ?? 0) === $viewerId) {
+        $ownerId = (int) ($contact['user_id'] ?? 0);
+        $shared = (int) ($contact['shared_with_family'] ?? 0) === 1;
+        if (HouseholdAccess::canEditRecord($viewerId, $ownerId, 'contacts', $shared)) {
             return true;
         }
+        // Schede collega: chi è in azienda può aggiornare la scheda condivisa collegata.
         $linked = (int) ($contact['linked_user_id'] ?? 0);
-        if ($linked < 1) {
-            return false;
-        }
-        if ((int) ($contact['shared_with_family'] ?? 0) !== 1) {
+        if ($linked < 1 || !$shared) {
             return false;
         }
         $members = Household::memberIds($viewerId);
 
-        return in_array((int) $contact['user_id'], $members, true)
-            && in_array($linked, $members, true);
+        return in_array($ownerId, $members, true)
+            && in_array($linked, $members, true)
+            && HouseholdAccess::can($viewerId, 'contacts', HouseholdAccess::ACTION_EDIT);
     }
 
     public static function isColleagueCard(array $contact): bool

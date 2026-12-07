@@ -49,8 +49,9 @@ final class EventTest extends DatabaseTestCase
         ]);
 
         $ids = Household::memberIds($ada);
+        // Il referente vede anche i privati dei sottoutenti.
         $this->assertEqualsCanonicalizing(
-            ['Privato', 'Visita'],
+            ['Privato', 'Visita', 'Bea sola'],
             array_column(Event::inRange($ids, $from, $to, $ada), 'title')
         );
         $this->assertEqualsCanonicalizing(

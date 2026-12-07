@@ -370,7 +370,12 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
               <?php endif; ?>
             </p>
           </div>
-          <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+          <?php
+            $eventManage = $isDeadline
+              ? company_can_manage($event, 'deadlines', (int) ($authUser['id'] ?? 0))
+              : company_can_manage($event, 'events', (int) ($authUser['id'] ?? 0));
+            if ($eventManage):
+          ?>
             <div class="row-actions">
               <?php if ($isDeadline): ?>
                 <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
@@ -558,30 +563,40 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
                 </p>
                 <?php if (!empty($event['description'])): ?><p><?= e($event['description']) ?></p><?php endif; ?>
               </div>
-              <?php if (!$isDeadline || (int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+              <?php
+                $dayManage = $isDeadline
+                  ? company_can_manage($event, 'deadlines', (int) ($authUser['id'] ?? 0))
+                  : company_can_manage($event, 'events', (int) ($authUser['id'] ?? 0));
+                if (!$isDeadline || $dayManage):
+              ?>
               <div class="row-actions">
                 <?php if ($isDeadline): ?>
-                  <?php if (in_array($tone, ['past', 'today', 'soon'], true) && (int) ($event['alert_muted'] ?? 0) === 0): ?>
+                  <?php if ($dayManage && in_array($tone, ['past', 'today', 'soon'], true) && (int) ($event['alert_muted'] ?? 0) === 0): ?>
                     <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/silenzia">
                       <?= csrf_field() ?>
                       <input type="hidden" name="to" value="calendario">
                       <button class="alert-bell is-ringing" type="submit" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
                     </form>
                   <?php endif; ?>
-                  <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                  <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario"><?= icon('copy', 'btn-icon') ?> Duplica</a>
-                  <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/attiva" class="switch-form">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="to" value="calendario">
-                    <label class="switch switch-sm" title="Disattiva">
-                      <input type="checkbox" checked data-auto-submit-toggle aria-label="Disattiva scadenza">
-                      <span class="switch-ui" aria-hidden="true"></span>
-                      <span class="switch-label">Attiva</span>
-                    </label>
-                  </form>
+                  <?php if ($dayManage): ?>
+                    <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                    <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                    <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/attiva" class="switch-form">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="to" value="calendario">
+                      <label class="switch switch-sm" title="Disattiva">
+                        <input type="checkbox" checked data-auto-submit-toggle aria-label="Disattiva scadenza">
+                        <span class="switch-ui" aria-hidden="true"></span>
+                        <span class="switch-label">Attiva</span>
+                      </label>
+                    </form>
+                  <?php else: ?>
+                    <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
+                    <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                  <?php endif; ?>
                 <?php else: ?>
                   <?php require __DIR__ . '/../partials/event-share.php'; ?>
-                  <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+                  <?php if ($dayManage): ?>
                     <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
                     <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
                     <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">

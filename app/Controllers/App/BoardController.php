@@ -125,8 +125,12 @@ final class BoardController
                 ? BoardPost::readers((int) $post['id'])
                 : [],
             'currentUserId' => $uid,
-            'canEdit' => (int) $post['user_id'] === $uid
-                && HouseholdAccess::can($uid, 'board', HouseholdAccess::ACTION_EDIT),
+            'canEdit' => HouseholdAccess::canEditRecord(
+                $uid,
+                (int) $post['user_id'],
+                'board',
+                (int) ($post['shared_with_family'] ?? 0) === 1
+            ),
         ], 'app');
     }
 
@@ -134,7 +138,7 @@ final class BoardController
     {
         $uid = Auth::userId();
         HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_EDIT, '/app/bacheca');
-        $post = BoardPost::findOwned((int) $request->param('id'), $uid);
+        $post = BoardPost::findManageable((int) $request->param('id'), $uid, 'board', 'Post-it non trovato.');
         View::render('app.board-form', [
             'title' => 'Modifica post-it',
             'post' => $post,
@@ -147,7 +151,7 @@ final class BoardController
     {
         $uid = Auth::userId();
         HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_EDIT, '/app/bacheca');
-        $post = BoardPost::findOwned((int) $request->param('id'), $uid);
+        $post = BoardPost::findManageable((int) $request->param('id'), $uid, 'board', 'Post-it non trovato.');
         $payload = $this->payload($request, $uid);
         BoardPost::updateById((int) $post['id'], $payload);
         $this->storeAttachments($request, (int) $post['id'], $uid);
@@ -159,7 +163,7 @@ final class BoardController
     {
         $uid = Auth::userId();
         HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_EDIT, '/app/bacheca');
-        $post = BoardPost::findOwned((int) $request->param('id'), $uid);
+        $post = BoardPost::findManageable((int) $request->param('id'), $uid, 'board', 'Post-it non trovato.');
         \App\Services\Trash::discardBoardPost($post, $uid);
         Session::flash('success', 'Post-it spostato nel cestino.');
         Response::redirect('/app/bacheca');
@@ -190,7 +194,7 @@ final class BoardController
         $uid = Auth::userId();
         HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_EDIT, '/app/bacheca');
         $postId = (int) $request->param('id');
-        BoardPost::findOwned($postId, $uid);
+        BoardPost::findManageable($postId, $uid, 'board', 'Post-it non trovato.');
         BoardPost::deleteAttachmentOwned((int) $request->param('attId'), $uid);
         Session::flash('success', 'Allegato eliminato.');
         Response::redirect('/app/bacheca/' . $postId . '/modifica');

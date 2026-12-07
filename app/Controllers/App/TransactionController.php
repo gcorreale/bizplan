@@ -166,14 +166,15 @@ final class TransactionController
     public function edit(Request $request): void
     {
         $uid = Auth::userId();
-        $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
+        $transaction = Transaction::findManageable((int) $request->param('id'), $uid, 'transactions', 'Movimento non trovato.');
+        $ownerId = (int) ($transaction['user_id'] ?? $uid);
         View::render('app.transaction-form', [
             'title' => 'Modifica movimento',
             'transaction' => $transaction,
             'piggyEnabled' => $this->piggyEnabled($uid),
             ...$this->transferChoices($uid),
-            'accounts' => Account::forUser($uid),
-            'categories' => Category::forUser($uid),
+            'accounts' => Account::forUser($ownerId),
+            'categories' => Category::forUser($ownerId),
             'attachments' => Transaction::attachments((int) $transaction['id']),
         ], 'app');
     }
@@ -181,10 +182,15 @@ final class TransactionController
     public function update(Request $request): void
     {
         $uid = Auth::userId();
-        $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
-        $data = $this->payload($request, $uid, $this->piggyEnabled($uid) || $this->isPiggyType((string) ($transaction['type'] ?? '')));
+        $transaction = Transaction::findManageable((int) $request->param('id'), $uid, 'transactions', 'Movimento non trovato.');
+        $ownerId = (int) ($transaction['user_id'] ?? $uid);
+        $data = $this->payload(
+            $request,
+            $ownerId,
+            $this->piggyEnabled($uid) || $this->isPiggyType((string) ($transaction['type'] ?? ''))
+        );
         if ($this->isPiggyType((string) $data['type']) || $this->isPiggyType((string) ($transaction['type'] ?? ''))) {
-            $this->guardPiggy($request, $uid, $data, (int) $transaction['id']);
+            $this->guardPiggy($request, $ownerId, $data, (int) $transaction['id']);
         }
         $id = (int) $transaction['id'];
         Transaction::updateById($id, $data);
@@ -205,7 +211,7 @@ final class TransactionController
     public function destroy(Request $request): void
     {
         $uid = Auth::userId();
-        $transaction = Transaction::findOwned((int) $request->param('id'), $uid);
+        $transaction = Transaction::findManageable((int) $request->param('id'), $uid, 'transactions', 'Movimento non trovato.');
         if ((string) ($transaction['type'] ?? '') === 'savings'
             && !Transaction::piggyCovered(Household::memberIds($uid), $uid, (int) $transaction['id'])) {
             Session::flash('error', 'Non puoi eliminare questo versamento: un prelievo resterebbe scoperto.');
@@ -223,7 +229,23 @@ final class TransactionController
             'type' => $request->string('type'),
             'q' => $request->string('q'),
         ];
-        $categories = Category::forUser($uid, 'name ASC');
+        if (Household::isOwner($uid)) {
+            $categories = [];
+            foreach (Household::memberIds($uid) as $memberId) {
+                foreach (Category::forUser($memberId, 'name ASC') as $category) {
+                    $categories[] = $category;
+                }
+            }
+            usort(
+                $categories,
+                static fn (array $a, array $b): int => strcmp(
+                    mb_strtolower((string) ($a['name'] ?? '')),
+                    mb_strtolower((string) ($b['name'] ?? ''))
+                )
+            );
+        } else {
+            $categories = Category::forUser($uid, 'name ASC');
+        }
         if (in_array($filters['type'], ['income', 'expense'], true)) {
             $categories = array_values(array_filter(
                 $categories,
@@ -241,6 +263,8 @@ final class TransactionController
             'title' => 'Categorie',
             'categories' => $categories,
             'filters' => $filters,
+            'currentUserId' => $uid,
+            'isPrincipal' => Household::isOwner($uid),
         ], 'app');
     }
 
@@ -254,7 +278,7 @@ final class TransactionController
 
     public function editCategory(Request $request): void
     {
-        $category = Category::findOwned((int) $request->param('id'), Auth::userId());
+        $category = Category::findManageable((int) $request->param('id'), Auth::userId(), null, 'Categoria non trovata.');
         View::render('app.category-form', [
             'title' => 'Modifica categoria',
             'category' => $category,
@@ -299,7 +323,7 @@ final class TransactionController
     public function updateCategory(Request $request): void
     {
         $uid = Auth::userId();
-        $category = Category::findOwned((int) $request->param('id'), $uid);
+        $category = Category::findManageable((int) $request->param('id'), $uid, null, 'Categoria non trovata.');
         $errors = Validator::validate($request->all(), [
             'name' => 'required|max:60',
             'type' => 'required|in:income,expense',
@@ -320,8 +344,10 @@ final class TransactionController
     {
         $uid = Auth::userId();
         $id = (int) $request->param('id');
-        Database::execute('UPDATE transactions SET category_id = NULL WHERE user_id = ? AND category_id = ?', [$uid, $id]);
-        Category::deleteOwned($id, $uid);
+        $category = Category::findManageable($id, $uid, null, 'Categoria non trovata.');
+        $ownerId = (int) ($category['user_id'] ?? $uid);
+        Database::execute('UPDATE transactions SET category_id = NULL WHERE user_id = ? AND category_id = ?', [$ownerId, $id]);
+        Category::deleteManageable($id, $uid, null);
         Session::flash('success', 'Categoria eliminata.');
         Response::redirect('/app/categorie');
     }

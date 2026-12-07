@@ -410,7 +410,7 @@ final class EventController
     public function edit(Request $request): void
     {
         $uid = Auth::userId();
-        $event = Event::findOwned((int) $request->param('id'), $uid);
+        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         $returnVista = $request->string('vista', 'griglia');
         if (!in_array($returnVista, ['griglia', 'elenco', 'settimanale'], true)) {
             $returnVista = 'griglia';
@@ -431,7 +431,7 @@ final class EventController
     public function update(Request $request): void
     {
         $uid = Auth::userId();
-        $event = Event::findOwned((int) $request->param('id'), $uid);
+        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         $payload = $this->payload($request, $uid);
         Event::updateById((int) $event['id'], $payload);
         Session::flash('success', 'Avvenimento aggiornato.');
@@ -446,7 +446,7 @@ final class EventController
     public function destroy(Request $request): void
     {
         $uid = Auth::userId();
-        $event = Event::findOwned((int) $request->param('id'), $uid);
+        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         \App\Services\Trash::discardEvent($event, $uid);
         Session::flash('success', 'Avvenimento spostato nel cestino.');
         $when = strtotime((string) $event['start_at']) ?: time();
@@ -472,7 +472,7 @@ final class EventController
     public function duplicateForm(Request $request): void
     {
         $uid = Auth::userId();
-        $event = Event::findOwned((int) $request->param('id'), $uid);
+        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         View::render('app.event-duplicate', [
             'title' => 'Duplica evento',
             'event' => $event,
@@ -482,7 +482,7 @@ final class EventController
     public function duplicate(Request $request): void
     {
         $uid = Auth::userId();
-        $source = Event::findOwned((int) $request->param('id'), $uid);
+        $source = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         $date = $request->string('due_on');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
             Validator::fail($request, ['due_on' => 'Scegli una data valida.']);

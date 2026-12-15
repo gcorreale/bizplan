@@ -97,4 +97,81 @@ final class CompanyConfigTest extends DatabaseTestCase
         WorkShift::deleteForPersonDate($hid, $personId, $week['dates'][0]);
         $this->assertSame([], WorkShift::forWeek($hid, $week['start']));
     }
+
+    public function testColleagueMonthViewHelpersAndPrintMarkup(): void
+    {
+        $uid = User::create([
+            'name' => 'Carlo',
+            'email' => 'carlo-shifts-collega@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        $hid = Household::ensure($uid);
+        HouseholdPerson::syncFromMembers($uid);
+        $people = HouseholdPerson::listed($hid, '', 'attivi', 0);
+        $this->assertNotEmpty($people);
+        $personId = (int) $people[0]['id'];
+
+        $this->assertSame('NOVEMBRE 2026', WorkShift::italianMonthTitle('2026-11'));
+        $this->assertSame('8,00', WorkShift::formatPresenceHours(8.0));
+        $this->assertSame('ASSENTE', WorkShift::formatPresenceHours(0));
+
+        WorkShift::create([
+            'household_id' => $hid,
+            'person_id' => $personId,
+            'user_id' => $uid,
+            'created_by' => $uid,
+            'shift_date' => '2026-11-03',
+            'start_time' => '08:00',
+            'end_time' => '16:00',
+            'label' => 'Cantiere nord',
+            'color' => '#1F5C45',
+            'notes' => '',
+        ]);
+        // Weekend con turno: deve entrare nella lista
+        WorkShift::create([
+            'household_id' => $hid,
+            'person_id' => $personId,
+            'user_id' => $uid,
+            'created_by' => $uid,
+            'shift_date' => '2026-11-07',
+            'start_time' => '09:00',
+            'end_time' => '13:00',
+            'label' => 'Extra sabato',
+            'color' => '#1F5C45',
+            'notes' => '',
+        ]);
+
+        $days = WorkShift::colleagueMonthDays($hid, $personId, '2026-11');
+        $this->assertNotEmpty($days);
+        $byDate = [];
+        foreach ($days as $day) {
+            $byDate[(string) $day['date']] = $day;
+        }
+        $this->assertArrayHasKey('2026-11-03', $byDate);
+        $this->assertSame('8,00', $byDate['2026-11-03']['hours_label']);
+        $this->assertSame('Cantiere nord', $byDate['2026-11-03']['description']);
+        $this->assertArrayHasKey('2026-11-07', $byDate);
+        $this->assertSame('Sab', $byDate['2026-11-07']['weekday']);
+        // Un lunedì senza turno resta ASSENTE
+        $this->assertArrayHasKey('2026-11-02', $byDate);
+        $this->assertSame('ASSENTE', $byDate['2026-11-02']['hours_label']);
+        // Domenica senza turno esclusa
+        $this->assertArrayNotHasKey('2026-11-01', $byDate);
+
+        ob_start();
+        $title = 'Stampa turni';
+        $colleagueDays = $days;
+        $colleague = $people[0];
+        $shiftMonth = '2026-11';
+        $colleagueTitle = WorkShift::italianMonthTitle('2026-11') . ' ' . HouseholdPerson::displayName($people[0]);
+        require dirname(__DIR__) . '/views/app/shifts-colleague-print.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Ore presenza', $html);
+        $this->assertStringContainsString('ASSENTE', $html);
+        $this->assertStringContainsString('Cantiere nord', $html);
+        $this->assertStringContainsString('data-print-action="print"', $html);
+        $this->assertStringContainsString('NOVEMBRE 2026', $html);
+        $this->assertStringContainsString('/assets/css/print-sheet.css?v=', $html);
+    }
 }

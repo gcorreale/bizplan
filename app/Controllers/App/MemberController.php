@@ -119,13 +119,36 @@ final class MemberController
 
         if ($tab === 'turni') {
             HouseholdAccess::require($uid, 'shifts', HouseholdAccess::ACTION_VIEW, '/app/azienda');
+            $vistaRaw = $request->string('vista', 'griglia');
+            $shiftVista = in_array($vistaRaw, ['griglia', 'collega'], true) ? $vistaRaw : 'griglia';
+            $people = HouseholdPerson::listed($hid, '', 'attivi', 0);
+
+            $monthRaw = $request->string('mese', '');
+            if (preg_match('/^\d{4}-\d{2}$/', $monthRaw) !== 1) {
+                $monthRaw = date('Y-m');
+            }
+            $colleagueId = $request->int('collega', 0);
+            if ($colleagueId < 1 && $people !== []) {
+                $colleagueId = (int) ($people[0]['id'] ?? 0);
+            }
+            $colleague = null;
+            foreach ($people as $person) {
+                if ((int) ($person['id'] ?? 0) === $colleagueId) {
+                    $colleague = $person;
+                    break;
+                }
+            }
+            if ($colleague === null && $people !== []) {
+                $colleague = $people[0];
+                $colleagueId = (int) ($colleague['id'] ?? 0);
+            }
+
             $weekRaw = $request->string('settimana', '');
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $weekRaw) !== 1) {
-                $weekRaw = date('Y-m-d');
+                $weekRaw = $monthRaw . '-01';
             }
             $week = WorkShift::weekMeta($weekRaw);
             $shifts = WorkShift::forWeek($hid, $week['start']);
-            $people = HouseholdPerson::listed($hid, '', 'attivi', 0);
             $grid = [];
             foreach ($people as $person) {
                 $pid = (int) $person['id'];
@@ -141,6 +164,35 @@ final class MemberController
                     $grid[$pid][$date] = $shift;
                 }
             }
+
+            $colleagueDays = [];
+            $colleagueTitle = WorkShift::italianMonthTitle($monthRaw);
+            if ($colleague !== null) {
+                $colleagueDays = WorkShift::colleagueMonthDays($hid, $colleagueId, $monthRaw);
+                $roleCode = trim((string) ($colleague['role_code'] ?? ''));
+                $colleagueTitle .= ($roleCode !== '' ? ' ' . $roleCode : '')
+                    . ' ' . HouseholdPerson::displayName($colleague);
+            }
+
+            if ($shiftVista === 'collega' && $request->string('stampa') === '1') {
+                View::render('app.shifts-colleague-print', [
+                    'title' => 'Stampa turni',
+                    'colleagueTitle' => $colleagueTitle,
+                    'colleagueDays' => $colleagueDays,
+                    'shiftMonth' => $monthRaw,
+                    'colleague' => $colleague,
+                ], '');
+            }
+
+            $printQuery = array_filter([
+                'tab' => 'turni',
+                'vista' => $shiftVista === 'collega' ? 'collega' : null,
+                'mese' => $shiftVista === 'collega' ? $monthRaw : null,
+                'collega' => $shiftVista === 'collega' && $colleagueId > 0 ? $colleagueId : null,
+                'settimana' => $shiftVista === 'griglia' ? $week['start'] : null,
+                'stampa' => $shiftVista === 'collega' ? '1' : null,
+            ], static fn ($v) => $v !== null && $v !== '');
+
             View::render('app.members', [
                 'title' => 'Turni',
                 'tab' => 'turni',
@@ -153,13 +205,18 @@ final class MemberController
                 'shifts' => $shifts,
                 'shiftWeek' => $week,
                 'shiftGrid' => $grid,
-                'shiftMonth' => substr($week['start'], 0, 7),
+                'shiftMonth' => $monthRaw,
+                'shiftVista' => $shiftVista,
+                'shiftColleagueId' => $colleagueId,
+                'shiftColleague' => $colleague,
+                'shiftColleagueDays' => $colleagueDays,
+                'shiftColleagueTitle' => $colleagueTitle,
                 'currentUserId' => $uid,
                 'canEditShifts' => HouseholdAccess::can($uid, 'shifts', HouseholdAccess::ACTION_EDIT),
                 'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
-                'totalRows' => count($shifts),
+                'totalRows' => $shiftVista === 'collega' ? count($colleagueDays) : count($shifts),
                 'totalPages' => 1,
-                'printUrl' => '/app/azienda?tab=turni&settimana=' . rawurlencode($week['start']),
+                'printUrl' => '/app/azienda?' . http_build_query($printQuery),
                 'jobRoles' => [],
             ], 'app');
         }
@@ -753,6 +810,15 @@ final class MemberController
             $ends = [];
         }
         $people = HouseholdPerson::listed($hid, '', 'attivi', 0);
+        $existing = [];
+        foreach (WorkShift::forWeek($hid, $week['start']) as $row) {
+            $pid = (int) ($row['person_id'] ?? 0);
+            $date = (string) ($row['shift_date'] ?? '');
+            if ($pid < 1 || $date === '' || isset($existing[$pid][$date])) {
+                continue;
+            }
+            $existing[$pid][$date] = $row;
+        }
         $saved = 0;
         foreach ($people as $person) {
             $pid = (int) $person['id'];
@@ -760,6 +826,7 @@ final class MemberController
             foreach ($week['dates'] as $date) {
                 $startRaw = trim((string) ($starts[$pid][$date] ?? ''));
                 $endRaw = trim((string) ($ends[$pid][$date] ?? ''));
+                $prev = is_array($existing[$pid][$date] ?? null) ? $existing[$pid][$date] : null;
                 WorkShift::deleteForPersonDate($hid, $pid, $date);
                 if ($startRaw === '' || $endRaw === '') {
                     continue;
@@ -770,6 +837,10 @@ final class MemberController
                 if (WorkShift::hoursBetween($startRaw, $endRaw) <= 0) {
                     continue;
                 }
+                $color = is_array($prev) ? (string) ($prev['color'] ?? '#1F5C45') : '#1F5C45';
+                if (preg_match('/^#[0-9A-Fa-f]{6}$/', $color) !== 1) {
+                    $color = '#1F5C45';
+                }
                 WorkShift::create([
                     'household_id' => $hid,
                     'person_id' => $pid,
@@ -778,9 +849,9 @@ final class MemberController
                     'shift_date' => $date,
                     'start_time' => $startRaw,
                     'end_time' => $endRaw,
-                    'label' => '',
-                    'color' => '#1F5C45',
-                    'notes' => '',
+                    'label' => is_array($prev) ? mb_substr((string) ($prev['label'] ?? ''), 0, 160) : '',
+                    'color' => $color,
+                    'notes' => is_array($prev) ? mb_substr((string) ($prev['notes'] ?? ''), 0, 2000) : '',
                 ]);
                 $saved++;
             }

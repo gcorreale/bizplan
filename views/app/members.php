@@ -27,19 +27,29 @@ $shifts = is_array($shifts ?? null) ? $shifts : [];
 $shiftGrid = is_array($shiftGrid ?? null) ? $shiftGrid : [];
 $shiftWeek = is_array($shiftWeek ?? null) ? $shiftWeek : \App\Models\WorkShift::weekMeta(date('Y-m-d'));
 $shiftMonth = (string) ($shiftMonth ?? substr((string) ($shiftWeek['start'] ?? date('Y-m-d')), 0, 7));
+$shiftVista = in_array((string) ($shiftVista ?? 'griglia'), ['griglia', 'collega'], true)
+    ? (string) $shiftVista
+    : 'griglia';
+$shiftColleagueId = (int) ($shiftColleagueId ?? 0);
+$shiftColleague = is_array($shiftColleague ?? null) ? $shiftColleague : null;
+$shiftColleagueDays = is_array($shiftColleagueDays ?? null) ? $shiftColleagueDays : [];
+$shiftColleagueTitle = (string) ($shiftColleagueTitle ?? '');
 $printUrl = (string) ($printUrl ?? '/app/azienda?stampa=1');
 $isOwner = !empty($isOwner);
 $canEditShifts = !empty($canEditShifts);
 $hasFilters = $q !== '' || $stato !== '' || ($tab === 'componenti' && $ruolo > 0);
 $weekStart = (string) ($shiftWeek['start'] ?? date('Y-m-d'));
-$queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, $perPage, $weekStart): string {
+$queryBase = static function (array $extra = []) use ($tab, $q, $stato, $ruolo, $perPage, $weekStart, $shiftVista, $shiftMonth, $shiftColleagueId): string {
     $params = array_filter([
         'tab' => $tab !== 'componenti' ? $tab : null,
         'q' => $q !== '' ? $q : null,
         'stato' => $stato !== '' ? $stato : null,
         'ruolo' => ($tab === 'componenti' && $ruolo > 0) ? $ruolo : null,
         'per_page' => $perPage !== 25 ? $perPage : null,
-        'settimana' => $tab === 'turni' ? $weekStart : null,
+        'vista' => $tab === 'turni' && $shiftVista === 'collega' ? 'collega' : null,
+        'mese' => $tab === 'turni' && $shiftVista === 'collega' ? $shiftMonth : null,
+        'collega' => $tab === 'turni' && $shiftVista === 'collega' && $shiftColleagueId > 0 ? $shiftColleagueId : null,
+        'settimana' => $tab === 'turni' && $shiftVista !== 'collega' ? $weekStart : null,
         ...$extra,
     ], static fn ($v) => $v !== null && $v !== '');
 
@@ -104,20 +114,103 @@ $fmtHours = static function (float $hours): string {
     <section class="card shifts-board">
       <div class="section-head">
         <div>
-          <p class="eyebrow">Programmazione settimanale</p>
-          <h2>Turni · <?= e($weekLabel) ?></h2>
-          <p class="muted">Griglia settimanale per dipendente: inizio, fine e ore (come nello storico turni).</p>
+          <p class="eyebrow">Programmazione personale</p>
+          <h2>Turni<?= $shiftVista === 'collega' ? '' : ' · ' . e($weekLabel) ?></h2>
+          <p class="muted">
+            <?= $shiftVista === 'collega'
+              ? 'Vista mensile per collega: data, ore presenza e descrizione (luogo/attività).'
+              : 'Griglia settimanale per dipendente: inizio, fine e ore (come nello storico turni).' ?>
+          </p>
         </div>
-        <div class="row-actions">
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $prevWeek, 'page' => null])) ?>">← Prec</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => \App\Models\WorkShift::mondayOf(date('Y-m-d')), 'page' => null])) ?>">Oggi</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $nextWeek, 'page' => null])) ?>">Succ →</a>
+        <div class="row-actions board-vista-toggle" role="group" aria-label="Vista turni">
+          <a class="btn btn-sm<?= $shiftVista === 'griglia' ? ' btn-primary' : ' btn-ghost' ?>"
+             href="<?= e($queryBase(['vista' => null, 'mese' => null, 'collega' => null, 'settimana' => $weekStart, 'page' => null])) ?>">
+            <?= icon('grid', 'btn-icon') ?> Griglia
+          </a>
+          <a class="btn btn-sm<?= $shiftVista === 'collega' ? ' btn-primary' : ' btn-ghost' ?>"
+             href="<?= e($queryBase(['vista' => 'collega', 'mese' => $shiftMonth, 'collega' => $shiftColleagueId > 0 ? $shiftColleagueId : null, 'settimana' => null, 'page' => null])) ?>">
+            <?= icon('user', 'btn-icon') ?> Per collega
+          </a>
         </div>
       </div>
 
       <?php if ($people === []): ?>
         <p class="muted">Aggiungi prima i componenti attivi per pianificare i turni.</p>
+      <?php elseif ($shiftVista === 'collega'):
+        $prevMonth = (new DateTimeImmutable($shiftMonth . '-01'))->modify('-1 month')->format('Y-m');
+        $nextMonth = (new DateTimeImmutable($shiftMonth . '-01'))->modify('+1 month')->format('Y-m');
+      ?>
+        <form id="shifts-colleague-filters" class="form filters shifts-colleague-filters" method="get" action="/app/azienda">
+          <input type="hidden" name="tab" value="turni">
+          <input type="hidden" name="vista" value="collega">
+          <div class="deadline-search-row">
+            <div class="field" style="margin:0">
+              <label for="shifts-mese">Mese</label>
+              <input id="shifts-mese" type="month" name="mese" value="<?= e($shiftMonth) ?>">
+            </div>
+            <div class="field" style="margin:0;flex:1;min-width:180px">
+              <label for="shifts-collega">Collega</label>
+              <select id="shifts-collega" name="collega">
+                <?php foreach ($people as $person): ?>
+                  <option value="<?= (int) $person['id'] ?>" <?= $shiftColleagueId === (int) $person['id'] ? 'selected' : '' ?>>
+                    <?= e(HouseholdPerson::displayName($person)) ?>
+                    <?php if (trim((string) ($person['role_code'] ?? '')) !== ''): ?>
+                      (<?= e((string) $person['role_code']) ?>)
+                    <?php endif; ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="deadline-search-actions">
+              <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Mostra</button>
+              <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => $prevMonth, 'page' => null])) ?>">← Prec</a>
+              <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => date('Y-m'), 'page' => null])) ?>">Questo mese</a>
+              <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => $nextMonth, 'page' => null])) ?>">Succ →</a>
+              <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#shifts-colleague-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
+            </div>
+          </div>
+        </form>
+
+        <div class="shifts-colleague-sheet">
+          <h3 class="shifts-colleague-heading"><?= e($shiftColleagueTitle) ?></h3>
+          <?php if ($shiftColleagueDays === []): ?>
+            <p class="muted">Nessun giorno lavorativo in questo mese.</p>
+          <?php else: ?>
+            <div class="shifts-colleague-wrap">
+              <table class="shifts-colleague-table">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Ore presenza</th>
+                    <th>Descrizione</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($shiftColleagueDays as $day):
+                    $absent = (float) ($day['hours'] ?? 0) <= 0;
+                  ?>
+                    <tr class="<?= $absent ? 'is-absent' : '' ?>">
+                      <td class="shifts-colleague-date">
+                        <strong><?= e((string) ($day['date_label'] ?? '')) ?></strong>
+                        <span class="muted"><?= e((string) ($day['weekday'] ?? '')) ?></span>
+                      </td>
+                      <td class="shifts-colleague-hours<?= $absent ? ' is-absent' : '' ?>">
+                        <?= e((string) ($day['hours_label'] ?? 'ASSENTE')) ?>
+                      </td>
+                      <td class="shifts-colleague-desc"><?= e((string) ($day['description'] ?? '')) ?></td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </div>
       <?php else: ?>
+        <div class="row-actions" style="margin-bottom:12px">
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $prevWeek, 'page' => null])) ?>">← Prec</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => \App\Models\WorkShift::mondayOf(date('Y-m-d')), 'page' => null])) ?>">Oggi</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $nextWeek, 'page' => null])) ?>">Succ →</a>
+        </div>
         <form class="form" method="post" action="/app/azienda/turni/settimana">
           <?= csrf_field() ?>
           <input type="hidden" name="week_start" value="<?= e($weekStart) ?>">

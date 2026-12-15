@@ -81,6 +81,99 @@ final class WorkShift extends Model
         return round(($e - $s) / 3600, 2);
     }
 
+    public static function formatPresenceHours(float $hours): string
+    {
+        if ($hours <= 0) {
+            return 'ASSENTE';
+        }
+
+        return number_format($hours, 2, ',', '');
+    }
+
+    public static function italianMonthTitle(string $month): string
+    {
+        if (preg_match('/^\d{4}-\d{2}$/', $month) !== 1) {
+            $month = date('Y-m');
+        }
+        $names = [
+            1 => 'GENNAIO', 2 => 'FEBBRAIO', 3 => 'MARZO', 4 => 'APRILE',
+            5 => 'MAGGIO', 6 => 'GIUGNO', 7 => 'LUGLIO', 8 => 'AGOSTO',
+            9 => 'SETTEMBRE', 10 => 'OTTOBRE', 11 => 'NOVEMBRE', 12 => 'DICEMBRE',
+        ];
+        $dt = new \DateTimeImmutable($month . '-01');
+        $n = (int) $dt->format('n');
+
+        return ($names[$n] ?? mb_strtoupper($dt->format('F'))) . ' ' . $dt->format('Y');
+    }
+
+    /**
+     * Giorni lavorativi (lun–ven) del mese, più eventuali sab/dom con turno.
+     *
+     * @return list<array{
+     *   date:string,
+     *   date_label:string,
+     *   weekday:string,
+     *   hours:float,
+     *   hours_label:string,
+     *   description:string,
+     *   shift:?array<string,mixed>
+     * }>
+     */
+    public static function colleagueMonthDays(int $householdId, int $personId, string $month): array
+    {
+        if (preg_match('/^\d{4}-\d{2}$/', $month) !== 1) {
+            $month = date('Y-m');
+        }
+        $from = $month . '-01';
+        $last = (new \DateTimeImmutable($from))->modify('last day of this month');
+        $byDate = [];
+        foreach (self::forMonth($householdId, $month) as $shift) {
+            if ((int) ($shift['person_id'] ?? 0) !== $personId) {
+                continue;
+            }
+            $date = (string) ($shift['shift_date'] ?? '');
+            if ($date === '' || isset($byDate[$date])) {
+                continue;
+            }
+            $byDate[$date] = $shift;
+        }
+
+        $weekdays = [1 => 'Lun', 2 => 'Mar', 3 => 'Mer', 4 => 'Gio', 5 => 'Ven', 6 => 'Sab', 7 => 'Dom'];
+        $out = [];
+        $cursor = new \DateTimeImmutable($from);
+        while ($cursor <= $last) {
+            $date = $cursor->format('Y-m-d');
+            $dow = (int) $cursor->format('N');
+            $shift = $byDate[$date] ?? null;
+            $isWeekend = $dow >= 6;
+            if ($isWeekend && $shift === null) {
+                $cursor = $cursor->modify('+1 day');
+                continue;
+            }
+            $hours = 0.0;
+            $description = '';
+            if (is_array($shift)) {
+                $hours = self::hoursBetween((string) ($shift['start_time'] ?? ''), (string) ($shift['end_time'] ?? ''));
+                $description = trim((string) ($shift['label'] ?? ''));
+                if ($description === '') {
+                    $description = trim((string) ($shift['notes'] ?? ''));
+                }
+            }
+            $out[] = [
+                'date' => $date,
+                'date_label' => $cursor->format('d/m'),
+                'weekday' => $weekdays[$dow] ?? '',
+                'hours' => $hours,
+                'hours_label' => self::formatPresenceHours($hours),
+                'description' => $description,
+                'shift' => is_array($shift) ? $shift : null,
+            ];
+            $cursor = $cursor->modify('+1 day');
+        }
+
+        return $out;
+    }
+
     public static function deleteForPersonDate(int $householdId, int $personId, string $date): void
     {
         Database::execute(

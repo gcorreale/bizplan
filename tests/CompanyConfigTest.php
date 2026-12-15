@@ -183,7 +183,9 @@ final class CompanyConfigTest extends DatabaseTestCase
         $this->assertStringContainsString('Ore presenza', $html);
         $this->assertStringContainsString('ASSENTE', $html);
         $this->assertStringContainsString('Cantiere nord', $html);
-        $this->assertStringContainsString('Ognissanti', $html);
+        $this->assertStringContainsString('01/11 Dom', $html);
+        $this->assertStringNotContainsString('Ognissanti', $html);
+        $this->assertStringNotContainsString('Domenica', $html);
         $this->assertStringContainsString('data-print-action="print"', $html);
         $this->assertStringContainsString('NOVEMBRE 2026', $html);
         $this->assertStringContainsString('/assets/css/print-sheet.css?v=', $html);

@@ -32,16 +32,13 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
     <tbody>
       <?php foreach ($colleagueDays as $day):
         $special = !empty($day['is_special']);
-        $holiday = trim((string) ($day['holiday_name'] ?? ''));
-        $bits = [e((string) ($day['date_label'] ?? '')), e((string) ($day['weekday'] ?? ''))];
-        if ($holiday !== '') {
-            $bits[] = e($holiday);
-        } elseif (!empty($day['is_sunday'])) {
-            $bits[] = 'Domenica';
-        }
+        // In stampa: solo data + abbreviazione giorno (niente "Domenica" / nome festività).
+        $dateCell = trim(
+            e((string) ($day['date_label'] ?? '')) . ' ' . e((string) ($day['weekday'] ?? ''))
+        );
       ?>
         <tr<?= $special ? ' class="is-special"' : '' ?>>
-          <td><?= implode(' ', $bits) ?></td>
+          <td><?= $dateCell ?></td>
           <td><?= e((string) ($day['hours_label'] ?? 'ASSENTE')) ?></td>
           <td><?= e((string) ($day['description'] ?? '')) ?></td>
         </tr>

@@ -219,6 +219,11 @@ $submitLabel = $duplicating ? 'Crea duplicato' : ($editing ? 'Salva' : 'Crea');
       <?php
         $remindValue = $current('remind_before_minutes', 0);
         $remindFieldId = 'deadline-remind';
+        $remindAllowRange = true;
+        $showRemindAllDay = true;
+        $remindAllDay = (string) $current('remind_all_day', '1') === '1';
+        $remindFrom = (string) $current('remind_from', '');
+        $remindTo = (string) $current('remind_to', '');
         require __DIR__ . '/../partials/remind-before.php';
       ?>
     </div>

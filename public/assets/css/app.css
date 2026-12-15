@@ -517,6 +517,21 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
 }
 .deadline-bulk-sum { font-weight: 650; color: var(--pine); }
+.deadline-bulk-archive {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+}
+.deadline-bulk-archive select,
+.deadline-bulk-archive input[type="text"] {
+  min-height: 34px; max-width: 200px;
+}
+.remind-range { margin-top: 10px; }
+.remind-range.is-hidden,
+.remind-time-field.is-hidden,
+[data-deadline-archive-folder-filter].is-hidden,
+[data-deadline-archive-new].is-hidden {
+  display: none !important;
+}
+.deadline-row.is-archived { opacity: 0.88; }
 .deadline-pick {
   display: inline-flex; align-items: center; justify-content: center;
   width: 22px; margin-top: 4px; flex: 0 0 auto;

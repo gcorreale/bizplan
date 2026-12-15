@@ -12,6 +12,7 @@ use App\Core\Session;
 use App\Core\Validator;
 use App\Core\View;
 use App\Models\Deadline;
+use App\Models\DeadlineArchiveFolder;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Models\HouseholdParam;
@@ -51,11 +52,13 @@ final class DeadlineController
         $amountRaw = mb_substr(trim($request->string('importo')), 0, 40);
         $amount = $amountRaw !== '' ? parse_amount_it($amountRaw) : null;
         $status = $request->string('stato', 'aperte');
-        if (!in_array($status, ['tutte', 'aperte', 'completate', 'disattivate'], true)) {
+        if (!in_array($status, ['tutte', 'aperte', 'completate', 'disattivate', 'archiviate'], true)) {
             $status = 'aperte';
         }
+        $archiveFolderFilter = max(0, $request->int('cartella_archivio', 0));
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
+        $archiveFolders = DeadlineArchiveFolder::listedForUsers($ids);
         $costCenterOptions = Deadline::costCenters($scopeIds, $uid);
         if ($costCenter !== '' && !in_array($costCenter, $costCenterOptions, true)) {
             // Accetta anche valore digitato/case diverso già presente (match case-insensitive).
@@ -82,15 +85,19 @@ final class DeadlineController
                 'aperte' => 'open',
                 'completate' => 'completed',
                 'disattivate' => 'inactive',
+                'archiviate' => 'archived',
                 default => '',
             },
         ];
-        if ($showMonthTotal) {
+        if ($status === 'archiviate' && $archiveFolderFilter > 0) {
+            $listFilters['archive_folder_id'] = $archiveFolderFilter;
+        }
+        if ($showMonthTotal && $status !== 'archiviate') {
             $listFilters['month'] = $month;
         }
         $filtered = Deadline::listed($scopeIds, $uid, true, $listFilters);
         [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
-        $monthTotal = $showMonthTotal
+        $monthTotal = $showMonthTotal && $status !== 'archiviate'
             ? Deadline::monthTotal($scopeIds, $uid, $month)
             : ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
         $allForMonths = Deadline::listed($scopeIds, $uid, true);
@@ -106,6 +113,9 @@ final class DeadlineController
             'chi_paga' => $payer !== '' ? $payer : null,
             'importo' => $amountRaw !== '' ? $amountRaw : null,
             'stato' => $status,
+            'cartella_archivio' => $status === 'archiviate' && $archiveFolderFilter > 0
+                ? (string) $archiveFolderFilter
+                : null,
             'chi' => $chi,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
@@ -152,6 +162,8 @@ final class DeadlineController
             'payerFilter' => $payer,
             'amountFilter' => $amountRaw,
             'statusFilter' => $status,
+            'archiveFolderFilter' => $archiveFolderFilter,
+            'archiveFolders' => $archiveFolders,
             'perPage' => $perPage,
             'page' => $page,
             'totalRows' => $totalRows,
@@ -359,9 +371,18 @@ final class DeadlineController
             }
         }
         $ids = array_values(array_unique($ids));
-        if ($ids === [] || !in_array($azione, ['annulla', 'completa', 'elimina', 'condividi', 'nascondi'], true)) {
+        if ($ids === [] || !in_array($azione, ['annulla', 'completa', 'elimina', 'condividi', 'nascondi', 'archivia', 'ripristina'], true)) {
             Session::flash('error', 'Seleziona almeno una scadenza.');
             Response::redirect($this->backTo($request, '/app/scadenze'));
+        }
+        $archiveFolderId = null;
+        if ($azione === 'archivia') {
+            try {
+                $archiveFolderId = $this->resolveArchiveFolder($request, $uid);
+            } catch (\Throwable $e) {
+                Session::flash('error', $e->getMessage());
+                Response::redirect($this->backTo($request, '/app/scadenze'));
+            }
         }
         $done = 0;
         foreach ($ids as $id) {
@@ -410,6 +431,26 @@ final class DeadlineController
                 $done++;
                 continue;
             }
+            if ($azione === 'archivia') {
+                Deadline::updateById($id, [
+                    'is_archived' => 1,
+                    'archive_folder_id' => $archiveFolderId,
+                    'archived_at' => date('Y-m-d H:i:s'),
+                    'alert_muted' => 1,
+                ]);
+                $done++;
+                continue;
+            }
+            if ($azione === 'ripristina') {
+                Deadline::updateById($id, [
+                    'is_archived' => 0,
+                    'archive_folder_id' => null,
+                    'archived_at' => null,
+                    'alert_muted' => 0,
+                ]);
+                $done++;
+                continue;
+            }
             Deadline::updateById($id, [
                 'is_active' => 0,
                 'alert_muted' => 1,
@@ -421,9 +462,25 @@ final class DeadlineController
             'elimina' => $done === 1 ? '1 scadenza eliminata.' : $done . ' scadenze eliminate.',
             'condividi' => $done === 1 ? '1 scadenza condivisa con l\'azienda.' : $done . ' scadenze condivise con l\'azienda.',
             'nascondi' => $done === 1 ? '1 scadenza non più condivisa.' : $done . ' scadenze non più condivise.',
+            'archivia' => $done === 1 ? '1 scadenza archiviata.' : $done . ' scadenze archiviate.',
+            'ripristina' => $done === 1 ? '1 scadenza ripristinata.' : $done . ' scadenze ripristinate.',
             default => $done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.',
         };
         Session::flash('success', $msg);
+        Response::redirect($this->backTo($request, '/app/scadenze'));
+    }
+
+    public function restore(Request $request): void
+    {
+        $uid = Auth::userId();
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
+        Deadline::updateById((int) $deadline['id'], [
+            'is_archived' => 0,
+            'archive_folder_id' => null,
+            'archived_at' => null,
+            'alert_muted' => 0,
+        ]);
+        Session::flash('success', 'Scadenza ripristinata.');
         Response::redirect($this->backTo($request, '/app/scadenze'));
     }
 
@@ -441,6 +498,9 @@ final class DeadlineController
             'alert_muted' => '0',
             'shared_with_family' => (int) ($source['shared_with_family'] ?? 0) === 1 ? '1' : '0',
             'remind_before_minutes' => $source['remind_before_minutes'] ?? 0,
+            'remind_from' => (string) ($source['remind_from'] ?? ''),
+            'remind_to' => (string) ($source['remind_to'] ?? ''),
+            'remind_all_day' => (int) ($source['remind_all_day'] ?? 1) === 1 ? '1' : '0',
             'payment_method' => (string) ($source['payment_method'] ?? ''),
             'installment_number' => $source['installment_number'] ?? 1,
             'installment_total' => $source['installment_total'] ?? 1,
@@ -534,6 +594,9 @@ final class DeadlineController
                 (int) ($source['shared_with_family'] ?? 0) === 1
             ),
             'remind_before_minutes' => remind_before_normalize($source['remind_before_minutes'] ?? 0),
+            'remind_from' => $source['remind_from'] ?? null,
+            'remind_to' => $source['remind_to'] ?? null,
+            'remind_all_day' => (int) ($source['remind_all_day'] ?? 1) === 1 ? 1 : 0,
             'payment_method' => $paymentMethod,
             'installment_number' => $installmentNumber,
             'installment_total' => $installmentTotal,
@@ -546,6 +609,9 @@ final class DeadlineController
             'payer_other' => (string) ($source['payer_other'] ?? ''),
             'is_completed' => 0,
             'prevent_auto_complete' => 0,
+            'is_archived' => 0,
+            'archive_folder_id' => null,
+            'archived_at' => null,
         ];
 
         if ($paymentMethod === 'installments' && $createSeries) {
@@ -652,6 +718,8 @@ final class DeadlineController
             Validator::fail($request, ['payer_choice' => 'Scegli chi paga.']);
         }
 
+        [$remindMinutes, $remindFrom, $remindTo, $remindAllDay] = $this->remindPayload($request);
+
         return [[
             'title' => $request->string('title'),
             'description' => $request->string('description'),
@@ -661,7 +729,10 @@ final class DeadlineController
             'is_active' => $active,
             'alert_muted' => $request->bool('alert_muted') ? 1 : 0,
             'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'deadlines', $request->bool('shared_with_family')),
-            'remind_before_minutes' => remind_before_normalize($request->input('remind_before_minutes', 0)),
+            'remind_before_minutes' => $remindMinutes,
+            'remind_from' => $remindFrom,
+            'remind_to' => $remindTo,
+            'remind_all_day' => $remindAllDay,
             'payment_method' => $paymentMethod,
             'installment_number' => $installmentNumber,
             'installment_total' => $installmentTotal,
@@ -672,6 +743,61 @@ final class DeadlineController
             'payer_user_id' => $payerUserId,
             'payer_other' => $payerOther,
         ], $cadence, $amountMode];
+    }
+
+    /**
+     * @return array{0:int,1:?string,2:?string,3:int}
+     */
+    private function remindPayload(Request $request): array
+    {
+        $minutes = remind_before_normalize($request->input('remind_before_minutes', 0));
+        // Con hidden remind_all_day_present: checkbox assente = off; senza il campo (form vecchi) = on.
+        $allDay = $request->has('remind_all_day_present')
+            ? ($request->bool('remind_all_day') ? 1 : 0)
+            : 1;
+        $from = null;
+        $to = null;
+        if ($minutes === remind_before_range_minutes()) {
+            $fromDate = trim($request->string('remind_from_date'));
+            $toDate = trim($request->string('remind_to_date'));
+            $fromTime = trim($request->string('remind_from_time'));
+            $toTime = trim($request->string('remind_to_time'));
+            $fromRaw = $fromDate . ($allDay === 1 || $fromTime === '' ? '' : (' ' . $fromTime));
+            $toRaw = $toDate . ($allDay === 1 || $toTime === '' ? '' : (' ' . $toTime));
+            $from = remind_datetime_normalize($fromRaw, $allDay === 1, false);
+            $to = remind_datetime_normalize($toRaw, $allDay === 1, true);
+            if ($from === null) {
+                Validator::fail($request, ['remind_from' => 'Indica la data di inizio del promemoria.']);
+            }
+            if ($to === null) {
+                Validator::fail($request, ['remind_to' => 'Indica la data di fine del promemoria.']);
+            }
+            $fromTs = remind_datetime_to_ts($from, false);
+            $toTs = remind_datetime_to_ts($to, true);
+            if ($fromTs === null || $toTs === null || $toTs < $fromTs) {
+                Validator::fail($request, ['remind_to' => 'L’intervallo «Dal .. al» non è valido.']);
+            }
+        }
+
+        return [$minutes, $from, $to, $allDay];
+    }
+
+    private function resolveArchiveFolder(Request $request, int $uid): int
+    {
+        $newName = mb_substr(trim($request->string('archive_folder_new')), 0, 120);
+        if ($newName !== '') {
+            return DeadlineArchiveFolder::findOrCreateByName($uid, $newName);
+        }
+        $folderId = (int) $request->input('archive_folder_id', 0);
+        if ($folderId < 1) {
+            throw new \InvalidArgumentException('Scegli una cartella di archivio o creane una nuova.');
+        }
+        $folder = DeadlineArchiveFolder::findAccessible($folderId, $uid);
+        if ($folder === null) {
+            throw new \InvalidArgumentException('Cartella di archivio non valida.');
+        }
+
+        return $folderId;
     }
 
     /** @param array<string, mixed> $payload */
@@ -829,7 +955,7 @@ final class DeadlineController
     {
         $keys = [
             'totale', 'mese', 'titolo', 'dal', 'al', 'destinatario', 'tipo_destinatario',
-            'centro_costo', 'chi_paga', 'importo', 'stato', 'per_page', 'page', 'chi',
+            'centro_costo', 'chi_paga', 'importo', 'stato', 'cartella_archivio', 'per_page', 'page', 'chi',
         ];
         $query = [];
         $found = false;

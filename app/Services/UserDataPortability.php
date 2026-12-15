@@ -740,9 +740,10 @@ final class UserDataPortability
     {
         return Database::fetchAll(
             'SELECT d.id, d.title, d.description, d.due_on, d.amount, d.color, d.is_active, d.alert_muted,
-                    d.shared_with_family, d.remind_before_minutes, d.payment_method, d.installment_number,
+                    d.shared_with_family, d.remind_before_minutes, d.remind_from, d.remind_to, d.remind_all_day,
+                    d.payment_method, d.installment_number,
                     d.installment_total, d.installment_group_id, d.recipient, d.recipient_type, d.cost_center, d.payer_mode, d.payer_other,
-                    d.is_completed, d.prevent_auto_complete, d.created_at, d.updated_at,
+                    d.is_completed, d.prevent_auto_complete, d.is_archived, d.archived_at, d.created_at, d.updated_at,
                     pu.email AS payer_email
              FROM deadlines d
              LEFT JOIN users pu ON pu.id = d.payer_user_id
@@ -935,6 +936,9 @@ final class UserDataPortability
                 'alert_muted' => (int) ($row['alert_muted'] ?? 0) === 1 ? 1 : 0,
                 'shared_with_family' => (int) ($row['shared_with_family'] ?? 0) === 1 ? 1 : 0,
                 'remind_before_minutes' => (int) ($row['remind_before_minutes'] ?? 0),
+                'remind_from' => $row['remind_from'] !== null && $row['remind_from'] !== '' ? (string) $row['remind_from'] : null,
+                'remind_to' => $row['remind_to'] !== null && $row['remind_to'] !== '' ? (string) $row['remind_to'] : null,
+                'remind_all_day' => (int) ($row['remind_all_day'] ?? 1) === 1 ? 1 : 0,
                 'payment_method' => (string) ($row['payment_method'] ?? ''),
                 'installment_number' => $row['installment_number'] !== null && $row['installment_number'] !== ''
                     ? (int) $row['installment_number']
@@ -946,6 +950,8 @@ final class UserDataPortability
                 'recipient' => (string) ($row['recipient'] ?? ''),
                 'recipient_type' => (string) ($row['recipient_type'] ?? ''),
                 'cost_center' => (string) ($row['cost_center'] ?? ''),
+                'is_archived' => (int) ($row['is_archived'] ?? 0) === 1 ? 1 : 0,
+                'archived_at' => $row['archived_at'] !== null && $row['archived_at'] !== '' ? (string) $row['archived_at'] : null,
                 'payer_mode' => $payerMode,
                 'payer_is_self' => $payerIsSelf,
                 'payer_other' => $payerOther,
@@ -1411,6 +1417,19 @@ final class UserDataPortability
             if (array_key_exists('amount', $row) && $row['amount'] !== null && $row['amount'] !== '') {
                 $amount = self::money($row['amount']);
             }
+            $remindMinutes = remind_before_normalize($row['remind_before_minutes'] ?? 0);
+            $remindAllDay = self::flag($row['remind_all_day'] ?? 1);
+            $remindFrom = null;
+            $remindTo = null;
+            if ($remindMinutes === remind_before_range_minutes()) {
+                $remindFrom = remind_datetime_normalize($row['remind_from'] ?? '', $remindAllDay === 1, false);
+                $remindTo = remind_datetime_normalize($row['remind_to'] ?? '', $remindAllDay === 1, true);
+                if ($remindFrom === null || $remindTo === null) {
+                    $remindMinutes = 0;
+                    $remindFrom = null;
+                    $remindTo = null;
+                }
+            }
             self::insertRow('deadlines', [
                 'user_id' => $userId,
                 'title' => $title,
@@ -1421,7 +1440,10 @@ final class UserDataPortability
                 'is_active' => self::flag($row['is_active'] ?? 1),
                 'alert_muted' => self::flag($row['alert_muted'] ?? 0),
                 'shared_with_family' => self::flag($row['shared_with_family'] ?? 0),
-                'remind_before_minutes' => remind_before_normalize($row['remind_before_minutes'] ?? 0),
+                'remind_before_minutes' => $remindMinutes,
+                'remind_from' => $remindFrom,
+                'remind_to' => $remindTo,
+                'remind_all_day' => $remindAllDay,
                 'payment_method' => $method,
                 'installment_number' => $number,
                 'installment_total' => $total,
@@ -1436,6 +1458,8 @@ final class UserDataPortability
                 'payer_other' => $payerOther,
                 'is_completed' => self::flag($row['is_completed'] ?? 0),
                 'prevent_auto_complete' => self::flag($row['prevent_auto_complete'] ?? 0),
+                'is_archived' => self::flag($row['is_archived'] ?? 0),
+                'archived_at' => self::dateTime($row['archived_at'] ?? null, false),
                 'created_at' => self::dateTime($row['created_at'] ?? null, false) ?? date('Y-m-d H:i:s'),
                 'updated_at' => self::dateTime($row['updated_at'] ?? null, false) ?? date('Y-m-d H:i:s'),
             ]);

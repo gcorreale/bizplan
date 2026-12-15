@@ -933,6 +933,7 @@ final class AssetController
             'alert_muted' => 0,
             'shared_with_family' => $shared,
             'remind_before_minutes' => 0,
+            'remind_all_day' => 1,
             'payment_method' => '',
             'recipient' => mb_substr((string) ($meta['supplier'] ?? $row['supplier'] ?? ''), 0, 200),
             'recipient_type' => 'altro',
@@ -942,6 +943,7 @@ final class AssetController
             'payer_other' => '',
             'is_completed' => 0,
             'prevent_auto_complete' => 0,
+            'is_archived' => 0,
         ];
 
         if ($deadlineId > 0) {

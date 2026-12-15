@@ -199,6 +199,9 @@ CREATE TABLE IF NOT EXISTS deadlines (
     alert_muted INTEGER NOT NULL DEFAULT 0,
     shared_with_family INTEGER NOT NULL DEFAULT 0,
     remind_before_minutes INTEGER NOT NULL DEFAULT 0,
+    remind_from TEXT,
+    remind_to TEXT,
+    remind_all_day INTEGER NOT NULL DEFAULT 1,
     payment_method TEXT NOT NULL DEFAULT '',
     installment_number INTEGER,
     installment_total INTEGER,
@@ -211,12 +214,25 @@ CREATE TABLE IF NOT EXISTS deadlines (
     payer_other TEXT NOT NULL DEFAULT '',
     is_completed INTEGER NOT NULL DEFAULT 0,
     prevent_auto_complete INTEGER NOT NULL DEFAULT 0,
+    is_archived INTEGER NOT NULL DEFAULT 0,
+    archive_folder_id INTEGER,
+    archived_at TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_deadlines_user ON deadlines (user_id);
 CREATE INDEX IF NOT EXISTS idx_deadlines_due ON deadlines (due_on);
+
+CREATE TABLE IF NOT EXISTS deadline_archive_folders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_deadline_archive_folders_user ON deadline_archive_folders (user_id);
 
 CREATE TABLE IF NOT EXISTS households (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

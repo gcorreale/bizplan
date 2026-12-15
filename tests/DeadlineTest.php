@@ -31,6 +31,14 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertContains('payer_other', $deadlineCols);
         $this->assertContains('is_completed', $deadlineCols);
         $this->assertContains('prevent_auto_complete', $deadlineCols);
+        $this->assertContains('is_archived', $deadlineCols);
+        $this->assertContains('archive_folder_id', $deadlineCols);
+        $this->assertContains('archived_at', $deadlineCols);
+        $this->assertContains('remind_from', $deadlineCols);
+        $this->assertContains('remind_to', $deadlineCols);
+        $this->assertContains('remind_all_day', $deadlineCols);
+        $tables = array_column(Database::fetchAll("SELECT name FROM sqlite_master WHERE type = 'table'"), 'name');
+        $this->assertContains('deadline_archive_folders', $tables);
     }
 
     public function testListedAndCalendarHideInactiveAndPrivateOfOthers(): void
@@ -144,10 +152,21 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame('1h prima', remind_before_label(60));
         $this->assertSame(1440, remind_before_normalize('1440'));
         $this->assertSame(0, remind_before_normalize(999));
+        $this->assertSame(-1, remind_before_range_minutes());
+        $this->assertSame(-1, remind_before_normalize('-1'));
+        $this->assertSame('Dal .. al', remind_before_label(-1));
+        $this->assertSame(
+            'Dal 01/12/2026 al 05/12/2026',
+            remind_before_label(-1, ['remind_from' => '2026-12-01', 'remind_to' => '2026-12-05'])
+        );
+        $this->assertSame('2026-12-01', remind_datetime_normalize('2026-12-01', true));
+        $this->assertSame('2026-12-01 09:30:00', remind_datetime_normalize('2026-12-01 09:30', false));
 
         $deadline = null;
         $old = [];
         $errors = [];
+        $people = [];
+        $currentUserId = 1;
         ob_start();
         require dirname(__DIR__) . '/views/app/deadline-form.php';
         $html = (string) ob_get_clean();
@@ -155,11 +174,123 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('remind-pills', $html);
         $this->assertStringContainsString('0 min', $html);
         $this->assertStringContainsString('24 h', $html);
+        $this->assertStringContainsString('Dal..al', $html);
         $this->assertStringContainsString('name="remind_before_minutes"', $html);
+        $this->assertStringContainsString('Ricorda tutto il giorno', $html);
+        $this->assertStringContainsString('name="remind_all_day"', $html);
+        $this->assertStringContainsString('name="remind_from_date"', $html);
+        $this->assertStringContainsString('name="remind_to_date"', $html);
+        $this->assertMatchesRegularExpression('/name="remind_all_day"[^>]*checked/', $html);
 
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertStringContainsString("'Dashboard'", $layout);
         $this->assertStringNotContainsString("'Panoramica'", $layout);
+    }
+
+    public function testArchiveExcludesFromActiveListsAndAlerts(): void
+    {
+        $uid = $this->user('Archivio', 'archivio-deadline@example.test');
+        Household::ensure($uid);
+        $openId = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Attiva',
+            'due_on' => '2026-11-20',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'remind_before_minutes' => 0,
+            'remind_all_day' => 1,
+        ]);
+        $archivedId = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'In archivio',
+            'due_on' => '2026-11-21',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'remind_before_minutes' => 0,
+            'remind_all_day' => 1,
+            'is_archived' => 1,
+            'archived_at' => '2026-11-01 10:00:00',
+        ]);
+        $folderId = \App\Models\DeadlineArchiveFolder::findOrCreateByName($uid, 'Bollette 2025');
+        Deadline::updateById($archivedId, ['archive_folder_id' => $folderId]);
+
+        $titles = array_column(Deadline::listed([$uid], $uid), 'title');
+        $this->assertSame(['Attiva'], $titles);
+        $this->assertEqualsCanonicalizing(
+            ['In archivio'],
+            array_column(Deadline::listed([$uid], $uid, true, ['status' => 'archived']), 'title')
+        );
+        $this->assertEqualsCanonicalizing(
+            ['Attiva'],
+            array_column(Deadline::inRange([$uid], '2026-11-01', '2026-11-30', $uid), 'title')
+        );
+        $alertTitles = array_column(Deadline::alerting([$uid], $uid, '2026-11-26'), 'title');
+        $this->assertSame(['Attiva'], $alertTitles);
+        $this->assertFalse(Deadline::isRemindingNow(Deadline::find($archivedId) ?? [], strtotime('2026-11-26 12:00:00')));
+
+        Deadline::updateById($openId, [
+            'is_archived' => 1,
+            'archive_folder_id' => $folderId,
+            'archived_at' => '2026-11-26 12:00:00',
+            'alert_muted' => 1,
+        ]);
+        $this->assertSame([], array_column(Deadline::listed([$uid], $uid, false), 'title'));
+        $restored = Deadline::listed([$uid], $uid, true, ['status' => 'archived', 'archive_folder_id' => $folderId]);
+        $this->assertCount(2, $restored);
+        $this->assertSame('Bollette 2025', (string) ($restored[0]['archive_folder_name'] ?? ''));
+    }
+
+    public function testRemindRangeAndAllDayLogic(): void
+    {
+        $uid = $this->user('Range', 'range-deadline@example.test');
+        Household::ensure($uid);
+        $rangeId = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Intervallo',
+            'due_on' => '2026-12-20',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'remind_before_minutes' => remind_before_range_minutes(),
+            'remind_from' => '2026-12-01',
+            'remind_to' => '2026-12-05',
+            'remind_all_day' => 1,
+        ]);
+        $timedId = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Orario',
+            'due_on' => '2026-12-20',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'remind_before_minutes' => remind_before_range_minutes(),
+            'remind_from' => '2026-12-10 09:00:00',
+            'remind_to' => '2026-12-10 11:00:00',
+            'remind_all_day' => 0,
+        ]);
+        $minutesId = Deadline::create([
+            'user_id' => $uid,
+            'title' => '24h',
+            'due_on' => '2026-12-02',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'remind_before_minutes' => 1440,
+            'remind_all_day' => 1,
+        ]);
+
+        $range = Deadline::find($rangeId) ?? [];
+        $this->assertTrue(Deadline::isRemindingNow($range, strtotime('2026-12-03 15:00:00')));
+        $this->assertFalse(Deadline::isRemindingNow($range, strtotime('2026-11-30 12:00:00')));
+        $this->assertFalse(Deadline::isRemindingNow($range, strtotime('2026-12-06 00:00:01')));
+
+        $timed = Deadline::find($timedId) ?? [];
+        $this->assertTrue(Deadline::isRemindingNow($timed, strtotime('2026-12-10 10:00:00')));
+        $this->assertFalse(Deadline::isRemindingNow($timed, strtotime('2026-12-10 08:00:00')));
+        $this->assertFalse(Deadline::isRemindingNow($timed, strtotime('2026-12-10 12:00:00')));
+
+        $alerts = array_column(Deadline::alerting([$uid], $uid, '2026-12-03'), 'title');
+        $this->assertContains('Intervallo', $alerts);
+        $this->assertContains('24h', $alerts);
+        $this->assertNotContains('Orario', $alerts);
+        unset($minutesId);
     }
 
     public function testPaymentMethodsHelper(): void
@@ -912,7 +1043,11 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('value="completa"', $html);
         $this->assertStringContainsString('value="condividi"', $html);
         $this->assertStringContainsString('value="nascondi"', $html);
+        $this->assertStringContainsString('value="archivia"', $html);
         $this->assertStringContainsString('value="elimina"', $html);
+        $this->assertStringContainsString('Archiviate', $html);
+        $this->assertStringContainsString('Archivia', $html);
+        $this->assertStringContainsString('data-deadline-archive-folder', $html);
         $this->assertStringContainsString('Duplica', $html);
         $this->assertStringContainsString('is-ringing', $html);
         $this->assertStringContainsString('data-deadline-active-toggle', $html);

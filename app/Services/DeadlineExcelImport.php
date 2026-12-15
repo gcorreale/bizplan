@@ -129,6 +129,8 @@ final class DeadlineExcelImport
                 'alert_muted' => 0,
                 'shared_with_family' => $shared,
                 'remind_before_minutes' => 0,
+                'remind_all_day' => 1,
+                'is_archived' => 0,
                 'payment_method' => '',
                 'installment_number' => null,
                 'installment_total' => null,

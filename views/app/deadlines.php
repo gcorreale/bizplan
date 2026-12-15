@@ -17,6 +17,9 @@ $costCenterOptions = is_array($costCenterOptions ?? null) ? $costCenterOptions :
 $payerFilter = (string) ($payerFilter ?? '');
 $amountFilter = (string) ($amountFilter ?? '');
 $statusFilter = (string) ($statusFilter ?? 'aperte');
+$archiveFolderFilter = (int) ($archiveFolderFilter ?? 0);
+$archiveFolders = is_array($archiveFolders ?? null) ? $archiveFolders : [];
+$isArchivedView = $statusFilter === 'archiviate';
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
 $totalRows = (int) ($totalRows ?? count($items));
@@ -28,6 +31,9 @@ $canEditDeadlines = !empty($canEditDeadlines);
 $printUrl = (string) ($printUrl ?? '/app/scadenze?stampa=1');
 $soon = (new DateTimeImmutable($today))->modify('+7 days')->format('Y-m-d');
 $statusOf = static function (array $row) use ($today, $soon): string {
+    if ((int) ($row['is_archived'] ?? 0) === 1) {
+        return 'archived';
+    }
     if ((int) ($row['is_completed'] ?? 0) === 1) {
         return 'done';
     }
@@ -54,6 +60,7 @@ $labels = [
     'ok' => 'In programma',
     'off' => 'Disattivata',
     'done' => 'Completata',
+    'archived' => 'Archiviata',
 ];
 $monthNames = month_names_it();
 [$my, $mm] = array_map('intval', explode('-', $month . '-01'));
@@ -81,6 +88,7 @@ $queryBase = array_filter([
     'chi_paga' => $payerFilter !== '' ? $payerFilter : null,
     'importo' => $amountFilter !== '' ? $amountFilter : null,
     'stato' => $statusFilter !== 'aperte' ? $statusFilter : null,
+    'cartella_archivio' => $isArchivedView && $archiveFolderFilter > 0 ? (string) $archiveFolderFilter : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
     'chi' => $chi !== 'famiglia' ? $chi : null,
 ], static fn ($v) => $v !== null && $v !== '');
@@ -110,6 +118,7 @@ $hasFilters = $showMonthTotal
     || $payerFilter !== ''
     || $amountFilter !== ''
     || $statusFilter !== 'aperte'
+    || ($isArchivedView && $archiveFolderFilter > 0)
     || $chi !== 'famiglia'
     || $perPage !== 25
     || $page > 1;
@@ -193,11 +202,26 @@ $hasFilters = $showMonthTotal
         </div>
         <div class="field" style="margin:0">
           <label for="deadline-stato">Stato</label>
-          <select id="deadline-stato" name="stato">
+          <select id="deadline-stato" name="stato" data-deadline-status>
             <option value="aperte" <?= $statusFilter === 'aperte' ? 'selected' : '' ?>>Da fare</option>
             <option value="completate" <?= $statusFilter === 'completate' ? 'selected' : '' ?>>Completate</option>
             <option value="disattivate" <?= $statusFilter === 'disattivate' ? 'selected' : '' ?>>Disattivate</option>
+            <option value="archiviate" <?= $statusFilter === 'archiviate' ? 'selected' : '' ?>>Archiviate</option>
             <option value="tutte" <?= $statusFilter === 'tutte' ? 'selected' : '' ?>>Tutte (anche completate)</option>
+          </select>
+        </div>
+        <div class="field<?= $isArchivedView ? '' : ' is-hidden' ?>" style="margin:0" data-deadline-archive-folder-filter>
+          <label for="deadline-cartella-archivio">Cartella archivio</label>
+          <select id="deadline-cartella-archivio" name="cartella_archivio">
+            <option value="">Tutte le cartelle</option>
+            <?php foreach ($archiveFolders as $folder): ?>
+              <option value="<?= (int) $folder['id'] ?>" <?= $archiveFolderFilter === (int) $folder['id'] ? 'selected' : '' ?>>
+                <?= e((string) ($folder['name'] ?? 'Cartella')) ?>
+                <?php if (!empty($folder['owner_name']) && (int) ($folder['user_id'] ?? 0) !== $currentUserId): ?>
+                  · <?= e((string) $folder['owner_name']) ?>
+                <?php endif; ?>
+              </option>
+            <?php endforeach; ?>
           </select>
         </div>
         <div class="field deadline-search-per-page" style="margin:0">
@@ -310,14 +334,14 @@ $hasFilters = $showMonthTotal
   </div>
   <p class="muted">
     Compare anche nel <a href="/app/avvenimenti">calendario</a>.
-    Di default vedi solo quelle da fare; dal filtro Stato puoi includere anche le completate.
+    Di default vedi solo quelle da fare; dal filtro Stato puoi includere completate, disattivate o <strong>Archiviate</strong> (escluse da calendario e promemoria).
     <?php if ($totalRows > 0): ?>
       · <?= $totalRows ?> risultat<?= $totalRows === 1 ? 'o' : 'i' ?>
       <?php if ($totalPages > 1): ?> · pagina <?= $page ?>/<?= $totalPages ?><?php endif; ?>
     <?php endif; ?>
   </p>
   <?php if ($items === []): ?>
-    <p class="muted"><?= $hasFilters || $statusFilter === 'aperte' ? 'Nessuna scadenza con questi filtri.' : 'Nessuna scadenza.' ?> <a href="/app/scadenze/nuova">Aggiungine una</a>.</p>
+    <p class="muted"><?= $hasFilters || $statusFilter === 'aperte' || $isArchivedView ? 'Nessuna scadenza con questi filtri.' : 'Nessuna scadenza.' ?> <?php if (!$isArchivedView): ?><a href="/app/scadenze/nuova">Aggiungine una</a>.<?php endif; ?></p>
   <?php else: ?>
     <form method="post" action="/app/scadenze/massive" data-deadline-bulk>
       <?= csrf_field() ?>
@@ -328,14 +352,39 @@ $hasFilters = $showMonthTotal
             <input type="checkbox" data-deadline-select-all>
             Seleziona tutte
           </label>
-          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="completa" data-confirm="Segnare come completate le scadenze selezionate?"><?= icon('check', 'btn-icon') ?> Completa</button>
-          <?php if ($mineCount > 0): ?>
-            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le scadenze selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
-            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle scadenze selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>
-          <?php endif; ?>
-          <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="annulla" data-confirm="Disattivare le scadenze selezionate?"><?= icon('close', 'btn-icon') ?> Annulla</button>
-          <?php if ($mineCount > 0): ?>
-            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?" data-deadline-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
+          <?php if ($isArchivedView): ?>
+            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="ripristina" data-confirm="Ripristinare le scadenze selezionate dall'archivio?"><?= icon('check', 'btn-icon') ?> Ripristina</button>
+            <?php if ($mineCount > 0): ?>
+              <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?" data-deadline-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
+            <?php endif; ?>
+          <?php else: ?>
+            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="completa" data-confirm="Segnare come completate le scadenze selezionate?"><?= icon('check', 'btn-icon') ?> Completa</button>
+            <?php if ($mineCount > 0): ?>
+              <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le scadenze selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
+              <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle scadenze selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>
+            <?php endif; ?>
+            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="annulla" data-confirm="Disattivare le scadenze selezionate?"><?= icon('close', 'btn-icon') ?> Annulla</button>
+            <div class="deadline-bulk-archive" data-deadline-archive-panel>
+              <label class="sr-only" for="deadline-archive-folder">Cartella archivio</label>
+              <select id="deadline-archive-folder" name="archive_folder_id" data-deadline-archive-folder>
+                <option value="">Cartella archivio…</option>
+                <?php foreach ($archiveFolders as $folder): ?>
+                  <?php
+                    $folderOwner = (int) ($folder['user_id'] ?? 0);
+                    if ($folderOwner !== $currentUserId) {
+                        continue;
+                    }
+                  ?>
+                  <option value="<?= (int) $folder['id'] ?>"><?= e((string) ($folder['name'] ?? 'Cartella')) ?></option>
+                <?php endforeach; ?>
+                <option value="__new__">+ Nuova cartella…</option>
+              </select>
+              <input type="text" name="archive_folder_new" maxlength="120" placeholder="Nome nuova cartella" class="is-hidden" data-deadline-archive-new autocomplete="off">
+              <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="archivia" data-deadline-archive-btn data-confirm="Archiviare le scadenze selezionate?"><?= icon('folder', 'btn-icon') ?> Archivia</button>
+            </div>
+            <?php if ($mineCount > 0): ?>
+              <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Eliminare definitivamente le scadenze selezionate?" data-deadline-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
+            <?php endif; ?>
           <?php endif; ?>
           <span class="deadline-bulk-sum muted" data-deadline-sum-out hidden></span>
         </div>
@@ -374,7 +423,8 @@ $hasFilters = $showMonthTotal
                   <span class="deadline-eta is-<?= e($status) ?>"><?= e(deadline_days_label($days)) ?></span>
                 <?php endif; ?>
                 · <?= e($labels[$status] ?? '') ?>
-                · Ricorda <?= e(remind_before_label($row['remind_before_minutes'] ?? 0)) ?>
+                · Ricorda <?= e(remind_before_label($row['remind_before_minutes'] ?? 0, $row)) ?>
+                <?php if ((int) ($row['remind_all_day'] ?? 1) === 1): ?> · Tutto il giorno<?php endif; ?>
                 <?php if ($pay !== ''): ?> · <?= e($pay) ?><?php endif; ?>
                 <?php
                   $seriesProgress = deadline_installment_progress($row);
@@ -384,6 +434,7 @@ $hasFilters = $showMonthTotal
                 <?php if ($recipientTypeLabel !== ''): ?> · <?= e($recipientTypeLabel) ?><?php endif; ?>
                 <?php if ($costCenter !== ''): ?> · CdC: <?= e($costCenter) ?><?php endif; ?>
                 <?php if ($payerLabel !== ''): ?> · Paga: <?= e($payerLabel) ?><?php endif; ?>
+                <?php if (!empty($row['archive_folder_name'])): ?> · Archivio: <?= e((string) $row['archive_folder_name']) ?><?php endif; ?>
                 <?php if (!empty($row['owner_name']) && (int) $row['user_id'] !== $currentUserId): ?> · <?= e($row['owner_name']) ?><?php endif; ?>
                 <?php if ($sharedRow): ?> · Condivisa<?php endif; ?>
               </p>
@@ -403,22 +454,30 @@ $hasFilters = $showMonthTotal
             <?php endif; ?>
             <div class="row-actions">
               <?php if ($canManage): ?>
-                <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scadenza' : 'Segna come completata' ?>">
-                  <?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?>
-                </button>
-                <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
-                <label class="switch switch-sm" title="<?= $active ? 'Disattiva' : 'Riattiva' ?>">
-                  <input type="checkbox" <?= $active ? 'checked' : '' ?> data-deadline-active-toggle formaction="/app/scadenze/<?= (int) $row['id'] ?>/attiva" aria-label="<?= $active ? 'Disattiva scadenza' : 'Riattiva scadenza' ?>">
-                  <span class="switch-ui" aria-hidden="true"></span>
-                  <span class="switch-label"><?= $active ? 'Attiva' : 'Off' ?></span>
-                </label>
-                <?php if ($canManage): ?>
+                <?php if ($status === 'archived'): ?>
+                  <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/ripristina" formmethod="post" data-confirm="Ripristinare questa scadenza dall'archivio?">
+                    <?= icon('check', 'btn-icon') ?> Ripristina
+                  </button>
+                  <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                  <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                <?php else: ?>
+                  <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scadenza' : 'Segna come completata' ?>">
+                    <?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?>
+                  </button>
+                  <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                  <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                  <label class="switch switch-sm" title="<?= $active ? 'Disattiva' : 'Riattiva' ?>">
+                    <input type="checkbox" <?= $active ? 'checked' : '' ?> data-deadline-active-toggle formaction="/app/scadenze/<?= (int) $row['id'] ?>/attiva" aria-label="<?= $active ? 'Disattiva scadenza' : 'Riattiva scadenza' ?>">
+                    <span class="switch-ui" aria-hidden="true"></span>
+                    <span class="switch-label"><?= $active ? 'Attiva' : 'Off' ?></span>
+                  </label>
                   <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
                 <?php endif; ?>
               <?php else: ?>
                 <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
-                <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                <?php if ($status !== 'archived'): ?>
+                  <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                <?php endif; ?>
               <?php endif; ?>
             </div>
           </li>

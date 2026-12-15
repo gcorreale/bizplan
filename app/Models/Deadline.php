@@ -13,9 +13,11 @@ final class Deadline extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'title', 'description', 'due_on', 'amount', 'color',
         'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
+        'remind_from', 'remind_to', 'remind_all_day',
         'payment_method', 'installment_number', 'installment_total', 'installment_group_id',
         'recipient', 'recipient_type', 'cost_center', 'payer_mode', 'payer_user_id', 'payer_other',
         'is_completed', 'prevent_auto_complete',
+        'is_archived', 'archive_folder_id', 'archived_at',
     ];
 
     /**
@@ -45,7 +47,7 @@ final class Deadline extends UserScopedModel
 
     /**
      * @param list<int> $userIds
-     * @param array{recipient?:string,recipient_type?:string,cost_center?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,date_from?:string,date_to?:string,include_inactive?:bool,status?:string,title?:string} $filters
+     * @param array{recipient?:string,recipient_type?:string,cost_center?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,date_from?:string,date_to?:string,include_inactive?:bool,status?:string,title?:string,archive_folder_id?:int|null,include_archived?:bool} $filters
      * @return list<array<string, mixed>>
      */
     public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
@@ -55,12 +57,25 @@ final class Deadline extends UserScopedModel
         }
         $active = ($filters['include_inactive'] ?? $includeInactive) ? '' : ' AND d.is_active = 1';
         [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('d.user_id', 'd.shared_with_family', $viewerId);
-        $sql = 'SELECT d.*, u.name AS owner_name
+        $sql = 'SELECT d.*, u.name AS owner_name, af.name AS archive_folder_name
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
              LEFT JOIN users pu ON pu.id = d.payer_user_id
+             LEFT JOIN deadline_archive_folders af ON af.id = d.archive_folder_id
              WHERE d.user_id IN (' . self::inClause($userIds) . ')' . $visSql . $active;
         $params = [...$userIds, ...$visParams];
+        $status = (string) ($filters['status'] ?? '');
+        $includeArchived = !empty($filters['include_archived']) || $status === 'archived';
+        if ($status === 'archived') {
+            $sql .= ' AND COALESCE(d.is_archived, 0) = 1';
+        } elseif (!$includeArchived) {
+            $sql .= ' AND COALESCE(d.is_archived, 0) = 0';
+        }
+        $archiveFolderId = $filters['archive_folder_id'] ?? null;
+        if ($archiveFolderId !== null && (int) $archiveFolderId > 0) {
+            $sql .= ' AND d.archive_folder_id = ?';
+            $params[] = (int) $archiveFolderId;
+        }
         $title = trim((string) ($filters['title'] ?? ''));
         if ($title !== '') {
             $sql .= ' AND LOWER(COALESCE(d.title, \'\')) LIKE ?';
@@ -128,7 +143,6 @@ final class Deadline extends UserScopedModel
             $params[] = $from;
             $params[] = $to;
         }
-        $status = (string) ($filters['status'] ?? '');
         if ($status === 'open') {
             $sql .= ' AND d.is_completed = 0 AND d.is_active = 1';
         } elseif ($status === 'completed') {
@@ -136,7 +150,11 @@ final class Deadline extends UserScopedModel
         } elseif ($status === 'inactive') {
             $sql .= ' AND d.is_active = 0';
         }
-        $sql .= ' ORDER BY d.is_completed ASC, d.is_active DESC, d.due_on ASC, d.id ASC';
+        if ($status === 'archived') {
+            $sql .= ' ORDER BY LOWER(COALESCE(af.name, \'\')) ASC, d.archived_at DESC, d.due_on ASC, d.id ASC';
+        } else {
+            $sql .= ' ORDER BY d.is_completed ASC, d.is_active DESC, d.due_on ASC, d.id ASC';
+        }
 
         return self::withInstallmentProgress(Database::fetchAll($sql, $params));
     }
@@ -248,6 +266,7 @@ final class Deadline extends UserScopedModel
                AND is_completed = 0
                AND prevent_auto_complete = 0
                AND is_active = 1
+               AND COALESCE(is_archived, 0) = 0
                AND due_on < ?',
             [date('Y-m-d H:i:s'), ...$userIds, $today]
         );
@@ -272,10 +291,60 @@ final class Deadline extends UserScopedModel
              WHERE d.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
                AND d.is_active = 1
                AND d.is_completed = 0
+               AND COALESCE(d.is_archived, 0) = 0
                AND d.due_on >= ? AND d.due_on <= ?
              ORDER BY d.due_on ASC, d.id ASC',
             [...$userIds, ...$visParams, $from, $to]
         ));
+    }
+
+    /**
+     * True se il promemoria della scadenza è attivo in questo momento.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function isRemindingNow(array $row, ?int $nowTs = null): bool
+    {
+        if ((int) ($row['is_active'] ?? 0) !== 1
+            || (int) ($row['is_completed'] ?? 0) === 1
+            || (int) ($row['alert_muted'] ?? 0) === 1
+            || (int) ($row['is_archived'] ?? 0) === 1
+        ) {
+            return false;
+        }
+        $now = $nowTs ?? time();
+        $minutes = remind_before_normalize($row['remind_before_minutes'] ?? 0);
+        $allDay = (int) ($row['remind_all_day'] ?? 1) === 1;
+
+        if ($minutes === remind_before_range_minutes()) {
+            $fromTs = remind_datetime_to_ts(
+                isset($row['remind_from']) ? (string) $row['remind_from'] : null,
+                false
+            );
+            $toTs = remind_datetime_to_ts(
+                isset($row['remind_to']) ? (string) $row['remind_to'] : null,
+                true
+            );
+            if ($fromTs === null || $toTs === null) {
+                return false;
+            }
+
+            return $now >= $fromTs && $now <= $toTs;
+        }
+
+        $due = strtotime((string) ($row['due_on'] ?? '') . ' 00:00:00') ?: 0;
+        if ($due < 1) {
+            return false;
+        }
+        $remindAt = $due - ($minutes * 60);
+        if ($allDay) {
+            // Giorno di attivazione del reminder (mezzanotte): resta attivo da quel giorno in poi.
+            $remindDayStart = strtotime(date('Y-m-d', $remindAt) . ' 00:00:00') ?: $remindAt;
+
+            return $now >= $remindDayStart;
+        }
+
+        return $now >= $remindAt;
     }
 
     /**
@@ -299,16 +368,21 @@ final class Deadline extends UserScopedModel
                AND d.is_active = 1
                AND d.is_completed = 0
                AND d.alert_muted = 0
-               AND d.due_on <= ?
+               AND COALESCE(d.is_archived, 0) = 0
+               AND (
+                    d.remind_before_minutes = ?
+                    OR d.due_on <= ?
+               )
              ORDER BY d.due_on ASC, d.id ASC',
-            [...$userIds, ...$visParams, $until]
+            [...$userIds, ...$visParams, remind_before_range_minutes(), $until]
         );
-        $now = strtotime($today . ' 12:00:00') ?: time();
+        // Per i test basati su $today usiamo mezzogiorno di quel giorno; in produzione time().
+        $now = ($today === date('Y-m-d'))
+            ? time()
+            : (strtotime($today . ' 12:00:00') ?: time());
         $out = [];
         foreach ($rows as $row) {
-            $due = strtotime((string) $row['due_on'] . ' 00:00:00') ?: 0;
-            $remindAt = $due - (remind_before_normalize($row['remind_before_minutes'] ?? 0) * 60);
-            if ($now >= $remindAt) {
+            if (self::isRemindingNow($row, $now)) {
                 $out[] = $row;
             }
         }

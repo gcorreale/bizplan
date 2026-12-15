@@ -753,6 +753,12 @@ function month_names_it(): array
     ];
 }
 
+/** Valore sentinella per l’opzione Ricorda «Dal .. al». */
+function remind_before_range_minutes(): int
+{
+    return -1;
+}
+
 /** @return array<int, string> */
 function remind_before_options(): array
 {
@@ -764,6 +770,7 @@ function remind_before_options(): array
         360 => '6h prima',
         720 => '12h prima',
         1440 => '24h prima',
+        remind_before_range_minutes() => 'Dal .. al',
     ];
 }
 
@@ -774,9 +781,78 @@ function remind_before_normalize(mixed $value): int
     return array_key_exists($minutes, remind_before_options()) ? $minutes : 0;
 }
 
-function remind_before_label(mixed $value): string
+function remind_before_label(mixed $value, ?array $row = null): string
 {
-    return remind_before_options()[remind_before_normalize($value)] ?? '0 min prima';
+    $minutes = remind_before_normalize($value);
+    if ($minutes === remind_before_range_minutes()) {
+        $from = trim((string) ($row['remind_from'] ?? ''));
+        $to = trim((string) ($row['remind_to'] ?? ''));
+        if ($from !== '' && $to !== '') {
+            return 'Dal ' . remind_datetime_label($from) . ' al ' . remind_datetime_label($to);
+        }
+
+        return 'Dal .. al';
+    }
+
+    return remind_before_options()[$minutes] ?? '0 min prima';
+}
+
+/** Formatta data/ora reminder per UI (gg/mm/aaaa[ HH:MM]). */
+function remind_datetime_label(string $value): string
+{
+    $value = trim($value);
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) === 1) {
+        return $m[3] . '/' . $m[2] . '/' . $m[1];
+    }
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?$/', $value, $m) === 1) {
+        return $m[3] . '/' . $m[2] . '/' . $m[1] . ' ' . $m[4] . ':' . $m[5];
+    }
+
+    return $value;
+}
+
+/**
+ * Normalizza input data/ora reminder in Y-m-d o Y-m-d H:i:s.
+ * Con tutto il giorno: solo data. Altrimenti richiede data+ora.
+ */
+function remind_datetime_normalize(mixed $value, bool $allDay, bool $endOfDay = false): ?string
+{
+    $raw = trim((string) ($value ?? ''));
+    if ($raw === '') {
+        return null;
+    }
+    $raw = str_replace('T', ' ', $raw);
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})$/', $raw, $m) === 1) {
+        if ($allDay) {
+            return $m[1];
+        }
+
+        return $m[1] . ($endOfDay ? ' 23:59:59' : ' 00:00:00');
+    }
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})[ ](\d{2}):(\d{2})(?::(\d{2}))?$/', $raw, $m) === 1) {
+        if ($allDay) {
+            return $m[1];
+        }
+        $sec = isset($m[4]) && $m[4] !== '' ? $m[4] : ($endOfDay ? '59' : '00');
+
+        return $m[1] . ' ' . $m[2] . ':' . $m[3] . ':' . $sec;
+    }
+
+    return null;
+}
+
+function remind_datetime_to_ts(?string $value, bool $endOfDay = false): ?int
+{
+    if ($value === null || trim($value) === '') {
+        return null;
+    }
+    $value = trim($value);
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
+        return strtotime($value . ($endOfDay ? ' 23:59:59' : ' 00:00:00')) ?: null;
+    }
+    $ts = strtotime(str_replace('T', ' ', $value));
+
+    return $ts !== false ? $ts : null;
 }
 
 function icon(string $name, string $class = 'nav-icon'): string

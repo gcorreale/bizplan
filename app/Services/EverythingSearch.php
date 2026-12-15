@@ -93,11 +93,16 @@ final class EverythingSearch
                 'table' => 'deadlines',
                 'include' => [
                     'title', 'description', 'due_on', 'amount', 'color', 'is_active', 'alert_muted',
-                    'shared_with_family', 'remind_before_minutes', 'payment_method',
+                    'shared_with_family', 'remind_before_minutes', 'remind_from', 'remind_to', 'remind_all_day',
+                    'payment_method',
                     'installment_number', 'installment_total', 'recipient', 'recipient_type',
                     'cost_center', 'payer_mode', 'payer_other', 'is_completed', 'prevent_auto_complete',
+                    'is_archived',
                 ],
-                'exclude' => ['id', 'user_id', 'installment_group_id', 'payer_user_id', 'created_at', 'updated_at'],
+                'exclude' => [
+                    'id', 'user_id', 'installment_group_id', 'payer_user_id', 'archive_folder_id',
+                    'archived_at', 'created_at', 'updated_at',
+                ],
             ],
             'events' => [
                 'table' => 'events',
@@ -969,6 +974,7 @@ final class EverythingSearch
             return [];
         }
         $statusExpr = "(CASE
+            WHEN COALESCE(d.is_archived, 0) = 1 THEN 'archiviata archived'
             WHEN d.is_completed = 1 THEN 'completata pagata done'
             WHEN d.is_active = 0 THEN 'disattivata off'
             WHEN date(d.due_on) < date('now') THEN 'scaduta past'
@@ -991,6 +997,9 @@ final class EverythingSearch
             "(CASE WHEN d.alert_muted = 1 THEN 'avviso silenziato' ELSE 'avviso attivo' END)",
             "(CASE WHEN d.prevent_auto_complete = 1 THEN 'no auto completa' ELSE '' END)",
             'CAST(d.remind_before_minutes AS TEXT)',
+            'COALESCE(d.remind_from, \'\')',
+            'COALESCE(d.remind_to, \'\')',
+            "(CASE WHEN COALESCE(d.remind_all_day, 1) = 1 THEN 'ricorda tutto il giorno' ELSE '' END)",
         ];
         $sql = 'SELECT d.*, u.name AS owner_name, pu.name AS payer_name
              FROM deadlines d
@@ -1005,7 +1014,9 @@ final class EverythingSearch
         foreach ($rows as $row) {
             $title = trim((string) ($row['title'] ?? '')) ?: ('Scadenza #' . (int) $row['id']);
             $state = 'In programma';
-            if ((int) ($row['is_completed'] ?? 0) === 1) {
+            if ((int) ($row['is_archived'] ?? 0) === 1) {
+                $state = 'Archiviata';
+            } elseif ((int) ($row['is_completed'] ?? 0) === 1) {
                 $state = 'Completata';
             } elseif ((int) ($row['is_active'] ?? 1) === 0) {
                 $state = 'Disattivata';

@@ -1563,6 +1563,23 @@ document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   const selectAll = form.querySelector('[data-deadline-select-all]');
   const sumOut = form.querySelector('[data-deadline-sum-out]');
   const deleteBtn = form.querySelector('[data-deadline-delete]');
+  const archiveFolder = form.querySelector('[data-deadline-archive-folder]');
+  const archiveNew = form.querySelector('[data-deadline-archive-new]');
+  const syncArchiveFolder = () => {
+    if (!(archiveFolder instanceof HTMLSelectElement) || !(archiveNew instanceof HTMLInputElement)) return;
+    const isNew = archiveFolder.value === '__new__';
+    archiveNew.classList.toggle('is-hidden', !isNew);
+    if (!isNew) archiveNew.value = '';
+    if (isNew) {
+      archiveFolder.name = '';
+      archiveNew.required = true;
+    } else {
+      archiveFolder.name = 'archive_folder_id';
+      archiveNew.required = false;
+    }
+  };
+  archiveFolder?.addEventListener('change', syncArchiveFolder);
+  syncArchiveFolder();
   const refreshTotal = () => {
     let total = 0;
     let count = 0;
@@ -1602,7 +1619,95 @@ document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
     refreshTotal();
   });
   picks().forEach((pick) => pick.addEventListener('change', refreshTotal));
+  form.addEventListener('submit', (event) => {
+    const submitter = event.submitter;
+    if (!(submitter instanceof HTMLButtonElement) || submitter.name !== 'azione') return;
+    if (submitter.value !== 'archivia') return;
+    const selected = picks().filter((pick) => pick instanceof HTMLInputElement && pick.checked);
+    if (selected.length === 0) {
+      event.preventDefault();
+      window.alert('Seleziona almeno una scadenza.');
+      return;
+    }
+    if (!(archiveFolder instanceof HTMLSelectElement)) return;
+    const isNew = archiveFolder.value === '__new__';
+    const newName = archiveNew instanceof HTMLInputElement ? archiveNew.value.trim() : '';
+    if (isNew) {
+      if (newName === '') {
+        event.preventDefault();
+        window.alert('Indica il nome della nuova cartella di archivio.');
+        return;
+      }
+      archiveFolder.value = '';
+      archiveFolder.name = '';
+    } else if (!archiveFolder.value || archiveFolder.value === '0') {
+      event.preventDefault();
+      window.alert('Scegli una cartella di archivio o creane una nuova.');
+    }
+  });
   refreshTotal();
+});
+
+(function initRemindField() {
+  document.querySelectorAll('[data-remind-field]').forEach((root) => {
+    if (!(root instanceof HTMLElement)) return;
+    const rangeBox = root.querySelector('[data-remind-range]');
+    const allDay = root.querySelector('[data-remind-all-day]');
+    const fromTimeWrap = root.querySelector('[data-remind-from-time-wrap]');
+    const toTimeWrap = root.querySelector('[data-remind-to-time-wrap]');
+    const syncRange = () => {
+      const checked = root.querySelector('input[name="remind_before_minutes"]:checked');
+      const isRange = checked instanceof HTMLInputElement && checked.hasAttribute('data-remind-range-choice');
+      if (rangeBox instanceof HTMLElement) {
+        rangeBox.classList.toggle('is-hidden', !isRange);
+      }
+      root.querySelectorAll('[data-remind-from-date], [data-remind-to-date]').forEach((field) => {
+        if (field instanceof HTMLInputElement) {
+          field.required = isRange;
+        }
+      });
+    };
+    const syncAllDay = () => {
+      const on = !(allDay instanceof HTMLInputElement) || allDay.checked;
+      [fromTimeWrap, toTimeWrap].forEach((wrap) => {
+        if (wrap instanceof HTMLElement) wrap.classList.toggle('is-hidden', on);
+      });
+      root.querySelectorAll('[data-remind-from-time], [data-remind-to-time]').forEach((field) => {
+        if (!(field instanceof HTMLInputElement)) return;
+        field.required = false;
+        if (on) field.value = '';
+      });
+    };
+    root.querySelectorAll('[data-remind-choice]').forEach((input) => {
+      input.addEventListener('change', () => {
+        syncRange();
+        root.querySelectorAll('.remind-pill').forEach((pill) => {
+          if (!(pill instanceof HTMLElement)) return;
+          const radio = pill.querySelector('input[type="radio"]');
+          pill.classList.toggle('is-on', radio instanceof HTMLInputElement && radio.checked);
+        });
+      });
+    });
+    allDay?.addEventListener('change', syncAllDay);
+    syncRange();
+    syncAllDay();
+  });
+})();
+
+document.querySelectorAll('[data-deadline-status]').forEach((select) => {
+  if (!(select instanceof HTMLSelectElement)) return;
+  const form = select.form;
+  const folderFilter = form?.querySelector('[data-deadline-archive-folder-filter]');
+  const sync = () => {
+    if (!(folderFilter instanceof HTMLElement)) return;
+    folderFilter.classList.toggle('is-hidden', select.value !== 'archiviate');
+    if (select.value !== 'archiviate') {
+      const folderSelect = folderFilter.querySelector('select');
+      if (folderSelect instanceof HTMLSelectElement) folderSelect.value = '';
+    }
+  };
+  select.addEventListener('change', sync);
+  sync();
 });
 
 document.querySelectorAll('[data-wipe-double-confirm]').forEach((form) => {

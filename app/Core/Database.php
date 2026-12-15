@@ -266,6 +266,9 @@ final class Database
             49 => static function (): void {
                 self::backfillContactNamesFromDisplayAs();
             },
+            50 => static function (): void {
+                self::ensureDeadlineArchiveAndRemindColumns();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -277,8 +280,8 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version === 48 || $version === 49) {
-                    // Outlook columns / name backfill: sito resta su, rubrica degrada finché completa.
+                if ($version === 48 || $version === 49 || $version === 50) {
+                    // Outlook / archive-remind: sito resta su, feature degrada finché completa.
                     continue;
                 }
                 throw $e;
@@ -311,6 +314,11 @@ final class Database
             self::backfillContactNamesFromDisplayAs();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair backfillContactNamesFromDisplayAs fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureDeadlineArchiveAndRemindColumns();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureDeadlineArchiveAndRemindColumns fallito: ' . $e->getMessage());
         }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -1290,6 +1298,60 @@ final class Database
             return;
         }
         self::ensureColumn('deadlines', 'cost_center', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    /**
+     * Schema v50: cartelle archivio scadenze + flag reminder (intervallo / tutto il giorno).
+     * Idempotente: safe da richiamare in repair.
+     */
+    private static function ensureDeadlineArchiveAndRemindColumns(): void
+    {
+        self::ensureDeadlineArchiveFoldersTable();
+        if (!self::tableExists('deadlines')) {
+            return;
+        }
+        $flag0 = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        $flag1 = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+        self::ensureColumn('deadlines', 'is_archived', $flag0);
+        self::ensureColumn('deadlines', 'archive_folder_id', 'INTEGER');
+        self::ensureColumn('deadlines', 'archived_at', 'TEXT');
+        self::ensureColumn('deadlines', 'remind_from', 'TEXT');
+        self::ensureColumn('deadlines', 'remind_to', 'TEXT');
+        // Default 1: esistenti e nuove restano coerenti col comportamento «giornaliero» precedente.
+        self::ensureColumn('deadlines', 'remind_all_day', $flag1);
+    }
+
+    private static function ensureDeadlineArchiveFoldersTable(): void
+    {
+        if (self::tableExists('deadline_archive_folders')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS deadline_archive_folders (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    user_id INT NOT NULL,
+                    name VARCHAR(120) NOT NULL,
+                    created_at TIMESTAMP NULL,
+                    updated_at TIMESTAMP NULL,
+                    KEY idx_deadline_archive_folders_user (user_id)
+                )'
+            );
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS deadline_archive_folders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec(
+            'CREATE INDEX IF NOT EXISTS idx_deadline_archive_folders_user
+             ON deadline_archive_folders (user_id)'
+        );
     }
 
     private static function ensureDeadlineRecipientTypeColumn(): void

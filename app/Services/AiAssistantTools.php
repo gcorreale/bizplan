@@ -844,6 +844,7 @@ final class AiAssistantTools
             'alert_muted' => 0,
             'shared_with_family' => HouseholdAccess::sharedFlag($userId, 'deadlines', $shared),
             'remind_before_minutes' => remind_before_normalize(24 * 60),
+            'remind_all_day' => 1,
             'payment_method' => '',
             'installment_number' => 1,
             'installment_total' => 1,
@@ -855,6 +856,7 @@ final class AiAssistantTools
             'payer_other' => '',
             'is_completed' => 0,
             'prevent_auto_complete' => 0,
+            'is_archived' => 0,
         ]);
 
         return [

@@ -19,7 +19,7 @@ $printMeta = 'Turni per collega · Stampato il ' . e(date('d/m/Y H:i'));
 require dirname(__DIR__) . '/partials/print-document-start.php';
 ?>
 <?php if ($colleagueDays === []): ?>
-  <p class="empty">Nessun giorno lavorativo in questo mese.</p>
+  <p class="empty">Nessun giorno in questo mese.</p>
 <?php else: ?>
   <table>
     <thead>
@@ -30,9 +30,18 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
       </tr>
     </thead>
     <tbody>
-      <?php foreach ($colleagueDays as $day): ?>
-        <tr>
-          <td><?= e((string) ($day['date_label'] ?? '')) ?> <?= e((string) ($day['weekday'] ?? '')) ?></td>
+      <?php foreach ($colleagueDays as $day):
+        $special = !empty($day['is_special']);
+        $holiday = trim((string) ($day['holiday_name'] ?? ''));
+        $bits = [e((string) ($day['date_label'] ?? '')), e((string) ($day['weekday'] ?? ''))];
+        if ($holiday !== '') {
+            $bits[] = e($holiday);
+        } elseif (!empty($day['is_sunday'])) {
+            $bits[] = 'Domenica';
+        }
+      ?>
+        <tr<?= $special ? ' class="is-special"' : '' ?>>
+          <td><?= implode(' ', $bits) ?></td>
           <td><?= e((string) ($day['hours_label'] ?? 'ASSENTE')) ?></td>
           <td><?= e((string) ($day['description'] ?? '')) ?></td>
         </tr>

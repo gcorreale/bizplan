@@ -4166,3 +4166,113 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     }
   });
 })();
+
+(function initShiftColleagueDialog() {
+  const dialog = document.getElementById('shift-colleague-dialog');
+  if (!(dialog instanceof HTMLDialogElement)) return;
+  const form = document.getElementById('shift-colleague-form');
+  if (!(form instanceof HTMLFormElement)) return;
+  const titleEl = document.getElementById('shift-colleague-dialog-title');
+  const dateInput = document.getElementById('shift-dialog-date');
+  const startInput = document.getElementById('shift-dialog-start');
+  const endInput = document.getElementById('shift-dialog-end');
+  const labelInput = document.getElementById('shift-dialog-label');
+  const absentInput = document.getElementById('shift-dialog-absent');
+  const timeFields = form.querySelectorAll('[data-shift-time-fields]');
+
+  const syncAbsent = () => {
+    const on = absentInput instanceof HTMLInputElement && absentInput.checked;
+    timeFields.forEach((field) => {
+      if (!(field instanceof HTMLElement)) return;
+      field.hidden = on;
+      field.querySelectorAll('input').forEach((input) => {
+        if (input instanceof HTMLInputElement) input.disabled = on;
+      });
+    });
+  };
+
+  const openDialog = (payload) => {
+    const isNew = !payload || payload.mode === 'new';
+    if (titleEl) titleEl.textContent = isNew ? 'Aggiungi turno' : 'Modifica turno';
+    if (dateInput instanceof HTMLInputElement) {
+      dateInput.value = (payload && payload.date) || dateInput.value || '';
+      if (isNew && !(payload && payload.date)) {
+        const monthEl = document.getElementById('shifts-mese');
+        const month = monthEl instanceof HTMLInputElement ? monthEl.value : '';
+        if (/^\d{4}-\d{2}$/.test(month)) dateInput.value = month + '-01';
+      }
+    }
+    if (startInput instanceof HTMLInputElement) {
+      startInput.value = (payload && payload.start) || '09:00';
+      startInput.disabled = false;
+    }
+    if (endInput instanceof HTMLInputElement) {
+      endInput.value = (payload && payload.end) || '18:00';
+      endInput.disabled = false;
+    }
+    if (labelInput instanceof HTMLInputElement) {
+      labelInput.value = (payload && payload.label) || '';
+    }
+    if (absentInput instanceof HTMLInputElement) {
+      const hasStart = !!(payload && payload.start);
+      absentInput.checked = !!(payload && payload.absent) && !hasStart;
+    }
+    syncAbsent();
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  };
+
+  const closeDialog = () => {
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  };
+
+  if (absentInput instanceof HTMLInputElement) {
+    absentInput.addEventListener('change', syncAbsent);
+  }
+
+  document.querySelectorAll('[data-shift-close]').forEach((btn) => {
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      closeDialog();
+    });
+  });
+
+  document.querySelectorAll('[data-shift-open="new"]').forEach((btn) => {
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      openDialog({ mode: 'new', absent: false });
+    });
+  });
+
+  const openFromRow = (row) => {
+    if (!(row instanceof HTMLElement)) return;
+    openDialog({
+      mode: 'edit',
+      date: row.dataset.date || '',
+      start: row.dataset.start || '',
+      end: row.dataset.end || '',
+      label: row.dataset.label || '',
+      absent: row.dataset.absent === '1',
+    });
+  };
+
+  document.querySelectorAll('tr[data-shift-edit]').forEach((row) => {
+    row.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('a, button, input, select, label')) {
+        if (target.closest('[data-shift-edit-btn]')) {
+          event.preventDefault();
+          openFromRow(row);
+        }
+        return;
+      }
+      openFromRow(row);
+    });
+    row.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      openFromRow(row);
+    });
+  });
+})();

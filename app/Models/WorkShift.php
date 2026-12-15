@@ -106,8 +106,67 @@ final class WorkShift extends Model
         return ($names[$n] ?? mb_strtoupper($dt->format('F'))) . ' ' . $dt->format('Y');
     }
 
+    /** Pasqua (domenica) secondo algoritmo gregoriano Meeus/Jones/Butcher. */
+    public static function easterSunday(int $year): \DateTimeImmutable
+    {
+        $a = $year % 19;
+        $b = intdiv($year, 100);
+        $c = $year % 100;
+        $d = intdiv($b, 4);
+        $e = $b % 4;
+        $f = intdiv($b + 8, 25);
+        $g = intdiv($b - $f + 1, 3);
+        $h = (19 * $a + $b - $d - $g + 15) % 30;
+        $i = intdiv($c, 4);
+        $k = $c % 4;
+        $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7;
+        $m = intdiv($a + 11 * $h + 22 * $l, 451);
+        $month = intdiv($h + $l - 7 * $m + 114, 31);
+        $day = (($h + $l - 7 * $m + 114) % 31) + 1;
+
+        return new \DateTimeImmutable(sprintf('%04d-%02d-%02d', $year, $month, $day));
+    }
+
     /**
-     * Giorni lavorativi (lun–ven) del mese, più eventuali sab/dom con turno.
+     * Festivi nazionali italiani fissi + Pasquetta (mappa Y-m-d → nome).
+     *
+     * @return array<string, string>
+     */
+    public static function italianHolidaysForYear(int $year): array
+    {
+        $fixed = [
+            sprintf('%04d-01-01', $year) => 'Capodanno',
+            sprintf('%04d-01-06', $year) => 'Epifania',
+            sprintf('%04d-04-25', $year) => 'Liberazione',
+            sprintf('%04d-05-01', $year) => 'Festa del Lavoro',
+            sprintf('%04d-06-02', $year) => 'Festa della Repubblica',
+            sprintf('%04d-08-15', $year) => 'Ferragosto',
+            sprintf('%04d-11-01', $year) => 'Ognissanti',
+            sprintf('%04d-12-08', $year) => 'Immacolata',
+            sprintf('%04d-12-25', $year) => 'Natale',
+            sprintf('%04d-12-26', $year) => 'Santo Stefano',
+        ];
+        $pasquetta = self::easterSunday($year)->modify('+1 day')->format('Y-m-d');
+        $fixed[$pasquetta] = 'Pasquetta';
+        ksort($fixed);
+
+        return $fixed;
+    }
+
+    public static function italianHolidayName(string $date): ?string
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            return null;
+        }
+        $year = (int) substr($date, 0, 4);
+        $map = self::italianHolidaysForYear($year);
+
+        return $map[$date] ?? null;
+    }
+
+    /**
+     * Giorni del mese in vista collega: lun–ven, domeniche, festivi IT,
+     * più eventuali sabati (non festivi) con turno.
      *
      * @return list<array{
      *   date:string,
@@ -116,6 +175,10 @@ final class WorkShift extends Model
      *   hours:float,
      *   hours_label:string,
      *   description:string,
+     *   is_sunday:bool,
+     *   is_holiday:bool,
+     *   holiday_name:string,
+     *   is_special:bool,
      *   shift:?array<string,mixed>
      * }>
      */
@@ -126,6 +189,8 @@ final class WorkShift extends Model
         }
         $from = $month . '-01';
         $last = (new \DateTimeImmutable($from))->modify('last day of this month');
+        $year = (int) substr($month, 0, 4);
+        $holidays = self::italianHolidaysForYear($year);
         $byDate = [];
         foreach (self::forMonth($householdId, $month) as $shift) {
             if ((int) ($shift['person_id'] ?? 0) !== $personId) {
@@ -145,8 +210,13 @@ final class WorkShift extends Model
             $date = $cursor->format('Y-m-d');
             $dow = (int) $cursor->format('N');
             $shift = $byDate[$date] ?? null;
-            $isWeekend = $dow >= 6;
-            if ($isWeekend && $shift === null) {
+            $holidayName = $holidays[$date] ?? '';
+            $isHoliday = $holidayName !== '';
+            $isSunday = $dow === 7;
+            $isWeekday = $dow <= 5;
+            $hasShift = is_array($shift);
+            // Sabato non festivo senza turno: escluso; domeniche/festivi sempre.
+            if (!$isWeekday && !$isSunday && !$isHoliday && !$hasShift) {
                 $cursor = $cursor->modify('+1 day');
                 continue;
             }
@@ -166,6 +236,10 @@ final class WorkShift extends Model
                 'hours' => $hours,
                 'hours_label' => self::formatPresenceHours($hours),
                 'description' => $description,
+                'is_sunday' => $isSunday,
+                'is_holiday' => $isHoliday,
+                'holiday_name' => $holidayName,
+                'is_special' => $isSunday || $isHoliday,
                 'shift' => is_array($shift) ? $shift : null,
             ];
             $cursor = $cursor->modify('+1 day');

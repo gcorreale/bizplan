@@ -174,13 +174,21 @@ final class MemberController
                     . ' ' . HouseholdPerson::displayName($colleague);
             }
 
-            if ($shiftVista === 'collega' && $request->string('stampa') === '1') {
-                View::render('app.shifts-colleague-print', [
-                    'title' => 'Stampa turni',
-                    'colleagueTitle' => $colleagueTitle,
-                    'colleagueDays' => $colleagueDays,
-                    'shiftMonth' => $monthRaw,
-                    'colleague' => $colleague,
+            if ($request->string('stampa') === '1') {
+                if ($shiftVista === 'collega') {
+                    View::render('app.shifts-colleague-print', [
+                        'title' => 'Stampa turni',
+                        'colleagueTitle' => $colleagueTitle,
+                        'colleagueDays' => $colleagueDays,
+                        'shiftMonth' => $monthRaw,
+                        'colleague' => $colleague,
+                    ], '');
+                }
+                View::render('app.shifts-grid-print', [
+                    'title' => 'Stampa turni · Griglia',
+                    'people' => $people,
+                    'shiftWeek' => $week,
+                    'shiftGrid' => $grid,
                 ], '');
             }
 
@@ -190,7 +198,7 @@ final class MemberController
                 'mese' => $shiftVista === 'collega' ? $monthRaw : null,
                 'collega' => $shiftVista === 'collega' && $colleagueId > 0 ? $colleagueId : null,
                 'settimana' => $shiftVista === 'griglia' ? $week['start'] : null,
-                'stampa' => $shiftVista === 'collega' ? '1' : null,
+                'stampa' => '1',
             ], static fn ($v) => $v !== null && $v !== '');
 
             View::render('app.members', [
@@ -749,7 +757,7 @@ final class MemberController
         $date = $request->string('shift_date');
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
             Session::flash('error', 'Data turno non valida.');
-            Response::redirect('/app/azienda?tab=turni');
+            Response::redirect($this->shiftsReturnUrl($request, date('Y-m-d')));
         }
         $personId = $request->int('person_id', 0);
         $userId = 0;
@@ -757,21 +765,41 @@ final class MemberController
             $person = HouseholdPerson::findInHousehold($personId, $hid);
             if ($person === null) {
                 Session::flash('error', 'Componente non trovato.');
-                Response::redirect('/app/azienda?tab=turni&settimana=' . rawurlencode(WorkShift::mondayOf($date)));
+                Response::redirect($this->shiftsReturnUrl($request, $date));
             }
             $userId = (int) ($person['user_id'] ?? 0);
         }
-        $start = $request->string('start_time', '09:00');
-        $end = $request->string('end_time', '18:00');
+
+        $absent = $request->string('absent') === '1'
+            || $request->string('status') === 'absent';
+        $start = trim($request->string('start_time', ''));
+        $end = trim($request->string('end_time', ''));
+        if ($personId > 0) {
+            WorkShift::deleteForPersonDate($hid, $personId, $date);
+        }
+        if ($absent || $start === '' || $end === '') {
+            Session::flash('success', 'Giorno segnato come ASSENTE.');
+            Response::redirect($this->shiftsReturnUrl($request, $date, $personId));
+        }
         if (preg_match('/^\d{2}:\d{2}$/', $start) !== 1) {
             $start = '09:00';
         }
         if (preg_match('/^\d{2}:\d{2}$/', $end) !== 1) {
             $end = '18:00';
         }
+        if (WorkShift::hoursBetween($start, $end) <= 0) {
+            Session::flash('error', 'Orario non valido: la fine deve essere dopo l\'inizio.');
+            Response::redirect($this->shiftsReturnUrl($request, $date, $personId));
+        }
         $color = $request->string('color', '#1F5C45');
         if (preg_match('/^#[0-9A-Fa-f]{6}$/', $color) !== 1) {
             $color = '#1F5C45';
+        }
+        $label = mb_substr(trim($request->string('label')), 0, 160);
+        $notes = mb_substr(trim($request->string('notes')), 0, 2000);
+        if ($notes === '' && $label !== '') {
+            // Descrizione vista collega → label; notes resta allineata se vuota.
+            $notes = '';
         }
         WorkShift::create([
             'household_id' => $hid,
@@ -781,13 +809,12 @@ final class MemberController
             'shift_date' => $date,
             'start_time' => $start,
             'end_time' => $end,
-            'label' => mb_substr(trim($request->string('label')), 0, 160),
+            'label' => $label,
             'color' => $color,
-            'notes' => mb_substr(trim($request->string('notes')), 0, 2000),
+            'notes' => $notes,
         ]);
-        Session::flash('success', 'Turno aggiunto.');
-        $week = WorkShift::mondayOf($date);
-        Response::redirect('/app/azienda?tab=turni&settimana=' . rawurlencode($week));
+        Session::flash('success', 'Turno salvato.');
+        Response::redirect($this->shiftsReturnUrl($request, $date, $personId));
     }
 
     public function saveWeekShifts(Request $request): void
@@ -871,10 +898,38 @@ final class MemberController
             Session::flash('error', 'Turno non trovato.');
             Response::redirect('/app/azienda?tab=turni');
         }
-        $week = WorkShift::mondayOf((string) ($row['shift_date'] ?? date('Y-m-d')));
+        $date = (string) ($row['shift_date'] ?? date('Y-m-d'));
+        $personId = (int) ($row['person_id'] ?? 0);
         WorkShift::deleteById($id);
         Session::flash('success', 'Turno eliminato.');
-        Response::redirect('/app/azienda?tab=turni&settimana=' . rawurlencode($week));
+        Response::redirect($this->shiftsReturnUrl($request, $date, $personId));
+    }
+
+    private function shiftsReturnUrl(Request $request, string $date, int $personId = 0): string
+    {
+        $vista = $request->string('return_vista', $request->string('vista', ''));
+        if ($vista === 'collega') {
+            $mese = $request->string('return_mese', $request->string('mese', ''));
+            if (preg_match('/^\d{4}-\d{2}$/', $mese) !== 1) {
+                $mese = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1
+                    ? substr($date, 0, 7)
+                    : date('Y-m');
+            }
+            $collega = $request->int('return_collega', $request->int('collega', $personId));
+            $query = array_filter([
+                'tab' => 'turni',
+                'vista' => 'collega',
+                'mese' => $mese,
+                'collega' => $collega > 0 ? $collega : null,
+            ], static fn ($v) => $v !== null && $v !== '');
+
+            return '/app/azienda?' . http_build_query($query);
+        }
+        $week = WorkShift::mondayOf(
+            preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? $date : date('Y-m-d')
+        );
+
+        return '/app/azienda?tab=turni&settimana=' . rawurlencode($week);
     }
 
     public function updateConfig(Request $request): void

@@ -118,7 +118,7 @@ $fmtHours = static function (float $hours): string {
           <h2>Turni<?= $shiftVista === 'collega' ? '' : ' · ' . e($weekLabel) ?></h2>
           <p class="muted">
             <?= $shiftVista === 'collega'
-              ? 'Vista mensile per collega: data, ore presenza e descrizione (luogo/attività).'
+              ? 'Vista mensile per collega: lun–ven, domeniche e festivi italiani; ore presenza e descrizione modificabili.'
               : 'Griglia settimanale per dipendente: inizio, fine e ore (come nello storico turni).' ?>
           </p>
         </div>
@@ -143,30 +143,35 @@ $fmtHours = static function (float $hours): string {
         <form id="shifts-colleague-filters" class="form filters shifts-colleague-filters" method="get" action="/app/azienda">
           <input type="hidden" name="tab" value="turni">
           <input type="hidden" name="vista" value="collega">
-          <div class="deadline-search-row">
-            <div class="field" style="margin:0">
-              <label for="shifts-mese">Mese</label>
-              <input id="shifts-mese" type="month" name="mese" value="<?= e($shiftMonth) ?>">
+          <div class="shifts-colleague-toolbar">
+            <div class="shifts-colleague-fields">
+              <div class="field" style="margin:0">
+                <label for="shifts-mese">Mese</label>
+                <input id="shifts-mese" type="month" name="mese" value="<?= e($shiftMonth) ?>">
+              </div>
+              <div class="field shifts-colleague-collega" style="margin:0">
+                <label for="shifts-collega">Collega</label>
+                <select id="shifts-collega" name="collega">
+                  <?php foreach ($people as $person): ?>
+                    <option value="<?= (int) $person['id'] ?>" <?= $shiftColleagueId === (int) $person['id'] ? 'selected' : '' ?>>
+                      <?= e(HouseholdPerson::displayName($person)) ?>
+                      <?php if (trim((string) ($person['role_code'] ?? '')) !== ''): ?>
+                        (<?= e((string) $person['role_code']) ?>)
+                      <?php endif; ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
             </div>
-            <div class="field" style="margin:0;flex:1;min-width:180px">
-              <label for="shifts-collega">Collega</label>
-              <select id="shifts-collega" name="collega">
-                <?php foreach ($people as $person): ?>
-                  <option value="<?= (int) $person['id'] ?>" <?= $shiftColleagueId === (int) $person['id'] ? 'selected' : '' ?>>
-                    <?= e(HouseholdPerson::displayName($person)) ?>
-                    <?php if (trim((string) ($person['role_code'] ?? '')) !== ''): ?>
-                      (<?= e((string) $person['role_code']) ?>)
-                    <?php endif; ?>
-                  </option>
-                <?php endforeach; ?>
-              </select>
-            </div>
-            <div class="deadline-search-actions">
-              <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Mostra</button>
+            <div class="shifts-colleague-actions">
+              <button class="btn btn-ghost btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Mostra</button>
               <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => $prevMonth, 'page' => null])) ?>">← Prec</a>
               <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => date('Y-m'), 'page' => null])) ?>">Questo mese</a>
               <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['mese' => $nextMonth, 'page' => null])) ?>">Succ →</a>
               <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#shifts-colleague-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
+              <?php if ($canEditShifts): ?>
+                <button class="btn btn-primary btn-sm" type="button" data-shift-open="new"><?= icon('plus', 'btn-icon') ?> Aggiungi</button>
+              <?php endif; ?>
             </div>
           </div>
         </form>
@@ -174,7 +179,7 @@ $fmtHours = static function (float $hours): string {
         <div class="shifts-colleague-sheet">
           <h3 class="shifts-colleague-heading"><?= e($shiftColleagueTitle) ?></h3>
           <?php if ($shiftColleagueDays === []): ?>
-            <p class="muted">Nessun giorno lavorativo in questo mese.</p>
+            <p class="muted">Nessun giorno in questo mese.</p>
           <?php else: ?>
             <div class="shifts-colleague-wrap">
               <table class="shifts-colleague-table">
@@ -183,21 +188,55 @@ $fmtHours = static function (float $hours): string {
                     <th>Data</th>
                     <th>Ore presenza</th>
                     <th>Descrizione</th>
+                    <?php if ($canEditShifts): ?><th class="shifts-colleague-actions-col">Azioni</th><?php endif; ?>
                   </tr>
                 </thead>
                 <tbody>
                   <?php foreach ($shiftColleagueDays as $day):
                     $absent = (float) ($day['hours'] ?? 0) <= 0;
+                    $special = !empty($day['is_special']);
+                    $holiday = trim((string) ($day['holiday_name'] ?? ''));
+                    $shiftRow = is_array($day['shift'] ?? null) ? $day['shift'] : null;
+                    $startVal = is_array($shiftRow) ? substr((string) ($shiftRow['start_time'] ?? ''), 0, 5) : '';
+                    $endVal = is_array($shiftRow) ? substr((string) ($shiftRow['end_time'] ?? ''), 0, 5) : '';
+                    $shiftId = is_array($shiftRow) ? (int) ($shiftRow['id'] ?? 0) : 0;
+                    $rowClass = trim(($absent ? 'is-absent' : '') . ($special ? ' is-special' : ''));
                   ?>
-                    <tr class="<?= $absent ? 'is-absent' : '' ?>">
+                    <tr class="<?= e($rowClass) ?>"
+                        <?php if ($canEditShifts): ?>
+                          data-shift-edit
+                          data-date="<?= e((string) ($day['date'] ?? '')) ?>"
+                          data-start="<?= e($startVal) ?>"
+                          data-end="<?= e($endVal) ?>"
+                          data-label="<?= e((string) ($day['description'] ?? '')) ?>"
+                          data-shift-id="<?= $shiftId ?>"
+                          data-absent="<?= $absent ? '1' : '0' ?>"
+                          tabindex="0"
+                          role="button"
+                          aria-label="Modifica turno <?= e((string) ($day['date_label'] ?? '')) ?>"
+                        <?php endif; ?>>
                       <td class="shifts-colleague-date">
                         <strong><?= e((string) ($day['date_label'] ?? '')) ?></strong>
                         <span class="muted"><?= e((string) ($day['weekday'] ?? '')) ?></span>
+                        <?php if ($holiday !== ''): ?>
+                          <span class="shifts-day-badge is-holiday"><?= e($holiday) ?></span>
+                        <?php elseif (!empty($day['is_sunday'])): ?>
+                          <span class="shifts-day-badge is-sunday">Domenica</span>
+                        <?php endif; ?>
                       </td>
                       <td class="shifts-colleague-hours<?= $absent ? ' is-absent' : '' ?>">
-                        <?= e((string) ($day['hours_label'] ?? 'ASSENTE')) ?>
+                        <?php if ($absent): ?>
+                          <span class="shifts-absent-pill">ASSENTE</span>
+                        <?php else: ?>
+                          <?= e((string) ($day['hours_label'] ?? '')) ?>
+                        <?php endif; ?>
                       </td>
                       <td class="shifts-colleague-desc"><?= e((string) ($day['description'] ?? '')) ?></td>
+                      <?php if ($canEditShifts): ?>
+                        <td class="shifts-colleague-actions-col">
+                          <button class="btn btn-ghost btn-sm" type="button" data-shift-edit-btn><?= icon('pencil', 'btn-icon') ?> Modifica</button>
+                        </td>
+                      <?php endif; ?>
                     </tr>
                   <?php endforeach; ?>
                 </tbody>
@@ -205,11 +244,61 @@ $fmtHours = static function (float $hours): string {
             </div>
           <?php endif; ?>
         </div>
+
+        <?php if ($canEditShifts): ?>
+          <dialog class="shift-colleague-dialog" id="shift-colleague-dialog" aria-labelledby="shift-colleague-dialog-title">
+            <form class="form" method="post" action="/app/azienda/turni" id="shift-colleague-form">
+              <?= csrf_field() ?>
+              <input type="hidden" name="return_vista" value="collega">
+              <input type="hidden" name="return_mese" value="<?= e($shiftMonth) ?>">
+              <input type="hidden" name="return_collega" value="<?= (int) $shiftColleagueId ?>">
+              <input type="hidden" name="person_id" value="<?= (int) $shiftColleagueId ?>">
+              <input type="hidden" name="color" value="#1F5C45">
+              <div class="shift-colleague-dialog-head">
+                <h3 id="shift-colleague-dialog-title">Modifica turno</h3>
+                <button class="btn btn-ghost btn-sm" type="button" data-shift-close aria-label="Chiudi"><?= icon('close', 'btn-icon') ?></button>
+              </div>
+              <div class="shift-colleague-dialog-grid">
+                <div class="field">
+                  <label for="shift-dialog-date">Data</label>
+                  <input id="shift-dialog-date" type="date" name="shift_date" required>
+                </div>
+                <div class="field">
+                  <label class="check" for="shift-dialog-absent">
+                    <input id="shift-dialog-absent" type="checkbox" name="absent" value="1">
+                    ASSENTE
+                  </label>
+                  <p class="muted field-hint">Se attivo, cancella il turno del giorno.</p>
+                </div>
+                <div class="field" data-shift-time-fields>
+                  <label for="shift-dialog-start">Inizio</label>
+                  <input id="shift-dialog-start" type="time" name="start_time" value="09:00">
+                </div>
+                <div class="field" data-shift-time-fields>
+                  <label for="shift-dialog-end">Fine</label>
+                  <input id="shift-dialog-end" type="time" name="end_time" value="18:00">
+                </div>
+                <div class="field" style="grid-column:1 / -1">
+                  <label for="shift-dialog-label">Descrizione</label>
+                  <input id="shift-dialog-label" type="text" name="label" maxlength="160" placeholder="Luogo / attività">
+                </div>
+              </div>
+              <div class="form-actions shift-colleague-dialog-actions">
+                <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva</button>
+                <button class="btn btn-ghost" type="button" data-shift-close>Annulla</button>
+                <button class="btn btn-ghost" type="submit" name="absent" value="1" form="shift-colleague-form" data-shift-mark-absent><?= icon('trash', 'btn-icon') ?> Segna ASSENTE</button>
+              </div>
+            </form>
+          </dialog>
+        <?php endif; ?>
       <?php else: ?>
-        <div class="row-actions" style="margin-bottom:12px">
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $prevWeek, 'page' => null])) ?>">← Prec</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => \App\Models\WorkShift::mondayOf(date('Y-m-d')), 'page' => null])) ?>">Oggi</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $nextWeek, 'page' => null])) ?>">Succ →</a>
+        <div class="shifts-grid-toolbar">
+          <div class="shifts-grid-nav">
+            <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $prevWeek, 'page' => null])) ?>">← Prec</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => \App\Models\WorkShift::mondayOf(date('Y-m-d')), 'page' => null])) ?>">Oggi</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($queryBase(['settimana' => $nextWeek, 'page' => null])) ?>">Succ →</a>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet><?= icon('print', 'btn-icon') ?> Stampa</a>
         </div>
         <form class="form" method="post" action="/app/azienda/turni/settimana">
           <?= csrf_field() ?>

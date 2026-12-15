@@ -115,6 +115,10 @@ final class CompanyConfigTest extends DatabaseTestCase
         $this->assertSame('NOVEMBRE 2026', WorkShift::italianMonthTitle('2026-11'));
         $this->assertSame('8,00', WorkShift::formatPresenceHours(8.0));
         $this->assertSame('ASSENTE', WorkShift::formatPresenceHours(0));
+        $this->assertSame('2026-04-05', WorkShift::easterSunday(2026)->format('Y-m-d'));
+        $this->assertSame('Pasquetta', WorkShift::italianHolidayName('2026-04-06'));
+        $this->assertSame('Ognissanti', WorkShift::italianHolidayName('2026-11-01'));
+        $this->assertNull(WorkShift::italianHolidayName('2026-11-03'));
 
         WorkShift::create([
             'household_id' => $hid,
@@ -156,8 +160,17 @@ final class CompanyConfigTest extends DatabaseTestCase
         // Un lunedì senza turno resta ASSENTE
         $this->assertArrayHasKey('2026-11-02', $byDate);
         $this->assertSame('ASSENTE', $byDate['2026-11-02']['hours_label']);
-        // Domenica senza turno esclusa
-        $this->assertArrayNotHasKey('2026-11-01', $byDate);
+        // Domenica / festivo (1 nov 2026 = domenica + Ognissanti) sempre incluso
+        $this->assertArrayHasKey('2026-11-01', $byDate);
+        $this->assertTrue($byDate['2026-11-01']['is_sunday']);
+        $this->assertTrue($byDate['2026-11-01']['is_holiday']);
+        $this->assertSame('Ognissanti', $byDate['2026-11-01']['holiday_name']);
+        $this->assertSame('ASSENTE', $byDate['2026-11-01']['hours_label']);
+        // Sabato senza turno escluso
+        $this->assertArrayNotHasKey('2026-11-14', $byDate);
+        // Altra domenica del mese inclusa
+        $this->assertArrayHasKey('2026-11-08', $byDate);
+        $this->assertTrue($byDate['2026-11-08']['is_sunday']);
 
         ob_start();
         $title = 'Stampa turni';
@@ -170,8 +183,43 @@ final class CompanyConfigTest extends DatabaseTestCase
         $this->assertStringContainsString('Ore presenza', $html);
         $this->assertStringContainsString('ASSENTE', $html);
         $this->assertStringContainsString('Cantiere nord', $html);
+        $this->assertStringContainsString('Ognissanti', $html);
         $this->assertStringContainsString('data-print-action="print"', $html);
         $this->assertStringContainsString('NOVEMBRE 2026', $html);
         $this->assertStringContainsString('/assets/css/print-sheet.css?v=', $html);
+
+        $membersView = (string) file_get_contents(dirname(__DIR__) . '/views/app/members.php');
+        $this->assertStringContainsString('data-print-sheet', $membersView);
+        $this->assertStringContainsString('data-print-form="#shifts-colleague-filters"', $membersView);
+        $this->assertStringContainsString('id="shift-colleague-dialog"', $membersView);
+        $this->assertStringContainsString('data-shift-edit', $membersView);
+        $this->assertStringContainsString('shifts-grid-toolbar', $membersView);
+
+        $week = WorkShift::weekMeta('2026-11-30');
+        $grid = [$personId => array_fill_keys($week['dates'], null)];
+        $grid[$personId]['2026-11-30'] = [
+            'start_time' => '08:00',
+            'end_time' => '12:00',
+        ];
+        ob_start();
+        $title = 'Stampa turni · Griglia';
+        $shiftWeek = $week;
+        $shiftGrid = $grid;
+        $people = $people;
+        require dirname(__DIR__) . '/views/app/shifts-grid-print.php';
+        $gridHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('Turni · Griglia settimanale', $gridHtml);
+        $this->assertStringContainsString('data-print-action="print"', $gridHtml);
+        $this->assertStringContainsString('08:00–12:00', $gridHtml);
+        $this->assertStringContainsString('/assets/css/print-sheet.css?v=', $gridHtml);
+
+        $appJs = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
+        $this->assertStringContainsString('initShiftColleagueDialog', $appJs);
+        $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
+        $this->assertStringContainsString('/assets/css/app.css?v=141', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=87', $layout);
+        $csp = (string) file_get_contents(dirname(__DIR__) . '/app/Middleware/SecurityHeaders.php');
+        $this->assertStringContainsString("script-src 'self'", $csp);
+        $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $csp);
     }
 }

@@ -13,7 +13,7 @@ final class Event extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'member_id', 'interested_user_id', 'shared_with_family',
         'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
-        'remind_before_minutes',
+        'remind_before_minutes', 'cost_center',
     ];
 
     /**
@@ -85,6 +85,36 @@ final class Event extends UserScopedModel
             Response::abort(403, 'Non hai il permesso su questo avvenimento.');
         }
         Response::abort(404, 'Avvenimento non trovato.');
+    }
+
+    /**
+     * @param list<int> $userIds
+     * @return list<string>
+     */
+    public static function costCenters(array $userIds, int $viewerId): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('e.user_id', 'e.shared_with_family', $viewerId);
+        $rows = Database::fetchAll(
+            'SELECT DISTINCT TRIM(e.cost_center) AS cost_center
+             FROM events e
+             WHERE e.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
+               AND TRIM(COALESCE(e.cost_center, \'\')) <> \'\'',
+            [...$userIds, ...$visParams]
+        );
+        $names = [];
+        foreach ($rows as $row) {
+            $value = trim((string) ($row['cost_center'] ?? ''));
+            if ($value !== '') {
+                $names[$value] = $value;
+            }
+        }
+        $list = array_values($names);
+        usort($list, static fn (string $a, string $b): int => strcasecmp($a, $b));
+
+        return $list;
     }
 
     /** @param list<int> $ids */

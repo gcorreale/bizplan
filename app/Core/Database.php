@@ -269,6 +269,9 @@ final class Database
             50 => static function (): void {
                 self::ensureDeadlineArchiveAndRemindColumns();
             },
+            51 => static function (): void {
+                self::ensureEventCostCenterColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -280,8 +283,8 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version === 48 || $version === 49 || $version === 50) {
-                    // Outlook / archive-remind: sito resta su, feature degrada finché completa.
+                if ($version === 48 || $version === 49 || $version === 50 || $version === 51) {
+                    // Outlook / archive-remind / event cost center: sito resta su, feature degrada finché completa.
                     continue;
                 }
                 throw $e;
@@ -320,6 +323,11 @@ final class Database
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureDeadlineArchiveAndRemindColumns fallito: ' . $e->getMessage());
         }
+        try {
+            self::ensureEventCostCenterColumn();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureEventCostCenterColumn fallito: ' . $e->getMessage());
+        }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -332,6 +340,7 @@ final class Database
         }
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
+            self::ensureEventCostCenterColumn();
         }
         self::ensureContactsTable();
         self::ensureContactNotesTable();
@@ -1298,6 +1307,19 @@ final class Database
             return;
         }
         self::ensureColumn('deadlines', 'cost_center', "TEXT NOT NULL DEFAULT ''");
+    }
+
+    /**
+     * Schema v51: centro di costo sugli avvenimenti (stesso concetto delle scadenze).
+     * Idempotente: safe da richiamare in repair.
+     */
+    private static function ensureEventCostCenterColumn(): void
+    {
+        if (!self::tableExists('events')) {
+            return;
+        }
+        $type = self::driver() === 'mysql' ? "VARCHAR(120) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
+        self::ensureColumn('events', 'cost_center', $type);
     }
 
     /**

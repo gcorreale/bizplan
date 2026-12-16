@@ -34,12 +34,12 @@ foreach ($events as $event) {
     $byIso[$iso]['timed'][] = $event;
 }
 foreach ($deadlines as $deadline) {
-    $dueOn = (string) ($deadline['due_on'] ?? '');
-    if (!isset($byIso[$dueOn])) {
+    $calOn = deadline_occurrence_day($deadline);
+    if ($calOn === '' || !isset($byIso[$calOn])) {
         continue;
     }
     $deadline['_kind'] = 'deadline';
-    $byIso[$dueOn]['allday'][] = $deadline;
+    $byIso[$calOn]['allday'][] = $deadline;
 }
 foreach ($weekDates as $iso) {
     $byIso[$iso]['timed'] = calendar_pack_columns($byIso[$iso]['timed']);
@@ -295,6 +295,7 @@ if ($selectedDay > 0) {
       ?>
       <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
       <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
+      <div class="field"><label for="week-cost-center">Centro di costo</label><input id="week-cost-center" name="cost_center" maxlength="120" value="<?= e((string) ($old['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
       <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
       <?php
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;

@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Controllers\App\EventController;
 use App\Core\Database;
+use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\User;
@@ -19,6 +20,107 @@ final class EventTest extends DatabaseTestCase
 
         $this->assertContains('interested_user_id', $names);
         $this->assertContains('shared_with_family', $names);
+        $this->assertContains('cost_center', $names);
+    }
+
+    public function testEventCostCenterPersistsAndIsListed(): void
+    {
+        $uid = $this->user('Ada', 'ada-cdc-event@example.test');
+        Household::ensure($uid);
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Riunione flotta',
+            'start_at' => '2026-12-10 09:00:00',
+            'cost_center' => 'Flotta',
+            'shared_with_family' => 0,
+        ]);
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Senza centro',
+            'start_at' => '2026-12-11 09:00:00',
+            'cost_center' => '',
+            'shared_with_family' => 0,
+        ]);
+
+        $rows = Event::inRange([$uid], '2026-12-01 00:00:00', '2026-12-31 23:59:59', $uid);
+        $byTitle = [];
+        foreach ($rows as $row) {
+            $byTitle[(string) $row['title']] = $row;
+        }
+        $this->assertSame('Flotta', (string) ($byTitle['Riunione flotta']['cost_center'] ?? ''));
+        $this->assertSame(['Flotta'], Event::costCenters([$uid], $uid));
+    }
+
+    public function testDeadlineRemindRangeExpandsOnCalendarDaysWithoutDuplicates(): void
+    {
+        $row = [
+            'id' => 7,
+            'title' => 'Bolletta',
+            'due_on' => '2026-12-05',
+            'remind_before_minutes' => remind_before_range_minutes(),
+            'remind_from' => '2026-12-01',
+            'remind_to' => '2026-12-05',
+        ];
+        $this->assertSame(
+            ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'],
+            deadline_calendar_dates($row)
+        );
+
+        $expanded = deadline_expand_calendar_occurrences([$row], '2026-12-02', '2026-12-04');
+        $this->assertSame(
+            ['2026-12-02', '2026-12-03', '2026-12-04'],
+            array_column($expanded, '_calendar_on')
+        );
+        $this->assertCount(3, $expanded);
+        $this->assertSame(7, (int) $expanded[0]['id']);
+
+        $dueOnly = [
+            'id' => 8,
+            'due_on' => '2026-12-10',
+            'remind_before_minutes' => 1440,
+        ];
+        $this->assertSame(['2026-12-10'], deadline_calendar_dates($dueOnly));
+    }
+
+    public function testDeadlineInRangeIncludesRemindOverlapOutsideDueMonth(): void
+    {
+        $uid = $this->user('Bea', 'bea-remind-cal@example.test');
+        Household::ensure($uid);
+        Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Rata gennaio con ricorda a dicembre',
+            'due_on' => '2027-01-15',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'remind_before_minutes' => remind_before_range_minutes(),
+            'remind_from' => '2026-12-28',
+            'remind_to' => '2027-01-05',
+            'remind_all_day' => 1,
+            'shared_with_family' => 0,
+        ]);
+        Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Archiviata fuori',
+            'due_on' => '2026-12-30',
+            'is_active' => 1,
+            'is_completed' => 0,
+            'is_archived' => 1,
+            'remind_before_minutes' => remind_before_range_minutes(),
+            'remind_from' => '2026-12-01',
+            'remind_to' => '2026-12-31',
+            'shared_with_family' => 0,
+        ]);
+
+        $found = Deadline::inRange([$uid], '2026-12-01', '2026-12-31', $uid);
+        $this->assertSame(['Rata gennaio con ricorda a dicembre'], array_column($found, 'title'));
+
+        $days = deadline_expand_calendar_occurrences($found, '2026-12-01', '2026-12-31');
+        $this->assertSame(
+            ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'],
+            array_column($days, '_calendar_on')
+        );
     }
 
     public function testFamilySeesOnlySharedEvents(): void
@@ -180,12 +282,17 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('year=2026&amp;month=12&amp;chi=famiglia', $html);
         $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=famiglia', $html);
         $this->assertStringContainsString('id="cal-tipo"', $html);
+        $this->assertStringContainsString('id="cal-centro-costo"', $html);
+        $this->assertStringContainsString('name="centro_costo"', $html);
+        $this->assertStringContainsString('>Tutti</option>', $html);
         $this->assertStringContainsString('id="cal-q"', $html);
         $this->assertStringContainsString('id="cal-dal"', $html);
         $this->assertStringContainsString('id="cal-al"', $html);
         $this->assertStringContainsString('name="dal"', $html);
         $this->assertStringContainsString('name="al"', $html);
         $this->assertStringContainsString('Titolo, luogo, destinatario', $html);
+        $this->assertStringContainsString('name="cost_center"', $html);
+        $this->assertStringContainsString('Centro di costo', $html);
         $this->assertStringContainsString('Filtra', $html);
         $this->assertStringContainsString('Stampa', $html);
         $this->assertStringContainsString('stampa=1', $html);
@@ -385,18 +492,76 @@ final class EventTest extends DatabaseTestCase
         $controller = new EventController();
         $events = new ReflectionMethod(EventController::class, 'filterEventsByQuery');
         $deadlines = new ReflectionMethod(EventController::class, 'filterDeadlinesByQuery');
+        $costCenter = new ReflectionMethod(EventController::class, 'filterByCostCenter');
 
         $filteredEvents = $events->invoke($controller, [
-            ['title' => 'Riunione ufficio', 'location' => 'Milano', 'description' => '', 'owner_name' => 'Ada'],
-            ['title' => 'Palestra', 'location' => 'Casa', 'description' => 'sera', 'owner_name' => 'Bea'],
+            ['title' => 'Riunione ufficio', 'location' => 'Milano', 'description' => '', 'cost_center' => 'Sede', 'owner_name' => 'Ada'],
+            ['title' => 'Palestra', 'location' => 'Casa', 'description' => 'sera', 'cost_center' => '', 'owner_name' => 'Bea'],
         ], 'milano');
         $this->assertSame(['Riunione ufficio'], array_column($filteredEvents, 'title'));
+
+        $byCost = $events->invoke($controller, [
+            ['title' => 'Riunione ufficio', 'location' => 'Milano', 'description' => '', 'cost_center' => 'Sede', 'owner_name' => 'Ada'],
+            ['title' => 'Palestra', 'location' => 'Casa', 'description' => 'sera', 'cost_center' => 'Flotta', 'owner_name' => 'Bea'],
+        ], 'flotta');
+        $this->assertSame(['Palestra'], array_column($byCost, 'title'));
 
         $filteredDeadlines = $deadlines->invoke($controller, [
             ['title' => 'Fattura luce', 'recipient' => 'Enel', 'description' => '', 'cost_center' => 'Sede', 'owner_name' => 'Ada'],
             ['title' => 'Affitto', 'recipient' => 'Proprietario', 'description' => '', 'cost_center' => '', 'owner_name' => 'Ada'],
         ], 'enel');
         $this->assertSame(['Fattura luce'], array_column($filteredDeadlines, 'title'));
+
+        $cdc = $costCenter->invoke($controller, [
+            ['title' => 'A', 'cost_center' => 'Sede'],
+            ['title' => 'B', 'cost_center' => 'sede'],
+            ['title' => 'C', 'cost_center' => 'Flotta'],
+        ], 'Sede');
+        $this->assertSame(['A', 'B'], array_column($cdc, 'title'));
+    }
+
+    public function testMonthGridShowsRemindRangeDays(): void
+    {
+        $chi = 'famiglia';
+        $year = 2026;
+        $month = 12;
+        $selectedDay = 0;
+        $scopeLabel = 'Tutta l\'azienda';
+        $currentUserId = 1;
+        $shared = [['id' => 1, 'name' => 'Ada']];
+        $events = [];
+        $daysInMonth = 31;
+        $startWeekday = 2;
+        $authUser = ['id' => 1];
+        $vista = 'griglia';
+        $tipo = 'scadenze';
+        $deadlines = deadline_expand_calendar_occurrences([[
+            'id' => 42,
+            'user_id' => 1,
+            'title' => 'Promemoria range',
+            'due_on' => '2026-12-10',
+            'remind_before_minutes' => remind_before_range_minutes(),
+            'remind_from' => '2026-12-03',
+            'remind_to' => '2026-12-05',
+            'amount' => null,
+            'color' => '#C45C26',
+            'alert_muted' => 0,
+            'owner_name' => 'Ada',
+            'shared_with_family' => 0,
+        ]], '2026-12-01', '2026-12-31');
+        ob_start();
+        require dirname(__DIR__) . '/views/app/events.php';
+        $html = (string) ob_get_clean();
+
+        // Chip in cella + titolo nel dettaglio giorno per ciascuna occorrenza (4 giorni).
+        $this->assertGreaterThanOrEqual(4, substr_count($html, 'Promemoria range'));
+        foreach (['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-10'] as $iso) {
+            $this->assertStringContainsString('data-date="' . $iso . '"', $html);
+            $this->assertMatchesRegularExpression(
+                '/data-date="' . preg_quote($iso, '/') . '"[^>]*>[\s\S]*?Promemoria range/',
+                $html
+            );
+        }
     }
 
     /** @return array{0:int,1:int} */

@@ -4,6 +4,7 @@ $year = (int) ($year ?? date('Y'));
 $month = (int) ($month ?? date('n'));
 $day = (int) ($day ?? 0);
 $tipo = (string) ($tipo ?? 'tutti');
+$costCenterFilter = trim((string) ($costCenterFilter ?? ''));
 $q = trim((string) ($q ?? ''));
 $dateFrom = (string) ($dateFrom ?? '');
 $dateTo = (string) ($dateTo ?? '');
@@ -20,6 +21,9 @@ $metaBits = [
     e($scopeLabel),
     'Tipo: ' . e($tipoLabels[$tipo] ?? $tipo),
 ];
+if ($costCenterFilter !== '') {
+    $metaBits[] = 'Centro di costo: ' . e($costCenterFilter);
+}
 if ($day > 0) {
     $metaBits[] = 'Giorno: ' . sprintf('%02d/%02d/%04d', $day, $month, $year);
 }
@@ -54,7 +58,8 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
         <?php foreach ($items as $row):
           $kind = (string) ($row['_kind'] ?? 'event');
           if ($kind === 'deadline') {
-              $when = date('d/m/Y', strtotime((string) ($row['due_on'] ?? '')) ?: time());
+              $occ = deadline_occurrence_day($row);
+              $when = date('d/m/Y', strtotime($occ !== '' ? $occ : (string) ($row['due_on'] ?? '')) ?: time());
               $detailBits = array_filter([
                   trim((string) ($row['recipient'] ?? '')),
                   trim((string) ($row['cost_center'] ?? '')),
@@ -67,6 +72,7 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
                   : date('d/m/Y H:i', strtotime($start) ?: time());
               $detailBits = array_filter([
                   trim((string) ($row['location'] ?? '')),
+                  trim((string) ($row['cost_center'] ?? '')),
               ]);
               $amountVal = null;
           }

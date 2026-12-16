@@ -283,7 +283,9 @@ final class Deadline extends UserScopedModel
         }
 
         [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('d.user_id', 'd.shared_with_family', $viewerId);
+        $rangeMinutes = remind_before_range_minutes();
 
+        // Scadenze con due_on nel periodo, oppure con Ricorda «Dal..al» che si sovrappone al periodo.
         return self::withInstallmentProgress(Database::fetchAll(
             'SELECT d.*, u.name AS owner_name
              FROM deadlines d
@@ -292,9 +294,18 @@ final class Deadline extends UserScopedModel
                AND d.is_active = 1
                AND d.is_completed = 0
                AND COALESCE(d.is_archived, 0) = 0
-               AND d.due_on >= ? AND d.due_on <= ?
+               AND (
+                 (d.due_on >= ? AND d.due_on <= ?)
+                 OR (
+                   d.remind_before_minutes = ?
+                   AND d.remind_from IS NOT NULL AND TRIM(d.remind_from) <> \'\'
+                   AND d.remind_to IS NOT NULL AND TRIM(d.remind_to) <> \'\'
+                   AND SUBSTR(d.remind_from, 1, 10) <= ?
+                   AND SUBSTR(d.remind_to, 1, 10) >= ?
+                 )
+               )
              ORDER BY d.due_on ASC, d.id ASC',
-            [...$userIds, ...$visParams, $from, $to]
+            [...$userIds, ...$visParams, $from, $to, $rangeMinutes, $to, $from]
         ));
     }
 

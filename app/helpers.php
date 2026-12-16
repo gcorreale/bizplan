@@ -855,6 +855,97 @@ function remind_datetime_to_ts(?string $value, bool $endOfDay = false): ?int
     return $ts !== false ? $ts : null;
 }
 
+/**
+ * Giorni in cui una scadenza deve comparire in calendario: due_on più, se Ricorda «Dal..al»,
+ * ogni giorno del range (senza duplicare il giorno di scadenza se già incluso).
+ *
+ * @param array<string, mixed> $row
+ * @return list<string> Y-m-d ordinati
+ */
+function deadline_calendar_dates(array $row): array
+{
+    $dates = [];
+    $due = trim((string) ($row['due_on'] ?? ''));
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) === 1) {
+        $dates[$due] = $due;
+    }
+    if (remind_before_normalize($row['remind_before_minutes'] ?? 0) !== remind_before_range_minutes()) {
+        return array_values($dates);
+    }
+    $from = substr(trim((string) ($row['remind_from'] ?? '')), 0, 10);
+    $to = substr(trim((string) ($row['remind_to'] ?? '')), 0, 10);
+    if (
+        preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) !== 1
+        || preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) !== 1
+        || $from > $to
+    ) {
+        return array_values($dates);
+    }
+    try {
+        $cursor = new DateTimeImmutable($from);
+        $end = new DateTimeImmutable($to);
+    } catch (\Exception) {
+        return array_values($dates);
+    }
+    $guard = 0;
+    while ($cursor <= $end && $guard < 400) {
+        $iso = $cursor->format('Y-m-d');
+        $dates[$iso] = $iso;
+        $cursor = $cursor->modify('+1 day');
+        $guard++;
+    }
+    $list = array_values($dates);
+    sort($list);
+
+    return $list;
+}
+
+/** Giorno di visualizzazione di un'occorrenza scadenza in calendario. */
+function deadline_occurrence_day(array $row): string
+{
+    $on = trim((string) ($row['_calendar_on'] ?? ''));
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $on) === 1) {
+        return $on;
+    }
+    $due = trim((string) ($row['due_on'] ?? ''));
+
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) === 1 ? $due : '';
+}
+
+/**
+ * Espande le scadenze in occorrenze giornaliere per il calendario (range Ricorda + due_on).
+ *
+ * @param list<array<string, mixed>> $rows
+ * @return list<array<string, mixed>>
+ */
+function deadline_expand_calendar_occurrences(array $rows, string $from = '', string $to = ''): array
+{
+    $out = [];
+    foreach ($rows as $row) {
+        foreach (deadline_calendar_dates($row) as $day) {
+            if ($from !== '' && $day < $from) {
+                continue;
+            }
+            if ($to !== '' && $day > $to) {
+                continue;
+            }
+            $copy = $row;
+            $copy['_calendar_on'] = $day;
+            $out[] = $copy;
+        }
+    }
+    usort($out, static function (array $a, array $b): int {
+        $cmp = strcmp(deadline_occurrence_day($a), deadline_occurrence_day($b));
+        if ($cmp !== 0) {
+            return $cmp;
+        }
+
+        return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
+    });
+
+    return $out;
+}
+
 function icon(string $name, string $class = 'nav-icon'): string
 {
     $paths = [

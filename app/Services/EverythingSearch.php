@@ -108,7 +108,7 @@ final class EverythingSearch
                 'table' => 'events',
                 'include' => [
                     'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
-                    'shared_with_family', 'remind_before_minutes',
+                    'shared_with_family', 'remind_before_minutes', 'cost_center',
                 ],
                 'exclude' => ['id', 'user_id', 'member_id', 'interested_user_id', 'created_at', 'updated_at'],
             ],
@@ -1064,6 +1064,7 @@ final class EverythingSearch
         $params = [...$ids, $userId];
         $cols = [
             'e.title', 'e.description', 'e.location', 'e.start_at', 'e.end_at', 'e.color',
+            'e.cost_center',
             "(CASE WHEN e.all_day = 1 THEN 'tutto il giorno' ELSE 'orario' END)",
             "(CASE WHEN e.shared_with_family = 1 THEN 'condiviso azienda' ELSE 'privato' END)",
             'CAST(e.remind_before_minutes AS TEXT)',
@@ -1085,6 +1086,7 @@ final class EverythingSearch
                 ['label' => 'Descrizione', 'value' => (string) ($row['description'] ?? '')],
                 ['label' => 'Titolo', 'value' => $title],
                 ['label' => 'Luogo', 'value' => (string) ($row['location'] ?? '')],
+                ['label' => 'Centro di costo', 'value' => (string) ($row['cost_center'] ?? '')],
                 ['label' => 'Inizio', 'value' => self::dateSearchText((string) ($row['start_at'] ?? ''))],
                 ['label' => 'Fine', 'value' => self::dateSearchText((string) ($row['end_at'] ?? ''))],
                 ['label' => 'Interessato', 'value' => (string) ($row['interested_name'] ?? '')],

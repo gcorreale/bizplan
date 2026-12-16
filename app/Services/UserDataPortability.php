@@ -725,7 +725,7 @@ final class UserDataPortability
     {
         return Database::fetchAll(
             'SELECT e.id, e.title, e.description, e.location, e.start_at, e.end_at, e.all_day, e.color,
-                    e.shared_with_family, e.remind_before_minutes, e.created_at, e.updated_at,
+                    e.shared_with_family, e.remind_before_minutes, e.cost_center, e.created_at, e.updated_at,
                     iu.email AS interested_email
              FROM events e
              LEFT JOIN users iu ON iu.id = e.interested_user_id
@@ -904,6 +904,7 @@ final class UserDataPortability
                 'all_day' => (int) ($row['all_day'] ?? 0) === 1 ? 1 : 0,
                 'color' => (string) ($row['color'] ?? '#1F5C45'),
                 'remind_before_minutes' => (int) ($row['remind_before_minutes'] ?? 0),
+                'cost_center' => (string) ($row['cost_center'] ?? ''),
             ];
         }, self::exportEvents($userId));
     }
@@ -1355,6 +1356,7 @@ final class UserDataPortability
                 'interested_user_id' => $interested,
                 'shared_with_family' => self::flag($row['shared_with_family'] ?? 0),
                 'remind_before_minutes' => remind_before_normalize($row['remind_before_minutes'] ?? 0),
+                'cost_center' => self::clip($row['cost_center'] ?? '', 120),
                 'created_at' => self::dateTime($row['created_at'] ?? null, false) ?? date('Y-m-d H:i:s'),
                 'updated_at' => self::dateTime($row['updated_at'] ?? null, false) ?? date('Y-m-d H:i:s'),
             ]);

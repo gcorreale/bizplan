@@ -45,6 +45,7 @@ final class EventController
         if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
             $vista = 'griglia';
         }
+        $costCenter = mb_substr(trim($request->string('centro_costo')), 0, 120);
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
         $q = mb_substr(trim($request->string('q')), 0, 120);
@@ -103,14 +104,25 @@ final class EventController
             $uid
         );
         $deadlines = $tipo === 'eventi' ? [] : Deadline::inRange($scopeIds, $rangeStartDate, $rangeEndDate, $uid);
+        if ($costCenter !== '') {
+            $events = $this->filterByCostCenter($events, $costCenter);
+            $deadlines = $this->filterByCostCenter($deadlines, $costCenter);
+        }
         if ($q !== '') {
             $events = $this->filterEventsByQuery($events, $q);
             $deadlines = $this->filterDeadlinesByQuery($deadlines, $q);
         }
+        $expandFrom = $dateFrom !== '' ? $dateFrom : $rangeStartDate;
+        $expandTo = $dateTo !== '' ? $dateTo : $rangeEndDate;
         if ($dateFrom !== '' || $dateTo !== '') {
             $events = $this->filterEventsByDateRange($events, $dateFrom, $dateTo);
-            $deadlines = $this->filterDeadlinesByDateRange($deadlines, $dateFrom, $dateTo);
         }
+        // Occorrenze giornaliere per Ricorda «Dal..al» (e due_on), senza duplicati sullo stesso giorno.
+        $deadlines = deadline_expand_calendar_occurrences($deadlines, $expandFrom, $expandTo);
+        $costCenterOptions = $this->mergeCostCenters(
+            Event::costCenters($scopeIds, $uid),
+            Deadline::costCenters($scopeIds, $uid)
+        );
         $printEvents = $events;
         $printDeadlines = $deadlines;
         if ($selectedDay > 0) {
@@ -121,7 +133,7 @@ final class EventController
             ));
             $printDeadlines = array_values(array_filter(
                 $printDeadlines,
-                static fn (array $row): bool => (string) ($row['due_on'] ?? '') === $day
+                static fn (array $row): bool => deadline_occurrence_day($row) === $day
             ));
         }
         $printQuery = array_filter([
@@ -130,6 +142,7 @@ final class EventController
             'day' => $selectedDay > 0 ? (string) $selectedDay : null,
             'chi' => (string) $chi,
             'tipo' => $tipo,
+            'centro_costo' => $costCenter !== '' ? $costCenter : null,
             'q' => $q !== '' ? $q : null,
             'dal' => $dateFrom !== '' ? $dateFrom : null,
             'al' => $dateTo !== '' ? $dateTo : null,
@@ -146,6 +159,7 @@ final class EventController
                 'day' => $selectedDay,
                 'chi' => $chi,
                 'tipo' => $tipo,
+                'costCenterFilter' => $costCenter,
                 'q' => $q,
                 'dateFrom' => $dateFrom,
                 'dateTo' => $dateTo,
@@ -161,6 +175,8 @@ final class EventController
             'chi' => $chi,
             'tipo' => $tipo,
             'vista' => $vista,
+            'costCenterFilter' => $costCenter,
+            'costCenterOptions' => $costCenterOptions,
             'q' => $q,
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
@@ -198,10 +214,10 @@ final class EventController
         }
         usort($items, static function (array $a, array $b): int {
             $aKey = ($a['_kind'] ?? '') === 'deadline'
-                ? ((string) ($a['due_on'] ?? '') . ' 00:00:00')
+                ? (deadline_occurrence_day($a) . ' 00:00:00')
                 : (string) ($a['start_at'] ?? '');
             $bKey = ($b['_kind'] ?? '') === 'deadline'
-                ? ((string) ($b['due_on'] ?? '') . ' 00:00:00')
+                ? (deadline_occurrence_day($b) . ' 00:00:00')
                 : (string) ($b['start_at'] ?? '');
             $cmp = strcmp($aKey, $bKey);
             if ($cmp !== 0) {
@@ -218,6 +234,46 @@ final class EventController
      * @param list<array<string, mixed>> $rows
      * @return list<array<string, mixed>>
      */
+    private function filterByCostCenter(array $rows, string $costCenter): array
+    {
+        $needle = mb_strtolower(trim($costCenter));
+        if ($needle === '') {
+            return $rows;
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            if (mb_strtolower(trim((string) ($row['cost_center'] ?? ''))) === $needle) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<string> $a
+     * @param list<string> $b
+     * @return list<string>
+     */
+    private function mergeCostCenters(array $a, array $b): array
+    {
+        $names = [];
+        foreach ([...$a, ...$b] as $value) {
+            $trim = trim((string) $value);
+            if ($trim !== '') {
+                $names[$trim] = $trim;
+            }
+        }
+        $list = array_values($names);
+        usort($list, static fn (string $x, string $y): int => strcasecmp($x, $y));
+
+        return $list;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
     private function filterEventsByQuery(array $rows, string $q): array
     {
         $needle = mb_strtolower($q);
@@ -227,6 +283,7 @@ final class EventController
                 trim((string) ($row['title'] ?? '')) . ' '
                 . trim((string) ($row['location'] ?? '')) . ' '
                 . trim((string) ($row['description'] ?? '')) . ' '
+                . trim((string) ($row['cost_center'] ?? '')) . ' '
                 . trim((string) ($row['owner_name'] ?? ''))
             );
             if ($hay !== '' && mb_strpos($hay, $needle) !== false) {
@@ -270,30 +327,6 @@ final class EventController
         $out = [];
         foreach ($rows as $row) {
             $day = substr((string) ($row['start_at'] ?? ''), 0, 10);
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) !== 1) {
-                continue;
-            }
-            if ($from !== '' && $day < $from) {
-                continue;
-            }
-            if ($to !== '' && $day > $to) {
-                continue;
-            }
-            $out[] = $row;
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param list<array<string, mixed>> $rows
-     * @return list<array<string, mixed>>
-     */
-    private function filterDeadlinesByDateRange(array $rows, string $from, string $to): array
-    {
-        $out = [];
-        foreach ($rows as $row) {
-            $day = (string) ($row['due_on'] ?? '');
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) !== 1) {
                 continue;
             }
@@ -381,6 +414,7 @@ final class EventController
             'all_day' => $request->bool('all_day') ? 1 : 0,
             'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', $color) ? $color : '#1F5C45',
             'remind_before_minutes' => remind_before_normalize($request->input('remind_before_minutes', 0)),
+            'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
         ];
     }
 
@@ -509,6 +543,7 @@ final class EventController
             'all_day' => $allDay ? 1 : 0,
             'color' => (string) ($source['color'] ?? '#1F5C45'),
             'remind_before_minutes' => remind_before_normalize($source['remind_before_minutes'] ?? 0),
+            'cost_center' => mb_substr(trim((string) ($source['cost_center'] ?? '')), 0, 120),
         ]);
         Session::flash('success', 'Evento duplicato.');
         $this->redirectToEvent($startAt, 'io', $request->string('vista', 'griglia'), $request->string('settimana'));

@@ -71,6 +71,10 @@ final class AiAssistantTools
                                 'type' => 'boolean',
                                 'description' => 'True per condividere l’appuntamento con l’azienda.',
                             ],
+                            'cost_center' => [
+                                'type' => 'string',
+                                'description' => 'Centro di costo opzionale (max 120 caratteri).',
+                            ],
                         ],
                         'required' => ['title', 'start_at'],
                     ],
@@ -790,6 +794,7 @@ final class AiAssistantTools
             'all_day' => $allDay ? 1 : 0,
             'color' => '#1F5C45',
             'remind_before_minutes' => remind_before_normalize(0),
+            'cost_center' => trim(mb_substr((string) ($arguments['cost_center'] ?? ''), 0, 120)),
         ]);
 
         return [
@@ -1901,7 +1906,9 @@ final class AiAssistantTools
                 LOWER(COALESCE(e.title, \'\')) LIKE ?
                 OR LOWER(COALESCE(e.location, \'\')) LIKE ?
                 OR LOWER(COALESCE(e.description, \'\')) LIKE ?
+                OR LOWER(COALESCE(e.cost_center, \'\')) LIKE ?
             )';
+            $params[] = $like;
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
@@ -1915,6 +1922,7 @@ final class AiAssistantTools
                 'title' => (string) ($row['title'] ?? ''),
                 'start_at' => (string) ($row['start_at'] ?? ''),
                 'location' => trim((string) ($row['location'] ?? '')),
+                'cost_center' => trim((string) ($row['cost_center'] ?? '')),
                 'url' => '/app/avvenimenti/' . (int) ($row['id'] ?? 0),
             ];
         }

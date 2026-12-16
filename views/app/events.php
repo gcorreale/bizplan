@@ -13,11 +13,11 @@ foreach ($events as $event) {
 $deadlines = $deadlines ?? [];
 $deadlinesByDay = [];
 foreach ($deadlines as $deadline) {
-    $dueOn = (string) ($deadline['due_on'] ?? '');
-    if (!str_starts_with($dueOn, $monthPrefix)) {
+    $calOn = deadline_occurrence_day($deadline);
+    if ($calOn === '' || !str_starts_with($calOn, $monthPrefix)) {
         continue;
     }
-    $day = (int) date('j', strtotime($dueOn) ?: time());
+    $day = (int) date('j', strtotime($calOn) ?: time());
     $deadline['_kind'] = 'deadline';
     $deadlinesByDay[$day][] = $deadline;
     $byDay[$day][] = $deadline;
@@ -49,6 +49,8 @@ $vista = (string) ($vista ?? 'griglia');
 if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
     $vista = 'griglia';
 }
+$costCenterFilter = (string) ($costCenterFilter ?? '');
+$costCenterOptions = is_array($costCenterOptions ?? null) ? $costCenterOptions : [];
 $q = trim((string) ($q ?? ''));
 $dateFrom = (string) ($dateFrom ?? '');
 $dateTo = (string) ($dateTo ?? '');
@@ -75,13 +77,14 @@ if ($vista === 'settimanale') {
         $weekEnd = $weekDates[6] ?? $weekEnd;
     }
 }
-$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q, $dateFrom, $dateTo, $weekStart): string {
+$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q, $dateFrom, $dateTo, $weekStart, $costCenterFilter): string {
     $effectiveChi = array_key_exists('chi', $extra) ? (string) $extra['chi'] : (string) $chi;
     $effectiveTipo = array_key_exists('tipo', $extra) ? (string) $extra['tipo'] : $tipo;
     $effectiveVista = array_key_exists('vista', $extra) ? (string) $extra['vista'] : $vista;
     $effectiveQ = array_key_exists('q', $extra) ? trim((string) $extra['q']) : $q;
     $effectiveFrom = array_key_exists('dal', $extra) ? trim((string) $extra['dal']) : $dateFrom;
     $effectiveTo = array_key_exists('al', $extra) ? trim((string) $extra['al']) : $dateTo;
+    $effectiveCost = array_key_exists('centro_costo', $extra) ? trim((string) $extra['centro_costo']) : $costCenterFilter;
     $effectivePerPage = array_key_exists('per_page', $extra) ? (int) $extra['per_page'] : $perPage;
     $effectiveWeek = array_key_exists('settimana', $extra) ? trim((string) $extra['settimana']) : $weekStart;
 
@@ -101,6 +104,9 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
     if ($effectiveTo !== '') {
         $query['al'] = $effectiveTo;
     }
+    if ($effectiveCost !== '') {
+        $query['centro_costo'] = $effectiveCost;
+    }
     if ($effectiveVista === 'elenco' && $effectivePerPage !== 25) {
         $query['per_page'] = (string) $effectivePerPage;
     }
@@ -114,7 +120,7 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
         $query['day'] = $day;
     }
     foreach ($extra as $key => $value) {
-        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'dal', 'al', 'per_page', 'settimana'], true)) {
+        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'dal', 'al', 'centro_costo', 'per_page', 'settimana'], true)) {
             continue;
         }
         if ($value !== null && $value !== '') {
@@ -171,10 +177,10 @@ foreach ($deadlines as $deadline) {
 }
 usort($listItems, static function (array $a, array $b): int {
     $aKey = ($a['_kind'] ?? '') === 'deadline'
-        ? ((string) ($a['due_on'] ?? '') . ' 00:00:00')
+        ? (deadline_occurrence_day($a) . ' 00:00:00')
         : (string) ($a['start_at'] ?? '');
     $bKey = ($b['_kind'] ?? '') === 'deadline'
-        ? ((string) ($b['due_on'] ?? '') . ' 00:00:00')
+        ? (deadline_occurrence_day($b) . ' 00:00:00')
         : (string) ($b['start_at'] ?? '');
     $cmp = strcmp($aKey, $bKey);
     if ($cmp !== 0) {
@@ -195,6 +201,7 @@ $listQueryBase = array_filter([
     'month' => (string) (int) $month,
     'chi' => (string) $chi,
     'tipo' => $tipo !== 'tutti' ? $tipo : null,
+    'centro_costo' => $costCenterFilter !== '' ? $costCenterFilter : null,
     'q' => $q !== '' ? $q : null,
     'dal' => $dateFrom !== '' ? $dateFrom : null,
     'al' => $dateTo !== '' ? $dateTo : null,
@@ -209,7 +216,7 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
 
     return '/app/avvenimenti?' . http_build_query($query);
 };
-$hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $q !== '' || $dateFrom !== '' || $dateTo !== '';
+$hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $costCenterFilter !== '' || $q !== '' || $dateFrom !== '' || $dateTo !== '';
 $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
 ?>
 <section class="card calendar-toolbar" data-cal-page data-cal-vista="<?= e($vista) ?>"<?= $weekStart !== '' ? ' data-cal-week="' . e($weekStart) . '"' : '' ?>>
@@ -256,6 +263,15 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           </select>
         </div>
         <div class="field" style="margin:0">
+          <label for="cal-centro-costo">Centro di costo</label>
+          <select id="cal-centro-costo" name="centro_costo">
+            <option value="">Tutti</option>
+            <?php foreach ($costCenterOptions as $option): ?>
+              <option value="<?= e((string) $option) ?>" <?= $costCenterFilter === (string) $option ? 'selected' : '' ?>><?= e((string) $option) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="field" style="margin:0">
           <label for="cal-dal">Dal</label>
           <input id="cal-dal" type="date" name="dal" value="<?= e($dateFrom) ?>">
         </div>
@@ -273,7 +289,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
           <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#cal-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
           <?php if ($hasSearchFilters): ?>
-            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'q' => '', 'dal' => '', 'al' => ''])) ?>">Azzera</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'centro_costo' => '', 'q' => '', 'dal' => '', 'al' => ''])) ?>">Azzera</a>
           <?php endif; ?>
         </div>
       </div>
@@ -293,6 +309,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
           <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
           <input type="hidden" name="vista" value="elenco">
+          <?php if ($costCenterFilter !== ''): ?><input type="hidden" name="centro_costo" value="<?= e($costCenterFilter) ?>"><?php endif; ?>
           <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
           <?php if ($dateFrom !== ''): ?><input type="hidden" name="dal" value="<?= e($dateFrom) ?>"><?php endif; ?>
           <?php if ($dateTo !== ''): ?><input type="hidden" name="al" value="<?= e($dateTo) ?>"><?php endif; ?>
@@ -338,12 +355,15 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
       <?php foreach ($pagedListItems as $event):
         $isDeadline = ($event['_kind'] ?? '') === 'deadline';
         $tone = $isDeadline ? $deadlineTone((string) $event['due_on']) : '';
-        $dayNum = $isDeadline
-          ? (int) date('j', strtotime((string) $event['due_on']) ?: time())
-          : (int) date('j', strtotime((string) $event['start_at']) ?: time());
+        $listDayIso = $isDeadline
+          ? deadline_occurrence_day($event)
+          : substr((string) ($event['start_at'] ?? ''), 0, 10);
+        $dayNum = (int) date('j', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
+        $listMonth = (int) date('n', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
+        $eventCostCenter = trim((string) ($event['cost_center'] ?? ''));
       ?>
         <li class="cal-list-item">
-          <span class="cal-list-date"><?= $dayNum ?> <?= e(substr($monthNames[(int) $month] ?? '', 0, 3)) ?></span>
+          <span class="cal-list-date"><?= $dayNum ?> <?= e(substr($monthNames[$listMonth] ?? '', 0, 3)) ?></span>
           <span class="chip<?= $isDeadline ? ' is-deadline is-' . e($tone) : '' ?>" style="background: <?= e($event['color']) ?>"><?= $isDeadline ? 'Scadenza' : 'Evento' ?></span>
           <div>
             <strong><?= e($event['title']) ?></strong>
@@ -358,6 +378,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
                 <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
                 <?php if ($payLabel !== ''): ?> · <?= e($payLabel) ?><?php endif; ?>
                 <?php if ($seriesProgress !== ''): ?> · <?= e($seriesProgress) ?><?php endif; ?>
+                <?php if ($eventCostCenter !== ''): ?> · CdC: <?= e($eventCostCenter) ?><?php endif; ?>
                 <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
               <?php else: ?>
                 <?php if ((int) $event['all_day'] === 1): ?>
@@ -366,6 +387,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
                   <?= e(date('d/m/Y H:i', strtotime((string) $event['start_at']) ?: time())) ?>
                 <?php endif; ?>
                 <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
+                <?php if ($eventCostCenter !== ''): ?> · CdC: <?= e($eventCostCenter) ?><?php endif; ?>
                 <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
               <?php endif; ?>
             </p>
@@ -438,6 +460,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
         ?>
         <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
         <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
+        <div class="field"><label for="list-cost-center">Centro di costo</label><input id="list-cost-center" name="cost_center" maxlength="120" value="<?= e((string) ($old['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
         <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
         <?php
           $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
@@ -525,11 +548,12 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
                   ?>
                     Scadenza
                     <span class="deadline-eta is-<?= e($tone) ?>"><?= e(deadline_days_label($daysLeft)) ?></span>
-                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0)) ?>
+                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0, $event)) ?>
                     <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
                     <?php if ($payLabel !== ''): ?> · <?= e($payLabel) ?><?php endif; ?>
                     <?php if ($seriesProgress !== ''): ?> · <?= e($seriesProgress) ?><?php endif; ?>
                     <?php if (trim((string) ($event['recipient'] ?? '')) !== ''): ?> · <?= e((string) $event['recipient']) ?><?php endif; ?>
+                    <?php if (trim((string) ($event['cost_center'] ?? '')) !== ''): ?> · CdC: <?= e((string) $event['cost_center']) ?><?php endif; ?>
                     <?php
                       $payerLabel = deadline_payer_label($event, $currentUserId, $shared);
                       if ($payerLabel !== ''):
@@ -545,8 +569,9 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
                       <?= e(date('H:i', strtotime((string) $event['start_at']) ?: time())) ?>
                       <?php if (!empty($event['end_at'])): ?> – <?= e(date('H:i', strtotime((string) $event['end_at']) ?: time())) ?><?php endif; ?>
                     <?php endif; ?>
-                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0)) ?>
+                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0, $event)) ?>
                     <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
+                    <?php if (trim((string) ($event['cost_center'] ?? '')) !== ''): ?> · CdC: <?= e((string) $event['cost_center']) ?><?php endif; ?>
                     <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
                     <?php
                       $interestedId = (int) ($event['interested_user_id'] ?? 0);
@@ -640,6 +665,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
       ?>
       <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
       <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
+      <div class="field"><label for="new-cost-center">Centro di costo</label><input id="new-cost-center" name="cost_center" maxlength="120" value="<?= e((string) ($old['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
       <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
       <?php
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;

@@ -49,6 +49,7 @@ $initialsOf = static function (string $name): string {
 ?>
 <div class="page-action page-action-mobile-sticky">
   <a class="btn btn-accent" href="/app/rubrica/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo contatto</a>
+  <a class="btn btn-ghost" href="/app/rubrica/importa"><?= icon('download', 'btn-icon') ?> Importa vCard</a>
 </div>
 
 <section class="card">

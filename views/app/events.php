@@ -322,16 +322,38 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
         </form>
       <?php endif; ?>
     </div>
-    <div class="row-actions cal-month-nav">
-      <?php if ($vista === 'settimanale' && $prevWeekStart !== ''): ?>
-        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($prevWeekStart, 0, 4), (int) substr($prevWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $prevWeekStart])) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
-        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($todayWeekStart, 0, 4), (int) substr($todayWeekStart, 5, 2), (int) date('j'), ['vista' => 'settimanale', 'settimana' => $todayWeekStart])) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
-        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($nextWeekStart, 0, 4), (int) substr($nextWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $nextWeekStart])) ?>">Succ</a>
-      <?php else: ?>
-        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
-        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
-        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Succ</a>
-      <?php endif; ?>
+    <div class="cal-toolbar-nav">
+      <div class="row-actions cal-month-nav">
+        <?php if ($vista === 'settimanale' && $prevWeekStart !== ''): ?>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($prevWeekStart, 0, 4), (int) substr($prevWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $prevWeekStart])) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($todayWeekStart, 0, 4), (int) substr($todayWeekStart, 5, 2), (int) date('j'), ['vista' => 'settimanale', 'settimana' => $todayWeekStart])) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($nextWeekStart, 0, 4), (int) substr($nextWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $nextWeekStart])) ?>">Succ</a>
+        <?php else: ?>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Succ</a>
+        <?php endif; ?>
+      </div>
+      <?php
+        $gotoValue = $selectedDay > 0
+          ? sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $selectedDay)
+          : ($vista === 'settimanale' && $weekStart !== ''
+            ? $weekStart
+            : (($isCurrentMonth) ? $todayIso : sprintf('%04d-%02d-01', (int) $year, (int) $month)));
+      ?>
+      <form class="cal-goto-date" method="get" action="/app/avvenimenti" aria-label="Vai alla data">
+        <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
+        <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
+        <input type="hidden" name="vista" value="<?= e($vista) ?>">
+        <?php if ($costCenterFilter !== ''): ?><input type="hidden" name="centro_costo" value="<?= e($costCenterFilter) ?>"><?php endif; ?>
+        <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
+        <?php if ($dateFrom !== ''): ?><input type="hidden" name="dal" value="<?= e($dateFrom) ?>"><?php endif; ?>
+        <?php if ($dateTo !== ''): ?><input type="hidden" name="al" value="<?= e($dateTo) ?>"><?php endif; ?>
+        <?php if ($vista === 'elenco' && $perPage !== 25): ?><input type="hidden" name="per_page" value="<?= (int) $perPage ?>"><?php endif; ?>
+        <label class="cal-goto-label" for="cal-goto-date">Vai alla data</label>
+        <input id="cal-goto-date" type="date" name="data" value="<?= e($gotoValue) ?>" required>
+        <button class="btn btn-ghost btn-sm" type="submit"><?= icon('calendar', 'btn-icon') ?> Vai</button>
+      </form>
     </div>
   </div>
   <?php if ($chi !== 'famiglia'): ?>

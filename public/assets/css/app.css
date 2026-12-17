@@ -727,14 +727,30 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 }
 .cal-toolbar-left {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  max-width: 100%;
 }
-.cal-view-toggle { display: inline-flex; flex-wrap: wrap; gap: 8px; }
-.cal-month-nav { margin: 0; }
+.cal-view-toggle { display: inline-flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.cal-toolbar-nav {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  max-width: 100%;
+}
+.cal-month-nav { margin: 0; flex-wrap: wrap; }
+.cal-goto-date {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 0; max-width: 100%;
+}
+.cal-goto-date .cal-goto-label {
+  margin: 0; color: var(--muted); font-size: 0.86rem; white-space: nowrap;
+}
+.cal-goto-date input[type="date"] {
+  min-width: 0; max-width: 100%; width: auto; flex: 1 1 9.5rem;
+}
 .cal-per-page {
-  display: inline-flex; align-items: center; gap: 8px; margin: 0;
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0;
+  max-width: 100%;
 }
 .cal-per-page label { margin: 0; color: var(--muted); }
-.cal-per-page select { min-width: 88px; }
+.cal-per-page select { min-width: 0; max-width: 100%; width: auto; }
 @media (max-width: 960px) {
   .cal-filters-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cal-filters-toolbar { grid-template-columns: 1fr; }
@@ -1861,6 +1877,32 @@ a.contact-abc-item:hover {
   cursor: default;
 }
 .contact-result-meta { margin: 0 0 12px; }
+.vcard-preview-list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;
+  max-width: 100%;
+}
+.vcard-preview-item {
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.vcard-preview-item.is-duplicate,
+.vcard-preview-item.is-skipped {
+  opacity: 0.72;
+  background: color-mix(in srgb, var(--muted) 8%, var(--card));
+}
+.vcard-preview-check {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin: 0; cursor: pointer; max-width: 100%;
+}
+.vcard-preview-check input { margin-top: 3px; flex-shrink: 0; }
+.vcard-preview-reason {
+  display: inline-block; margin-left: 6px;
+  color: var(--clay); font-size: 0.84rem;
+}
+.vcard-preview-actions { margin-top: 14px; max-width: 100%; }
 .contact-list { display: grid; gap: 10px; }
 .contact-card {
   display: flex;

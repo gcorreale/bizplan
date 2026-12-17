@@ -306,6 +306,10 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('Mensile', $html);
         $this->assertStringContainsString('Settimanale', $html);
         $this->assertStringContainsString('data-cal-vista-link="settimanale"', $html);
+        $this->assertStringContainsString('id="cal-goto-date"', $html);
+        $this->assertStringContainsString('name="data"', $html);
+        $this->assertStringContainsString('Vai alla data', $html);
+        $this->assertStringContainsString('cal-goto-date', $html);
         $this->assertStringContainsString('calendar-wrap', $html);
         $this->assertStringNotContainsString('Vista attuale:', $html);
         $calendarPos = strpos($html, 'class="calendar"');
@@ -462,7 +466,48 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('name="settimana" value="2026-12-07"', $html);
         $this->assertStringContainsString('btn-primary', $html);
         $this->assertStringContainsString('Settimanale', $html);
+        $this->assertStringContainsString('id="cal-goto-date"', $html);
+        $this->assertStringContainsString('name="data"', $html);
+        $this->assertStringContainsString('name="vista" value="settimanale"', $html);
         $this->assertStringNotContainsString('class="calendar"', $html);
+    }
+
+    public function testGotoDateFormKeepsFiltersAcrossViews(): void
+    {
+        $chi = 'io';
+        $year = 2026;
+        $month = 3;
+        $selectedDay = 15;
+        $vista = 'elenco';
+        $tipo = 'eventi';
+        $q = 'standup';
+        $dateFrom = '2026-03-01';
+        $dateTo = '2026-03-31';
+        $costCenterFilter = 'HQ';
+        $perPage = 50;
+        $page = 1;
+        $scopeLabel = 'Solo i tuoi appuntamenti';
+        $currentUserId = 1;
+        $shared = [['id' => 1, 'name' => 'Ada']];
+        $events = [];
+        $deadlines = [];
+        $printUrl = '/app/avvenimenti?stampa=1';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/events.php';
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString('class="cal-goto-date"', $html);
+        $this->assertStringContainsString('name="data" value="2026-03-15"', $html);
+        $this->assertStringContainsString('name="chi" value="io"', $html);
+        $this->assertStringContainsString('name="tipo" value="eventi"', $html);
+        $this->assertStringContainsString('name="vista" value="elenco"', $html);
+        $this->assertStringContainsString('name="q" value="standup"', $html);
+        $this->assertStringContainsString('name="dal" value="2026-03-01"', $html);
+        $this->assertStringContainsString('name="al" value="2026-03-31"', $html);
+        $this->assertStringContainsString('name="centro_costo" value="HQ"', $html);
+        $this->assertStringContainsString('name="per_page" value="50"', $html);
+        $this->assertStringContainsString('Vai</button>', $html);
+        $this->assertStringContainsString('aria-label="Vai alla data"', $html);
     }
 
     public function testCalendarPackColumnsPlacesOverlapsSideBySide(): void

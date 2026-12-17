@@ -28,10 +28,17 @@ final class EventController
         [$scopeIds, $chi, $scopeLabel] = $this->scope($request->string('chi', 'famiglia'), $uid, $shared, $ids);
         $year = $request->int('year', (int) date('Y'));
         $month = $request->int('month', (int) date('n'));
+        $selectedDay = $request->int('day', 0);
+        // «Vai alla data»: salta a giorno/mese/settimana senza perdere filtri in query.
+        $gotoDate = parse_date_ymd($request->string('data'));
+        if ($gotoDate !== '') {
+            $year = (int) substr($gotoDate, 0, 4);
+            $month = (int) substr($gotoDate, 5, 2);
+            $selectedDay = (int) substr($gotoDate, 8, 2);
+        }
         $start = sprintf('%04d-%02d-01 00:00:00', $year, $month);
         $end = date('Y-m-t 23:59:59', strtotime($start) ?: time());
         $days = (int) date('t', strtotime($start) ?: time());
-        $selectedDay = $request->int('day', 0);
         if ($selectedDay < 1 || $selectedDay > $days) {
             $selectedDay = 0;
         }
@@ -58,7 +65,7 @@ final class EventController
         $weekEnd = '';
         $weekDates = [];
         if ($vista === 'settimanale') {
-            $anchor = parse_date_ymd($request->string('settimana'));
+            $anchor = $gotoDate !== '' ? $gotoDate : parse_date_ymd($request->string('settimana'));
             if ($anchor === '') {
                 if ($selectedDay > 0) {
                     $anchor = sprintf('%04d-%02d-%02d', $year, $month, $selectedDay);

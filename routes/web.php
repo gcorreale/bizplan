@@ -154,6 +154,10 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/scadenze/{id}/elimina', [DeadlineController::class, 'destroy']);
     $router->get('/rubrica', [ContactController::class, 'index']);
     $router->get('/rubrica/nuovo', [ContactController::class, 'create']);
+    $router->get('/rubrica/importa', [ContactController::class, 'importForm']);
+    $router->post('/rubrica/importa', [ContactController::class, 'importPreview']);
+    $router->post('/rubrica/importa/conferma', [ContactController::class, 'importConfirm']);
+    $router->post('/rubrica/importa/annulla', [ContactController::class, 'importCancel']);
     $router->get('/rubrica/geocode', [ContactController::class, 'geocode']);
     $router->post('/rubrica', [ContactController::class, 'store']);
     $router->get('/rubrica/{id}/modifica', [ContactController::class, 'edit']);

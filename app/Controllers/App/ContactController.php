@@ -16,6 +16,7 @@ use App\Models\Contact;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Services\AddressLookup;
+use App\Services\ContactVcardImport;
 use App\Services\StorageQuota;
 
 final class ContactController
@@ -124,6 +125,136 @@ final class ContactController
             'storageUsed' => StorageQuota::usedBytes($uid),
             'storageQuota' => StorageQuota::quotaBytes($uid),
         ], 'app');
+    }
+
+    public function importForm(Request $request): void
+    {
+        $uid = Auth::userId();
+        $token = (string) Session::get('vcard_import_token', '');
+        $preview = null;
+        if ($token !== '') {
+            try {
+                $staged = ContactVcardImport::readStage($uid, $token);
+                $contacts = is_array($staged['contacts'] ?? null) ? $staged['contacts'] : [];
+                $previewContacts = [];
+                $duplicates = 0;
+                $skipped = 0;
+                foreach ($contacts as $row) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+                    unset($row['_photo_b64'], $row['_photo_bin']);
+                    if (!empty($row['_duplicate'])) {
+                        $duplicates++;
+                    }
+                    if (($row['_selectable'] ?? true) === false && empty($row['_duplicate'])) {
+                        $skipped++;
+                    }
+                    $previewContacts[] = $row;
+                }
+                $preview = [
+                    'token' => $token,
+                    'contacts' => $previewContacts,
+                    'duplicates' => $duplicates,
+                    'skipped' => $skipped,
+                ];
+            } catch (\RuntimeException) {
+                Session::forget('vcard_import_token');
+            }
+        }
+        View::render('app.contact-import', [
+            'title' => 'Importa vCard',
+            'preview' => $preview,
+        ], 'app');
+    }
+
+    public function importPreview(Request $request): void
+    {
+        $uid = Auth::userId();
+        $old = (string) Session::get('vcard_import_token', '');
+        if ($old !== '') {
+            ContactVcardImport::discard($uid, $old);
+            Session::forget('vcard_import_token');
+        }
+        $file = $request->file('file');
+        if ($file === null) {
+            Session::flash('error', 'Carica un file vCard (.vcf).');
+            Response::redirect('/app/rubrica/importa');
+        }
+        try {
+            if (RateLimiter::tooMany('contact-vcard:' . $uid, 8, 60)) {
+                Session::flash('error', 'Troppe importazioni. Attendi un minuto e riprova.');
+                Response::redirect('/app/rubrica/importa');
+            }
+            $result = ContactVcardImport::stageFromUpload($uid, $file);
+        } catch (\RuntimeException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/app/rubrica/importa');
+        }
+        Session::set('vcard_import_token', $result['token']);
+        $msg = 'Trovati ' . count($result['contacts']) . ' contatti.';
+        if ((int) $result['duplicates'] > 0) {
+            $msg .= ' Possibili duplicati: ' . (int) $result['duplicates'] . ' (deselezionati).';
+        }
+        if ((int) $result['skipped'] > 0) {
+            $msg .= ' Non validi: ' . (int) $result['skipped'] . '.';
+        }
+        Session::flash('success', $msg . ' Controlla l\'anteprima e conferma.');
+        Response::redirect('/app/rubrica/importa');
+    }
+
+    public function importConfirm(Request $request): void
+    {
+        $uid = Auth::userId();
+        $token = $request->string('token');
+        $saved = (string) Session::get('vcard_import_token', '');
+        if ($saved === '' || !hash_equals($saved, $token)) {
+            Session::flash('error', 'Anteprima scaduta. Ricarica il file vCard.');
+            Response::redirect('/app/rubrica/importa');
+        }
+        $indices = $request->input('import');
+        if (!is_array($indices)) {
+            $indices = [];
+        }
+        $indices = array_map('intval', $indices);
+        try {
+            $result = ContactVcardImport::confirm(
+                $uid,
+                $token,
+                $indices,
+                $request->bool('shared_with_family')
+            );
+            Session::forget('vcard_import_token');
+        } catch (\RuntimeException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/app/rubrica/importa');
+        }
+        $msg = 'Importati ' . (int) $result['imported'] . ' contatti.';
+        if ((int) ($result['duplicates'] ?? 0) > 0) {
+            $msg .= ' Duplicati saltati: ' . (int) $result['duplicates'] . '.';
+        }
+        if ((int) $result['skipped'] > 0) {
+            $msg .= ' Non importati: ' . (int) $result['skipped'] . '.';
+        }
+        if ($result['errors'] !== []) {
+            Session::flash('warn', implode(' ', array_slice($result['errors'], 0, 5)));
+        }
+        $ok = (int) $result['imported'] > 0
+            || ((int) ($result['duplicates'] ?? 0) > 0 && (int) $result['skipped'] === 0);
+        Session::flash($ok ? 'success' : 'error', $msg);
+        Response::redirect((int) $result['imported'] > 0 ? '/app/rubrica' : '/app/rubrica/importa');
+    }
+
+    public function importCancel(Request $request): void
+    {
+        $uid = Auth::userId();
+        $token = (string) Session::get('vcard_import_token', '');
+        if ($token !== '') {
+            ContactVcardImport::discard($uid, $token);
+        }
+        Session::forget('vcard_import_token');
+        Session::flash('success', 'Importazione annullata. Nessun contatto è stato modificato.');
+        Response::redirect('/app/rubrica/importa');
     }
 
     public function store(Request $request): void

@@ -1180,6 +1180,25 @@ final class DeadlineTest extends DatabaseTestCase
         return [$ada, $bea];
     }
 
+    public function testMobileOverflowGuardsInCssAndAssetVersion(): void
+    {
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
+        $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
+
+        $this->assertStringContainsString('/assets/css/app.css?v=142', $layout);
+        $this->assertStringContainsString('html { font-size: var(--fs-base); overflow-x: hidden; max-width: 100%; }', $css);
+        $this->assertStringContainsString('overflow-x: hidden; overflow-x: clip;', $css);
+        $this->assertStringContainsString('minmax(min(160px, 100%), 1fr)', $css);
+        $this->assertStringContainsString('.page-action-deadlines .btn { min-width: 0; }', $css);
+        $this->assertStringContainsString('.page-action-mobile-sticky', $css);
+        $this->assertStringContainsString('overflow-x: hidden;', $css);
+        $this->assertMatchesRegularExpression(
+            '/\.page-action-mobile-sticky\s*\{[^}]*flex-direction:\s*column/s',
+            $css
+        );
+        $this->assertStringContainsString(".deadline-search-actions {\n    width: 100%;\n    flex-direction: column;", $css);
+    }
+
     private function user(string $name, string $email): int
     {
         return User::create([

@@ -4935,3 +4935,155 @@ button.biz-hero-cta {
   body > *:not(.file-viewer-print-root) { display: none !important; }
   .file-viewer-print-root { position: static; left: 0; width: auto; }
 }
+
+/* Righe alternate leggere: grigio chiaro / verde acqua chiaro */
+:root {
+  --row-stripe-gray: #eef1f3;
+  --row-stripe-aqua: #e3f4f0;
+}
+html[data-theme="dark"] {
+  --row-stripe-gray: color-mix(in srgb, #ffffff 7%, var(--card));
+  --row-stripe-aqua: color-mix(in srgb, #3dbea8 18%, var(--card));
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --row-stripe-gray: color-mix(in srgb, #ffffff 7%, var(--card));
+    --row-stripe-aqua: color-mix(in srgb, #3dbea8 18%, var(--card));
+  }
+}
+
+.table tbody tr:nth-child(odd),
+.prose table tbody tr:nth-child(odd) {
+  background: var(--row-stripe-gray);
+}
+.table tbody tr:nth-child(even),
+.prose table tbody tr:nth-child(even) {
+  background: var(--row-stripe-aqua);
+}
+.table tbody tr.ledger-subject,
+.table tbody tr.ledger-subject th {
+  background: color-mix(in srgb, var(--pine) 12%, var(--card));
+}
+
+.shifts-week-table tbody tr:nth-child(odd) td,
+.shifts-week-table tbody tr:nth-child(odd) th {
+  background: var(--row-stripe-gray);
+}
+.shifts-week-table tbody tr:nth-child(even) td,
+.shifts-week-table tbody tr:nth-child(even) th {
+  background: var(--row-stripe-aqua);
+}
+.shifts-week-table tbody tr:nth-child(odd) .shifts-week-name {
+  background: var(--row-stripe-gray);
+}
+.shifts-week-table tbody tr:nth-child(even) .shifts-week-name {
+  background: var(--row-stripe-aqua);
+}
+
+.shifts-colleague-table tbody tr:nth-child(odd):not(.is-special) td {
+  background: var(--row-stripe-gray);
+}
+.shifts-colleague-table tbody tr:nth-child(even):not(.is-special) td {
+  background: var(--row-stripe-aqua);
+}
+.shifts-colleague-table tbody tr.is-special td {
+  background: color-mix(in srgb, var(--clay, #b45309) 10%, var(--card));
+}
+.shifts-colleague-table tbody tr.is-special.is-absent td {
+  background: color-mix(in srgb, var(--clay, #b45309) 14%, var(--card));
+}
+.shifts-colleague-table tbody tr[data-shift-edit]:not(.is-special):hover td {
+  background: color-mix(in srgb, var(--pine) 6%, var(--card));
+}
+
+.contact-list > .contact-card:nth-child(odd),
+.cal-list > .cal-list-item:nth-child(odd),
+.deadline-list > .deadline-row:nth-child(odd):not(.is-past):not(.is-today):not(.is-soon),
+.asset-file-list > .asset-card:nth-child(odd),
+.asset-folder-list > .asset-card:nth-child(odd),
+.doc-list > .doc-card:nth-child(odd),
+.report-list > .report-card:nth-child(odd),
+.board-list > .board-list-item:nth-child(odd),
+.family-list > .family-card:nth-child(odd):not(.is-me):not(.is-pending):not(.is-invite),
+.search-results > .search-result:nth-child(odd),
+.param-list .list-plain > .param-row:nth-child(odd),
+.trash-list > .trash-row:nth-child(odd),
+.shop-list > .shop-item:nth-child(odd),
+.shop-archive > :nth-child(odd),
+.vcard-preview-list > .vcard-preview-item:nth-child(odd):not(.is-duplicate):not(.is-skipped),
+.admin-user-list > .admin-user-card:nth-child(odd):not(.is-locked),
+.feature-list > li:nth-child(odd) {
+  background: var(--row-stripe-gray);
+}
+.contact-list > .contact-card:nth-child(even),
+.cal-list > .cal-list-item:nth-child(even),
+.deadline-list > .deadline-row:nth-child(even):not(.is-past):not(.is-today):not(.is-soon),
+.asset-file-list > .asset-card:nth-child(even),
+.asset-folder-list > .asset-card:nth-child(even),
+.doc-list > .doc-card:nth-child(even),
+.report-list > .report-card:nth-child(even),
+.board-list > .board-list-item:nth-child(even),
+.family-list > .family-card:nth-child(even):not(.is-me):not(.is-pending):not(.is-invite),
+.search-results > .search-result:nth-child(even),
+.param-list .list-plain > .param-row:nth-child(even),
+.trash-list > .trash-row:nth-child(even),
+.shop-list > .shop-item:nth-child(even),
+.shop-archive > :nth-child(even),
+.vcard-preview-list > .vcard-preview-item:nth-child(even):not(.is-duplicate):not(.is-skipped),
+.admin-user-list > .admin-user-card:nth-child(even):not(.is-locked),
+.feature-list > li:nth-child(even) {
+  background: var(--row-stripe-aqua);
+}
+
+.deadline-list > .deadline-row.is-past,
+.deadline-alerts > .deadline-alert.is-past {
+  background: color-mix(in srgb, #b42318 8%, var(--card));
+}
+.deadline-list > .deadline-row.is-today,
+.deadline-alerts > .deadline-alert.is-today {
+  background: color-mix(in srgb, var(--clay) 12%, var(--card));
+}
+.deadline-list > .deadline-row.is-soon,
+.deadline-alerts > .deadline-alert.is-soon {
+  background: color-mix(in srgb, #b54708 8%, var(--card));
+}
+
+.family-list > .family-card.is-me {
+  background: color-mix(in srgb, var(--pine) 7%, var(--card));
+}
+.family-list > .family-card.is-pending {
+  background: color-mix(in srgb, var(--sand) 45%, var(--card));
+}
+.family-list > .family-card.is-invite {
+  background: color-mix(in srgb, var(--clay) 8%, var(--card));
+}
+
+.cal-list { gap: 4px; }
+.cal-list-item {
+  padding: 10px 12px;
+  border-bottom: 0;
+  border-radius: 10px;
+}
+.cal-list-item:last-child { padding-bottom: 10px; }
+
+.shop-archive { gap: 4px; }
+.shop-archive li {
+  padding: 12px;
+  border-bottom: 0;
+  border-radius: 10px;
+}
+
+.feature-list { gap: 4px; }
+.feature-list li {
+  padding: 12px 12px;
+  border-bottom: 0;
+  border-radius: 10px;
+}
+
+.search-result-link:hover,
+.search-result-link:focus-visible {
+  background: color-mix(in srgb, var(--pine) 10%, transparent);
+}
+.report-card:hover {
+  border-color: color-mix(in srgb, var(--pine) 40%, var(--line));
+}

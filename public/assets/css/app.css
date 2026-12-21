@@ -340,7 +340,8 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 }
 .deadline-row.is-past, .deadline-alert.is-past { border-color: color-mix(in srgb, #b42318 40%, var(--line)); background: color-mix(in srgb, #b42318 8%, var(--card)); }
 .deadline-row.is-today, .deadline-alert.is-today { border-color: color-mix(in srgb, var(--clay) 45%, var(--line)); background: color-mix(in srgb, var(--clay) 12%, var(--card)); }
-.deadline-row.is-soon, .deadline-alert.is-soon { border-color: color-mix(in srgb, #b54708 40%, var(--line)); background: color-mix(in srgb, #b54708 8%, var(--card)); }
+.deadline-alert.is-soon { border-color: color-mix(in srgb, #b54708 40%, var(--line)); background: color-mix(in srgb, #b54708 8%, var(--card)); }
+.deadline-row.is-alerting:not(.is-past):not(.is-today) { border-color: color-mix(in srgb, #b54708 40%, var(--line)); background: color-mix(in srgb, #b54708 8%, var(--card)); }
 .deadline-row.is-off { opacity: 0.62; }
 .deadline-dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 6px; flex: 0 0 auto; }
 .deadline-main { flex: 1 1 auto; min-width: 0; }
@@ -360,7 +361,7 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 }
 .deadline-eta.is-past { color: #b42318; }
 .deadline-eta.is-today { color: var(--clay); }
-.deadline-eta.is-soon { color: #b54708; }
+.deadline-eta.is-soon { color: color-mix(in srgb, var(--ink) 62%, var(--muted)); }
 .deadline-eta.is-ok { color: color-mix(in srgb, var(--pine) 75%, var(--muted)); }
 .deadline-eta.is-off { color: var(--muted); }
 .deadline-month-filter {
@@ -4998,7 +4999,7 @@ html[data-theme="dark"] {
 
 .contact-list > .contact-card:nth-child(odd),
 .cal-list > .cal-list-item:nth-child(odd),
-.deadline-list > .deadline-row:nth-child(odd):not(.is-past):not(.is-today):not(.is-soon),
+.deadline-list > .deadline-row:nth-child(odd):not(.is-past):not(.is-today):not(.is-alerting),
 .asset-file-list > .asset-card:nth-child(odd),
 .asset-folder-list > .asset-card:nth-child(odd),
 .doc-list > .doc-card:nth-child(odd),
@@ -5017,7 +5018,7 @@ html[data-theme="dark"] {
 }
 .contact-list > .contact-card:nth-child(even),
 .cal-list > .cal-list-item:nth-child(even),
-.deadline-list > .deadline-row:nth-child(even):not(.is-past):not(.is-today):not(.is-soon),
+.deadline-list > .deadline-row:nth-child(even):not(.is-past):not(.is-today):not(.is-alerting),
 .asset-file-list > .asset-card:nth-child(even),
 .asset-folder-list > .asset-card:nth-child(even),
 .doc-list > .doc-card:nth-child(even),
@@ -5043,8 +5044,10 @@ html[data-theme="dark"] {
 .deadline-alerts > .deadline-alert.is-today {
   background: color-mix(in srgb, var(--clay) 12%, var(--card));
 }
-.deadline-list > .deadline-row.is-soon,
 .deadline-alerts > .deadline-alert.is-soon {
+  background: color-mix(in srgb, #b54708 8%, var(--card));
+}
+.deadline-list > .deadline-row.is-alerting:not(.is-past):not(.is-today) {
   background: color-mix(in srgb, #b54708 8%, var(--card));
 }
 

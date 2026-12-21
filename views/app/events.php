@@ -519,9 +519,10 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           $owner = (string) ($event['owner_name'] ?? '');
           $isDeadline = ($event['_kind'] ?? '') === 'deadline';
           $tone = $isDeadline ? $deadlineTone((string) $event['due_on']) : '';
+          $deadlineAlerting = $isDeadline && \App\Models\Deadline::isRemindingNow($event);
         ?>
           <span class="chip cal-chip<?= $mine ? '' : ' is-other' ?><?= $isDeadline ? ' is-deadline is-' . e($tone) : '' ?>" data-day="<?= $d ?>" tabindex="0" style="background: <?= e($event['color']) ?>">
-            <?php if ($isDeadline && in_array($tone, ['past', 'today', 'soon'], true) && (int) ($event['alert_muted'] ?? 0) === 0): ?>
+            <?php if ($deadlineAlerting): ?>
               <span class="cal-bell" aria-hidden="true"><?= icon('bell', 'nav-icon') ?></span>
             <?php endif; ?>
             <?= e($event['title']) ?>
@@ -618,7 +619,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
               ?>
               <div class="row-actions">
                 <?php if ($isDeadline): ?>
-                  <?php if ($dayManage && in_array($tone, ['past', 'today', 'soon'], true) && (int) ($event['alert_muted'] ?? 0) === 0): ?>
+                  <?php if ($dayManage && \App\Models\Deadline::isRemindingNow($event)): ?>
                     <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/silenzia">
                       <?= csrf_field() ?>
                       <input type="hidden" name="to" value="calendario">

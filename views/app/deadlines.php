@@ -335,6 +335,7 @@ $hasFilters = $showMonthTotal
   <p class="muted">
     Compare anche nel <a href="/app/avvenimenti">calendario</a>.
     Di default vedi solo quelle da fare; dal filtro Stato puoi includere completate, disattivate o <strong>Archiviate</strong> (escluse da calendario e promemoria).
+    <strong>Vicina</strong> indica una scadenza nei prossimi 7 giorni. L’allarme (campanello e riga evidenziata) scatta solo se è scaduta, è oggi, oppure è già iniziata la finestra <strong>Ricorda</strong>.
     <?php if ($totalRows > 0): ?>
       · <?= $totalRows ?> risultat<?= $totalRows === 1 ? 'o' : 'i' ?>
       <?php if ($totalPages > 1): ?> · pagina <?= $page ?>/<?= $totalPages ?><?php endif; ?>
@@ -404,9 +405,10 @@ $hasFilters = $showMonthTotal
           $costCenter = trim((string) ($row['cost_center'] ?? ''));
           $active = (int) ($row['is_active'] ?? 0) === 1;
           $completed = (int) ($row['is_completed'] ?? 0) === 1;
+          $alerting = \App\Models\Deadline::isRemindingNow($row);
           $payerLabel = deadline_payer_label($row, $currentUserId, $shared);
         ?>
-          <li class="deadline-row is-<?= e($status) ?>">
+          <li class="deadline-row is-<?= e($status) ?><?= $alerting ? ' is-alerting' : '' ?>">
             <?php if ($canManage): ?>
               <label class="deadline-pick">
                 <input type="checkbox" name="ids[]" value="<?= (int) $row['id'] ?>" data-deadline-pick data-amount="<?= $amountVal !== null ? e((string) $amountVal) : '' ?>">
@@ -447,7 +449,7 @@ $hasFilters = $showMonthTotal
                 <span class="muted">—</span>
               <?php endif; ?>
             </div>
-            <?php if ($canManage && $active && !$completed && (int) ($row['alert_muted'] ?? 0) === 0 && in_array($status, ['past', 'today', 'soon'], true)): ?>
+            <?php if ($canManage && $alerting): ?>
               <button class="alert-bell is-ringing" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/silenzia" formmethod="post" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
             <?php elseif ($canManage && (int) ($row['alert_muted'] ?? 0) === 1 && $active && !$completed): ?>
               <span class="alert-bell is-muted" title="Allarme disattivato" aria-hidden="true"><?= icon('bell-off', 'nav-icon') ?></span>

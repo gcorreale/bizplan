@@ -147,6 +147,90 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame(['Vicina'], $after);
     }
 
+    public function testZeroMinuteRemindDoesNotAlertFutureSoonDeadlines(): void
+    {
+        $uid = $this->user('Zero', 'zero-remind-deadline@example.test');
+        Household::ensure($uid);
+        $today = date('Y-m-d');
+        $soon = (new \DateTimeImmutable($today))->modify('+2 days')->format('Y-m-d');
+        Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Oggi zero',
+            'due_on' => $today,
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'is_completed' => 0,
+            'remind_before_minutes' => 0,
+            'remind_all_day' => 1,
+        ]);
+        $soonId = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Vicina zero',
+            'due_on' => $soon,
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'is_completed' => 0,
+            'remind_before_minutes' => 0,
+            'remind_all_day' => 1,
+        ]);
+
+        $titles = array_column(Deadline::alerting([$uid], $uid, $today), 'title');
+        $this->assertSame(['Oggi zero'], $titles);
+        $this->assertFalse(Deadline::isRemindingNow(Deadline::find($soonId) ?? []));
+    }
+
+    public function testDeadlinesListKeepsSoonLabelWithoutAlarmChrome(): void
+    {
+        $today = date('Y-m-d');
+        $soon = (new \DateTimeImmutable($today))->modify('+2 days')->format('Y-m-d');
+        $items = [[
+            'id' => 21,
+            'user_id' => 7,
+            'title' => 'bbbbbbb',
+            'description' => '',
+            'due_on' => $soon,
+            'amount' => 20,
+            'color' => '#C45C26',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'shared_with_family' => 0,
+            'is_completed' => 0,
+            'remind_before_minutes' => 0,
+            'remind_all_day' => 1,
+            'owner_name' => 'Giuseppe',
+        ]];
+        $alerts = [];
+        $currentUserId = 7;
+        $authUser = ['id' => 7];
+        $showMonthTotal = false;
+        $month = substr($today, 0, 7);
+        $monthTotal = ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
+        $monthOptions = [];
+        $recipientFilter = '';
+        $payerFilter = '';
+        $amountFilter = '';
+        $statusFilter = 'aperte';
+        $perPage = 25;
+        $page = 1;
+        $totalRows = 1;
+        $totalPages = 1;
+        $chi = 'famiglia';
+        $scopeLabel = 'Tutta l\'azienda';
+        $shared = [['id' => 7, 'name' => 'Giuseppe']];
+        $canEditDeadlines = true;
+        $printUrl = '/app/scadenze?stampa=1';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadlines.php';
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString('bbbbbbb', $html);
+        $this->assertStringContainsString('Vicina', $html);
+        $this->assertStringContainsString('deadline-row is-soon', $html);
+        $this->assertStringNotContainsString('deadline-row is-soon is-alerting', $html);
+        $this->assertStringNotContainsString('Disattiva allarme', $html);
+        $this->assertStringContainsString('L’allarme (campanello e riga evidenziata)', $html);
+    }
+
     public function testRemindBeforeOptionsAndForms(): void
     {
         $this->assertSame('1h prima', remind_before_label(60));
@@ -1185,7 +1269,7 @@ final class DeadlineTest extends DatabaseTestCase
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
 
-        $this->assertStringContainsString('/assets/css/app.css?v=144', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=145', $layout);
         $this->assertStringContainsString('html { font-size: var(--fs-base); overflow-x: hidden; max-width: 100%; }', $css);
         $this->assertStringContainsString('overflow-x: hidden; overflow-x: clip;', $css);
         $this->assertStringContainsString('minmax(min(160px, 100%), 1fr)', $css);

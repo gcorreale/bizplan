@@ -632,7 +632,7 @@ final class AiAssistantTools
             'type' => 'function',
             'function' => [
                 'name' => 'search_app',
-                'description' => 'Cerca trasversalmente nei moduli BizPlan (stesse entità di Everything: rubrica, preventivi, ordini, fatture, DDT, scadenze, calendario, documenti, files, prima nota, magazzino, rapportini, bacheca, componenti, ruoli, turni, lista spesa, categorie). Usalo se la sezione non è chiara.',
+                'description' => 'Cerca trasversalmente nei moduli BizPlan (stesse entità di Everything: rubrica, preventivi, ordini, fatture, DDT, scadenze, calendario, documenti, files, prima nota, schede contabili, magazzino, rapportini, bacheca, componenti, ruoli, turni, lista spesa, categorie). Usalo se la sezione non è chiara.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [

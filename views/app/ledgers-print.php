@@ -1,0 +1,112 @@
+<?php
+$items = is_array($items ?? null) ? $items : [];
+$filters = is_array($filters ?? null) ? $filters : [];
+$shared = is_array($shared ?? null) ? $shared : [];
+$from = (string) ($filters['from'] ?? '');
+$to = (string) ($filters['to'] ?? '');
+$q = trim((string) ($filters['q'] ?? ''));
+$subject = trim((string) ($filters['subject'] ?? ''));
+$costCenter = trim((string) ($filters['cost_center'] ?? ''));
+$userId = (int) ($filters['user_id'] ?? 0);
+$who = 'Tutti';
+if ($userId > 0) {
+    $who = 'Componente #' . $userId;
+    foreach ($shared as $person) {
+        if ((int) ($person['id'] ?? 0) === $userId) {
+            $who = (string) $person['name'];
+            break;
+        }
+    }
+}
+$sumDebit = 0.0;
+$sumCredit = 0.0;
+foreach ($items as $row) {
+    $sumDebit += (float) ($row['debit_amount'] ?? 0);
+    $sumCredit += (float) ($row['credit_amount'] ?? 0);
+}
+$printHeading = 'Schede contabili filtrate';
+$metaBits = ['Chi: ' . e($who)];
+if ($from !== '') {
+    $metaBits[] = 'Dal ' . e(date('d/m/Y', strtotime($from) ?: time()));
+}
+if ($to !== '') {
+    $metaBits[] = 'Al ' . e(date('d/m/Y', strtotime($to) ?: time()));
+}
+if ($subject !== '') {
+    $metaBits[] = 'Soggetto: ' . e($subject);
+}
+if ($costCenter !== '') {
+    $metaBits[] = 'Centro di costo: ' . e($costCenter);
+}
+if ($q !== '') {
+    $metaBits[] = 'Cerca: ' . e($q);
+}
+$metaBits[] = count($items) . ' sched' . (count($items) === 1 ? 'a' : 'e');
+$metaBits[] = 'Stampato il ' . e(date('d/m/Y H:i'));
+$printMeta = implode(' · ', $metaBits);
+$fmtDate = static function (string $raw): string {
+    if ($raw === '') {
+        return '—';
+    }
+    $ts = strtotime($raw);
+
+    return $ts ? date('d/m/Y', $ts) : $raw;
+};
+require dirname(__DIR__) . '/partials/print-document-start.php';
+?>
+  <?php if ($items === []): ?>
+    <p class="empty">Nessuna scheda contabile con i filtri scelti.</p>
+  <?php else: ?>
+    <table>
+      <thead>
+        <tr>
+          <th>Data fattura</th>
+          <th>Descrizione</th>
+          <th class="num">Imponibile</th>
+          <th class="num">IVA</th>
+          <th class="num">Totale fattura</th>
+          <th class="num">Dare</th>
+          <th class="num">Avere</th>
+          <th class="num">Saldo</th>
+          <th class="num">gg incasso</th>
+          <th>Descrizione pagamento</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php
+          $currentSubject = null;
+          foreach ($items as $row):
+            $rowSubject = trim((string) ($row['subject'] ?? ''));
+            if ($rowSubject !== $currentSubject):
+              $currentSubject = $rowSubject;
+        ?>
+          <tr>
+            <th colspan="10">Soggetto: <?= e($rowSubject !== '' ? $rowSubject : 'Senza soggetto') ?></th>
+          </tr>
+        <?php endif; ?>
+          <tr>
+            <td><?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?></td>
+            <td><?= e((string) ($row['description'] ?? '')) ?></td>
+            <td class="num"><?= e(money((float) ($row['taxable_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($row['vat_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($row['total_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($row['debit_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($row['credit_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($row['balance'] ?? 0))) ?></td>
+            <td class="num"><?= ($row['collection_days'] ?? null) === null || $row['collection_days'] === '' ? '—' : e((string) (int) $row['collection_days']) ?></td>
+            <td><?= e((string) ($row['payment_description'] ?? '')) ?></td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="5">Totali filtrati · <?= count($items) ?> sched<?= count($items) === 1 ? 'a' : 'e' ?></td>
+          <td class="num"><?= e(money($sumDebit)) ?></td>
+          <td class="num"><?= e(money($sumCredit)) ?></td>
+          <td class="num"><?= e(money($sumDebit - $sumCredit)) ?></td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+    </table>
+  <?php endif; ?>
+<?php require dirname(__DIR__) . '/partials/print-document-end.php'; ?>

@@ -25,6 +25,7 @@ final class FileLibrary
             'bacheca' => 'Bacheca',
             'rapportini' => 'Rapportini',
             'prima_nota' => 'Prima nota',
+            'schede_contabili' => 'Schede contabili',
             'componenti' => 'Componenti',
         ];
     }
@@ -121,6 +122,13 @@ final class FileLibrary
                 $sourceUrl = '/app/movimenti/' . (int) $m[1] . '/modifica';
             } else {
                 $sourceUrl = '/app/movimenti';
+            }
+        } elseif (strcasecmp($category, 'Schede contabili') === 0 || str_contains($description, 'scheda contabile #')) {
+            $source = 'schede_contabili';
+            if (preg_match('/scheda contabile #(\d+)/i', $description, $m) === 1) {
+                $sourceUrl = '/app/schede-contabili/' . (int) $m[1];
+            } else {
+                $sourceUrl = '/app/schede-contabili';
             }
         }
 

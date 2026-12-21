@@ -152,6 +152,44 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE INDEX IF NOT EXISTS idx_tx_user ON transactions (user_id);
 CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions (occurred_on);
 
+CREATE TABLE IF NOT EXISTS accounting_ledgers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    invoice_on TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    taxable_amount REAL NOT NULL DEFAULT 0,
+    vat_amount REAL NOT NULL DEFAULT 0,
+    total_amount REAL NOT NULL DEFAULT 0,
+    debit_amount REAL NOT NULL DEFAULT 0,
+    credit_amount REAL NOT NULL DEFAULT 0,
+    collection_days INTEGER,
+    paid_on TEXT NOT NULL DEFAULT '',
+    payment_description TEXT NOT NULL DEFAULT '',
+    cost_center TEXT NOT NULL DEFAULT '',
+    hide_from_family INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_ledgers_user ON accounting_ledgers (user_id);
+CREATE INDEX IF NOT EXISTS idx_ledgers_subject ON accounting_ledgers (subject, invoice_on);
+CREATE INDEX IF NOT EXISTS idx_ledgers_date ON accounting_ledgers (invoice_on);
+
+CREATE TABLE IF NOT EXISTS accounting_ledger_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ledger_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    original_name TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_ledger_attachments_ledger ON accounting_ledger_attachments (ledger_id, id);
+CREATE INDEX IF NOT EXISTS idx_ledger_attachments_user ON accounting_ledger_attachments (user_id, id);
+
 CREATE TABLE IF NOT EXISTS budgets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,

@@ -34,6 +34,7 @@ final class EverythingSearch
             'documents' => 'Documenti aziendali',
             'files' => 'Files',
             'transactions' => 'Prima nota',
+            'ledgers' => 'Schede contabili',
             'warehouse' => 'Magazzino',
             'work_reports' => 'Rapportini',
             'board' => 'Bacheca',
@@ -146,6 +147,22 @@ final class EverythingSearch
                 'include' => ['original_name'],
                 'exclude' => ['id', 'transaction_id', 'user_id', 'path', 'mime', 'size_bytes', 'created_at'],
                 'via' => 'transactions',
+            ],
+            'accounting_ledgers' => [
+                'table' => 'accounting_ledgers',
+                'include' => [
+                    'subject', 'invoice_on', 'description', 'taxable_amount', 'vat_amount', 'total_amount',
+                    'debit_amount', 'credit_amount', 'collection_days', 'paid_on', 'payment_description',
+                    'cost_center', 'hide_from_family',
+                ],
+                'exclude' => ['id', 'user_id', 'created_at', 'updated_at'],
+                'via' => 'ledgers',
+            ],
+            'accounting_ledger_attachments' => [
+                'table' => 'accounting_ledger_attachments',
+                'include' => ['original_name'],
+                'exclude' => ['id', 'ledger_id', 'user_id', 'path', 'mime', 'size_bytes', 'created_at'],
+                'via' => 'ledgers',
             ],
             'categories' => [
                 'table' => 'categories',
@@ -584,6 +601,7 @@ final class EverythingSearch
             'documents' => null,
             'files' => null,
             'transactions' => 'transactions',
+            'ledgers' => 'ledgers',
             'warehouse' => 'warehouse',
             'work_reports' => 'work_reports',
             'board' => null,
@@ -630,6 +648,7 @@ final class EverythingSearch
             'documents' => self::searchAssets('document', 'documents', $tokenGroups, $userId, $limit),
             'files' => self::searchAssets('file', 'files', $tokenGroups, $userId, $limit),
             'transactions' => self::searchTransactions($tokenGroups, $userId, $limit),
+            'ledgers' => self::searchLedgers($tokenGroups, $userId, $limit),
             'warehouse' => self::searchWarehouse($tokenGroups, $userId, $limit),
             'work_reports' => self::searchWorkReports($tokenGroups, $userId, $limit),
             'board' => self::searchBoard($tokenGroups, $userId, $limit),
@@ -1238,6 +1257,73 @@ final class EverythingSearch
     }
 
     /** @param list<list<string>> $tokenGroups */
+    private static function searchLedgers(array $tokenGroups, int $userId, int $limit): array
+    {
+        $ids = HouseholdAccess::visibleMemberIds($userId, 'ledgers');
+        if ($ids === []) {
+            return [];
+        }
+        $attAgg = '(SELECT GROUP_CONCAT(la.original_name, \' \') FROM accounting_ledger_attachments la WHERE la.ledger_id = l.id)';
+        $params = [...$ids, $userId];
+        $cols = [
+            'l.subject', 'l.description', 'l.payment_description', 'l.cost_center',
+            'l.invoice_on', 'l.paid_on',
+            'CAST(l.taxable_amount AS TEXT)', 'CAST(l.vat_amount AS TEXT)', 'CAST(l.total_amount AS TEXT)',
+            'CAST(l.debit_amount AS TEXT)', 'CAST(l.credit_amount AS TEXT)', 'CAST(l.collection_days AS TEXT)',
+            $attAgg,
+            "(CASE WHEN l.hide_from_family = 1 THEN 'nascosto famiglia' ELSE 'visibile famiglia' END)",
+        ];
+        $sql = 'SELECT l.*, ' . $attAgg . ' AS att_agg
+             FROM accounting_ledgers l
+             WHERE l.user_id IN (' . self::inClause($ids) . ')
+               AND (l.hide_from_family = 0 OR l.user_id = ?)';
+        if (Household::isOwner($userId)) {
+            $params = $ids;
+            $sql = 'SELECT l.*, ' . $attAgg . ' AS att_agg
+             FROM accounting_ledgers l
+             WHERE l.user_id IN (' . self::inClause($ids) . ')';
+        }
+        $sql .= self::andLikeSql($cols, $tokenGroups, $params);
+        $sql .= ' ORDER BY l.invoice_on DESC, l.id DESC LIMIT ' . (int) $limit;
+        $rows = Database::fetchAll($sql, $params);
+        $out = [];
+        foreach ($rows as $row) {
+            $title = trim((string) ($row['subject'] ?? ''));
+            $desc = trim((string) ($row['description'] ?? ''));
+            if ($title === '') {
+                $title = $desc !== '' ? $desc : ('Scheda #' . (int) $row['id']);
+            } elseif ($desc !== '') {
+                $title .= ' · ' . $desc;
+            }
+            $fields = [
+                ['label' => 'Soggetto', 'value' => (string) ($row['subject'] ?? '')],
+                ['label' => 'Descrizione', 'value' => (string) ($row['description'] ?? '')],
+                ['label' => 'Note', 'value' => (string) ($row['description'] ?? '')],
+                ['label' => 'Pagamento', 'value' => (string) ($row['payment_description'] ?? '')],
+                ['label' => 'Centro di costo', 'value' => (string) ($row['cost_center'] ?? '')],
+                ['label' => 'Imponibile', 'value' => self::amountSearchText((float) ($row['taxable_amount'] ?? 0))],
+                ['label' => 'IVA', 'value' => self::amountSearchText((float) ($row['vat_amount'] ?? 0))],
+                ['label' => 'Totale', 'value' => self::amountSearchText((float) ($row['total_amount'] ?? 0))],
+                ['label' => 'Dare', 'value' => self::amountSearchText((float) ($row['debit_amount'] ?? 0))],
+                ['label' => 'Avere', 'value' => self::amountSearchText((float) ($row['credit_amount'] ?? 0))],
+                ['label' => 'Data', 'value' => self::dateSearchText((string) ($row['invoice_on'] ?? ''))],
+                ['label' => 'Allegati', 'value' => (string) ($row['att_agg'] ?? '')],
+            ];
+            $match = self::matchExcerpt($fields, $tokenGroups, $title);
+            $out[] = [
+                'title' => $title,
+                'url' => '/app/schede-contabili/' . (int) $row['id'],
+                'meta' => self::dateSearchText((string) ($row['invoice_on'] ?? '')),
+                'match_field' => $match['match_field'],
+                'excerpt' => $match['excerpt'],
+                'excerpt_html' => $match['excerpt_html'],
+            ];
+        }
+
+        return self::finalize('ledgers', $out);
+    }
+
+    /** @param list<list<string>> $tokenGroups */
     private static function searchWarehouse(array $tokenGroups, int $userId, int $limit): array
     {
         $hid = Warehouse::householdId($userId);
@@ -1627,6 +1713,7 @@ final class EverythingSearch
             'documents' => ['a.description'],
             'files' => ['a.description'],
             'transactions' => ['t.description'],
+            'ledgers' => ['l.description', 'l.payment_description', 'l.subject'],
             'warehouse' => ['p.notes', 'b.notes', 'c.notes'],
             'work_reports' => ['w.notes', 'w.work_description', 'w.site_description'],
             'board' => ['p.body'],

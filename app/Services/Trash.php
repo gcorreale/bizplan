@@ -13,6 +13,7 @@ use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\TrashItem;
+use App\Models\AccountingLedger;
 use App\Models\Transaction;
 use App\Models\WorkReport;
 use RuntimeException;
@@ -127,6 +128,28 @@ final class Trash
         );
         Database::execute('DELETE FROM transaction_attachments WHERE transaction_id = ?', [$id]);
         self::deleteRecordRow(Transaction::class, $row);
+
+        return $trashId;
+    }
+
+    public static function discardAccountingLedger(array $row, int $userId): int
+    {
+        $id = (int) $row['id'];
+        $attachments = Database::fetchAll('SELECT * FROM accounting_ledger_attachments WHERE ledger_id = ?', [$id]);
+        $title = trim((string) ($row['subject'] ?? ''));
+        if ($title === '') {
+            $title = trim((string) ($row['description'] ?? 'Scheda contabile'));
+        }
+        $trashId = self::discard(
+            'accounting_ledger',
+            $userId,
+            $row,
+            $title,
+            trim((string) ($row['invoice_on'] ?? '') . ' · ' . (string) ($row['total_amount'] ?? '')),
+            ['attachments' => $attachments]
+        );
+        Database::execute('DELETE FROM accounting_ledger_attachments WHERE ledger_id = ?', [$id]);
+        self::deleteRecordRow(AccountingLedger::class, $row);
 
         return $trashId;
     }
@@ -322,6 +345,7 @@ final class Trash
             'deadline' => 'deadlines',
             'contact' => 'contacts',
             'transaction' => 'transactions',
+            'accounting_ledger' => 'accounting_ledgers',
             'work_report' => 'work_reports',
             'commercial_doc' => 'commercial_docs',
             'board_post' => 'board_posts',
@@ -406,6 +430,14 @@ final class Trash
             }
             unset($att);
         }
+        if ($type === 'accounting_ledger' && isset($related['attachments']) && is_array($related['attachments'])) {
+            foreach ($related['attachments'] as &$att) {
+                if ((int) ($att['ledger_id'] ?? 0) === $fromId) {
+                    $att['ledger_id'] = $toId;
+                }
+            }
+            unset($att);
+        }
         if ($type === 'work_report' && isset($related['attachments']) && is_array($related['attachments'])) {
             foreach ($related['attachments'] as &$att) {
                 if ((int) ($att['work_report_id'] ?? 0) === $fromId) {
@@ -479,6 +511,16 @@ final class Trash
                 $att['transaction_id'] = $parentId;
                 unset($att['id']);
                 self::insertRow('transaction_attachments', $att, false);
+            }
+        }
+        if ($type === 'accounting_ledger') {
+            foreach (($related['attachments'] ?? []) as $att) {
+                if (!is_array($att)) {
+                    continue;
+                }
+                $att['ledger_id'] = $parentId;
+                unset($att['id']);
+                self::insertRow('accounting_ledger_attachments', $att, false);
             }
         }
         if ($type === 'work_report') {

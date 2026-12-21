@@ -1,0 +1,308 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\App;
+
+use App\Core\App;
+use App\Core\Auth;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\Uploader;
+use App\Core\Validator;
+use App\Core\View;
+use App\Models\AccountingLedger;
+use App\Models\CompanyAsset;
+use App\Models\Household;
+use App\Models\HouseholdAccess;
+use App\Services\StorageQuota;
+use App\Services\Trash;
+
+final class AccountingLedgerController
+{
+    public function index(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'ledgers');
+        $filters = $this->listFilters($request, $ids);
+        $shared = array_values(array_filter(
+            Household::members($uid),
+            static fn (array $m): bool => in_array((int) $m['id'], $ids, true)
+        ));
+        $perPage = normalize_per_page($request->input('per_page', 25));
+        $page = max(1, $request->int('page', 1));
+        $filtered = AccountingLedger::filtered($ids, $filters, 5000, $uid);
+        $printQuery = array_filter([
+            'from' => $filters['from'] !== '' ? $filters['from'] : null,
+            'to' => $filters['to'] !== '' ? $filters['to'] : null,
+            'user_id' => (int) $filters['user_id'] > 0 ? (string) (int) $filters['user_id'] : null,
+            'q' => $filters['q'] !== '' ? $filters['q'] : null,
+            'soggetto' => $filters['subject'] !== '' ? $filters['subject'] : null,
+            'centro_costo' => $filters['cost_center'] !== '' ? $filters['cost_center'] : null,
+            'stampa' => '1',
+        ], static fn ($v) => $v !== null && $v !== '');
+        if ($request->string('stampa') === '1') {
+            View::render('app.ledgers-print', [
+                'title' => 'Stampa schede contabili',
+                'items' => $filtered,
+                'filters' => $filters,
+                'shared' => $shared,
+            ], '');
+        }
+        [$items, $page, $totalPages, $totalRows] = paginate_slice($filtered, $page, $perPage);
+        View::render('app.ledgers', [
+            'title' => 'Schede contabili',
+            'items' => $items,
+            'filtered' => $filtered,
+            'shared' => $shared,
+            'filters' => $filters,
+            'subjects' => AccountingLedger::subjects($ids, $uid),
+            'costCenters' => AccountingLedger::costCenters($ids, $uid),
+            'perPage' => $perPage,
+            'page' => $page,
+            'totalRows' => $totalRows,
+            'totalPages' => $totalPages,
+            'printUrl' => '/app/schede-contabili?' . http_build_query($printQuery),
+            'currentUserId' => $uid,
+        ], 'app');
+    }
+
+    public function create(Request $request): void
+    {
+        View::render('app.ledger-form', [
+            'title' => 'Nuova Scheda contabile',
+            'ledger' => null,
+            'attachments' => [],
+        ], 'app');
+    }
+
+    public function store(Request $request): void
+    {
+        $uid = Auth::userId();
+        $data = $this->payload($request);
+        $id = AccountingLedger::create(['user_id' => $uid, ...$data]);
+        $this->storeAttachments($request, $id, $uid);
+        Session::flash('success', 'Scheda contabile registrata.');
+        Response::redirect('/app/schede-contabili');
+    }
+
+    public function edit(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ledger = AccountingLedger::findManageable((int) $request->param('id'), $uid, 'ledgers', 'Scheda contabile non trovata.');
+        View::render('app.ledger-form', [
+            'title' => 'Modifica scheda contabile',
+            'ledger' => $ledger,
+            'attachments' => AccountingLedger::attachments((int) $ledger['id']),
+        ], 'app');
+    }
+
+    public function update(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ledger = AccountingLedger::findManageable((int) $request->param('id'), $uid, 'ledgers', 'Scheda contabile non trovata.');
+        $id = (int) $ledger['id'];
+        AccountingLedger::updateById($id, $this->payload($request));
+        $this->storeAttachments($request, $id, $uid);
+        $remove = $request->input('remove_attachments');
+        if (is_array($remove)) {
+            foreach ($remove as $attachmentId) {
+                $aid = (int) $attachmentId;
+                if ($aid > 0) {
+                    AccountingLedger::deleteAttachmentOwned($aid, $uid);
+                }
+            }
+        }
+        Session::flash('success', 'Scheda contabile aggiornata.');
+        Response::redirect('/app/schede-contabili');
+    }
+
+    public function destroy(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ledger = AccountingLedger::findManageable((int) $request->param('id'), $uid, 'ledgers', 'Scheda contabile non trovata.');
+        Trash::discardAccountingLedger($ledger, $uid);
+        Session::flash('success', 'Scheda contabile spostata nel cestino.');
+        Response::redirect('/app/schede-contabili');
+    }
+
+    /**
+     * @param list<int> $ids
+     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_center:string}
+     */
+    private function listFilters(Request $request, array $ids): array
+    {
+        $from = parse_date_ymd($request->string('from'));
+        $to = parse_date_ymd($request->string('to'));
+        $memberRaw = $request->string('user_id');
+        $member = 0;
+        if ($memberRaw !== '' && $memberRaw !== '0') {
+            $member = (int) $memberRaw;
+            if (!in_array($member, $ids, true)) {
+                $member = 0;
+            }
+        }
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'user_id' => $member,
+            'q' => mb_substr($request->string('q'), 0, 120),
+            'subject' => mb_substr($request->string('soggetto'), 0, 160),
+            'cost_center' => mb_substr($request->string('centro_costo'), 0, 120),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(Request $request): array
+    {
+        $errors = Validator::validate($request->all(), [
+            'subject' => 'required',
+            'invoice_on' => 'required',
+            'description' => 'required',
+            'taxable_amount' => 'required',
+            'vat_amount' => 'required',
+            'total_amount' => 'required',
+            'debit_amount' => 'required',
+            'credit_amount' => 'required',
+            'payment_description' => 'required',
+            'cost_center' => 'required',
+        ]);
+        $invoiceOn = parse_date_ymd($request->string('invoice_on'));
+        if ($invoiceOn === '') {
+            $errors['invoice_on'] = 'Indica la data fattura.';
+        }
+        $amounts = [];
+        foreach ([
+            'taxable_amount' => 'Imponibile',
+            'vat_amount' => 'IVA',
+            'total_amount' => 'Totale fattura',
+            'debit_amount' => 'Dare',
+            'credit_amount' => 'Avere',
+        ] as $field => $label) {
+            $parsed = parse_amount_it($request->input($field));
+            if ($parsed === null) {
+                $errors[$field] = $label . ' non valido.';
+            } else {
+                $amounts[$field] = round($parsed, 2);
+            }
+        }
+        $paidOn = parse_date_ymd($request->string('paid_on'));
+        $daysRaw = trim((string) $request->input('collection_days', ''));
+        $days = null;
+        if ($daysRaw !== '') {
+            if (!preg_match('/^-?\d+$/', $daysRaw)) {
+                $errors['collection_days'] = 'I giorni di incasso devono essere un numero intero.';
+            } else {
+                $days = (int) $daysRaw;
+            }
+        } elseif ($paidOn !== '' && $invoiceOn !== '') {
+            $days = AccountingLedger::daysBetween($invoiceOn, $paidOn);
+        }
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+
+        return [
+            'subject' => mb_substr($request->string('subject'), 0, 160),
+            'invoice_on' => $invoiceOn,
+            'description' => mb_substr($request->string('description'), 0, 240),
+            'taxable_amount' => $amounts['taxable_amount'],
+            'vat_amount' => $amounts['vat_amount'],
+            'total_amount' => $amounts['total_amount'],
+            'debit_amount' => $amounts['debit_amount'],
+            'credit_amount' => $amounts['credit_amount'],
+            'collection_days' => $days,
+            'paid_on' => $paidOn,
+            'payment_description' => mb_substr($request->string('payment_description'), 0, 240),
+            'cost_center' => mb_substr($request->string('cost_center'), 0, 120),
+            'hide_from_family' => $request->bool('hide_from_family') ? 1 : 0,
+        ];
+    }
+
+    private function storeAttachments(Request $request, int $ledgerId, int $userId): void
+    {
+        $shared = !$request->bool('hide_from_family');
+        foreach ($this->uploadedFiles($request, 'attachments') as $file) {
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            try {
+                StorageQuota::assertCanStore($userId, (int) ($file['size'] ?? 0));
+                $stored = Uploader::document($file, 'ledgers', 10485760);
+                AccountingLedger::addAttachment($ledgerId, $userId, $stored);
+                $this->mirrorAttachmentToFiles($userId, $stored, $shared, $ledgerId);
+            } catch (\RuntimeException $e) {
+                Session::flash('warn', $e->getMessage());
+            }
+        }
+    }
+
+    /** @param array{path:string,mime:string,size:int,original:string} $stored */
+    private function mirrorAttachmentToFiles(int $userId, array $stored, bool $shared, int $ledgerId): void
+    {
+        $sourcePath = (string) ($stored['path'] ?? '');
+        if ($sourcePath === '' || !str_starts_with($sourcePath, '/uploads/')) {
+            return;
+        }
+        $sourceFull = App::path('public' . $sourcePath);
+        if (!is_file($sourceFull)) {
+            return;
+        }
+        $ext = pathinfo($sourceFull, PATHINFO_EXTENSION);
+        $dir = App::path('public/uploads/files');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        $name = bin2hex(random_bytes(12)) . ($ext !== '' ? '.' . $ext : '');
+        $destFull = $dir . DIRECTORY_SEPARATOR . $name;
+        if (!@copy($sourceFull, $destFull)) {
+            return;
+        }
+        $hid = Household::ensure($userId);
+        $title = mb_substr((string) ($stored['original'] ?? 'Allegato scheda contabile'), 0, 200);
+        CompanyAsset::create([
+            'user_id' => $userId,
+            'household_id' => $hid,
+            'kind' => CompanyAsset::KIND_FILE,
+            'title' => $title !== '' ? $title : 'Allegato scheda #' . $ledgerId,
+            'original_name' => mb_substr((string) ($stored['original'] ?? ''), 0, 240),
+            'path' => '/uploads/files/' . $name,
+            'mime' => mb_substr((string) ($stored['mime'] ?? ''), 0, 120),
+            'size_bytes' => (int) ($stored['size'] ?? 0),
+            'share_mode' => $shared && HouseholdAccess::can($userId, 'files', HouseholdAccess::ACTION_EDIT) ? 'company' : 'private',
+            'supplier' => '',
+            'category' => 'Schede contabili',
+            'cost_center' => '',
+            'description' => 'Caricato dalla scheda contabile #' . $ledgerId,
+            'invoice_number' => '',
+            'document_date' => date('Y-m-d'),
+            'currency' => 'EUR',
+        ]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function uploadedFiles(Request $request, string $key): array
+    {
+        $file = $request->file($key);
+        if ($file === null) {
+            return [];
+        }
+        if (!isset($file['name']) || !is_array($file['name'])) {
+            return [$file];
+        }
+        $out = [];
+        foreach ($file['name'] as $i => $name) {
+            $out[] = [
+                'name' => $name,
+                'type' => $file['type'][$i] ?? '',
+                'tmp_name' => $file['tmp_name'][$i] ?? '',
+                'error' => $file['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+                'size' => $file['size'][$i] ?? 0,
+            ];
+        }
+
+        return $out;
+    }
+}

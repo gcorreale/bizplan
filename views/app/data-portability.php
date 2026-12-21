@@ -139,7 +139,7 @@ $dataHref = static fn (string $sezione): string => $dataBase . '&sezione=' . raw
   <?php elseif ($tab === 'cancella'): ?>
     <section class="card" role="tabpanel" aria-label="Cancella dati">
       <h2>Cancella dati</h2>
-      <p class="muted">Elimina i dati della tua azienda in BizPlan: calendario, prima nota, scadenze, documenti, file, magazzino, rapportini, rubrica, conti, categorie e budget. Restano il tuo account utente (login, password e profilo) e l’appartenenza all’azienda.</p>
+      <p class="muted">Elimina i dati della tua azienda in BizPlan: calendario, prima nota, schede contabili, scadenze, documenti, file, magazzino, rapportini, rubrica, conti, categorie e budget. Restano il tuo account utente (login, password e profilo) e l’appartenenza all’azienda.</p>
       <div class="warn-banner">L’operazione non si può annullare. Esporta prima un backup se ti serve.</div>
       <form
         class="form data-io-form"

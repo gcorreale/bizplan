@@ -369,7 +369,7 @@ final class UserDataPortability
     }
 
     /**
-     * Elimina i dati operativi dell'account (calendario, prima nota, scadenze, documenti, magazzino, ecc.)
+     * Elimina i dati operativi dell'account (calendario, prima nota, schede contabili, scadenze, documenti, magazzino, ecc.)
      * senza toccare l'utente (login, password, 2FA, appartenenza azienda).
      *
      * @return array{cleared: list<string>, warnings: list<string>}
@@ -604,6 +604,10 @@ final class UserDataPortability
         }
         if (in_array('deadlines', $keys, true)) {
             Database::execute('DELETE FROM deadlines WHERE user_id = ?', [$userId]);
+        }
+        if (in_array('transactions', $keys, true) && Database::tableExists('accounting_ledgers')) {
+            \App\Models\AccountingLedger::deleteAttachmentsForUser($userId);
+            Database::execute('DELETE FROM accounting_ledgers WHERE user_id = ?', [$userId]);
         }
         if (in_array('contacts', $keys, true)) {
             $ids = Database::fetchAll('SELECT id FROM contacts WHERE user_id = ?', [$userId]);

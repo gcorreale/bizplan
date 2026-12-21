@@ -12,7 +12,7 @@ $postPath = $isDocuments ? '/app/documenti' : '/app/file';
 $createPath = (string) ($createPath ?? ($basePath . '/carica'));
 $lede = $isDocuments
     ? 'Contratti, certificati e documenti ufficiali. Visualizza, modifica o elimina; aggiungi da pagina dedicata.'
-    : 'Tutti i file visibili: caricati qui, dalla Rubrica, Bacheca, Rapportini, Prima nota e Componenti. I documenti aziendali restano solo in Azienda → Documenti.';
+    : 'Tutti i file visibili: caricati qui, dalla Rubrica, Bacheca, Rapportini, Prima nota, Schede contabili e Componenti. I documenti aziendali restano solo in Azienda → Documenti.';
 $shareLabels = [
     'private' => 'Solo io',
     'company' => 'Tutta l’azienda',

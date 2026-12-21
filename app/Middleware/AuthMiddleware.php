@@ -29,7 +29,7 @@ final class AuthMiddleware
         }
         $module = module_for_path($request->path());
         if ($module === null) {
-            foreach (['/app/preventivi', '/app/ordini', '/app/fatture', '/app/ddt', '/app/avvenimenti', '/app/rapportini', '/app/scadenze', '/app/movimenti', '/app/salvadanaio', '/app/magazzino'] as $prefix) {
+            foreach (['/app/preventivi', '/app/ordini', '/app/fatture', '/app/ddt', '/app/avvenimenti', '/app/rapportini', '/app/scadenze', '/app/movimenti', '/app/salvadanaio', '/app/schede-contabili', '/app/magazzino'] as $prefix) {
                 if ($request->path() === $prefix || str_starts_with($request->path(), $prefix . '/')) {
                     $module = module_for_path($prefix);
                     break;

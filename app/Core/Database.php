@@ -272,6 +272,9 @@ final class Database
             51 => static function (): void {
                 self::ensureEventCostCenterColumn();
             },
+            52 => static function (): void {
+                self::ensureAccountingLedgersTables();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -283,8 +286,8 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version === 48 || $version === 49 || $version === 50 || $version === 51) {
-                    // Outlook / archive-remind / event cost center: sito resta su, feature degrada finché completa.
+                if ($version === 48 || $version === 49 || $version === 50 || $version === 51 || $version === 52) {
+                    // Outlook / archive-remind / event cost center / schede contabili: sito resta su, feature degrada finché completa.
                     continue;
                 }
                 throw $e;
@@ -327,6 +330,11 @@ final class Database
             self::ensureEventCostCenterColumn();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureEventCostCenterColumn fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureAccountingLedgersTables();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureAccountingLedgersTables fallito: ' . $e->getMessage());
         }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -1313,6 +1321,112 @@ final class Database
      * Schema v51: centro di costo sugli avvenimenti (stesso concetto delle scadenze).
      * Idempotente: safe da richiamare in repair.
      */
+    /**
+     * Schema v52: schede contabili / partitario e allegati.
+     * Idempotente: CREATE TABLE IF NOT EXISTS, safe da richiamare in repair.
+     */
+    private static function ensureAccountingLedgersTables(): void
+    {
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS accounting_ledgers (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    user_id INT NOT NULL,
+                    subject VARCHAR(160) NOT NULL DEFAULT \'\',
+                    invoice_on VARCHAR(10) NOT NULL,
+                    description VARCHAR(240) NOT NULL DEFAULT \'\',
+                    taxable_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    vat_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    total_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    debit_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    credit_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    collection_days INT NULL,
+                    paid_on VARCHAR(10) NOT NULL DEFAULT \'\',
+                    payment_description VARCHAR(240) NOT NULL DEFAULT \'\',
+                    cost_center VARCHAR(120) NOT NULL DEFAULT \'\',
+                    hide_from_family TINYINT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS accounting_ledger_attachments (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    ledger_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                    path VARCHAR(255) NOT NULL,
+                    mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                    size_bytes INT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+        } else {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS accounting_ledgers (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    subject TEXT NOT NULL DEFAULT \'\',
+                    invoice_on TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT \'\',
+                    taxable_amount REAL NOT NULL DEFAULT 0,
+                    vat_amount REAL NOT NULL DEFAULT 0,
+                    total_amount REAL NOT NULL DEFAULT 0,
+                    debit_amount REAL NOT NULL DEFAULT 0,
+                    credit_amount REAL NOT NULL DEFAULT 0,
+                    collection_days INTEGER,
+                    paid_on TEXT NOT NULL DEFAULT \'\',
+                    payment_description TEXT NOT NULL DEFAULT \'\',
+                    cost_center TEXT NOT NULL DEFAULT \'\',
+                    hide_from_family INTEGER NOT NULL DEFAULT 0,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS accounting_ledger_attachments (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ledger_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    original_name TEXT NOT NULL DEFAULT \'\',
+                    path TEXT NOT NULL,
+                    mime TEXT NOT NULL DEFAULT \'\',
+                    size_bytes INTEGER NOT NULL DEFAULT 0,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+        }
+        if (self::driver() === 'mysql') {
+            try {
+                self::pdo()->exec('CREATE INDEX idx_ledgers_user ON accounting_ledgers (user_id)');
+            } catch (\Throwable) {
+            }
+            try {
+                self::pdo()->exec('CREATE INDEX idx_ledgers_subject ON accounting_ledgers (subject, invoice_on)');
+            } catch (\Throwable) {
+            }
+            try {
+                self::pdo()->exec('CREATE INDEX idx_ledgers_date ON accounting_ledgers (invoice_on)');
+            } catch (\Throwable) {
+            }
+            try {
+                self::pdo()->exec('CREATE INDEX idx_ledger_attachments_ledger ON accounting_ledger_attachments (ledger_id, id)');
+            } catch (\Throwable) {
+            }
+            try {
+                self::pdo()->exec('CREATE INDEX idx_ledger_attachments_user ON accounting_ledger_attachments (user_id, id)');
+            } catch (\Throwable) {
+            }
+
+            return;
+        }
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ledgers_user ON accounting_ledgers (user_id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ledgers_subject ON accounting_ledgers (subject, invoice_on)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ledgers_date ON accounting_ledgers (invoice_on)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ledger_attachments_ledger ON accounting_ledger_attachments (ledger_id, id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ledger_attachments_user ON accounting_ledger_attachments (user_id, id)');
+    }
+
     private static function ensureEventCostCenterColumn(): void
     {
         if (!self::tableExists('events')) {

@@ -1400,6 +1400,14 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   padding-top: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--card) 88%, var(--ink) 4%);
 }
 .card:has(.table-movements) .table-movements { min-width: 720px; }
+.table-ledgers { min-width: 980px; }
+.table-ledgers .ledger-subject th {
+  text-align: left;
+  background: color-mix(in srgb, var(--pine) 12%, var(--card));
+  font-size: 0.95rem;
+  padding-top: 12px;
+  padding-bottom: 8px;
+}
 .filters { display: grid; gap: 14px; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill {

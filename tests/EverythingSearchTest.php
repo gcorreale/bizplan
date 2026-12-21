@@ -242,7 +242,7 @@ final class EverythingSearchTest extends DatabaseTestCase
         }
 
         $declared = EverythingSearch::declaredSearchExpressions();
-        foreach (['contacts', 'deadlines', 'events', 'documents', 'files', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse', 'work_reports', 'people', 'shifts', 'board'] as $type) {
+        foreach (['contacts', 'deadlines', 'events', 'documents', 'files', 'quotes', 'orders', 'invoices', 'ddt', 'warehouse', 'work_reports', 'people', 'shifts', 'board', 'ledgers'] as $type) {
             $blob = strtolower(implode(' ', $declared[$type] ?? []));
             $this->assertMatchesRegularExpression(
                 '/note|description|body|work_description|site_description|lines_json/',

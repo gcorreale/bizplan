@@ -21,6 +21,7 @@ final class TrashItem extends Model
             'deadline' => 'Scadenza',
             'contact' => 'Contatto',
             'transaction' => 'Movimento',
+            'accounting_ledger' => 'Scheda contabile',
             'work_report' => 'Rapportino',
             'commercial_doc' => 'Documento',
             'board_post' => 'Post-it',

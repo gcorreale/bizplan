@@ -19,12 +19,14 @@ $links = [
     'app.deadline-form' => ['/app/scadenze', 'Scadenze', 'bell'],
     'app.transactions' => ['/app/movimenti', 'Prima nota', 'wallet'],
     'app.transaction-form' => ['/app/movimenti', 'Prima nota', 'wallet'],
+    'app.ledgers' => ['/app/schede-contabili', 'Schede contabili', 'book'],
+    'app.ledger-form' => ['/app/schede-contabili', 'Schede contabili', 'book'],
 ];
 if ((int) ($authUser['piggy_enabled'] ?? 0) === 1) {
     $withPiggy = [];
     foreach ($links as $key => $link) {
         $withPiggy[$key] = $link;
-        if ($key === 'app.transaction-form') {
+        if ($key === 'app.ledger-form') {
             $withPiggy['app.piggy'] = ['/app/salvadanaio', 'Salvadanaio', 'piggy'];
         }
     }
@@ -71,6 +73,7 @@ $navHints = [
     '/app/file' => 'Allegati e foto',
     '/app/scadenze' => 'Promemoria e rate',
     '/app/movimenti' => 'Prima nota: entrate e uscite',
+    '/app/schede-contabili' => 'Partitario per soggetto',
     '/app/salvadanaio' => 'Versamenti e prelievi',
     '/app/magazzino' => 'Prodotti, carichi e giacenze',
     '/app/preventivi' => 'Offerte ai clienti',
@@ -96,7 +99,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=142">
+    <link rel="stylesheet" href="/assets/css/app.css?v=143">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

@@ -1418,7 +1418,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   padding-top: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--card) 88%, var(--ink) 4%);
 }
 .card:has(.table-movements) .table-movements { min-width: 720px; }
-.table-ledgers { min-width: 980px; }
+.table-ledgers { min-width: 1280px; }
 .table-ledgers .ledger-subject th {
   text-align: left;
   background: color-mix(in srgb, var(--pine) 12%, var(--card));
@@ -1426,6 +1426,33 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   padding-top: 12px;
   padding-bottom: 8px;
 }
+.ledger-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.ledger-withholding-box,
+.ledger-notes-box {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 88%, var(--sand) 12%);
+}
+.ledger-withholding-box {
+  display: grid;
+  gap: 8px;
+}
+.ledger-withholding-box p { margin: 0; }
+.ledger-withholding-box strong { font-variant-numeric: tabular-nums; }
+.ledger-notes-box h3 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+.ledger-notes-box textarea { min-height: 120px; width: 100%; }
 .filters { display: grid; gap: 14px; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill {

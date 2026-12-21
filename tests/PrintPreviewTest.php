@@ -62,7 +62,7 @@ final class PrintPreviewTest extends TestCase
         $this->assertStringNotContainsString('setTimeout(() => win.print(), 300)', $js);
 
         $assets = (string) file_get_contents(dirname(__DIR__) . '/views/app/assets.php');
-        $this->assertStringContainsString('/assets/js/file-viewer.js?v=3', $assets);
+        $this->assertStringContainsString('/assets/js/file-viewer.js?v=4', $assets);
     }
 
     public function testPrintEntryPointsUseSharedPreviewFlow(): void

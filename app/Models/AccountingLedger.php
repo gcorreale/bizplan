@@ -14,12 +14,48 @@ final class AccountingLedger extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'subject', 'invoice_on', 'description',
         'taxable_amount', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount',
-        'collection_days', 'paid_on', 'payment_description', 'cost_center', 'hide_from_family',
+        'withholding_percent', 'withholding_amount', 'net_amount',
+        'collection_days', 'paid_on', 'payment_description', 'cost_center', 'notes', 'hide_from_family',
     ];
 
     /**
+     * Importo ritenuta = imponibile × %; netto = totale fattura − ritenuta.
+     *
+     * @return array{withholding_percent:float,withholding_amount:float,net_amount:float}
+     */
+    public static function withholdingParts(float $taxable, float $total, float $percent): array
+    {
+        $percent = round(max(0.0, min(100.0, $percent)), 2);
+        $amount = round($taxable * $percent / 100, 2);
+
+        return [
+            'withholding_percent' => $percent,
+            'withholding_amount' => $amount,
+            'net_amount' => round($total - $amount, 2),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public static function withWithholding(array $row): array
+    {
+        $parts = self::withholdingParts(
+            (float) ($row['taxable_amount'] ?? 0),
+            (float) ($row['total_amount'] ?? 0),
+            (float) ($row['withholding_percent'] ?? 0)
+        );
+        $row['withholding_percent'] = $parts['withholding_percent'];
+        $row['withholding_amount'] = $parts['withholding_amount'];
+        $row['net_amount'] = $parts['net_amount'];
+
+        return $row;
+    }
+
+    /**
      * @param list<int> $ids
-     * @param array{from?:string,to?:string,user_id?:int,q?:string,subject?:string,cost_center?:string} $filters
+     * @param array{from?:string,to?:string,user_id?:int,q?:string,subject?:string,cost_center?:string,withholding?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function filtered(array $ids, array $filters, int $limit = 5000, int $viewerId = 0): array
@@ -61,8 +97,14 @@ final class AccountingLedger extends UserScopedModel
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
             $like = '%' . $q . '%';
-            $sql .= ' AND (l.subject LIKE ? OR l.description LIKE ? OR l.payment_description LIKE ? OR l.cost_center LIKE ?)';
-            array_push($params, $like, $like, $like, $like);
+            $sql .= ' AND (l.subject LIKE ? OR l.description LIKE ? OR l.payment_description LIKE ? OR l.cost_center LIKE ? OR l.notes LIKE ?)';
+            array_push($params, $like, $like, $like, $like, $like);
+        }
+        $withholding = (string) ($filters['withholding'] ?? '');
+        if ($withholding === 'con') {
+            $sql .= ' AND COALESCE(l.withholding_percent, 0) > 0';
+        } elseif ($withholding === 'senza') {
+            $sql .= ' AND COALESCE(l.withholding_percent, 0) = 0';
         }
         $sql .= ' ORDER BY l.subject COLLATE NOCASE ASC, l.invoice_on ASC, l.id ASC LIMIT ' . (int) $limit;
 
@@ -79,6 +121,7 @@ final class AccountingLedger extends UserScopedModel
     {
         $running = [];
         foreach ($rows as &$row) {
+            $row = self::withWithholding($row);
             $key = mb_strtolower(trim((string) ($row['subject'] ?? '')));
             $running[$key] = ($running[$key] ?? 0.0)
                 + (float) ($row['debit_amount'] ?? 0)

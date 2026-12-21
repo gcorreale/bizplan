@@ -167,6 +167,10 @@ CREATE TABLE IF NOT EXISTS accounting_ledgers (
     paid_on TEXT NOT NULL DEFAULT '',
     payment_description TEXT NOT NULL DEFAULT '',
     cost_center TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    withholding_percent REAL NOT NULL DEFAULT 0,
+    withholding_amount REAL NOT NULL DEFAULT 0,
+    net_amount REAL NOT NULL DEFAULT 0,
     hide_from_family INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP

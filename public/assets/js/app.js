@@ -1557,6 +1557,30 @@ document.querySelectorAll('[data-amount-it]').forEach((input) => {
   if (input.value.trim() !== '') sync();
 });
 
+document.querySelectorAll('[data-ledger-form]').forEach((form) => {
+  if (!(form instanceof HTMLFormElement)) return;
+  const taxable = form.querySelector('[name="taxable_amount"]');
+  const total = form.querySelector('[name="total_amount"]');
+  const percent = form.querySelector('[name="withholding_percent"]');
+  const amountOut = form.querySelector('[data-ledger-withholding-amount]');
+  const netOut = form.querySelector('[data-ledger-net]');
+  const refresh = () => {
+    const tax = parseAmountIt(taxable instanceof HTMLInputElement ? taxable.value : '') ?? 0;
+    const tot = parseAmountIt(total instanceof HTMLInputElement ? total.value : '') ?? 0;
+    const pctRaw = percent instanceof HTMLInputElement ? percent.value.trim() : '';
+    const pct = pctRaw === '' ? 0 : (parseAmountIt(pctRaw) ?? 0);
+    const withheld = Math.round((tax * pct / 100) * 100) / 100;
+    const net = Math.round((tot - withheld) * 100) / 100;
+    if (amountOut) amountOut.textContent = formatAmountIt(withheld, true);
+    if (netOut) netOut.textContent = formatAmountIt(net, true);
+  };
+  [taxable, total, percent].forEach((field) => {
+    field?.addEventListener('input', refresh);
+    field?.addEventListener('change', refresh);
+  });
+  refresh();
+});
+
 document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   if (!(form instanceof HTMLFormElement)) return;
   const picks = () => Array.from(form.querySelectorAll('[data-deadline-pick]')).filter((el) => el instanceof HTMLInputElement);

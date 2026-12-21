@@ -22,11 +22,39 @@ final class AccountingLedgerTest extends DatabaseTestCase
         Database::migrate();
         Database::migrate();
         $cols = array_column(Database::fetchAll('PRAGMA table_info(accounting_ledgers)'), 'name');
-        foreach (['subject', 'invoice_on', 'description', 'taxable_amount', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount', 'payment_description', 'cost_center'] as $col) {
+        foreach (['subject', 'invoice_on', 'description', 'taxable_amount', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount', 'payment_description', 'cost_center', 'notes', 'withholding_percent', 'withholding_amount', 'net_amount'] as $col) {
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertGreaterThanOrEqual(52, (int) ($version['v'] ?? 0));
+        $this->assertGreaterThanOrEqual(53, (int) ($version['v'] ?? 0));
+    }
+
+    public function testMigrationAddsNotesAndWithholdingOnLegacyTable(): void
+    {
+        Database::execute('ALTER TABLE accounting_ledgers DROP COLUMN notes');
+        Database::execute('ALTER TABLE accounting_ledgers DROP COLUMN withholding_percent');
+        Database::execute('ALTER TABLE accounting_ledgers DROP COLUMN withholding_amount');
+        Database::execute('ALTER TABLE accounting_ledgers DROP COLUMN net_amount');
+        Database::execute('DELETE FROM schema_migrations WHERE version >= 53');
+        Database::migrate();
+        Database::migrate();
+        $cols = array_column(Database::fetchAll('PRAGMA table_info(accounting_ledgers)'), 'name');
+        foreach (['notes', 'withholding_percent', 'withholding_amount', 'net_amount'] as $col) {
+            $this->assertContains($col, $cols);
+        }
+        $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
+        $this->assertSame(53, (int) ($version['v'] ?? 0));
+    }
+
+    public function testWithholdingUsesTaxablePercentAndTotalMinusWithholding(): void
+    {
+        $parts = AccountingLedger::withholdingParts(1000, 1220, 20);
+        $this->assertSame(20.0, $parts['withholding_percent']);
+        $this->assertSame(200.0, $parts['withholding_amount']);
+        $this->assertSame(1020.0, $parts['net_amount']);
+        $zero = AccountingLedger::withholdingParts(1000, 1220, 0);
+        $this->assertSame(0.0, $zero['withholding_amount']);
+        $this->assertSame(1220.0, $zero['net_amount']);
     }
 
     public function testBalancesAreRunningPerSubject(): void
@@ -79,12 +107,46 @@ final class AccountingLedgerTest extends DatabaseTestCase
             'description' => 'Consulenza speciale',
             'payment_description' => 'Bonifico Quetzal',
             'cost_center' => 'CC-LEDGER',
+            'notes' => 'Nota riservata Axolotl',
+            'withholding_percent' => 20,
         ]);
         $user = User::find($uid);
         $result = EverythingSearch::search($uid, $user, 'quetzal', 'ledgers');
         $this->assertSame(1, $result['total']);
         $this->assertSame('ledgers', $result['items'][0]['type']);
         $this->assertStringContainsString('/app/schede-contabili/', $result['items'][0]['url']);
+        $notes = EverythingSearch::search($uid, $user, 'axolotl', 'ledgers');
+        $this->assertSame(1, $notes['total']);
+        $this->assertSame('Note', $notes['items'][0]['match_field']);
+    }
+
+    public function testListSearchAndWithholdingFilterUseStoredAmounts(): void
+    {
+        $uid = $this->user('Ada', 'ada-ledger-ritenuta@example.test');
+        Household::ensure($uid);
+        $this->ledger($uid, 'Studio Rossi', '2026-06-01', 1000, 0, [
+            'taxable_amount' => 1000,
+            'total_amount' => 1220,
+            'withholding_percent' => 20,
+            'notes' => 'Parcella con ritenuta',
+        ]);
+        $this->ledger($uid, 'Fornitore Bianchi', '2026-06-02', 80, 0, [
+            'notes' => 'Senza trattenuta',
+        ]);
+        $with = AccountingLedger::filtered([$uid], ['withholding' => 'con'], 100, $uid);
+        $this->assertSame(['Studio Rossi'], array_column($with, 'subject'));
+        $this->assertSame(200.0, (float) $with[0]['withholding_amount']);
+        $this->assertSame(1020.0, (float) $with[0]['net_amount']);
+        $without = AccountingLedger::filtered([$uid], ['withholding' => 'senza'], 100, $uid);
+        $this->assertSame(['Fornitore Bianchi'], array_column($without, 'subject'));
+        $notes = AccountingLedger::filtered([$uid], ['q' => 'parcella'], 100, $uid);
+        $this->assertSame(['Studio Rossi'], array_column($notes, 'subject'));
+        $saved = AccountingLedger::find((int) $with[0]['id']);
+        $this->assertNotNull($saved);
+        $this->assertSame(20.0, (float) $saved['withholding_percent']);
+        $this->assertSame(200.0, (float) $saved['withholding_amount']);
+        $this->assertSame(1020.0, (float) $saved['net_amount']);
+        $this->assertSame('Parcella con ritenuta', (string) $saved['notes']);
     }
 
     public function testTrashRoundTripKeepsAttachmentRow(): void
@@ -130,11 +192,26 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $list = (string) file_get_contents(dirname(__DIR__) . '/views/app/ledgers.php');
         $this->assertStringContainsString('Nuova Scheda contabile', $list);
         $this->assertStringContainsString('data-print-sheet', $list);
+        $print = (string) file_get_contents(dirname(__DIR__) . '/views/app/ledgers-print.php');
+        $this->assertStringContainsString('table-ledgers-print', $print);
+        $this->assertStringContainsString('$printLandscape = true', $print);
         $this->assertStringContainsString('name="per_page"', $list);
         $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/ledger-form.php');
         $this->assertStringContainsString('name="attachments[]"', $form);
         $this->assertStringContainsString('name="taxable_amount"', $form);
+        $this->assertStringContainsString('name="withholding_percent"', $form);
+        $this->assertStringContainsString('name="notes"', $form);
+        $this->assertStringContainsString('data-ledger-form', $form);
+        $this->assertStringContainsString('data-ledger-withholding-amount', $form);
+        $this->assertStringContainsString('data-ledger-net', $form);
+        $this->assertStringContainsString('NOTE', $form);
         $this->assertStringNotContainsString('onclick=', $form);
+        $this->assertStringNotContainsString('<script', $form);
+        $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
+        $this->assertStringContainsString('[data-ledger-form]', $js);
+        $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
+        $this->assertStringContainsString('/assets/js/app.js?v=88', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=147', $layout);
     }
 
     /**
@@ -147,15 +224,19 @@ final class AccountingLedgerTest extends DatabaseTestCase
             'subject' => $subject,
             'invoice_on' => $date,
             'description' => $extra['description'] ?? 'Fattura',
-            'taxable_amount' => $debit + $credit,
-            'vat_amount' => 0,
-            'total_amount' => $debit + $credit,
+            'taxable_amount' => $extra['taxable_amount'] ?? ($debit + $credit),
+            'vat_amount' => $extra['vat_amount'] ?? 0,
+            'total_amount' => $extra['total_amount'] ?? ($debit + $credit),
             'debit_amount' => $debit,
             'credit_amount' => $credit,
+            'withholding_percent' => $extra['withholding_percent'] ?? 0,
+            'withholding_amount' => $extra['withholding_amount'] ?? round((float) ($extra['taxable_amount'] ?? ($debit + $credit)) * (float) ($extra['withholding_percent'] ?? 0) / 100, 2),
+            'net_amount' => $extra['net_amount'] ?? round((float) ($extra['total_amount'] ?? ($debit + $credit)) - (float) ($extra['withholding_amount'] ?? round((float) ($extra['taxable_amount'] ?? ($debit + $credit)) * (float) ($extra['withholding_percent'] ?? 0) / 100, 2)), 2),
             'collection_days' => $extra['collection_days'] ?? 30,
             'paid_on' => '',
             'payment_description' => $extra['payment_description'] ?? 'Bonifico',
             'cost_center' => $extra['cost_center'] ?? 'Sede',
+            'notes' => $extra['notes'] ?? '',
             'hide_from_family' => $extra['hide_from_family'] ?? 0,
         ]);
     }

@@ -501,7 +501,7 @@
       return;
     }
     win.document.write('<!doctype html><html><head><title>Anteprima · ' + filename + '</title>');
-    win.document.write('<link rel="stylesheet" href="/assets/css/print-sheet.css?v=1">');
+    win.document.write('<link rel="stylesheet" href="/assets/css/print-sheet.css?v=2">');
     win.document.write('<style id="print-page-rule">@page { size: A4 portrait; }</style>');
     win.document.write('</head><body>');
     win.document.write('<div class="actions" role="toolbar" aria-label="Anteprima di stampa">');

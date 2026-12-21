@@ -1,5 +1,5 @@
 <?php
-$filters = is_array($filters ?? null) ? $filters : ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_center' => ''];
+$filters = is_array($filters ?? null) ? $filters : ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_center' => '', 'withholding' => ''];
 $items = is_array($items ?? null) ? $items : [];
 $filtered = is_array($filtered ?? null) ? $filtered : $items;
 $shared = is_array($shared ?? null) ? $shared : [];
@@ -17,6 +17,7 @@ $queryBase = array_filter([
     'q' => ($filters['q'] ?? '') !== '' ? (string) $filters['q'] : null,
     'soggetto' => ($filters['subject'] ?? '') !== '' ? (string) $filters['subject'] : null,
     'centro_costo' => ($filters['cost_center'] ?? '') !== '' ? (string) $filters['cost_center'] : null,
+    'ritenuta' => ($filters['withholding'] ?? '') !== '' ? (string) $filters['withholding'] : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
 ], static fn ($v) => $v !== null && $v !== '');
 $pageHref = static function (int $target) use ($queryBase): string {
@@ -33,12 +34,17 @@ $hasFilters = ($filters['from'] ?? '') !== ''
     || ($filters['q'] ?? '') !== ''
     || ($filters['subject'] ?? '') !== ''
     || ($filters['cost_center'] ?? '') !== ''
+    || ($filters['withholding'] ?? '') !== ''
     || $perPage !== 25;
 $shownDebit = 0.0;
 $shownCredit = 0.0;
+$shownWithholding = 0.0;
+$shownNet = 0.0;
 foreach ($filtered as $row) {
     $shownDebit += (float) ($row['debit_amount'] ?? 0);
     $shownCredit += (float) ($row['credit_amount'] ?? 0);
+    $shownWithholding += (float) ($row['withholding_amount'] ?? 0);
+    $shownNet += (float) ($row['net_amount'] ?? 0);
 }
 $printUrl = (string) ($printUrl ?? '/app/schede-contabili?stampa=1');
 $fmtDate = static function (string $raw): string {
@@ -58,7 +64,7 @@ $fmtDate = static function (string $raw): string {
 <section class="card">
   <div class="section-head">
     <h2>Filtra le schede contabili</h2>
-    <p class="muted">Dare <?= e(money($shownDebit)) ?> · Avere <?= e(money($shownCredit)) ?> · Saldo <?= e(money($shownDebit - $shownCredit)) ?></p>
+    <p class="muted">Dare <?= e(money($shownDebit)) ?> · Avere <?= e(money($shownCredit)) ?> · Saldo <?= e(money($shownDebit - $shownCredit)) ?> · Ritenute <?= e(money($shownWithholding)) ?> · Netto <?= e(money($shownNet)) ?></p>
   </div>
   <form id="schede-filters" class="filters" method="get" action="/app/schede-contabili">
     <div class="grid-2">
@@ -91,7 +97,15 @@ $fmtDate = static function (string $raw): string {
           <?php endforeach; ?>
         </select>
       </div>
-      <div class="field"><label for="schede-q">Cerca</label><input id="schede-q" name="q" value="<?= e($filters['q'] ?? '') ?>" placeholder="Soggetto, descrizione, pagamento…"></div>
+      <div class="field">
+        <label for="schede-ritenuta">Ritenuta</label>
+        <select id="schede-ritenuta" name="ritenuta">
+          <option value="" <?= ($filters['withholding'] ?? '') === '' ? 'selected' : '' ?>>Tutte</option>
+          <option value="con" <?= ($filters['withholding'] ?? '') === 'con' ? 'selected' : '' ?>>Con ritenuta</option>
+          <option value="senza" <?= ($filters['withholding'] ?? '') === 'senza' ? 'selected' : '' ?>>Senza ritenuta</option>
+        </select>
+      </div>
+      <div class="field"><label for="schede-q">Cerca</label><input id="schede-q" name="q" value="<?= e($filters['q'] ?? '') ?>" placeholder="Soggetto, descrizione, note, pagamento…"></div>
       <div class="field">
         <label for="schede-per-page">Risultati</label>
         <select id="schede-per-page" name="per_page">
@@ -133,6 +147,9 @@ $fmtDate = static function (string $raw): string {
         <th class="num">Imponibile</th>
         <th class="num">IVA</th>
         <th class="num">Totale fattura</th>
+        <th class="num">Rit. %</th>
+        <th class="num">Ritenuta</th>
+        <th class="num">Netto</th>
         <th class="num">Dare</th>
         <th class="num">Avere</th>
         <th class="num">Saldo</th>
@@ -150,13 +167,19 @@ $fmtDate = static function (string $raw): string {
           $currentSubject = $subject;
     ?>
       <tr class="ledger-subject">
-        <th colspan="11">Soggetto: <?= e($subject !== '' ? $subject : 'Senza soggetto') ?></th>
+        <th colspan="14">Soggetto: <?= e($subject !== '' ? $subject : 'Senza soggetto') ?></th>
       </tr>
     <?php endif; ?>
       <tr>
         <td><?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?></td>
         <td>
           <?= e((string) ($row['description'] ?? '')) ?>
+          <?php
+            $note = trim((string) ($row['notes'] ?? ''));
+            if ($note !== ''):
+          ?>
+            <span class="ledger-note"><?= e(mb_strimwidth($note, 0, 90, '…')) ?></span>
+          <?php endif; ?>
           <?php if (trim((string) ($row['cost_center'] ?? '')) !== ''): ?>
             <span class="tx-badge"><?= e((string) $row['cost_center']) ?></span>
           <?php endif; ?>
@@ -170,6 +193,9 @@ $fmtDate = static function (string $raw): string {
         <td class="num"><?= e(money((float) ($row['taxable_amount'] ?? 0))) ?></td>
         <td class="num"><?= e(money((float) ($row['vat_amount'] ?? 0))) ?></td>
         <td class="num"><?= e(money((float) ($row['total_amount'] ?? 0))) ?></td>
+        <td class="num"><?= e(format_amount_it((float) ($row['withholding_percent'] ?? 0))) ?>%</td>
+        <td class="num"><?= e(money((float) ($row['withholding_amount'] ?? 0))) ?></td>
+        <td class="num"><?= e(money((float) ($row['net_amount'] ?? 0))) ?></td>
         <td class="num"><?= e(money((float) ($row['debit_amount'] ?? 0))) ?></td>
         <td class="num"><?= e(money((float) ($row['credit_amount'] ?? 0))) ?></td>
         <td class="num"><?= e(money((float) ($row['balance'] ?? 0))) ?></td>

@@ -27,17 +27,18 @@ $printMeta = trim((string) ($printMeta ?? ''));
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anteprima · <?= e($title ?? 'Stampa') ?></title>
-  <link rel="stylesheet" href="/assets/css/print-sheet.css?v=1">
-  <style id="print-page-rule">@page { size: A4 portrait; }</style>
+  <link rel="stylesheet" href="/assets/css/print-sheet.css?v=2">
+  <?php $printLandscape = !empty($printLandscape); ?>
+  <style id="print-page-rule">@page { size: A4 <?= $printLandscape ? 'landscape' : 'portrait' ?>; }</style>
 </head>
-<body>
+<body<?= $printLandscape ? ' class="print-landscape"' : '' ?>>
   <div class="actions" role="toolbar" aria-label="Anteprima di stampa">
     <span class="actions-label">Anteprima di stampa</span>
     <label class="orient">
       Orientamento
       <select data-print-orientation aria-label="Orientamento pagina">
-        <option value="portrait" selected>Verticale</option>
-        <option value="landscape">Orizzontale</option>
+        <option value="portrait" <?= empty($printLandscape) ? 'selected' : '' ?>>Verticale</option>
+        <option value="landscape" <?= !empty($printLandscape) ? 'selected' : '' ?>>Orizzontale</option>
       </select>
     </label>
     <button class="primary" type="button" data-print-action="print">Stampa</button>

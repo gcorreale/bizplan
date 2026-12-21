@@ -27,12 +27,23 @@ $amountValue = static function (string $key) use ($current, $editing): string {
     return (string) $raw;
 };
 $heading = $editing ? 'Modifica scheda contabile' : 'Nuova Scheda contabile';
+$percentRaw = $current('withholding_percent', $editing ? '0' : '0');
+$percentValue = is_numeric($percentRaw) && !is_string($percentRaw)
+    ? format_amount_it((float) $percentRaw)
+    : (string) $percentRaw;
+if ($percentValue === '') {
+    $percentValue = '0';
+}
+$taxableNow = parse_amount_it($current('taxable_amount', '0')) ?? 0.0;
+$totalNow = parse_amount_it($current('total_amount', '0')) ?? 0.0;
+$percentNow = parse_amount_it($percentValue) ?? 0.0;
+$partsNow = \App\Models\AccountingLedger::withholdingParts($taxableNow, $totalNow, $percentNow);
 ?>
 <section class="card">
   <p><a href="/app/schede-contabili">← Schede contabili</a></p>
   <h2><?= e($heading) ?></h2>
-  <p class="muted">Registra la riga di partitario: soggetto, data e descrizione fattura, imponibile, IVA, totale, dare, avere, descrizione pagamento e centro di costo. Puoi allegare un file.</p>
-  <form class="form" method="post" action="<?= $editing ? '/app/schede-contabili/' . (int) $ledger['id'] : '/app/schede-contabili' ?>" enctype="multipart/form-data">
+  <p class="muted">Registra la riga di partitario: soggetto, data e descrizione fattura, imponibile, IVA, totale, ritenuta d'acconto, dare, avere, descrizione pagamento, centro di costo e note. Puoi allegare un file.</p>
+  <form class="form" method="post" action="<?= $editing ? '/app/schede-contabili/' . (int) $ledger['id'] : '/app/schede-contabili' ?>" enctype="multipart/form-data" data-ledger-form>
     <?= csrf_field() ?>
     <div class="grid-2">
       <div class="field">
@@ -71,6 +82,11 @@ $heading = $editing ? 'Modifica scheda contabile' : 'Nuova Scheda contabile';
         <?php if (!empty($errors['total_amount'])): ?><span class="field-error"><?= e($errors['total_amount']) ?></span><?php endif; ?>
       </div>
       <div class="field">
+        <label for="ledger-withholding">Ritenuta d'acconto %</label>
+        <input id="ledger-withholding" name="withholding_percent" inputmode="decimal" value="<?= e($percentValue) ?>" placeholder="Es. 20">
+        <?php if (!empty($errors['withholding_percent'])): ?><span class="field-error"><?= e($errors['withholding_percent']) ?></span><?php endif; ?>
+      </div>
+      <div class="field">
         <label for="ledger-debit">Dare</label>
         <input id="ledger-debit" name="debit_amount" required inputmode="decimal" value="<?= e($amountValue('debit_amount')) ?>">
         <?php if (!empty($errors['debit_amount'])): ?><span class="field-error"><?= e($errors['debit_amount']) ?></span><?php endif; ?>
@@ -94,6 +110,16 @@ $heading = $editing ? 'Modifica scheda contabile' : 'Nuova Scheda contabile';
         <input id="ledger-pay-desc" name="payment_description" required maxlength="240" value="<?= e((string) $current('payment_description')) ?>">
         <?php if (!empty($errors['payment_description'])): ?><span class="field-error"><?= e($errors['payment_description']) ?></span><?php endif; ?>
       </div>
+    </div>
+    <div class="ledger-withholding-box" aria-live="polite">
+      <p><span>Importo ritenuta</span> <strong data-ledger-withholding-amount><?= e(money($partsNow['withholding_amount'])) ?></strong></p>
+      <p><span>Netto</span> <strong data-ledger-net><?= e(money($partsNow['net_amount'])) ?></strong></p>
+      <p class="muted">Importo ritenuta = imponibile × percentuale. Netto = totale fattura − ritenuta.</p>
+    </div>
+    <div class="ledger-notes-box">
+      <h3>NOTE</h3>
+      <label for="ledger-notes">Note</label>
+      <textarea id="ledger-notes" name="notes" rows="5" maxlength="4000" placeholder="Annotazioni sulla scheda contabile"><?= e((string) $current('notes')) ?></textarea>
     </div>
     <?php if ($attachments !== []): ?>
       <ul class="report-attachments">

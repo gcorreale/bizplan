@@ -7,6 +7,7 @@ $to = (string) ($filters['to'] ?? '');
 $q = trim((string) ($filters['q'] ?? ''));
 $subject = trim((string) ($filters['subject'] ?? ''));
 $costCenter = trim((string) ($filters['cost_center'] ?? ''));
+$withholding = (string) ($filters['withholding'] ?? '');
 $userId = (int) ($filters['user_id'] ?? 0);
 $who = 'Tutti';
 if ($userId > 0) {
@@ -20,10 +21,15 @@ if ($userId > 0) {
 }
 $sumDebit = 0.0;
 $sumCredit = 0.0;
+$sumWithholding = 0.0;
+$sumNet = 0.0;
 foreach ($items as $row) {
     $sumDebit += (float) ($row['debit_amount'] ?? 0);
     $sumCredit += (float) ($row['credit_amount'] ?? 0);
+    $sumWithholding += (float) ($row['withholding_amount'] ?? 0);
+    $sumNet += (float) ($row['net_amount'] ?? 0);
 }
+$printLandscape = true;
 $printHeading = 'Schede contabili filtrate';
 $metaBits = ['Chi: ' . e($who)];
 if ($from !== '') {
@@ -37,6 +43,11 @@ if ($subject !== '') {
 }
 if ($costCenter !== '') {
     $metaBits[] = 'Centro di costo: ' . e($costCenter);
+}
+if ($withholding === 'con') {
+    $metaBits[] = 'Con ritenuta';
+} elseif ($withholding === 'senza') {
+    $metaBits[] = 'Senza ritenuta';
 }
 if ($q !== '') {
     $metaBits[] = 'Cerca: ' . e($q);
@@ -57,7 +68,7 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
   <?php if ($items === []): ?>
     <p class="empty">Nessuna scheda contabile con i filtri scelti.</p>
   <?php else: ?>
-    <table>
+    <table class="table-ledgers-print">
       <thead>
         <tr>
           <th>Data fattura</th>
@@ -65,6 +76,9 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
           <th class="num">Imponibile</th>
           <th class="num">IVA</th>
           <th class="num">Totale fattura</th>
+          <th class="num">Rit. %</th>
+          <th class="num">Ritenuta</th>
+          <th class="num">Netto</th>
           <th class="num">Dare</th>
           <th class="num">Avere</th>
           <th class="num">Saldo</th>
@@ -81,15 +95,23 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
               $currentSubject = $rowSubject;
         ?>
           <tr>
-            <th colspan="10">Soggetto: <?= e($rowSubject !== '' ? $rowSubject : 'Senza soggetto') ?></th>
+            <th colspan="13">Soggetto: <?= e($rowSubject !== '' ? $rowSubject : 'Senza soggetto') ?></th>
           </tr>
         <?php endif; ?>
           <tr>
             <td><?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?></td>
-            <td><?= e((string) ($row['description'] ?? '')) ?></td>
+            <td>
+              <?= e((string) ($row['description'] ?? '')) ?>
+              <?php if (trim((string) ($row['notes'] ?? '')) !== ''): ?>
+                <br><span><?= e((string) $row['notes']) ?></span>
+              <?php endif; ?>
+            </td>
             <td class="num"><?= e(money((float) ($row['taxable_amount'] ?? 0))) ?></td>
             <td class="num"><?= e(money((float) ($row['vat_amount'] ?? 0))) ?></td>
             <td class="num"><?= e(money((float) ($row['total_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(format_amount_it((float) ($row['withholding_percent'] ?? 0))) ?>%</td>
+            <td class="num"><?= e(money((float) ($row['withholding_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($row['net_amount'] ?? 0))) ?></td>
             <td class="num"><?= e(money((float) ($row['debit_amount'] ?? 0))) ?></td>
             <td class="num"><?= e(money((float) ($row['credit_amount'] ?? 0))) ?></td>
             <td class="num"><?= e(money((float) ($row['balance'] ?? 0))) ?></td>
@@ -101,6 +123,9 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
       <tfoot>
         <tr>
           <td colspan="5">Totali filtrati · <?= count($items) ?> sched<?= count($items) === 1 ? 'a' : 'e' ?></td>
+          <td class="num"></td>
+          <td class="num"><?= e(money($sumWithholding)) ?></td>
+          <td class="num"><?= e(money($sumNet)) ?></td>
           <td class="num"><?= e(money($sumDebit)) ?></td>
           <td class="num"><?= e(money($sumCredit)) ?></td>
           <td class="num"><?= e(money($sumDebit - $sumCredit)) ?></td>

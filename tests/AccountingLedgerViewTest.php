@@ -52,18 +52,58 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('Soggetto: Alfa Srl', $html);
         $this->assertStringContainsString('Data fattura', $html);
         $this->assertStringContainsString('Imponibile', $html);
+        $this->assertStringContainsString('Rit. %', $html);
+        $this->assertStringContainsString('Ritenuta', $html);
+        $this->assertStringContainsString('Netto', $html);
         $this->assertStringContainsString('gg incasso', $html);
         $this->assertStringContainsString('Descrizione pagamento', $html);
         $this->assertStringContainsString('122,00 €', $html);
         $this->assertStringContainsString('72,00 €', $html);
         $this->assertStringContainsString('Nuova Scheda contabile', $html);
+        $this->assertStringContainsString('name="ritenuta"', $html);
         $this->assertSame(1, substr_count($html, 'Soggetto: Alfa Srl'));
+    }
+
+    public function testFormShowsNotesBoxAndLiveWithholdingTotals(): void
+    {
+        $ledger = [
+            'id' => 9,
+            'subject' => 'Alfa Srl',
+            'invoice_on' => '2026-01-10',
+            'description' => 'Fattura 10',
+            'taxable_amount' => 1000,
+            'vat_amount' => 220,
+            'total_amount' => 1220,
+            'withholding_percent' => 20,
+            'debit_amount' => 1220,
+            'credit_amount' => 0,
+            'paid_on' => '',
+            'collection_days' => 30,
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+            'notes' => 'Nota di prova',
+            'hide_from_family' => 0,
+        ];
+        $old = [];
+        $errors = [];
+        $attachments = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/ledger-form.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('NOTE', $html);
+        $this->assertStringContainsString('name="notes"', $html);
+        $this->assertStringContainsString('Nota di prova', $html);
+        $this->assertStringContainsString('Ritenuta d\'acconto %', $html);
+        $this->assertStringContainsString('200,00 €', $html);
+        $this->assertStringContainsString('1.020,00 €', $html);
+        $this->assertStringContainsString('data-ledger-form', $html);
+        $this->assertStringNotContainsString('<script', $html);
     }
 
     /** @param list<array<string, mixed>> $items */
     private function render(array $items): string
     {
-        $filters = ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_center' => ''];
+        $filters = ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_center' => '', 'withholding' => ''];
         $shared = [];
         $subjects = ['Alfa Srl'];
         $costCenters = ['Sede'];

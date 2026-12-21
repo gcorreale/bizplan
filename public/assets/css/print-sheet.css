@@ -69,6 +69,25 @@ body {
 body.print-landscape .sheet {
   max-width: 1200px;
 }
+.sheet:has(.table-ledgers-print) {
+  max-width: min(1280px, calc(100% - 8px));
+  overflow-x: auto;
+}
+.table-ledgers-print {
+  font-size: 0.78rem;
+}
+.table-ledgers-print th,
+.table-ledgers-print td {
+  padding: 6px 4px;
+}
+.table-ledgers-print th {
+  font-size: 0.64rem;
+  white-space: normal;
+}
+.table-ledgers-print td:nth-child(2) {
+  min-width: 7.5rem;
+  white-space: normal;
+}
 .brand {
   display: flex;
   align-items: center;
@@ -212,6 +231,7 @@ em {
     border-radius: 0;
     box-shadow: none;
     padding: 0;
+    overflow: visible;
   }
   .sheet, .print-section, table {
     -webkit-print-color-adjust: exact;

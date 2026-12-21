@@ -275,6 +275,9 @@ final class Database
             52 => static function (): void {
                 self::ensureAccountingLedgersTables();
             },
+            53 => static function (): void {
+                self::ensureAccountingLedgerNotesAndWithholding();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -286,7 +289,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version === 48 || $version === 49 || $version === 50 || $version === 51 || $version === 52) {
+                if ($version === 48 || $version === 49 || $version === 50 || $version === 51 || $version === 52 || $version === 53) {
                     // Outlook / archive-remind / event cost center / schede contabili: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -335,6 +338,11 @@ final class Database
             self::ensureAccountingLedgersTables();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureAccountingLedgersTables fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureAccountingLedgerNotesAndWithholding();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureAccountingLedgerNotesAndWithholding fallito: ' . $e->getMessage());
         }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -1344,6 +1352,10 @@ final class Database
                     paid_on VARCHAR(10) NOT NULL DEFAULT \'\',
                     payment_description VARCHAR(240) NOT NULL DEFAULT \'\',
                     cost_center VARCHAR(120) NOT NULL DEFAULT \'\',
+                    notes TEXT NULL,
+                    withholding_percent DECIMAL(6,2) NOT NULL DEFAULT 0,
+                    withholding_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    net_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
                     hide_from_family TINYINT NOT NULL DEFAULT 0,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -1378,6 +1390,10 @@ final class Database
                     paid_on TEXT NOT NULL DEFAULT \'\',
                     payment_description TEXT NOT NULL DEFAULT \'\',
                     cost_center TEXT NOT NULL DEFAULT \'\',
+                    notes TEXT NOT NULL DEFAULT \'\',
+                    withholding_percent REAL NOT NULL DEFAULT 0,
+                    withholding_amount REAL NOT NULL DEFAULT 0,
+                    net_amount REAL NOT NULL DEFAULT 0,
                     hide_from_family INTEGER NOT NULL DEFAULT 0,
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -1425,6 +1441,39 @@ final class Database
         self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ledgers_date ON accounting_ledgers (invoice_on)');
         self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ledger_attachments_ledger ON accounting_ledger_attachments (ledger_id, id)');
         self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_ledger_attachments_user ON accounting_ledger_attachments (user_id, id)');
+    }
+
+    /**
+     * Schema v53: note e ritenuta d'acconto sulle schede contabili.
+     * Idempotente: ensureColumn + ricalcolo importo/netto.
+     */
+    private static function ensureAccountingLedgerNotesAndWithholding(): void
+    {
+        if (!self::tableExists('accounting_ledgers')) {
+            self::ensureAccountingLedgersTables();
+        }
+        if (!self::tableExists('accounting_ledgers')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::ensureColumn('accounting_ledgers', 'notes', 'TEXT NULL');
+            self::ensureColumn('accounting_ledgers', 'withholding_percent', 'DECIMAL(6,2) NOT NULL DEFAULT 0');
+            self::ensureColumn('accounting_ledgers', 'withholding_amount', 'DECIMAL(14,2) NOT NULL DEFAULT 0');
+            self::ensureColumn('accounting_ledgers', 'net_amount', 'DECIMAL(14,2) NOT NULL DEFAULT 0');
+        } else {
+            self::ensureColumn('accounting_ledgers', 'notes', "TEXT NOT NULL DEFAULT ''");
+            self::ensureColumn('accounting_ledgers', 'withholding_percent', 'REAL NOT NULL DEFAULT 0');
+            self::ensureColumn('accounting_ledgers', 'withholding_amount', 'REAL NOT NULL DEFAULT 0');
+            self::ensureColumn('accounting_ledgers', 'net_amount', 'REAL NOT NULL DEFAULT 0');
+        }
+        self::execute(
+            "UPDATE accounting_ledgers SET notes = '' WHERE notes IS NULL"
+        );
+        self::execute(
+            'UPDATE accounting_ledgers
+             SET withholding_amount = ROUND(COALESCE(taxable_amount, 0) * COALESCE(withholding_percent, 0) / 100.0, 2),
+                 net_amount = ROUND(COALESCE(total_amount, 0) - (COALESCE(taxable_amount, 0) * COALESCE(withholding_percent, 0) / 100.0), 2)'
+        );
     }
 
     private static function ensureEventCostCenterColumn(): void

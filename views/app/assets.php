@@ -694,4 +694,4 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
   </div>
 </dialog>
 <script type="application/json" id="file-viewer-csrf"><?= json_encode(['token' => \App\Core\Csrf::token()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/file-viewer.js?v=3"></script>
+<script src="/assets/js/file-viewer.js?v=4"></script>

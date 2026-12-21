@@ -40,6 +40,7 @@ final class AccountingLedgerController
             'q' => $filters['q'] !== '' ? $filters['q'] : null,
             'soggetto' => $filters['subject'] !== '' ? $filters['subject'] : null,
             'centro_costo' => $filters['cost_center'] !== '' ? $filters['cost_center'] : null,
+            'ritenuta' => $filters['withholding'] !== '' ? $filters['withholding'] : null,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
         if ($request->string('stampa') === '1') {
@@ -129,7 +130,7 @@ final class AccountingLedgerController
 
     /**
      * @param list<int> $ids
-     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_center:string}
+     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_center:string,withholding:string}
      */
     private function listFilters(Request $request, array $ids): array
     {
@@ -143,6 +144,10 @@ final class AccountingLedgerController
                 $member = 0;
             }
         }
+        $withholding = $request->string('ritenuta');
+        if (!in_array($withholding, ['con', 'senza'], true)) {
+            $withholding = '';
+        }
 
         return [
             'from' => $from,
@@ -151,6 +156,7 @@ final class AccountingLedgerController
             'q' => mb_substr($request->string('q'), 0, 120),
             'subject' => mb_substr($request->string('soggetto'), 0, 160),
             'cost_center' => mb_substr($request->string('centro_costo'), 0, 120),
+            'withholding' => $withholding,
         ];
     }
 
@@ -188,6 +194,16 @@ final class AccountingLedgerController
                 $amounts[$field] = round($parsed, 2);
             }
         }
+        $percentRaw = trim((string) $request->input('withholding_percent', ''));
+        $percent = 0.0;
+        if ($percentRaw !== '') {
+            $parsedPercent = parse_amount_it($percentRaw);
+            if ($parsedPercent === null || $parsedPercent > 100) {
+                $errors['withholding_percent'] = 'La ritenuta d\'acconto deve essere una percentuale tra 0 e 100.';
+            } else {
+                $percent = round($parsedPercent, 2);
+            }
+        }
         $paidOn = parse_date_ymd($request->string('paid_on'));
         $daysRaw = trim((string) $request->input('collection_days', ''));
         $days = null;
@@ -204,6 +220,12 @@ final class AccountingLedgerController
             Validator::fail($request, $errors);
         }
 
+        $parts = AccountingLedger::withholdingParts(
+            $amounts['taxable_amount'],
+            $amounts['total_amount'],
+            $percent
+        );
+
         return [
             'subject' => mb_substr($request->string('subject'), 0, 160),
             'invoice_on' => $invoiceOn,
@@ -213,10 +235,14 @@ final class AccountingLedgerController
             'total_amount' => $amounts['total_amount'],
             'debit_amount' => $amounts['debit_amount'],
             'credit_amount' => $amounts['credit_amount'],
+            'withholding_percent' => $parts['withholding_percent'],
+            'withholding_amount' => $parts['withholding_amount'],
+            'net_amount' => $parts['net_amount'],
             'collection_days' => $days,
             'paid_on' => $paidOn,
             'payment_description' => mb_substr($request->string('payment_description'), 0, 240),
             'cost_center' => mb_substr($request->string('cost_center'), 0, 120),
+            'notes' => mb_substr($request->string('notes'), 0, 4000),
             'hide_from_family' => $request->bool('hide_from_family') ? 1 : 0,
         ];
     }

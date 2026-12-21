@@ -72,6 +72,7 @@ final class AccountingLedgerViewTest extends TestCase
             'invoice_on' => '2026-01-10',
             'description' => 'Fattura 10',
             'taxable_amount' => 1000,
+            'vat_percent' => 22,
             'vat_amount' => 220,
             'total_amount' => 1220,
             'withholding_percent' => 20,
@@ -94,9 +95,15 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('name="notes"', $html);
         $this->assertStringContainsString('Nota di prova', $html);
         $this->assertStringContainsString('Ritenuta d\'acconto %', $html);
+        $this->assertStringContainsString('IVA %', $html);
+        $this->assertStringContainsString('name="vat_percent"', $html);
+        $this->assertStringContainsString('220,00 €', $html);
         $this->assertStringContainsString('200,00 €', $html);
         $this->assertStringContainsString('1.020,00 €', $html);
         $this->assertStringContainsString('data-ledger-form', $html);
+        $this->assertStringContainsString('ledger-amounts-row', $html);
+        $this->assertStringContainsString('ledger-pay-row', $html);
+        $this->assertStringContainsString('Descrizione pagamento', $html);
         $this->assertStringNotContainsString('<script', $html);
     }
 

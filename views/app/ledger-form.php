@@ -35,15 +35,29 @@ if ($percentValue === '') {
     $percentValue = '0';
 }
 $taxableNow = parse_amount_it($current('taxable_amount', '0')) ?? 0.0;
-$totalNow = parse_amount_it($current('total_amount', '0')) ?? 0.0;
+$vatAmountNow = parse_amount_it($current('vat_amount', '0')) ?? 0.0;
+$vatPercentRaw = $current('vat_percent', '');
+$vatPercentValue = is_numeric($vatPercentRaw) && !is_string($vatPercentRaw)
+    ? format_amount_it((float) $vatPercentRaw)
+    : (string) $vatPercentRaw;
+if ($vatPercentValue === '' && $editing) {
+    $vatPercentValue = format_amount_it(\App\Models\AccountingLedger::vatPercentFromAmounts($taxableNow, $vatAmountNow));
+}
+if ($vatPercentValue === '') {
+    $vatPercentValue = '0';
+}
+$vatPercentNow = parse_amount_it($vatPercentValue) ?? 0.0;
+$vatNow = \App\Models\AccountingLedger::vatParts($taxableNow, $vatPercentNow);
+$totalNow = $vatNow['total_amount'];
+$totalDisplay = format_amount_it($totalNow);
 $percentNow = parse_amount_it($percentValue) ?? 0.0;
 $partsNow = \App\Models\AccountingLedger::withholdingParts($taxableNow, $totalNow, $percentNow);
 ?>
 <section class="card">
   <p><a href="/app/schede-contabili">← Schede contabili</a></p>
   <h2><?= e($heading) ?></h2>
-  <p class="muted">Registra la riga di partitario: soggetto, data e descrizione fattura, imponibile, IVA, totale, ritenuta d'acconto, dare, avere, descrizione pagamento, centro di costo e note. Puoi allegare un file.</p>
-  <form class="form" method="post" action="<?= $editing ? '/app/schede-contabili/' . (int) $ledger['id'] : '/app/schede-contabili' ?>" enctype="multipart/form-data" data-ledger-form>
+  <p class="muted">Registra la riga di partitario: soggetto, data e descrizione fattura, imponibile, IVA %, totale, ritenuta d'acconto, dare, avere, descrizione pagamento, centro di costo e note. Puoi allegare un file.</p>
+  <form class="form ledger-form" method="post" action="<?= $editing ? '/app/schede-contabili/' . (int) $ledger['id'] : '/app/schede-contabili' ?>" enctype="multipart/form-data" data-ledger-form>
     <?= csrf_field() ?>
     <div class="grid-2">
       <div class="field">
@@ -66,25 +80,22 @@ $partsNow = \App\Models\AccountingLedger::withholdingParts($taxableNow, $totalNo
         <input id="ledger-cost" name="cost_center" required maxlength="120" value="<?= e((string) $current('cost_center')) ?>" placeholder="Es. sede, progetto, reparto…">
         <?php if (!empty($errors['cost_center'])): ?><span class="field-error"><?= e($errors['cost_center']) ?></span><?php endif; ?>
       </div>
+    </div>
+    <div class="ledger-amounts-row">
       <div class="field">
         <label for="ledger-taxable">Imponibile</label>
         <input id="ledger-taxable" name="taxable_amount" required inputmode="decimal" value="<?= e($amountValue('taxable_amount')) ?>">
         <?php if (!empty($errors['taxable_amount'])): ?><span class="field-error"><?= e($errors['taxable_amount']) ?></span><?php endif; ?>
       </div>
       <div class="field">
-        <label for="ledger-vat">IVA</label>
-        <input id="ledger-vat" name="vat_amount" required inputmode="decimal" value="<?= e($amountValue('vat_amount')) ?>">
-        <?php if (!empty($errors['vat_amount'])): ?><span class="field-error"><?= e($errors['vat_amount']) ?></span><?php endif; ?>
+        <label for="ledger-vat">IVA %</label>
+        <input id="ledger-vat" name="vat_percent" required inputmode="decimal" value="<?= e($vatPercentValue) ?>" placeholder="Es. 22">
+        <?php if (!empty($errors['vat_percent'])): ?><span class="field-error"><?= e($errors['vat_percent']) ?></span><?php endif; ?>
       </div>
       <div class="field">
         <label for="ledger-total">Totale fattura</label>
-        <input id="ledger-total" name="total_amount" required inputmode="decimal" value="<?= e($amountValue('total_amount')) ?>">
+        <input id="ledger-total" name="total_amount" required inputmode="decimal" readonly value="<?= e($totalDisplay) ?>">
         <?php if (!empty($errors['total_amount'])): ?><span class="field-error"><?= e($errors['total_amount']) ?></span><?php endif; ?>
-      </div>
-      <div class="field">
-        <label for="ledger-withholding">Ritenuta d'acconto %</label>
-        <input id="ledger-withholding" name="withholding_percent" inputmode="decimal" value="<?= e($percentValue) ?>" placeholder="Es. 20">
-        <?php if (!empty($errors['withholding_percent'])): ?><span class="field-error"><?= e($errors['withholding_percent']) ?></span><?php endif; ?>
       </div>
       <div class="field">
         <label for="ledger-debit">Dare</label>
@@ -96,13 +107,15 @@ $partsNow = \App\Models\AccountingLedger::withholdingParts($taxableNow, $totalNo
         <input id="ledger-credit" name="credit_amount" required inputmode="decimal" value="<?= e($amountValue('credit_amount')) ?>">
         <?php if (!empty($errors['credit_amount'])): ?><span class="field-error"><?= e($errors['credit_amount']) ?></span><?php endif; ?>
       </div>
+    </div>
+    <div class="ledger-pay-row">
       <div class="field">
-        <label for="ledger-paid">Data incasso / pagamento</label>
+        <label for="ledger-paid">Data incasso</label>
         <input id="ledger-paid" type="date" name="paid_on" value="<?= e((string) $current('paid_on')) ?>">
       </div>
       <div class="field">
         <label for="ledger-days">gg incasso</label>
-        <input id="ledger-days" name="collection_days" inputmode="numeric" value="<?= e((string) $current('collection_days')) ?>" placeholder="Calcolati se indichi la data di incasso">
+        <input id="ledger-days" name="collection_days" inputmode="numeric" value="<?= e((string) $current('collection_days')) ?>" placeholder="Dalla data incasso">
         <?php if (!empty($errors['collection_days'])): ?><span class="field-error"><?= e($errors['collection_days']) ?></span><?php endif; ?>
       </div>
       <div class="field">
@@ -111,10 +124,18 @@ $partsNow = \App\Models\AccountingLedger::withholdingParts($taxableNow, $totalNo
         <?php if (!empty($errors['payment_description'])): ?><span class="field-error"><?= e($errors['payment_description']) ?></span><?php endif; ?>
       </div>
     </div>
+    <div class="grid-2 ledger-withholding-row">
+      <div class="field">
+        <label for="ledger-withholding">Ritenuta d'acconto %</label>
+        <input id="ledger-withholding" name="withholding_percent" inputmode="decimal" value="<?= e($percentValue) ?>" placeholder="Es. 20">
+        <?php if (!empty($errors['withholding_percent'])): ?><span class="field-error"><?= e($errors['withholding_percent']) ?></span><?php endif; ?>
+      </div>
+    </div>
     <div class="ledger-withholding-box" aria-live="polite">
+      <p><span>Importo IVA</span> <strong data-ledger-vat-amount><?= e(money($vatNow['vat_amount'])) ?></strong></p>
       <p><span>Importo ritenuta</span> <strong data-ledger-withholding-amount><?= e(money($partsNow['withholding_amount'])) ?></strong></p>
       <p><span>Netto</span> <strong data-ledger-net><?= e(money($partsNow['net_amount'])) ?></strong></p>
-      <p class="muted">Importo ritenuta = imponibile × percentuale. Netto = totale fattura − ritenuta.</p>
+      <p class="muted">Importo IVA = imponibile × IVA %. Totale fattura = imponibile + IVA. Importo ritenuta = imponibile × percentuale. Netto = totale fattura − ritenuta.</p>
     </div>
     <div class="ledger-notes-box">
       <h3>NOTE</h3>

@@ -1433,6 +1433,33 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   font-size: 0.82rem;
   line-height: 1.35;
 }
+.ledger-form .ledger-amounts-row,
+.ledger-form .ledger-pay-row,
+.ledger-form .ledger-withholding-row {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  min-width: 0;
+}
+.ledger-form .ledger-amounts-row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.ledger-form .ledger-pay-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.6fr);
+}
+.ledger-form .ledger-amounts-row > *,
+.ledger-form .ledger-pay-row > *,
+.ledger-form .ledger-withholding-row > * {
+  min-width: 0;
+}
+.ledger-form .ledger-amounts-row input,
+.ledger-form .ledger-pay-row input {
+  min-width: 0;
+  max-width: 100%;
+}
+.ledger-form input[readonly] {
+  background: color-mix(in srgb, var(--card) 82%, var(--sand) 18%);
+}
 .ledger-withholding-box,
 .ledger-notes-box {
   margin: 16px 0 0;
@@ -1523,6 +1550,16 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .card:has(table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .card:has(table) .table { min-width: 520px; }
 
+@media (max-width: 900px) {
+  .ledger-form .ledger-amounts-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ledger-form .ledger-pay-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ledger-form .ledger-pay-row .field:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .ledger-form .ledger-amounts-row,
+  .ledger-form .ledger-pay-row { grid-template-columns: minmax(0, 1fr); }
+  .ledger-form .ledger-pay-row .field:last-child { grid-column: auto; }
+}
 @media (max-width: 900px) {
   .hero-grid, .auth-shell, .grid-3, .grid-2 { grid-template-columns: 1fr; }
   .auth-visual { display: none; }

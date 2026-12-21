@@ -1560,21 +1560,28 @@ document.querySelectorAll('[data-amount-it]').forEach((input) => {
 document.querySelectorAll('[data-ledger-form]').forEach((form) => {
   if (!(form instanceof HTMLFormElement)) return;
   const taxable = form.querySelector('[name="taxable_amount"]');
+  const vatPercent = form.querySelector('[name="vat_percent"]');
   const total = form.querySelector('[name="total_amount"]');
   const percent = form.querySelector('[name="withholding_percent"]');
+  const vatOut = form.querySelector('[data-ledger-vat-amount]');
   const amountOut = form.querySelector('[data-ledger-withholding-amount]');
   const netOut = form.querySelector('[data-ledger-net]');
   const refresh = () => {
     const tax = parseAmountIt(taxable instanceof HTMLInputElement ? taxable.value : '') ?? 0;
-    const tot = parseAmountIt(total instanceof HTMLInputElement ? total.value : '') ?? 0;
+    const vatRaw = vatPercent instanceof HTMLInputElement ? vatPercent.value.trim() : '';
+    const vatPct = vatRaw === '' ? 0 : (parseAmountIt(vatRaw) ?? 0);
+    const vatAmount = Math.round((tax * vatPct / 100) * 100) / 100;
+    const tot = Math.round((tax + vatAmount) * 100) / 100;
     const pctRaw = percent instanceof HTMLInputElement ? percent.value.trim() : '';
     const pct = pctRaw === '' ? 0 : (parseAmountIt(pctRaw) ?? 0);
     const withheld = Math.round((tax * pct / 100) * 100) / 100;
     const net = Math.round((tot - withheld) * 100) / 100;
+    if (total instanceof HTMLInputElement) total.value = formatAmountIt(tot);
+    if (vatOut) vatOut.textContent = formatAmountIt(vatAmount, true);
     if (amountOut) amountOut.textContent = formatAmountIt(withheld, true);
     if (netOut) netOut.textContent = formatAmountIt(net, true);
   };
-  [taxable, total, percent].forEach((field) => {
+  [taxable, vatPercent, percent].forEach((field) => {
     field?.addEventListener('input', refresh);
     field?.addEventListener('change', refresh);
   });

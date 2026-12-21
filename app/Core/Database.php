@@ -278,6 +278,9 @@ final class Database
             53 => static function (): void {
                 self::ensureAccountingLedgerNotesAndWithholding();
             },
+            54 => static function (): void {
+                self::ensureAccountingLedgerVatPercent();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -289,7 +292,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version === 48 || $version === 49 || $version === 50 || $version === 51 || $version === 52 || $version === 53) {
+                if ($version === 48 || $version === 49 || $version === 50 || $version === 51 || $version === 52 || $version === 53 || $version === 54) {
                     // Outlook / archive-remind / event cost center / schede contabili: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -343,6 +346,11 @@ final class Database
             self::ensureAccountingLedgerNotesAndWithholding();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureAccountingLedgerNotesAndWithholding fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureAccountingLedgerVatPercent();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureAccountingLedgerVatPercent fallito: ' . $e->getMessage());
         }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -1344,6 +1352,7 @@ final class Database
                     invoice_on VARCHAR(10) NOT NULL,
                     description VARCHAR(240) NOT NULL DEFAULT \'\',
                     taxable_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    vat_percent DECIMAL(6,2) NOT NULL DEFAULT 0,
                     vat_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
                     total_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
                     debit_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
@@ -1382,6 +1391,7 @@ final class Database
                     invoice_on TEXT NOT NULL,
                     description TEXT NOT NULL DEFAULT \'\',
                     taxable_amount REAL NOT NULL DEFAULT 0,
+                    vat_percent REAL NOT NULL DEFAULT 0,
                     vat_amount REAL NOT NULL DEFAULT 0,
                     total_amount REAL NOT NULL DEFAULT 0,
                     debit_amount REAL NOT NULL DEFAULT 0,
@@ -1473,6 +1483,40 @@ final class Database
             'UPDATE accounting_ledgers
              SET withholding_amount = ROUND(COALESCE(taxable_amount, 0) * COALESCE(withholding_percent, 0) / 100.0, 2),
                  net_amount = ROUND(COALESCE(total_amount, 0) - (COALESCE(taxable_amount, 0) * COALESCE(withholding_percent, 0) / 100.0), 2)'
+        );
+    }
+
+    /**
+     * Schema v54: IVA in percentuale sulle schede contabili.
+     * Aggiunge vat_percent e la ricava dagli importi già salvati, senza toccare vat_amount né total_amount.
+     */
+    private static function ensureAccountingLedgerVatPercent(): void
+    {
+        if (!self::tableExists('accounting_ledgers')) {
+            self::ensureAccountingLedgersTables();
+        }
+        if (!self::tableExists('accounting_ledgers')) {
+            return;
+        }
+        $added = !self::columnExists('accounting_ledgers', 'vat_percent');
+        if (self::driver() === 'mysql') {
+            self::ensureColumn('accounting_ledgers', 'vat_percent', 'DECIMAL(6,2) NOT NULL DEFAULT 0');
+        } else {
+            self::ensureColumn('accounting_ledgers', 'vat_percent', 'REAL NOT NULL DEFAULT 0');
+        }
+        if (!$added && !self::columnExists('accounting_ledgers', 'vat_percent')) {
+            return;
+        }
+        // Solo righe ancora a 0: non sovrascrive una percentuale già salvata e non modifica gli importi.
+        self::execute(
+            'UPDATE accounting_ledgers
+             SET vat_percent = CASE
+                WHEN COALESCE(taxable_amount, 0) = 0 THEN 0
+                ELSE ROUND(COALESCE(vat_amount, 0) * 100.0 / taxable_amount, 2)
+             END
+             WHERE COALESCE(vat_percent, 0) = 0
+               AND COALESCE(taxable_amount, 0) <> 0
+               AND COALESCE(vat_amount, 0) <> 0'
         );
     }
 

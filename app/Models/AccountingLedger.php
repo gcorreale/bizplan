@@ -13,10 +13,37 @@ final class AccountingLedger extends UserScopedModel
     protected static string $table = 'accounting_ledgers';
     protected static array $fillable = [
         'user_id', 'subject', 'invoice_on', 'description',
-        'taxable_amount', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount',
+        'taxable_amount', 'vat_percent', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount',
         'withholding_percent', 'withholding_amount', 'net_amount',
         'collection_days', 'paid_on', 'payment_description', 'cost_center', 'notes', 'hide_from_family',
     ];
+
+    /**
+     * Importo IVA = imponibile × %; totale fattura = imponibile + IVA.
+     *
+     * @return array{vat_percent:float,vat_amount:float,total_amount:float}
+     */
+    public static function vatParts(float $taxable, float $percent): array
+    {
+        $percent = round(max(0.0, min(100.0, $percent)), 2);
+        $vat = round($taxable * $percent / 100, 2);
+
+        return [
+            'vat_percent' => $percent,
+            'vat_amount' => $vat,
+            'total_amount' => round($taxable + $vat, 2),
+        ];
+    }
+
+    /** Percentuale IVA ricavata dagli importi già salvati, senza modificarli. */
+    public static function vatPercentFromAmounts(float $taxable, float $vatAmount): float
+    {
+        if (abs($taxable) < 0.0000001) {
+            return 0.0;
+        }
+
+        return round(($vatAmount / $taxable) * 100, 2);
+    }
 
     /**
      * Importo ritenuta = imponibile × %; netto = totale fattura − ritenuta.

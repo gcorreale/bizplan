@@ -168,8 +168,7 @@ final class AccountingLedgerController
             'invoice_on' => 'required',
             'description' => 'required',
             'taxable_amount' => 'required',
-            'vat_amount' => 'required',
-            'total_amount' => 'required',
+            'vat_percent' => 'required',
             'debit_amount' => 'required',
             'credit_amount' => 'required',
             'payment_description' => 'required',
@@ -182,8 +181,6 @@ final class AccountingLedgerController
         $amounts = [];
         foreach ([
             'taxable_amount' => 'Imponibile',
-            'vat_amount' => 'IVA',
-            'total_amount' => 'Totale fattura',
             'debit_amount' => 'Dare',
             'credit_amount' => 'Avere',
         ] as $field => $label) {
@@ -192,6 +189,18 @@ final class AccountingLedgerController
                 $errors[$field] = $label . ' non valido.';
             } else {
                 $amounts[$field] = round($parsed, 2);
+            }
+        }
+        $vatPercentRaw = trim((string) $request->input('vat_percent', ''));
+        $vatPercent = 0.0;
+        if ($vatPercentRaw === '') {
+            $errors['vat_percent'] = 'Indica l\'IVA in percentuale.';
+        } else {
+            $parsedVatPercent = parse_amount_it($vatPercentRaw);
+            if ($parsedVatPercent === null || $parsedVatPercent > 100) {
+                $errors['vat_percent'] = 'L\'IVA deve essere una percentuale tra 0 e 100.';
+            } else {
+                $vatPercent = round($parsedVatPercent, 2);
             }
         }
         $percentRaw = trim((string) $request->input('withholding_percent', ''));
@@ -220,9 +229,10 @@ final class AccountingLedgerController
             Validator::fail($request, $errors);
         }
 
+        $vat = AccountingLedger::vatParts($amounts['taxable_amount'], $vatPercent);
         $parts = AccountingLedger::withholdingParts(
             $amounts['taxable_amount'],
-            $amounts['total_amount'],
+            $vat['total_amount'],
             $percent
         );
 
@@ -231,8 +241,9 @@ final class AccountingLedgerController
             'invoice_on' => $invoiceOn,
             'description' => mb_substr($request->string('description'), 0, 240),
             'taxable_amount' => $amounts['taxable_amount'],
-            'vat_amount' => $amounts['vat_amount'],
-            'total_amount' => $amounts['total_amount'],
+            'vat_percent' => $vat['vat_percent'],
+            'vat_amount' => $vat['vat_amount'],
+            'total_amount' => $vat['total_amount'],
             'debit_amount' => $amounts['debit_amount'],
             'credit_amount' => $amounts['credit_amount'],
             'withholding_percent' => $parts['withholding_percent'],

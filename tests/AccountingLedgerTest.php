@@ -22,11 +22,11 @@ final class AccountingLedgerTest extends DatabaseTestCase
         Database::migrate();
         Database::migrate();
         $cols = array_column(Database::fetchAll('PRAGMA table_info(accounting_ledgers)'), 'name');
-        foreach (['subject', 'invoice_on', 'description', 'taxable_amount', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount', 'payment_description', 'cost_center', 'notes', 'withholding_percent', 'withholding_amount', 'net_amount'] as $col) {
+        foreach (['subject', 'invoice_on', 'description', 'taxable_amount', 'vat_percent', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount', 'payment_description', 'cost_center', 'notes', 'withholding_percent', 'withholding_amount', 'net_amount'] as $col) {
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertGreaterThanOrEqual(53, (int) ($version['v'] ?? 0));
+        $this->assertGreaterThanOrEqual(54, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsNotesAndWithholdingOnLegacyTable(): void
@@ -43,7 +43,57 @@ final class AccountingLedgerTest extends DatabaseTestCase
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(53, (int) ($version['v'] ?? 0));
+        $this->assertSame(54, (int) ($version['v'] ?? 0));
+    }
+
+    public function testMigrationAddsVatPercentKeepingStoredAmounts(): void
+    {
+        $uid = $this->user('Ada', 'ada-ledger-vat-migrate@example.test');
+        Household::ensure($uid);
+        $id = $this->ledger($uid, 'Legacy IVA', '2026-01-05', 1220, 0, [
+            'taxable_amount' => 1000,
+            'vat_amount' => 220,
+            'vat_percent' => 0,
+            'total_amount' => 1220,
+        ]);
+        $odd = $this->ledger($uid, 'Legacy scarto', '2026-01-06', 50, 0, [
+            'taxable_amount' => 100,
+            'vat_amount' => 21.5,
+            'vat_percent' => 0,
+            'total_amount' => 130,
+        ]);
+        Database::execute('ALTER TABLE accounting_ledgers DROP COLUMN vat_percent');
+        Database::execute('DELETE FROM schema_migrations WHERE version >= 54');
+        Database::migrate();
+        Database::migrate();
+        $cols = array_column(Database::fetchAll('PRAGMA table_info(accounting_ledgers)'), 'name');
+        $this->assertContains('vat_percent', $cols);
+        $saved = AccountingLedger::find($id);
+        $this->assertNotNull($saved);
+        $this->assertSame(220.0, (float) $saved['vat_amount']);
+        $this->assertSame(1220.0, (float) $saved['total_amount']);
+        $this->assertSame(1000.0, (float) $saved['taxable_amount']);
+        $this->assertSame(22.0, (float) $saved['vat_percent']);
+        $kept = AccountingLedger::find($odd);
+        $this->assertNotNull($kept);
+        $this->assertSame(21.5, (float) $kept['vat_amount']);
+        $this->assertSame(130.0, (float) $kept['total_amount']);
+        $this->assertSame(21.5, (float) $kept['vat_percent']);
+        $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
+        $this->assertSame(54, (int) ($version['v'] ?? 0));
+    }
+
+    public function testVatPercentComputesAmountAndInvoiceTotal(): void
+    {
+        $parts = AccountingLedger::vatParts(1000, 22);
+        $this->assertSame(22.0, $parts['vat_percent']);
+        $this->assertSame(220.0, $parts['vat_amount']);
+        $this->assertSame(1220.0, $parts['total_amount']);
+        $this->assertSame(22.0, AccountingLedger::vatPercentFromAmounts(1000, 220));
+        $this->assertSame(0.0, AccountingLedger::vatPercentFromAmounts(0, 10));
+        $net = AccountingLedger::withholdingParts(1000, $parts['total_amount'], 20);
+        $this->assertSame(200.0, $net['withholding_amount']);
+        $this->assertSame(1020.0, $net['net_amount']);
     }
 
     public function testWithholdingUsesTaxablePercentAndTotalMinusWithholding(): void
@@ -199,19 +249,25 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/ledger-form.php');
         $this->assertStringContainsString('name="attachments[]"', $form);
         $this->assertStringContainsString('name="taxable_amount"', $form);
+        $this->assertStringContainsString('name="vat_percent"', $form);
+        $this->assertStringNotContainsString('name="vat_amount"', $form);
         $this->assertStringContainsString('name="withholding_percent"', $form);
         $this->assertStringContainsString('name="notes"', $form);
         $this->assertStringContainsString('data-ledger-form', $form);
+        $this->assertStringContainsString('data-ledger-vat-amount', $form);
         $this->assertStringContainsString('data-ledger-withholding-amount', $form);
         $this->assertStringContainsString('data-ledger-net', $form);
+        $this->assertStringContainsString('ledger-amounts-row', $form);
+        $this->assertStringContainsString('ledger-pay-row', $form);
         $this->assertStringContainsString('NOTE', $form);
         $this->assertStringNotContainsString('onclick=', $form);
         $this->assertStringNotContainsString('<script', $form);
         $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
         $this->assertStringContainsString('[data-ledger-form]', $js);
+        $this->assertStringContainsString('vat_percent', $js);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString('/assets/js/app.js?v=88', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=147', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=89', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=148', $layout);
     }
 
     /**
@@ -225,6 +281,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
             'invoice_on' => $date,
             'description' => $extra['description'] ?? 'Fattura',
             'taxable_amount' => $extra['taxable_amount'] ?? ($debit + $credit),
+            'vat_percent' => $extra['vat_percent'] ?? 0,
             'vat_amount' => $extra['vat_amount'] ?? 0,
             'total_amount' => $extra['total_amount'] ?? ($debit + $credit),
             'debit_amount' => $debit,

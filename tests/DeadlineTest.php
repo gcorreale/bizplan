@@ -1273,6 +1273,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('html { font-size: var(--fs-base); overflow-x: hidden; max-width: 100%; }', $css);
         $this->assertStringContainsString('overflow-x: hidden; overflow-x: clip;', $css);
         $this->assertStringContainsString('minmax(min(160px, 100%), 1fr)', $css);
+        $this->assertStringContainsString('.deadline-search input:not([type="checkbox"]):not([type="radio"])', $css);
+        $this->assertStringContainsString('.deadline-search input[type="checkbox"]', $css);
         $this->assertStringContainsString('.page-action-deadlines .btn { min-width: 0; }', $css);
         $this->assertStringContainsString('.page-action-mobile-sticky', $css);
         $this->assertStringContainsString('overflow-x: hidden;', $css);

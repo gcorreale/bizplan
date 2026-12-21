@@ -406,13 +406,21 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   min-width: 0;
   max-width: 100%;
 }
-.deadline-search input,
+.deadline-search input:not([type="checkbox"]):not([type="radio"]),
 .deadline-search select,
 .deadline-search textarea {
   width: 100%;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
+}
+.deadline-search input[type="checkbox"] {
+  width: 1.15rem;
+  min-width: 1.15rem;
+  max-width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  flex: 0 0 auto;
 }
 .deadline-search input[type="date"] {
   width: 100%;
@@ -450,12 +458,21 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .deadline-search-per-page {
   min-width: 140px;
 }
+.deadline-search-totale-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.deadline-search-row-totale:has([data-deadline-archive-folder-filter]:not(.is-hidden)) .deadline-search-totale {
+  margin-top: 22px;
+}
 .deadline-search-totale {
   margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: 42px;
+  max-width: 100%;
+  min-width: 0;
   white-space: nowrap;
 }
 .deadline-search-actions {

@@ -179,12 +179,12 @@ $hasFilters = $showMonthTotal
             <?php endforeach; ?>
           </datalist>
         </div>
+      </div>
+      <div class="deadline-search-row">
         <div class="field" style="margin:0">
           <label for="deadline-importo">Importo</label>
           <input id="deadline-importo" name="importo" value="<?= e($amountFilter) ?>" inputmode="decimal" placeholder="Es. 120 oppure 1.234,56" autocomplete="off">
         </div>
-      </div>
-      <div class="deadline-search-row">
         <div class="field" style="margin:0">
           <label for="deadline-chi">Chi</label>
           <select id="deadline-chi" name="chi">
@@ -210,6 +210,16 @@ $hasFilters = $showMonthTotal
             <option value="tutte" <?= $statusFilter === 'tutte' ? 'selected' : '' ?>>Tutte (anche completate)</option>
           </select>
         </div>
+        <div class="field deadline-search-per-page" style="margin:0">
+          <label for="deadline-per-page">Risultati</label>
+          <select id="deadline-per-page" name="per_page">
+            <?php foreach (per_page_choices() as $n): ?>
+              <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      </div>
+      <div class="deadline-search-row deadline-search-row-totale">
         <div class="field<?= $isArchivedView ? '' : ' is-hidden' ?>" style="margin:0" data-deadline-archive-folder-filter>
           <label for="deadline-cartella-archivio">Cartella archivio</label>
           <select id="deadline-cartella-archivio" name="cartella_archivio">
@@ -224,16 +234,8 @@ $hasFilters = $showMonthTotal
             <?php endforeach; ?>
           </select>
         </div>
-        <div class="field deadline-search-per-page" style="margin:0">
-          <label for="deadline-per-page">Risultati</label>
-          <select id="deadline-per-page" name="per_page">
-            <?php foreach (per_page_choices() as $n): ?>
-              <option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= e(per_page_label($n)) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </div>
-        <div class="field" style="margin:0">
-          <label class="check deadline-search-totale" for="deadline-totale" style="height:auto;margin-top:22px">
+        <div class="field deadline-search-totale-field" style="margin:0">
+          <label class="check deadline-search-totale" for="deadline-totale">
             <input id="deadline-totale" type="checkbox" name="totale" value="1" <?= $showMonthTotal ? 'checked' : '' ?> data-deadline-totale>
             Totale mese
           </label>

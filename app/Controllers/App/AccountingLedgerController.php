@@ -21,6 +21,11 @@ use App\Services\Trash;
 
 final class AccountingLedgerController
 {
+    /** Filtro Stato: valore nell'URL (`stato`) → filtro del modello. Senza parametro valgono tutte. */
+    private const STATUS_PARAMS = ['open' => 'aperte', 'completed' => 'completate'];
+
+    private const BULK_ACTIONS = ['completa', 'condividi', 'nascondi'];
+
     public function index(Request $request): void
     {
         $uid = Auth::userId();
@@ -41,6 +46,7 @@ final class AccountingLedgerController
             'soggetto' => $filters['subject'] !== '' ? $filters['subject'] : null,
             'centro_costo' => $filters['cost_centers'] !== [] ? $filters['cost_centers'] : null,
             'ritenuta' => $filters['withholding'] !== '' ? $filters['withholding'] : null,
+            'stato' => self::STATUS_PARAMS[$filters['status']] ?? null,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
         if ($request->string('stampa') === '1') {
@@ -152,12 +158,86 @@ final class AccountingLedgerController
         $ledger = AccountingLedger::findManageable((int) $request->param('id'), $uid, 'ledgers', 'Scheda contabile non trovata.');
         Trash::discardAccountingLedger($ledger, $uid);
         Session::flash('success', 'Scheda contabile spostata nel cestino.');
-        Response::redirect('/app/schede-contabili');
+        Response::redirect($this->backTo($request));
+    }
+
+    /** Completata / Riapri sulla singola scheda, come nelle scadenze. */
+    public function complete(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ledger = AccountingLedger::findManageable((int) $request->param('id'), $uid, 'ledgers', 'Scheda contabile non trovata.');
+        $done = (int) ($ledger['is_completed'] ?? 0) === 1;
+        AccountingLedger::updateById((int) $ledger['id'], ['is_completed' => $done ? 0 : 1]);
+        Session::flash('success', $done ? 'Scheda contabile riaperta.' : 'Scheda contabile completata.');
+        Response::redirect($this->backTo($request));
+    }
+
+    /**
+     * Operazioni massive come in Scadenze: Completa, Condividi con l'azienda, Non condividere.
+     * Ogni scheda passa dai permessi del record; condividere o nascondere spetta all'autore o al referente.
+     */
+    public function bulk(Request $request): void
+    {
+        $uid = Auth::userId();
+        $azione = $request->string('azione');
+        $rawIds = $request->input('ids', []);
+        $ids = [];
+        foreach (is_array($rawIds) ? $rawIds : [] as $raw) {
+            $id = (int) $raw;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === [] || !in_array($azione, self::BULK_ACTIONS, true)) {
+            Session::flash('error', 'Seleziona almeno una scheda contabile.');
+            Response::redirect($this->backTo($request));
+        }
+        $done = 0;
+        foreach ($ids as $id) {
+            $row = AccountingLedger::find($id);
+            if ($row === null) {
+                continue;
+            }
+            $recordOwner = (int) ($row['user_id'] ?? 0);
+            if (!HouseholdAccess::canEditRecord($uid, $recordOwner, 'ledgers', HouseholdAccess::rowIsShared($row))) {
+                continue;
+            }
+            if ($azione === 'completa') {
+                AccountingLedger::updateById($id, ['is_completed' => 1]);
+                $done++;
+                continue;
+            }
+            if ($recordOwner !== $uid && !HouseholdAccess::isPrincipalOf($uid, $recordOwner)) {
+                continue;
+            }
+            $hide = $azione === 'nascondi' || HouseholdAccess::sharedFlag($uid, 'ledgers', true) === 0;
+            AccountingLedger::updateById($id, ['hide_from_family' => $hide ? 1 : 0]);
+            $done++;
+        }
+        $msg = match ($azione) {
+            'completa' => $done === 1 ? '1 scheda contabile completata.' : $done . ' schede contabili completate.',
+            'condividi' => $done === 1 ? '1 scheda contabile condivisa con l\'azienda.' : $done . ' schede contabili condivise con l\'azienda.',
+            default => $done === 1 ? '1 scheda contabile non più condivisa.' : $done . ' schede contabili non più condivise.',
+        };
+        $skipped = count($ids) - $done;
+        if ($skipped > 0) {
+            $msg .= ' ' . ($skipped === 1 ? '1 saltata' : $skipped . ' saltate') . ' (senza permesso).';
+        }
+        Session::flash('success', $msg);
+        Response::redirect($this->backTo($request));
+    }
+
+    private function backTo(Request $request): string
+    {
+        $to = $request->string('to');
+
+        return $to !== '' ? safe_app_path($to, '/app/schede-contabili') : '/app/schede-contabili';
     }
 
     /**
      * @param list<int> $ids
-     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_centers:list<string>,withholding:string}
+     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_centers:list<string>,withholding:string,status:string}
      */
     private function listFilters(Request $request, array $ids): array
     {
@@ -175,6 +255,7 @@ final class AccountingLedgerController
         if (!in_array($withholding, ['con', 'senza'], true)) {
             $withholding = '';
         }
+        $status = (string) (array_search($request->string('stato'), self::STATUS_PARAMS, true) ?: '');
 
         return [
             'from' => $from,
@@ -184,6 +265,7 @@ final class AccountingLedgerController
             'subject' => mb_substr($request->string('soggetto'), 0, 160),
             'cost_centers' => $this->costCenterFilter($request->input('centro_costo')),
             'withholding' => $withholding,
+            'status' => $status,
         ];
     }
 

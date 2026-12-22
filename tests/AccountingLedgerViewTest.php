@@ -332,20 +332,69 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('<option value="Sede" >Sede</option>', $all);
     }
 
+    public function testListOffersDeadlineStyleBulkActions(): void
+    {
+        $row = [
+            'id' => 9,
+            'user_id' => 7,
+            'subject' => 'Cliente Chiuso',
+            'invoice_on' => '2026-04-01',
+            'description' => 'Saldo aprile',
+            'taxable_amount' => 100,
+            'vat_amount' => 22,
+            'total_amount' => 122,
+            'net_amount' => 122,
+            'debit_amount' => 122,
+            'credit_amount' => 0,
+            'balance' => 122,
+            'cost_center' => 'Sede',
+            'hide_from_family' => 0,
+            'is_completed' => 1,
+            'owner_name' => 'Ada',
+        ];
+        $html = $this->render([$row], ['cost_centers' => ['Sede', 'Bar'], 'status' => 'completed'], 3);
+        $this->assertStringContainsString('<form method="post" action="/app/schede-contabili/massive" data-ledger-select>', $html);
+        $this->assertStringContainsString('<input type="hidden" name="to" value="/app/schede-contabili?centro_costo%5B0%5D=Sede&amp;centro_costo%5B1%5D=Bar&amp;stato=completate">', $html);
+        $this->assertStringContainsString('name="azione" value="completa"', $html);
+        $this->assertStringContainsString("Condividi con l'azienda</button>", $html);
+        $this->assertStringContainsString('name="azione" value="nascondi"', $html);
+        $this->assertStringContainsString('Non condividere</button>', $html);
+        $this->assertStringContainsString('name="ids[]"', $html);
+        $this->assertStringContainsString('value="9"', $html);
+        $this->assertStringContainsString('<tr class="ledger-row is-done">', $html);
+        $this->assertStringContainsString('<span class="tx-badge is-done">Completata</span>', $html);
+        $this->assertStringContainsString('formaction="/app/schede-contabili/9/completa"', $html);
+        $this->assertStringContainsString('formaction="/app/schede-contabili/9/elimina"', $html);
+        $this->assertStringContainsString('Riapri</button>', $html);
+        $this->assertStringContainsString('<option value="completate" selected>Completate</option>', $html);
+        $this->assertStringContainsString('<input type="hidden" name="centro_costo[]" value="Bar">', substr($html, (int) strpos($html, 'deadline-pager-goto')));
+
+        $bulk = substr($html, (int) strpos($html, 'data-ledger-select>'));
+        $bulk = substr($bulk, 0, (int) strpos($bulk, '</form>'));
+        $this->assertStringNotContainsString('<form', $bulk);
+        $this->assertStringNotContainsString(' style=', substr($html, (int) strpos($html, 'ledger-select-bar'), 1400));
+
+        $row['is_completed'] = 0;
+        $open = $this->render([$row]);
+        $this->assertStringContainsString('<tr class="ledger-row">', $open);
+        $this->assertStringContainsString('Completata</button>', $open);
+        $this->assertStringContainsString('<option value="" selected>Tutte (anche completate)</option>', $open);
+    }
+
     /**
      * @param list<array<string, mixed>> $items
      * @param array<string, mixed> $filterOverrides
      */
-    private function render(array $items, array $filterOverrides = []): string
+    private function render(array $items, array $filterOverrides = [], int $pages = 1): string
     {
-        $filters = array_merge(['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'withholding' => ''], $filterOverrides);
+        $filters = array_merge(['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'withholding' => '', 'status' => ''], $filterOverrides);
         $shared = [];
         $subjects = ['Alfa Srl'];
         $costCenters = ['Bar', 'Sede'];
         $perPage = 25;
         $page = 1;
         $totalRows = count($items);
-        $totalPages = 1;
+        $totalPages = $pages;
         $currentUserId = 7;
         $printUrl = '/app/schede-contabili?stampa=1';
         $filtered = $items;

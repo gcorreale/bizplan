@@ -175,6 +175,7 @@ CREATE TABLE IF NOT EXISTS accounting_ledgers (
     withholding_amount REAL NOT NULL DEFAULT 0,
     net_amount REAL NOT NULL DEFAULT 0,
     hide_from_family INTEGER NOT NULL DEFAULT 0,
+    is_completed INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

@@ -26,7 +26,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertGreaterThanOrEqual(55, (int) ($version['v'] ?? 0));
+        $this->assertGreaterThanOrEqual(56, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsNotesAndWithholdingOnLegacyTable(): void
@@ -43,7 +43,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(55, (int) ($version['v'] ?? 0));
+        $this->assertSame(56, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsVatPercentKeepingStoredAmounts(): void
@@ -80,7 +80,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertSame(130.0, (float) $kept['total_amount']);
         $this->assertSame(21.5, (float) $kept['vat_percent']);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(55, (int) ($version['v'] ?? 0));
+        $this->assertSame(56, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsPensionFundKeepingStoredAmounts(): void
@@ -115,7 +115,47 @@ final class AccountingLedgerTest extends DatabaseTestCase
             AccountingLedger::manualFlags($saved)
         );
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(55, (int) ($version['v'] ?? 0));
+        $this->assertSame(56, (int) ($version['v'] ?? 0));
+    }
+
+    public function testMigrationAddsCompletedFlagKeepingAmounts(): void
+    {
+        $uid = $this->user('Ada', 'ada-ledger-done-migrate@example.test');
+        Household::ensure($uid);
+        $id = $this->ledger($uid, 'Legacy completata', '2026-01-05', 1220, 0, [
+            'taxable_amount' => 1000,
+            'vat_percent' => 22,
+            'vat_amount' => 220,
+            'total_amount' => 1220,
+        ]);
+        Database::execute('ALTER TABLE accounting_ledgers DROP COLUMN is_completed');
+        Database::execute('DELETE FROM schema_migrations WHERE version >= 56');
+        Database::migrate();
+        Database::migrate();
+        $cols = array_column(Database::fetchAll('PRAGMA table_info(accounting_ledgers)'), 'name');
+        $this->assertContains('is_completed', $cols);
+        $saved = AccountingLedger::find($id);
+        $this->assertNotNull($saved);
+        $this->assertSame(0, (int) $saved['is_completed']);
+        $this->assertSame(1000.0, (float) $saved['taxable_amount']);
+        $this->assertSame(220.0, (float) $saved['vat_amount']);
+        $this->assertSame(1220.0, (float) $saved['total_amount']);
+        $this->assertSame(1220.0, (float) $saved['debit_amount']);
+        $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
+        $this->assertSame(56, (int) ($version['v'] ?? 0));
+    }
+
+    public function testStatusFilterIncludesOrExcludesCompleted(): void
+    {
+        $uid = $this->user('Ada', 'ada-ledger-status@example.test');
+        Household::ensure($uid);
+        $open = $this->ledger($uid, 'Aperta', '2026-02-01', 100, 0);
+        $done = $this->ledger($uid, 'Chiusa', '2026-02-02', 50, 0);
+        AccountingLedger::updateById($done, ['is_completed' => 1]);
+        $this->assertSame(['Aperta', 'Chiusa'], array_column(AccountingLedger::filtered([$uid], [], 100, $uid), 'subject'));
+        $this->assertSame(['Aperta'], array_column(AccountingLedger::filtered([$uid], ['status' => 'open'], 100, $uid), 'subject'));
+        $this->assertSame(['Chiusa'], array_column(AccountingLedger::filtered([$uid], ['status' => 'completed'], 100, $uid), 'subject'));
+        $this->assertSame([$open], array_map('intval', array_column(AccountingLedger::filtered([$uid], ['status' => 'open'], 100, $uid), 'id')));
     }
 
     public function testAmountsFollowProfessionalInvoiceWithPensionFund(): void
@@ -436,7 +476,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertStringContainsString('/assets/js/app.js?v=91', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=150', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=151', $layout);
     }
 
     /**

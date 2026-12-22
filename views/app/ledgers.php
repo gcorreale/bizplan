@@ -1,5 +1,5 @@
 <?php
-$filters = is_array($filters ?? null) ? $filters : ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'withholding' => ''];
+$filters = is_array($filters ?? null) ? $filters : ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'withholding' => '', 'status' => ''];
 $items = is_array($items ?? null) ? $items : [];
 $filtered = is_array($filtered ?? null) ? $filtered : $items;
 $shared = is_array($shared ?? null) ? $shared : [];
@@ -10,6 +10,9 @@ $chosenCenters = array_values(array_filter(
     static fn (string $name): bool => $name !== ''
 ));
 $chosenCentersKey = array_map('mb_strtolower', $chosenCenters);
+$statusParams = ['open' => 'aperte', 'completed' => 'completate'];
+$statusFilter = (string) ($filters['status'] ?? '');
+$statusParam = $statusParams[$statusFilter] ?? '';
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
 $totalRows = (int) ($totalRows ?? count($items));
@@ -23,6 +26,7 @@ $queryBase = array_filter([
     'soggetto' => ($filters['subject'] ?? '') !== '' ? (string) $filters['subject'] : null,
     'centro_costo' => $chosenCenters !== [] ? $chosenCenters : null,
     'ritenuta' => ($filters['withholding'] ?? '') !== '' ? (string) $filters['withholding'] : null,
+    'stato' => $statusParam !== '' ? $statusParam : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
 ], static fn ($v) => $v !== null && $v !== '');
 $pageHref = static function (int $target) use ($queryBase): string {
@@ -40,7 +44,19 @@ $hasFilters = ($filters['from'] ?? '') !== ''
     || ($filters['subject'] ?? '') !== ''
     || $chosenCenters !== []
     || ($filters['withholding'] ?? '') !== ''
+    || $statusParam !== ''
     || $perPage !== 25;
+$listUrl = $pageHref($page);
+$mineCount = 0;
+$manageCount = 0;
+foreach ($items as $row) {
+    if ((int) ($row['user_id'] ?? 0) === $currentUserId) {
+        $mineCount++;
+    }
+    if (company_can_manage($row, 'ledgers', $currentUserId)) {
+        $manageCount++;
+    }
+}
 $shown = \App\Models\AccountingLedger::totals($filtered);
 $sumKeys = \App\Models\AccountingLedger::SUM_AMOUNTS;
 $printUrl = (string) ($printUrl ?? '/app/schede-contabili?stampa=1');
@@ -112,6 +128,14 @@ $fmtDate = static function (string $raw): string {
           <option value="senza" <?= ($filters['withholding'] ?? '') === 'senza' ? 'selected' : '' ?>>Senza ritenuta</option>
         </select>
       </div>
+      <div class="field">
+        <label for="schede-stato">Stato</label>
+        <select id="schede-stato" name="stato">
+          <option value="" <?= $statusParam === '' ? 'selected' : '' ?>>Tutte (anche completate)</option>
+          <option value="aperte" <?= $statusParam === 'aperte' ? 'selected' : '' ?>>Da completare</option>
+          <option value="completate" <?= $statusParam === 'completate' ? 'selected' : '' ?>>Completate</option>
+        </select>
+      </div>
       <div class="field"><label for="schede-q">Cerca</label><input id="schede-q" name="q" value="<?= e($filters['q'] ?? '') ?>" placeholder="Soggetto, descrizione, note, pagamento…"></div>
       <div class="field">
         <label for="schede-per-page">Risultati</label>
@@ -145,12 +169,21 @@ $fmtDate = static function (string $raw): string {
   <?php if ($items === []): ?>
     <p class="muted">Nessuna scheda contabile con questi filtri.</p>
   <?php else: ?>
-  <div data-ledger-select>
+  <form method="post" action="/app/schede-contabili/massive" data-ledger-select>
+  <?= csrf_field() ?>
+  <input type="hidden" name="to" value="<?= e($listUrl) ?>">
   <div class="deadline-bulk-bar ledger-select-bar">
     <label class="check">
       <input type="checkbox" data-ledger-select-all>
       Seleziona tutte
     </label>
+    <?php if ($manageCount > 0): ?>
+      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="completa" data-confirm="Segnare come completate le schede contabili selezionate?"><?= icon('check', 'btn-icon') ?> Completa</button>
+      <?php if ($mineCount > 0): ?>
+        <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le schede contabili selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
+        <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle schede contabili selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>
+      <?php endif; ?>
+    <?php endif; ?>
     <span class="muted" data-ledger-sum-hint>Seleziona più righe per sommarne gli importi.</span>
     <span class="deadline-bulk-sum" data-ledger-sum-out hidden></span>
   </div>
@@ -188,10 +221,16 @@ $fmtDate = static function (string $raw): string {
         <th colspan="16">Soggetto: <?= e($subject !== '' ? $subject : 'Senza soggetto') ?></th>
       </tr>
     <?php endif; ?>
-      <tr>
+    <?php
+        $completed = (int) ($row['is_completed'] ?? 0) === 1;
+        $canManage = company_can_manage($row, 'ledgers', $currentUserId);
+    ?>
+      <tr class="ledger-row<?= $completed ? ' is-done' : '' ?>">
         <td class="ledger-pick-col">
           <input
             type="checkbox"
+            name="ids[]"
+            value="<?= (int) $row['id'] ?>"
             aria-label="Seleziona scheda del <?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?>"
             data-ledger-pick
             <?php foreach ($sumKeys as $key): ?>
@@ -201,7 +240,10 @@ $fmtDate = static function (string $raw): string {
         </td>
         <td><?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?></td>
         <td>
-          <?= e((string) ($row['description'] ?? '')) ?>
+          <span class="ledger-desc"><?= e((string) ($row['description'] ?? '')) ?></span>
+          <?php if ($completed): ?>
+            <span class="tx-badge is-done">Completata</span>
+          <?php endif; ?>
           <?php
             $note = trim((string) ($row['notes'] ?? ''));
             if ($note !== ''):
@@ -232,14 +274,13 @@ $fmtDate = static function (string $raw): string {
         <td><?= e((string) ($row['payment_description'] ?? '')) ?></td>
         <td>
           <div class="row-actions">
-            <?php if (company_can_manage($row, 'ledgers', $currentUserId)): ?>
+            <?php if ($canManage): ?>
+            <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scheda contabile' : 'Segna come completata' ?>"><?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?></button>
             <a class="btn btn-ghost btn-sm" href="/app/schede-contabili/<?= (int) $row['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
             <?php endif; ?>
             <a class="btn btn-ghost btn-sm" href="/app/schede-contabili/<?= (int) $row['id'] ?>/duplica"><?= icon('plus', 'btn-icon') ?> Duplica</a>
-            <?php if (company_can_manage($row, 'ledgers', $currentUserId)): ?>
-            <form method="post" action="/app/schede-contabili/<?= (int) $row['id'] ?>/elimina" data-confirm="Eliminare la scheda contabile?">
-              <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
-            </form>
+            <?php if ($canManage): ?>
+            <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare la scheda contabile?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
             <?php endif; ?>
           </div>
         </td>
@@ -248,7 +289,7 @@ $fmtDate = static function (string $raw): string {
     </tbody>
   </table>
   </div>
-  </div>
+  </form>
     <?php if ($totalPages > 1): ?>
       <nav class="deadline-pager" aria-label="Paginazione schede contabili" style="margin-top:16px">
         <?php if ($page > 1): ?>
@@ -260,7 +301,9 @@ $fmtDate = static function (string $raw): string {
         <?php endif; ?>
         <form class="deadline-pager-goto" method="get" action="/app/schede-contabili">
           <?php foreach ($queryBase as $key => $value): ?>
-            <input type="hidden" name="<?= e((string) $key) ?>" value="<?= e((string) $value) ?>">
+            <?php foreach (is_array($value) ? $value : [$value] as $one): ?>
+              <input type="hidden" name="<?= e((string) $key) . (is_array($value) ? '[]' : '') ?>" value="<?= e((string) $one) ?>">
+            <?php endforeach; ?>
           <?php endforeach; ?>
           <label class="deadline-pager-label" for="schede-page-goto">Vai</label>
           <input class="deadline-pager-input" id="schede-page-goto" type="number" name="page" min="1" max="<?= $totalPages ?>" value="<?= $page ?>">

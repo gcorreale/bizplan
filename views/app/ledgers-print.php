@@ -46,6 +46,12 @@ if ($withholding === 'con') {
 if ($q !== '') {
     $metaBits[] = 'Cerca: ' . e($q);
 }
+$status = (string) ($filters['status'] ?? '');
+if ($status === 'open') {
+    $metaBits[] = 'Da completare';
+} elseif ($status === 'completed') {
+    $metaBits[] = 'Completate';
+}
 $metaBits[] = count($items) . ' sched' . (count($items) === 1 ? 'a' : 'e');
 $metaBits[] = 'Stampato il ' . e(date('d/m/Y H:i'));
 $printMeta = implode(' · ', $metaBits);
@@ -98,6 +104,9 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
             <td><?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?></td>
             <td>
               <?= e((string) ($row['description'] ?? '')) ?>
+              <?php if ((int) ($row['is_completed'] ?? 0) === 1): ?>
+                <br><span>Completata</span>
+              <?php endif; ?>
               <?php if (trim((string) ($row['notes'] ?? '')) !== ''): ?>
                 <br><span><?= e((string) $row['notes']) ?></span>
               <?php endif; ?>

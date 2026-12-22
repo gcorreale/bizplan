@@ -106,10 +106,12 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/schede-contabili', [AccountingLedgerController::class, 'index']);
     $router->get('/schede-contabili/nuova', [AccountingLedgerController::class, 'create']);
     $router->post('/schede-contabili', [AccountingLedgerController::class, 'store']);
+    $router->post('/schede-contabili/massive', [AccountingLedgerController::class, 'bulk']);
     $router->get('/schede-contabili/{id}/duplica', [AccountingLedgerController::class, 'duplicate']);
     $router->get('/schede-contabili/{id}', [AccountingLedgerController::class, 'edit']);
     $router->post('/schede-contabili/{id}', [AccountingLedgerController::class, 'update']);
     $router->post('/schede-contabili/{id}/elimina', [AccountingLedgerController::class, 'destroy']);
+    $router->post('/schede-contabili/{id}/completa', [AccountingLedgerController::class, 'complete']);
     $router->get('/bacheca', [BoardController::class, 'index']);
     $router->get('/bacheca/nuovo', [BoardController::class, 'create']);
     $router->post('/bacheca', [BoardController::class, 'store']);

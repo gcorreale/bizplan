@@ -284,6 +284,9 @@ final class Database
             55 => static function (): void {
                 self::ensureAccountingLedgerPensionFund();
             },
+            56 => static function (): void {
+                self::ensureAccountingLedgerCompleted();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -295,7 +298,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 55) {
+                if ($version >= 48 && $version <= 56) {
                     // Outlook / archive-remind / event cost center / schede contabili: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -359,6 +362,11 @@ final class Database
             self::ensureAccountingLedgerPensionFund();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureAccountingLedgerPensionFund fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureAccountingLedgerCompleted();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureAccountingLedgerCompleted fallito: ' . $e->getMessage());
         }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -1376,6 +1384,7 @@ final class Database
                     withholding_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
                     net_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
                     hide_from_family TINYINT NOT NULL DEFAULT 0,
+                    is_completed TINYINT NOT NULL DEFAULT 0,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )'
@@ -1417,6 +1426,7 @@ final class Database
                     withholding_amount REAL NOT NULL DEFAULT 0,
                     net_amount REAL NOT NULL DEFAULT 0,
                     hide_from_family INTEGER NOT NULL DEFAULT 0,
+                    is_completed INTEGER NOT NULL DEFAULT 0,
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
                 )'
@@ -1551,6 +1561,22 @@ final class Database
             self::ensureColumn('accounting_ledgers', 'pension_fund_percent', 'REAL NOT NULL DEFAULT 0');
             self::ensureColumn('accounting_ledgers', 'pension_fund_amount', 'REAL NOT NULL DEFAULT 0');
         }
+    }
+
+    /** Stato «completata» delle schede contabili (come le scadenze); nessun importo viene toccato. */
+    private static function ensureAccountingLedgerCompleted(): void
+    {
+        if (!self::tableExists('accounting_ledgers')) {
+            self::ensureAccountingLedgersTables();
+        }
+        if (!self::tableExists('accounting_ledgers')) {
+            return;
+        }
+        self::ensureColumn(
+            'accounting_ledgers',
+            'is_completed',
+            self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'
+        );
     }
 
     private static function ensureEventCostCenterColumn(): void

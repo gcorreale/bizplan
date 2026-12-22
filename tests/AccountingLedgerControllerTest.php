@@ -287,6 +287,96 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $this->assertStringNotContainsString('name="centro_costo[]" value=', $flow->body);
     }
 
+    public function testBulkCompleteShareAndHideFollowDeadlinePermissions(): void
+    {
+        [$owner, $member, $stranger] = $this->triangle();
+        $memberShared = $this->simpleLedger($member, 0);
+        $memberHidden = $this->simpleLedger($member, 1);
+        $ownerShared = $this->simpleLedger($owner, 0);
+        $foreign = $this->simpleLedger($stranger, 0);
+        $back = '/app/schede-contabili?centro_costo%5B0%5D=Sede&stato=aperte';
+
+        $this->login($member);
+        $flow = $this->invoke('bulk', $this->request('POST', '/app/schede-contabili/massive', [
+            'azione' => 'completa',
+            'ids' => [(string) $memberShared, (string) $memberHidden, (string) $foreign],
+            'to' => $back,
+        ]));
+        $this->assertSame('redirect', $flow->kind);
+        $this->assertSame($back, $flow->target);
+        $this->assertSame(1, (int) AccountingLedger::find($memberShared)['is_completed']);
+        $this->assertSame(1, (int) AccountingLedger::find($memberHidden)['is_completed']);
+        $this->assertSame(0, (int) AccountingLedger::find($foreign)['is_completed']);
+        $this->assertSame(122.0, (float) AccountingLedger::find($memberShared)['total_amount']);
+        $this->assertSame(122.0, (float) AccountingLedger::find($memberShared)['debit_amount']);
+        $this->assertSame('2 schede contabili completate. 1 saltata (senza permesso).', $_SESSION['_flash']['success'] ?? '');
+
+        $this->invoke('bulk', $this->request('POST', '/app/schede-contabili/massive', [
+            'azione' => 'nascondi',
+            'ids' => [(string) $memberShared, (string) $ownerShared],
+            'to' => $back,
+        ]));
+        $this->assertSame(1, (int) AccountingLedger::find($memberShared)['hide_from_family']);
+        $this->assertSame(0, (int) AccountingLedger::find($ownerShared)['hide_from_family']);
+
+        $this->login($owner);
+        $flow = $this->invoke('bulk', $this->request('POST', '/app/schede-contabili/massive', [
+            'azione' => 'condividi',
+            'ids' => [(string) $memberShared, (string) $memberHidden],
+            'to' => $back,
+        ]));
+        $this->assertSame($back, $flow->target);
+        $this->assertSame(0, (int) AccountingLedger::find($memberShared)['hide_from_family']);
+        $this->assertSame(0, (int) AccountingLedger::find($memberHidden)['hide_from_family']);
+        $this->assertSame('2 schede contabili condivise con l\'azienda.', $_SESSION['_flash']['success'] ?? '');
+
+        $this->invoke('bulk', $this->request('POST', '/app/schede-contabili/massive', [
+            'azione' => 'nascondi',
+            'ids' => [(string) $ownerShared],
+            'to' => $back,
+        ]));
+        $this->assertSame(1, (int) AccountingLedger::find($ownerShared)['hide_from_family']);
+        $this->assertSame('1 scheda contabile non più condivisa.', $_SESSION['_flash']['success'] ?? '');
+
+        $flow = $this->invoke('bulk', $this->request('POST', '/app/schede-contabili/massive', [
+            'azione' => 'completa',
+            'to' => $back,
+        ]));
+        $this->assertSame($back, $flow->target);
+        $this->assertSame('Seleziona almeno una scheda contabile.', $_SESSION['_flash']['error'] ?? '');
+        $flow = $this->invoke('bulk', $this->request('POST', '/app/schede-contabili/massive', [
+            'azione' => 'elimina',
+            'ids' => [(string) $ownerShared],
+            'to' => 'https://evil.example/app',
+        ]));
+        $this->assertSame('/app/schede-contabili', $flow->target);
+        $this->assertNotNull(AccountingLedger::find($ownerShared));
+    }
+
+    public function testCompleteTogglesSingleLedgerAndKeepsFilters(): void
+    {
+        $uid = $this->user('Ada', 'ada-toggle@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        $id = $this->simpleLedger($uid, 0);
+        $back = '/app/schede-contabili?stato=completate';
+        $flow = $this->invoke('complete', $this->request('POST', '/app/schede-contabili/' . $id . '/completa', ['to' => $back], $id));
+        $this->assertSame($back, $flow->target);
+        $this->assertSame(1, (int) AccountingLedger::find($id)['is_completed']);
+        $this->invoke('complete', $this->request('POST', '/app/schede-contabili/' . $id . '/completa', ['to' => $back], $id));
+        $this->assertSame(0, (int) AccountingLedger::find($id)['is_completed']);
+        $this->assertSame('Scheda contabile riaperta.', $_SESSION['_flash']['success'] ?? '');
+
+        AccountingLedger::updateById($id, ['is_completed' => 1]);
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['stato' => 'aperte'], [], []));
+        $this->assertStringContainsString('Nessuna scheda contabile con questi filtri.', $flow->body);
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['stato' => 'completate'], [], []));
+        $this->assertStringContainsString('<tr class="ledger-row is-done">', $flow->body);
+        $this->assertStringContainsString('<span class="tx-badge is-done">Completata</span>', $flow->body);
+        $this->assertStringContainsString('<input type="hidden" name="to" value="/app/schede-contabili?stato=completate">', $flow->body);
+        $this->assertStringContainsString('stato=completate&amp;stampa=1', $flow->body);
+    }
+
     public function testStoreRejectsNegativePercent(): void
     {
         $uid = $this->user('Ada', 'ada-neg-pct@example.test');
@@ -336,7 +426,7 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         ]);
     }
 
-    /** @param array<string, string> $body */
+    /** @param array<string, mixed> $body */
     private function request(string $method, string $path, array $body = [], ?int $id = null): Request
     {
         $request = new Request($method, $path, [], $body, []);

@@ -155,7 +155,7 @@ final class EverythingSearch
                     'vat_percent', 'vat_amount', 'total_amount',
                     'debit_amount', 'credit_amount', 'withholding_percent', 'withholding_amount', 'net_amount',
                     'collection_days', 'paid_on', 'payment_description',
-                    'cost_center', 'notes', 'hide_from_family',
+                    'cost_center', 'notes', 'hide_from_family', 'is_completed',
                 ],
                 'exclude' => ['id', 'user_id', 'created_at', 'updated_at'],
                 'via' => 'ledgers',
@@ -1276,6 +1276,7 @@ final class EverythingSearch
             'CAST(l.debit_amount AS TEXT)', 'CAST(l.credit_amount AS TEXT)', 'CAST(l.collection_days AS TEXT)',
             $attAgg,
             "(CASE WHEN l.hide_from_family = 1 THEN 'nascosto famiglia' ELSE 'visibile famiglia' END)",
+            "(CASE WHEN l.is_completed = 1 THEN 'completata done' ELSE 'da completare' END)",
         ];
         $sql = 'SELECT l.*, ' . $attAgg . ' AS att_agg
              FROM accounting_ledgers l

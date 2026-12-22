@@ -17,6 +17,7 @@ final class AccountingLedger extends UserScopedModel
         'vat_percent', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount',
         'withholding_percent', 'withholding_amount', 'net_amount',
         'collection_days', 'paid_on', 'payment_description', 'cost_center', 'notes', 'hide_from_family',
+        'is_completed',
     ];
 
     /**
@@ -182,7 +183,7 @@ final class AccountingLedger extends UserScopedModel
 
     /**
      * @param list<int> $ids
-     * @param array{from?:string,to?:string,user_id?:int,q?:string,subject?:string,cost_center?:string,cost_centers?:list<string>,withholding?:string} $filters
+     * @param array{from?:string,to?:string,user_id?:int,q?:string,subject?:string,cost_center?:string,cost_centers?:list<string>,withholding?:string,status?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function filtered(array $ids, array $filters, int $limit = 5000, int $viewerId = 0): array
@@ -237,6 +238,12 @@ final class AccountingLedger extends UserScopedModel
             $sql .= ' AND COALESCE(l.withholding_percent, 0) > 0';
         } elseif ($withholding === 'senza') {
             $sql .= ' AND COALESCE(l.withholding_percent, 0) = 0';
+        }
+        $status = (string) ($filters['status'] ?? '');
+        if ($status === 'open') {
+            $sql .= ' AND COALESCE(l.is_completed, 0) = 0';
+        } elseif ($status === 'completed') {
+            $sql .= ' AND COALESCE(l.is_completed, 0) = 1';
         }
         $sql .= ' ORDER BY l.subject COLLATE NOCASE ASC, l.invoice_on ASC, l.id ASC LIMIT ' . (int) $limit;
 

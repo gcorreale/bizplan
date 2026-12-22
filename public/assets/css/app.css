@@ -1514,6 +1514,11 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   background: color-mix(in srgb, var(--pine) 14%, var(--card));
 }
 .ledger-select-bar .deadline-bulk-sum { flex: 1 1 100%; font-variant-numeric: tabular-nums; }
+.table-ledgers tbody tr.is-done .ledger-desc {
+  text-decoration: line-through;
+  color: color-mix(in srgb, var(--muted) 55%, var(--ink));
+}
+.tx-badge.is-done { background: color-mix(in srgb, var(--pine) 16%, var(--card)); color: var(--pine); }
 .ledger-withholding-box,
 .ledger-notes-box {
   margin: 16px 0 0;

@@ -188,7 +188,7 @@ $fmtSourceDate = static function (string $raw): string {
     </div>
     <div class="ledger-pay-row">
       <div class="field">
-        <label for="ledger-paid">Data incasso</label>
+        <label for="ledger-paid">Data</label>
         <input id="ledger-paid" type="date" name="paid_on" value="<?= e((string) $current('paid_on')) ?>">
       </div>
       <div class="field">

@@ -397,6 +397,9 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertStringContainsString('name="taxable_amount"', $form);
         $this->assertStringContainsString('name="vat_percent"', $form);
         $this->assertStringContainsString('name="pension_fund_percent"', $form);
+        $this->assertStringContainsString('<label for="ledger-paid">Data</label>', $form);
+        $this->assertStringNotContainsString('>Data incasso<', $form);
+        $this->assertStringContainsString('<label for="ledger-days">gg incasso</label>', $form);
         $this->assertStringContainsString('$derivedInput(\'pension_fund_amount\'', $form);
         $this->assertStringContainsString('$derivedInput(\'vat_amount\'', $form);
         $this->assertStringContainsString('$derivedInput(\'total_amount\'', $form);

@@ -268,6 +268,43 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('1.268,80 €', $print);
     }
 
+    public function testEmptyDescriptionRendersInFormListAndPrint(): void
+    {
+        $form = $this->renderForm(['id' => 3, 'subject' => 'Alfa Srl', 'invoice_on' => '2026-01-10', 'description' => '']);
+        $this->assertMatchesRegularExpression('/<input id="ledger-description" name="description" maxlength="240" value="">/', $form);
+        $this->assertMatchesRegularExpression('/<input id="ledger-pay-desc" name="payment_description" required/', $form);
+        $row = [
+            'id' => 4,
+            'user_id' => 7,
+            'subject' => 'Alfa Srl',
+            'invoice_on' => '2026-01-10',
+            'description' => '',
+            'taxable_amount' => 100,
+            'vat_amount' => 22,
+            'total_amount' => 122,
+            'debit_amount' => 122,
+            'credit_amount' => 0,
+            'balance' => 122,
+            'collection_days' => 30,
+            'payment_description' => 'Bonifico senza descrizione',
+            'cost_center' => 'Sede',
+            'hide_from_family' => 0,
+            'owner_name' => 'Ada',
+        ];
+        $list = $this->render([$row]);
+        $this->assertStringContainsString('Bonifico senza descrizione', $list);
+        $this->assertStringContainsString('122,00 €', $list);
+        $items = [$row];
+        $filters = [];
+        $shared = [];
+        $settings = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/ledgers-print.php';
+        $print = (string) ob_get_clean();
+        $this->assertStringContainsString('Bonifico senza descrizione', $print);
+        $this->assertStringContainsString('Totali · 1 scheda stampata', $print);
+    }
+
     /** @param array<string, mixed> $ledger */
     private function renderForm(array $ledger): string
     {

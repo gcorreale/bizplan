@@ -138,7 +138,7 @@ $fmtSourceDate = static function (string $raw): string {
       </div>
       <div class="field field-span ledger-description-field">
         <label for="ledger-description">Descrizione</label>
-        <input id="ledger-description" name="description" required maxlength="240" value="<?= e((string) $current('description')) ?>">
+        <input id="ledger-description" name="description" maxlength="240" value="<?= e((string) $current('description')) ?>">
         <?php if (!empty($errors['description'])): ?><span class="field-error"><?= e($errors['description']) ?></span><?php endif; ?>
       </div>
       <div class="field">

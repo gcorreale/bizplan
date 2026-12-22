@@ -172,6 +172,60 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $this->assertFalse($flags['total_amount']);
     }
 
+    public function testDescriptionIsOptionalOnStoreAndUpdate(): void
+    {
+        $uid = $this->user('Ada', 'ada-nodesc@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        $body = [
+            'subject' => 'Cliente Senza Descrizione',
+            'invoice_on' => '2026-10-01',
+            'description' => '',
+            'taxable_amount' => '100',
+            'vat_percent' => '22',
+            'debit_amount' => '122',
+            'credit_amount' => '0',
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+        ];
+        $flow = $this->invoke('store', $this->request('POST', '/app/schede-contabili', $body));
+        $this->assertSame('redirect', $flow->kind);
+        $row = \App\Core\Database::fetch('SELECT * FROM accounting_ledgers WHERE user_id = ?', [$uid]);
+        $this->assertNotNull($row);
+        $this->assertSame('', (string) $row['description']);
+
+        $id = $this->simpleLedger($uid, 0);
+        $flow = $this->invoke('update', $this->request('POST', '/app/schede-contabili/' . $id, $body, $id));
+        $this->assertSame('redirect', $flow->kind);
+        $updated = AccountingLedger::find($id);
+        $this->assertNotNull($updated);
+        $this->assertSame('', (string) $updated['description']);
+        $this->assertSame('Cliente Senza Descrizione', (string) $updated['subject']);
+    }
+
+    public function testOtherRequiredFieldsStillBlockSave(): void
+    {
+        $uid = $this->user('Ada', 'ada-required@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        $_SERVER['HTTP_REFERER'] = '/app/schede-contabili/nuova';
+        $flow = $this->invoke('store', $this->request('POST', '/app/schede-contabili', [
+            'subject' => 'X',
+            'invoice_on' => '2026-10-01',
+            'description' => '',
+            'taxable_amount' => '100',
+            'vat_percent' => '22',
+            'debit_amount' => '0',
+            'credit_amount' => '0',
+            'payment_description' => '',
+            'cost_center' => 'Sede',
+        ]));
+        unset($_SERVER['HTTP_REFERER']);
+        $this->assertSame('redirect', $flow->kind);
+        $this->assertSame('/app/schede-contabili/nuova', $flow->target);
+        $this->assertNull(\App\Core\Database::fetch('SELECT id FROM accounting_ledgers WHERE user_id = ?', [$uid]));
+    }
+
     public function testStoreRejectsNegativePercent(): void
     {
         $uid = $this->user('Ada', 'ada-neg-pct@example.test');

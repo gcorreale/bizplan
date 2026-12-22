@@ -193,7 +193,6 @@ final class AccountingLedgerController
         $errors = Validator::validate($request->all(), [
             'subject' => 'required',
             'invoice_on' => 'required',
-            'description' => 'required',
             'taxable_amount' => 'required',
             'vat_percent' => 'required',
             'debit_amount' => 'required',

@@ -136,7 +136,7 @@ $fmtSourceDate = static function (string $raw): string {
         <input id="ledger-invoice-on" type="date" name="invoice_on" required value="<?= e((string) $current('invoice_on', date('Y-m-d'))) ?>">
         <?php if (!empty($errors['invoice_on'])): ?><span class="field-error"><?= e($errors['invoice_on']) ?></span><?php endif; ?>
       </div>
-      <div class="field">
+      <div class="field field-span ledger-description-field">
         <label for="ledger-description">Descrizione</label>
         <input id="ledger-description" name="description" required maxlength="240" value="<?= e((string) $current('description')) ?>">
         <?php if (!empty($errors['description'])): ?><span class="field-error"><?= e($errors['description']) ?></span><?php endif; ?>

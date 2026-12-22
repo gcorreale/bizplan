@@ -110,6 +110,7 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('ledger-amounts-row', $html);
         $this->assertStringContainsString('ledger-pay-row', $html);
         $this->assertStringContainsString('Descrizione pagamento', $html);
+        $this->assertMatchesRegularExpression('/<div class="field field-span ledger-description-field">\s*<label for="ledger-description">/', $html);
         $this->assertStringNotContainsString('<script', $html);
     }
 

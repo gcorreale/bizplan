@@ -279,6 +279,12 @@ final class AccountingLedgerTest extends DatabaseTestCase
 
         $memberRows = AccountingLedger::filtered(Household::memberIds($member), ['cost_center' => 'sede'], 100, $member);
         $this->assertSame(['Cliente Nascosto'], array_column($memberRows, 'subject'));
+        $both = AccountingLedger::filtered(Household::memberIds($member), ['cost_centers' => ['SEDE', 'flotta']], 100, $member);
+        $this->assertSame(['Cliente Nascosto', 'Cliente Visibile'], array_column($both, 'subject'));
+        $one = AccountingLedger::filtered(Household::memberIds($member), ['cost_centers' => ['Flotta', ' ']], 100, $member);
+        $this->assertSame(['Cliente Visibile'], array_column($one, 'subject'));
+        $none = AccountingLedger::filtered(Household::memberIds($member), ['cost_centers' => []], 100, $member);
+        $this->assertCount(2, $none);
 
         AccountingLedger::findManageable($hidden, $owner, 'ledgers');
         $this->assertFalse(HouseholdAccess::canEditRecord($stranger, $member, 'ledgers', false));
@@ -429,8 +435,8 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString('/assets/js/app.js?v=90', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=149', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=91', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=150', $layout);
     }
 
     /**

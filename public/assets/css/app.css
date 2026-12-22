@@ -1543,7 +1543,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .pill input { position: absolute; opacity: 0; pointer-events: none; }
 .pill:has(input:checked), .cat-pill.is-on { background: var(--pine); color: #fff; border-color: var(--pine); }
 .cat-pills { margin-top: 10px; }
-.cat-pill { display: inline-flex; align-items: center; gap: 8px; cursor: default; }
+.cat-pill { display: inline-flex; align-items: center; gap: 8px; cursor: default; max-width: 100%; overflow-wrap: anywhere; }
+.cat-pills-all { align-self: center; font-size: 0.88rem; }
+.cat-pills:has(.cat-pill) .cat-pills-all { display: none; }
+.grid-2:has(> [data-cat-picker]) > .field { align-self: start; }
 .cat-pill button {
   border: 0; background: transparent; color: inherit; cursor: pointer;
   font: inherit; font-size: 1.05rem; line-height: 1; padding: 0;

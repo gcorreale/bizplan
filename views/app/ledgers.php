@@ -1,10 +1,15 @@
 <?php
-$filters = is_array($filters ?? null) ? $filters : ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_center' => '', 'withholding' => ''];
+$filters = is_array($filters ?? null) ? $filters : ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'withholding' => ''];
 $items = is_array($items ?? null) ? $items : [];
 $filtered = is_array($filtered ?? null) ? $filtered : $items;
 $shared = is_array($shared ?? null) ? $shared : [];
 $subjects = is_array($subjects ?? null) ? $subjects : [];
 $costCenters = is_array($costCenters ?? null) ? $costCenters : [];
+$chosenCenters = array_values(array_filter(
+    array_map(static fn ($name): string => trim((string) $name), is_array($filters['cost_centers'] ?? null) ? $filters['cost_centers'] : []),
+    static fn (string $name): bool => $name !== ''
+));
+$chosenCentersKey = array_map('mb_strtolower', $chosenCenters);
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
 $totalRows = (int) ($totalRows ?? count($items));
@@ -16,7 +21,7 @@ $queryBase = array_filter([
     'user_id' => (int) ($filters['user_id'] ?? 0) > 0 ? (string) (int) $filters['user_id'] : null,
     'q' => ($filters['q'] ?? '') !== '' ? (string) $filters['q'] : null,
     'soggetto' => ($filters['subject'] ?? '') !== '' ? (string) $filters['subject'] : null,
-    'centro_costo' => ($filters['cost_center'] ?? '') !== '' ? (string) $filters['cost_center'] : null,
+    'centro_costo' => $chosenCenters !== [] ? $chosenCenters : null,
     'ritenuta' => ($filters['withholding'] ?? '') !== '' ? (string) $filters['withholding'] : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
 ], static fn ($v) => $v !== null && $v !== '');
@@ -33,7 +38,7 @@ $hasFilters = ($filters['from'] ?? '') !== ''
     || (int) ($filters['user_id'] ?? 0) > 0
     || ($filters['q'] ?? '') !== ''
     || ($filters['subject'] ?? '') !== ''
-    || ($filters['cost_center'] ?? '') !== ''
+    || $chosenCenters !== []
     || ($filters['withholding'] ?? '') !== ''
     || $perPage !== 25;
 $shown = \App\Models\AccountingLedger::totals($filtered);
@@ -80,14 +85,24 @@ $fmtDate = static function (string $raw): string {
           <?php endforeach; ?>
         </select>
       </div>
-      <div class="field">
-        <label for="schede-centro">Centro di costo</label>
-        <select id="schede-centro" name="centro_costo">
-          <option value="">Tutti i centri</option>
+      <div class="field" data-cat-picker>
+        <label for="schede-centro">Centri di costo</label>
+        <select id="schede-centro" name="centro_costo[]" data-cat-add>
+          <option value="">Aggiungi un centro di costo</option>
           <?php foreach ($costCenters as $name): ?>
-            <option value="<?= e($name) ?>" <?= ($filters['cost_center'] ?? '') === $name ? 'selected' : '' ?>><?= e($name) ?></option>
+            <option value="<?= e($name) ?>" <?= in_array(mb_strtolower((string) $name), $chosenCentersKey, true) ? 'hidden disabled' : '' ?>><?= e($name) ?></option>
           <?php endforeach; ?>
         </select>
+        <div class="pills cat-pills" data-cat-pills>
+          <span class="cat-pills-all muted">Tutti i centri</span>
+          <?php foreach ($chosenCenters as $name): ?>
+            <span class="pill is-on cat-pill">
+              <?= e($name) ?>
+              <button type="button" data-cat-remove aria-label="Rimuovi <?= e($name) ?>">×</button>
+              <input type="hidden" name="centro_costo[]" value="<?= e($name) ?>">
+            </span>
+          <?php endforeach; ?>
+        </div>
       </div>
       <div class="field">
         <label for="schede-ritenuta">Ritenuta</label>

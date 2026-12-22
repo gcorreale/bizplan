@@ -182,7 +182,7 @@ final class AccountingLedger extends UserScopedModel
 
     /**
      * @param list<int> $ids
-     * @param array{from?:string,to?:string,user_id?:int,q?:string,subject?:string,cost_center?:string,withholding?:string} $filters
+     * @param array{from?:string,to?:string,user_id?:int,q?:string,subject?:string,cost_center?:string,cost_centers?:list<string>,withholding?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function filtered(array $ids, array $filters, int $limit = 5000, int $viewerId = 0): array
@@ -216,10 +216,15 @@ final class AccountingLedger extends UserScopedModel
             $sql .= ' AND LOWER(l.subject) = LOWER(?)';
             $params[] = $subject;
         }
-        $costCenter = trim((string) ($filters['cost_center'] ?? ''));
-        if ($costCenter !== '') {
-            $sql .= ' AND LOWER(l.cost_center) = LOWER(?)';
-            $params[] = $costCenter;
+        $costCenters = is_array($filters['cost_centers'] ?? null) ? $filters['cost_centers'] : [];
+        $costCenters[] = $filters['cost_center'] ?? '';
+        $costCenters = array_values(array_filter(
+            array_map(static fn ($name): string => trim((string) $name), $costCenters),
+            static fn (string $name): bool => $name !== ''
+        ));
+        if ($costCenters !== []) {
+            $sql .= ' AND LOWER(l.cost_center) IN (' . implode(', ', array_fill(0, count($costCenters), 'LOWER(?)')) . ')';
+            array_push($params, ...$costCenters);
         }
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {

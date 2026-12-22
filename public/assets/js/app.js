@@ -1219,6 +1219,7 @@ document.querySelectorAll('[data-cat-picker]').forEach((picker) => {
   const select = picker.querySelector('[data-cat-add]');
   const pills = picker.querySelector('[data-cat-pills]');
   if (!select || !pills) return;
+  const field = select.getAttribute('name') || 'categorie[]';
   const hideOption = (name, hidden) => {
     [...select.options].forEach((option) => {
       if (option.value === name) {
@@ -1230,7 +1231,7 @@ document.querySelectorAll('[data-cat-picker]').forEach((picker) => {
   select.addEventListener('change', () => {
     const name = select.value;
     if (!name) return;
-    const already = [...pills.querySelectorAll('input[name="categorie[]"]')].some((input) => input.value === name);
+    const already = [...pills.querySelectorAll('input[type="hidden"]')].some((input) => input.name === field && input.value === name);
     select.value = '';
     if (already) return;
     const pill = document.createElement('span');
@@ -1243,7 +1244,7 @@ document.querySelectorAll('[data-cat-picker]').forEach((picker) => {
     button.textContent = '×';
     const input = document.createElement('input');
     input.type = 'hidden';
-    input.name = 'categorie[]';
+    input.name = field;
     input.value = name;
     pill.append(button, input);
     pills.append(pill);

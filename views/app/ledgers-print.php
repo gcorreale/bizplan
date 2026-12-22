@@ -6,7 +6,10 @@ $from = (string) ($filters['from'] ?? '');
 $to = (string) ($filters['to'] ?? '');
 $q = trim((string) ($filters['q'] ?? ''));
 $subject = trim((string) ($filters['subject'] ?? ''));
-$costCenter = trim((string) ($filters['cost_center'] ?? ''));
+$costCenters = array_values(array_filter(
+    array_map(static fn ($name): string => trim((string) $name), is_array($filters['cost_centers'] ?? null) ? $filters['cost_centers'] : []),
+    static fn (string $name): bool => $name !== ''
+));
 $withholding = (string) ($filters['withholding'] ?? '');
 $userId = (int) ($filters['user_id'] ?? 0);
 $who = 'Tutti';
@@ -32,8 +35,8 @@ if ($to !== '') {
 if ($subject !== '') {
     $metaBits[] = 'Soggetto: ' . e($subject);
 }
-if ($costCenter !== '') {
-    $metaBits[] = 'Centro di costo: ' . e($costCenter);
+if ($costCenters !== []) {
+    $metaBits[] = (count($costCenters) === 1 ? 'Centro di costo: ' : 'Centri di costo: ') . e(implode(', ', $costCenters));
 }
 if ($withholding === 'con') {
     $metaBits[] = 'Con ritenuta';

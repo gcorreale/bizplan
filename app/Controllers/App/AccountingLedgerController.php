@@ -39,7 +39,7 @@ final class AccountingLedgerController
             'user_id' => (int) $filters['user_id'] > 0 ? (string) (int) $filters['user_id'] : null,
             'q' => $filters['q'] !== '' ? $filters['q'] : null,
             'soggetto' => $filters['subject'] !== '' ? $filters['subject'] : null,
-            'centro_costo' => $filters['cost_center'] !== '' ? $filters['cost_center'] : null,
+            'centro_costo' => $filters['cost_centers'] !== [] ? $filters['cost_centers'] : null,
             'ritenuta' => $filters['withholding'] !== '' ? $filters['withholding'] : null,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
@@ -157,7 +157,7 @@ final class AccountingLedgerController
 
     /**
      * @param list<int> $ids
-     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_center:string,withholding:string}
+     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_centers:list<string>,withholding:string}
      */
     private function listFilters(Request $request, array $ids): array
     {
@@ -182,9 +182,34 @@ final class AccountingLedgerController
             'user_id' => $member,
             'q' => mb_substr($request->string('q'), 0, 120),
             'subject' => mb_substr($request->string('soggetto'), 0, 160),
-            'cost_center' => mb_substr($request->string('centro_costo'), 0, 120),
+            'cost_centers' => $this->costCenterFilter($request->input('centro_costo')),
             'withholding' => $withholding,
         ];
+    }
+
+    /**
+     * Centri di costo scelti nel filtro: `centro_costo[]` (pillole) o il vecchio `centro_costo` singolo.
+     *
+     * @return list<string>
+     */
+    private function costCenterFilter(mixed $raw): array
+    {
+        $chosen = [];
+        foreach (is_array($raw) ? $raw : [$raw] as $value) {
+            if (!is_string($value)) {
+                continue;
+            }
+            $name = mb_substr(trim($value), 0, 120);
+            if ($name === '') {
+                continue;
+            }
+            $chosen[mb_strtolower($name)] ??= $name;
+            if (count($chosen) >= 50) {
+                break;
+            }
+        }
+
+        return array_values($chosen);
     }
 
     /** @return array<string, mixed> */

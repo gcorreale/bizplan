@@ -317,13 +317,31 @@ final class AccountingLedgerViewTest extends TestCase
         return (string) ob_get_clean();
     }
 
-    /** @param list<array<string, mixed>> $items */
-    private function render(array $items): string
+    public function testCostCenterFilterUsesRemovablePills(): void
     {
-        $filters = ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_center' => '', 'withholding' => ''];
+        $html = $this->render([], ['cost_centers' => ['Sede', 'Bar']]);
+        $this->assertMatchesRegularExpression('/<div class="field" data-cat-picker>\s*<label for="schede-centro">Centri di costo<\/label>\s*<select id="schede-centro" name="centro_costo\[\]" data-cat-add>/', $html);
+        $this->assertStringContainsString('<option value="">Aggiungi un centro di costo</option>', $html);
+        $this->assertStringContainsString('<option value="Sede" hidden disabled>Sede</option>', $html);
+        $this->assertStringContainsString('<button type="button" data-cat-remove aria-label="Rimuovi Bar">×</button>', $html);
+        $this->assertStringContainsString('<input type="hidden" name="centro_costo[]" value="Bar">', $html);
+        $this->assertStringNotContainsString(' style=', substr($html, (int) strpos($html, 'data-cat-picker'), 900));
+
+        $all = $this->render([]);
+        $this->assertStringContainsString('<span class="cat-pills-all muted">Tutti i centri</span>', $all);
+        $this->assertStringContainsString('<option value="Sede" >Sede</option>', $all);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     * @param array<string, mixed> $filterOverrides
+     */
+    private function render(array $items, array $filterOverrides = []): string
+    {
+        $filters = array_merge(['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'withholding' => ''], $filterOverrides);
         $shared = [];
         $subjects = ['Alfa Srl'];
-        $costCenters = ['Sede'];
+        $costCenters = ['Bar', 'Sede'];
         $perPage = 25;
         $page = 1;
         $totalRows = count($items);

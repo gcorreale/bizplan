@@ -226,6 +226,67 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $this->assertNull(\App\Core\Database::fetch('SELECT id FROM accounting_ledgers WHERE user_id = ?', [$uid]));
     }
 
+    public function testIndexFiltersSeveralCostCentersInListTotalsAndPrint(): void
+    {
+        $uid = $this->user('Ada', 'ada-centri@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        foreach (['Sede' => 100, 'Bar' => 200, 'Flotta' => 400] as $center => $amount) {
+            AccountingLedger::create([
+                'user_id' => $uid,
+                'subject' => 'Cliente ' . $center,
+                'invoice_on' => '2026-04-01',
+                'description' => 'Fattura ' . $center,
+                'taxable_amount' => $amount,
+                'vat_percent' => 0,
+                'vat_amount' => 0,
+                'total_amount' => $amount,
+                'debit_amount' => $amount,
+                'credit_amount' => 0,
+                'withholding_percent' => 0,
+                'withholding_amount' => 0,
+                'net_amount' => $amount,
+                'collection_days' => null,
+                'paid_on' => '',
+                'payment_description' => 'Bonifico',
+                'cost_center' => $center,
+                'notes' => '',
+                'hide_from_family' => 0,
+            ]);
+        }
+
+        $query = ['centro_costo' => ['', 'Sede', 'bar', 'sede']];
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', $query, [], []));
+        $this->assertSame('html', $flow->kind);
+        $html = $flow->body;
+        $this->assertStringContainsString('Soggetto: Cliente Sede', $html);
+        $this->assertStringContainsString('Soggetto: Cliente Bar', $html);
+        $this->assertStringNotContainsString('Soggetto: Cliente Flotta', $html);
+        $this->assertStringContainsString('Imponibile 300,00 €', $html);
+        $this->assertSame(1, substr_count($html, '<input type="hidden" name="centro_costo[]" value="Sede">'));
+        $this->assertSame(1, substr_count($html, '<input type="hidden" name="centro_costo[]" value="bar">'));
+        $this->assertStringContainsString('<option value="Bar" hidden disabled>Bar</option>', $html);
+        $this->assertStringContainsString('<option value="Flotta" >Flotta</option>', $html);
+        $this->assertStringContainsString('centro_costo%5B0%5D=Sede&amp;centro_costo%5B1%5D=bar', $html);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', $query + ['stampa' => '1'], [], []));
+        $this->assertSame('html', $flow->kind);
+        $print = $flow->body;
+        $this->assertStringContainsString('Centri di costo: Sede, bar', $print);
+        $this->assertStringContainsString('Totali · 2 schede stampate', $print);
+        $this->assertStringContainsString('300,00 €', $print);
+        $this->assertStringNotContainsString('Cliente Flotta', $print);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['centro_costo' => 'Flotta'], [], []));
+        $this->assertStringContainsString('Soggetto: Cliente Flotta', $flow->body);
+        $this->assertStringNotContainsString('Soggetto: Cliente Sede', $flow->body);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', [], [], []));
+        $this->assertStringContainsString('Imponibile 700,00 €', $flow->body);
+        $this->assertStringContainsString('<span class="cat-pills-all muted">Tutti i centri</span>', $flow->body);
+        $this->assertStringNotContainsString('name="centro_costo[]" value=', $flow->body);
+    }
+
     public function testStoreRejectsNegativePercent(): void
     {
         $uid = $this->user('Ada', 'ada-neg-pct@example.test');

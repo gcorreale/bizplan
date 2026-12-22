@@ -27,7 +27,7 @@ $printMeta = trim((string) ($printMeta ?? ''));
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anteprima · <?= e($title ?? 'Stampa') ?></title>
-  <link rel="stylesheet" href="/assets/css/print-sheet.css?v=2">
+  <link rel="stylesheet" href="/assets/css/print-sheet.css?v=3">
   <?php $printLandscape = !empty($printLandscape); ?>
   <style id="print-page-rule">@page { size: A4 <?= $printLandscape ? 'landscape' : 'portrait' ?>; }</style>
 </head>

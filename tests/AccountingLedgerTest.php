@@ -380,6 +380,12 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $print = (string) file_get_contents(dirname(__DIR__) . '/views/app/ledgers-print.php');
         $this->assertStringContainsString('table-ledgers-print', $print);
         $this->assertStringContainsString('$printLandscape = true', $print);
+        $printCss = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/print-sheet.css');
+        $this->assertStringContainsString('@page ledger-sheet', $printCss);
+        $this->assertStringContainsString('page: ledger-sheet', $printCss);
+        $this->assertStringContainsString('.table-ledgers-print tbody td:nth-child(2)', $printCss);
+        $printStart = (string) file_get_contents(dirname(__DIR__) . '/views/partials/print-document-start.php');
+        $this->assertStringContainsString('/assets/css/print-sheet.css?v=3', $printStart);
         $this->assertStringContainsString('name="per_page"', $list);
         $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/ledger-form.php');
         $this->assertStringContainsString('name="attachments[]"', $form);

@@ -69,24 +69,42 @@ body {
 body.print-landscape .sheet {
   max-width: 1200px;
 }
-.sheet:has(.table-ledgers-print) {
-  max-width: min(1280px, calc(100% - 8px));
+/* Schede contabili: il foglio usa tutta la larghezza (anche in orizzontale) con margine uniforme. */
+body .sheet:has(.table-ledgers-print) {
+  max-width: none;
+  width: 100%;
+  padding: 24px;
   overflow-x: auto;
 }
 .table-ledgers-print {
+  width: 100%;
   font-size: 0.78rem;
 }
 .table-ledgers-print th,
 .table-ledgers-print td {
   padding: 6px 4px;
 }
-.table-ledgers-print th {
+.table-ledgers-print th,
+.table-ledgers-print th.num {
   font-size: 0.64rem;
   white-space: normal;
 }
-.table-ledgers-print td:nth-child(2) {
-  min-width: 7.5rem;
+.table-ledgers-print tbody td:nth-child(2) {
+  width: 26%;
+  min-width: 10rem;
+  font-size: 0.88rem;
+  line-height: 1.35;
   white-space: normal;
+}
+.table-ledgers-print td.num {
+  font-size: 0.74rem;
+}
+.table-ledgers-print tbody td:last-child {
+  min-width: 5.5rem;
+  white-space: normal;
+}
+@page ledger-sheet {
+  margin: 10mm;
 }
 .brand {
   display: flex;
@@ -236,5 +254,10 @@ em {
   .sheet, .print-section, table {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  body .sheet:has(.table-ledgers-print) {
+    page: ledger-sheet;
+    padding: 0;
+    overflow: visible;
   }
 }

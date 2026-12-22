@@ -9,6 +9,7 @@
 /public/uploads/pages/*
 /public/uploads/files/*
 /public/uploads/documents/*
+/public/uploads/ledgers/*
 /database/*.sqlite
 /database/*.sqlite-journal
 /database/*.sqlite-wal

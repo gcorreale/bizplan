@@ -81,16 +81,17 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
       <tbody>
         <?php
           $currentSubject = null;
+          $stripe = false;
           foreach ($items as $row):
             $rowSubject = trim((string) ($row['subject'] ?? ''));
             if ($rowSubject !== $currentSubject):
               $currentSubject = $rowSubject;
         ?>
-          <tr>
+          <tr class="ledger-print-subject">
             <th colspan="14">Soggetto: <?= e($rowSubject !== '' ? $rowSubject : 'Senza soggetto') ?></th>
           </tr>
         <?php endif; ?>
-          <tr>
+          <tr class="ledger-print-row<?= $stripe ? ' is-alt' : '' ?>">
             <td><?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?></td>
             <td>
               <?= e((string) ($row['description'] ?? '')) ?>
@@ -111,11 +112,11 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
             <td class="num"><?= ($row['collection_days'] ?? null) === null || $row['collection_days'] === '' ? '—' : e((string) (int) $row['collection_days']) ?></td>
             <td><?= e((string) ($row['payment_description'] ?? '')) ?></td>
           </tr>
-        <?php endforeach; ?>
+        <?php $stripe = !$stripe; endforeach; ?>
       </tbody>
-      <tfoot>
+      <tbody class="ledger-print-totals">
         <tr>
-          <td colspan="2">Totali filtrati · <?= count($items) ?> sched<?= count($items) === 1 ? 'a' : 'e' ?></td>
+          <td colspan="2">Totali · <?= count($items) ?> sched<?= count($items) === 1 ? 'a stampata' : 'e stampate' ?></td>
           <td class="num"><?= e(money($sum['taxable_amount'])) ?></td>
           <td class="num"><?= e(money($sum['pension_fund_amount'])) ?></td>
           <td class="num"><?= e(money($sum['vat_amount'])) ?></td>
@@ -128,7 +129,7 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
           <td class="num"><?= e(money($sum['balance'])) ?></td>
           <td colspan="2"></td>
         </tr>
-      </tfoot>
+      </tbody>
     </table>
   <?php endif; ?>
 <?php require dirname(__DIR__) . '/partials/print-document-end.php'; ?>

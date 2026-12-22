@@ -13,19 +13,114 @@ final class AccountingLedger extends UserScopedModel
     protected static string $table = 'accounting_ledgers';
     protected static array $fillable = [
         'user_id', 'subject', 'invoice_on', 'description',
-        'taxable_amount', 'vat_percent', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount',
+        'taxable_amount', 'pension_fund_percent', 'pension_fund_amount',
+        'vat_percent', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount',
         'withholding_percent', 'withholding_amount', 'net_amount',
         'collection_days', 'paid_on', 'payment_description', 'cost_center', 'notes', 'hide_from_family',
     ];
 
     /**
-     * Importo IVA = imponibile × %; totale fattura = imponibile + IVA.
+     * Importi calcolati dalle percentuali, in ordine di dipendenza, che l'utente può sovrascrivere a mano.
+     *
+     * @var array<string, string>
+     */
+    public const DERIVED_AMOUNTS = [
+        'pension_fund_amount' => 'Importo cassa',
+        'vat_amount' => 'Importo IVA',
+        'total_amount' => 'Totale fattura',
+        'withholding_amount' => 'Importo ritenuta',
+        'net_amount' => 'Netto',
+    ];
+
+    /**
+     * Fattura professionale: cassa = imponibile × cassa %; base IVA = imponibile + cassa;
+     * IVA = base IVA × IVA %; totale = imponibile + cassa + IVA; ritenuta = imponibile × ritenuta %;
+     * netto = totale − ritenuta. Un importo in $manual vale al posto del calcolo e alimenta i successivi.
+     *
+     * @param array<string, float> $manual
+     * @return array{pension_fund_percent:float,pension_fund_amount:float,vat_percent:float,vat_amount:float,total_amount:float,withholding_percent:float,withholding_amount:float,net_amount:float}
+     */
+    public static function amounts(float $taxable, float $fundPercent, float $vatPercent, float $withholdingPercent, array $manual = []): array
+    {
+        $fundPercent = self::clampPercent($fundPercent);
+        $fund = array_key_exists('pension_fund_amount', $manual)
+            ? round((float) $manual['pension_fund_amount'], 2)
+            : round($taxable * $fundPercent / 100, 2);
+        $vat = self::vatParts($taxable + $fund, $vatPercent);
+        if (array_key_exists('vat_amount', $manual)) {
+            $vat['vat_amount'] = round((float) $manual['vat_amount'], 2);
+        }
+        $total = array_key_exists('total_amount', $manual)
+            ? round((float) $manual['total_amount'], 2)
+            : round($taxable + $fund + $vat['vat_amount'], 2);
+        $withholding = self::withholdingParts($taxable, $total, $withholdingPercent);
+        if (array_key_exists('withholding_amount', $manual)) {
+            $withholding['withholding_amount'] = round((float) $manual['withholding_amount'], 2);
+            $withholding['net_amount'] = round($total - $withholding['withholding_amount'], 2);
+        }
+        if (array_key_exists('net_amount', $manual)) {
+            $withholding['net_amount'] = round((float) $manual['net_amount'], 2);
+        }
+
+        return [
+            'pension_fund_percent' => $fundPercent,
+            'pension_fund_amount' => $fund,
+            'vat_percent' => $vat['vat_percent'],
+            'vat_amount' => $vat['vat_amount'],
+            'total_amount' => $total,
+            'withholding_percent' => $withholding['withholding_percent'],
+            'withholding_amount' => $withholding['withholding_amount'],
+            'net_amount' => $withholding['net_amount'],
+        ];
+    }
+
+    /**
+     * Quali importi salvati differiscono dal calcolo sulle percentuali: sono stati scritti a mano
+     * (o vengono da dati precedenti) e vanno conservati alla prossima modifica.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, bool>
+     */
+    public static function manualFlags(array $row): array
+    {
+        $taxable = (float) ($row['taxable_amount'] ?? 0);
+        $stored = [];
+        foreach (array_keys(self::DERIVED_AMOUNTS) as $field) {
+            $stored[$field] = round((float) ($row[$field] ?? 0), 2);
+        }
+        $flags = [];
+        $manual = [];
+        foreach (array_keys(self::DERIVED_AMOUNTS) as $field) {
+            $computed = self::amounts(
+                $taxable,
+                (float) ($row['pension_fund_percent'] ?? 0),
+                (float) ($row['vat_percent'] ?? 0),
+                (float) ($row['withholding_percent'] ?? 0),
+                $manual
+            );
+            $flags[$field] = ($row[$field] ?? null) !== null
+                && abs($computed[$field] - $stored[$field]) >= 0.005;
+            if ($flags[$field]) {
+                $manual[$field] = $stored[$field];
+            }
+        }
+
+        return $flags;
+    }
+
+    private static function clampPercent(float $percent): float
+    {
+        return round(max(0.0, min(100.0, $percent)), 2);
+    }
+
+    /**
+     * Importo IVA = base × %; totale = base + IVA (la base è imponibile + cassa).
      *
      * @return array{vat_percent:float,vat_amount:float,total_amount:float}
      */
     public static function vatParts(float $taxable, float $percent): array
     {
-        $percent = round(max(0.0, min(100.0, $percent)), 2);
+        $percent = self::clampPercent($percent);
         $vat = round($taxable * $percent / 100, 2);
 
         return [
@@ -52,7 +147,7 @@ final class AccountingLedger extends UserScopedModel
      */
     public static function withholdingParts(float $taxable, float $total, float $percent): array
     {
-        $percent = round(max(0.0, min(100.0, $percent)), 2);
+        $percent = self::clampPercent($percent);
         $amount = round($taxable * $percent / 100, 2);
 
         return [
@@ -63,11 +158,16 @@ final class AccountingLedger extends UserScopedModel
     }
 
     /**
+     * Completa ritenuta e netto solo se mancano: gli importi salvati (anche scritti a mano) restano quelli.
+     *
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
     public static function withWithholding(array $row): array
     {
+        if (($row['withholding_amount'] ?? null) !== null && ($row['net_amount'] ?? null) !== null) {
+            return $row;
+        }
         $parts = self::withholdingParts(
             (float) ($row['taxable_amount'] ?? 0),
             (float) ($row['total_amount'] ?? 0),
@@ -162,6 +262,33 @@ final class AccountingLedger extends UserScopedModel
         unset($row);
 
         return $rows;
+    }
+
+    public const SUM_AMOUNTS = [
+        'taxable_amount', 'pension_fund_amount', 'vat_amount', 'total_amount',
+        'withholding_amount', 'net_amount', 'debit_amount', 'credit_amount',
+    ];
+
+    /**
+     * Somme degli importi (anche negativi) più il saldo dare − avere.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return array<string, float>
+     */
+    public static function totals(array $rows): array
+    {
+        $sum = array_fill_keys(self::SUM_AMOUNTS, 0.0);
+        foreach ($rows as $row) {
+            foreach (self::SUM_AMOUNTS as $key) {
+                $sum[$key] += (float) ($row[$key] ?? 0);
+            }
+        }
+        foreach ($sum as $key => $value) {
+            $sum[$key] = round($value, 2);
+        }
+        $sum['balance'] = round($sum['debit_amount'] - $sum['credit_amount'], 2);
+
+        return $sum;
     }
 
     public static function daysBetween(string $from, string $to): ?int

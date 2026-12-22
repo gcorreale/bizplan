@@ -22,11 +22,11 @@ final class AccountingLedgerTest extends DatabaseTestCase
         Database::migrate();
         Database::migrate();
         $cols = array_column(Database::fetchAll('PRAGMA table_info(accounting_ledgers)'), 'name');
-        foreach (['subject', 'invoice_on', 'description', 'taxable_amount', 'vat_percent', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount', 'payment_description', 'cost_center', 'notes', 'withholding_percent', 'withholding_amount', 'net_amount'] as $col) {
+        foreach (['subject', 'invoice_on', 'description', 'taxable_amount', 'pension_fund_percent', 'pension_fund_amount', 'vat_percent', 'vat_amount', 'total_amount', 'debit_amount', 'credit_amount', 'payment_description', 'cost_center', 'notes', 'withholding_percent', 'withholding_amount', 'net_amount'] as $col) {
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertGreaterThanOrEqual(54, (int) ($version['v'] ?? 0));
+        $this->assertGreaterThanOrEqual(55, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsNotesAndWithholdingOnLegacyTable(): void
@@ -43,7 +43,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(54, (int) ($version['v'] ?? 0));
+        $this->assertSame(55, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsVatPercentKeepingStoredAmounts(): void
@@ -80,7 +80,142 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertSame(130.0, (float) $kept['total_amount']);
         $this->assertSame(21.5, (float) $kept['vat_percent']);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(54, (int) ($version['v'] ?? 0));
+        $this->assertSame(55, (int) ($version['v'] ?? 0));
+    }
+
+    public function testMigrationAddsPensionFundKeepingStoredAmounts(): void
+    {
+        $uid = $this->user('Ada', 'ada-ledger-fund-migrate@example.test');
+        Household::ensure($uid);
+        $id = $this->ledger($uid, 'Legacy cassa', '2026-01-05', 1220, 0, [
+            'taxable_amount' => 1000,
+            'vat_percent' => 22,
+            'vat_amount' => 220,
+            'total_amount' => 1220,
+            'withholding_percent' => 20,
+        ]);
+        Database::execute('ALTER TABLE accounting_ledgers DROP COLUMN pension_fund_percent');
+        Database::execute('ALTER TABLE accounting_ledgers DROP COLUMN pension_fund_amount');
+        Database::execute('DELETE FROM schema_migrations WHERE version >= 55');
+        Database::migrate();
+        Database::migrate();
+        $cols = array_column(Database::fetchAll('PRAGMA table_info(accounting_ledgers)'), 'name');
+        $this->assertContains('pension_fund_percent', $cols);
+        $this->assertContains('pension_fund_amount', $cols);
+        $saved = AccountingLedger::find($id);
+        $this->assertNotNull($saved);
+        $this->assertSame(0.0, (float) $saved['pension_fund_percent']);
+        $this->assertSame(0.0, (float) $saved['pension_fund_amount']);
+        $this->assertSame(220.0, (float) $saved['vat_amount']);
+        $this->assertSame(1220.0, (float) $saved['total_amount']);
+        $this->assertSame(200.0, (float) $saved['withholding_amount']);
+        $this->assertSame(1020.0, (float) $saved['net_amount']);
+        $this->assertSame(
+            array_fill_keys(array_keys(AccountingLedger::DERIVED_AMOUNTS), false),
+            AccountingLedger::manualFlags($saved)
+        );
+        $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
+        $this->assertSame(55, (int) ($version['v'] ?? 0));
+    }
+
+    public function testAmountsFollowProfessionalInvoiceWithPensionFund(): void
+    {
+        $parts = AccountingLedger::amounts(1000, 4, 22, 20);
+        $this->assertSame(4.0, $parts['pension_fund_percent']);
+        $this->assertSame(40.0, $parts['pension_fund_amount']);
+        $this->assertSame(228.8, $parts['vat_amount']);
+        $this->assertSame(1268.8, $parts['total_amount']);
+        $this->assertSame(200.0, $parts['withholding_amount']);
+        $this->assertSame(1068.8, $parts['net_amount']);
+        $none = AccountingLedger::amounts(1000, 0, 22, 0);
+        $this->assertSame(0.0, $none['pension_fund_amount']);
+        $this->assertSame(220.0, $none['vat_amount']);
+        $this->assertSame(1220.0, $none['total_amount']);
+    }
+
+    public function testManualAmountsOverrideAndFeedFollowingCalculations(): void
+    {
+        $vat = AccountingLedger::amounts(1000, 4, 22, 20, ['vat_amount' => 230]);
+        $this->assertSame(40.0, $vat['pension_fund_amount']);
+        $this->assertSame(230.0, $vat['vat_amount']);
+        $this->assertSame(1270.0, $vat['total_amount']);
+        $this->assertSame(1070.0, $vat['net_amount']);
+        $fund = AccountingLedger::amounts(1000, 4, 22, 0, ['pension_fund_amount' => 50]);
+        $this->assertSame(50.0, $fund['pension_fund_amount']);
+        $this->assertSame(231.0, $fund['vat_amount']);
+        $this->assertSame(1281.0, $fund['total_amount']);
+        $total = AccountingLedger::amounts(1000, 0, 22, 20, ['total_amount' => 1300, 'withholding_amount' => 150]);
+        $this->assertSame(220.0, $total['vat_amount']);
+        $this->assertSame(1300.0, $total['total_amount']);
+        $this->assertSame(150.0, $total['withholding_amount']);
+        $this->assertSame(1150.0, $total['net_amount']);
+        $net = AccountingLedger::amounts(1000, 0, 22, 20, ['net_amount' => 999.99]);
+        $this->assertSame(999.99, $net['net_amount']);
+
+        $row = ['taxable_amount' => 1000, 'pension_fund_percent' => 4, 'vat_percent' => 22, 'withholding_percent' => 20, ...$vat];
+        $flags = AccountingLedger::manualFlags($row);
+        $this->assertTrue($flags['vat_amount']);
+        $this->assertFalse($flags['pension_fund_amount']);
+        $this->assertFalse($flags['total_amount']);
+        $this->assertFalse($flags['withholding_amount']);
+        $this->assertFalse($flags['net_amount']);
+    }
+
+    public function testNegativeAmountsForCreditNotes(): void
+    {
+        $this->assertSame(-1000.5, parse_signed_amount_it('-1.000,50'));
+        $this->assertSame(-5.0, parse_signed_amount_it("\u{2212}5"));
+        $this->assertSame(-12.34, parse_signed_amount_it('-12.34'));
+        $this->assertSame(3.0, parse_signed_amount_it('+3'));
+        $this->assertSame(0.0, parse_signed_amount_it('-0'));
+        $this->assertSame(1000.0, parse_signed_amount_it('1.000'));
+        $this->assertNull(parse_signed_amount_it('-'));
+        $this->assertNull(parse_signed_amount_it('1-2'));
+        $this->assertNull(parse_signed_amount_it('--5'));
+        $this->assertNull(parse_signed_amount_it(''));
+        $this->assertSame(5660.91, parse_amount_it('-5.660,91'), 'parse_amount_it resta senza segno per gli altri moduli');
+
+        $parts = AccountingLedger::amounts(-1000, 4, 22, 20);
+        $this->assertSame(-40.0, $parts['pension_fund_amount']);
+        $this->assertSame(-228.8, $parts['vat_amount']);
+        $this->assertSame(-1268.8, $parts['total_amount']);
+        $this->assertSame(-200.0, $parts['withholding_amount']);
+        $this->assertSame(-1068.8, $parts['net_amount']);
+
+        $uid = $this->user('Ada', 'ada-ledger-negative@example.test');
+        Household::ensure($uid);
+        $this->ledger($uid, 'Nota credito', '2026-02-01', 0, -1268.8, [
+            'taxable_amount' => -1000,
+            ...$parts,
+        ]);
+        $this->ledger($uid, 'Nota credito', '2026-02-02', 500, 0, ['taxable_amount' => 500, 'total_amount' => 500]);
+        $rows = AccountingLedger::filtered([$uid], [], 100, $uid);
+        $this->assertSame(-1268.8, (float) $rows[0]['total_amount']);
+        $this->assertSame(-1068.8, (float) $rows[0]['net_amount']);
+        $this->assertSame(1268.8, (float) $rows[0]['balance']);
+        $totals = AccountingLedger::totals($rows);
+        $this->assertSame(-500.0, $totals['taxable_amount']);
+        $this->assertSame(-40.0, $totals['pension_fund_amount']);
+        $this->assertSame(-768.8, $totals['total_amount']);
+        $this->assertSame(500.0, $totals['debit_amount']);
+        $this->assertSame(-1268.8, $totals['credit_amount']);
+        $this->assertSame(1768.8, $totals['balance']);
+    }
+
+    public function testStoredManualWithholdingIsNotRecomputedInList(): void
+    {
+        $uid = $this->user('Ada', 'ada-ledger-stored-wh@example.test');
+        Household::ensure($uid);
+        $this->ledger($uid, 'Manuale', '2026-02-01', 0, 0, [
+            'taxable_amount' => 1000,
+            'total_amount' => 1220,
+            'withholding_percent' => 20,
+            'withholding_amount' => 199,
+            'net_amount' => 1021,
+        ]);
+        $rows = AccountingLedger::filtered([$uid], [], 100, $uid);
+        $this->assertSame(199.0, (float) $rows[0]['withholding_amount']);
+        $this->assertSame(1021.0, (float) $rows[0]['net_amount']);
     }
 
     public function testVatPercentComputesAmountAndInvoiceTotal(): void
@@ -250,14 +385,19 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertStringContainsString('name="attachments[]"', $form);
         $this->assertStringContainsString('name="taxable_amount"', $form);
         $this->assertStringContainsString('name="vat_percent"', $form);
-        $this->assertStringNotContainsString('name="vat_amount"', $form);
+        $this->assertStringContainsString('name="pension_fund_percent"', $form);
+        $this->assertStringContainsString('$derivedInput(\'pension_fund_amount\'', $form);
+        $this->assertStringContainsString('$derivedInput(\'vat_amount\'', $form);
+        $this->assertStringContainsString('$derivedInput(\'total_amount\'', $form);
+        $this->assertStringContainsString('data-ledger-manual', $form);
+        $this->assertStringContainsString('data-ledger-recalc', $form);
+        $this->assertStringContainsString('duplicate_of', $form);
         $this->assertStringContainsString('name="withholding_percent"', $form);
         $this->assertStringContainsString('name="notes"', $form);
         $this->assertStringContainsString('data-ledger-form', $form);
-        $this->assertStringContainsString('data-ledger-vat-amount', $form);
-        $this->assertStringContainsString('data-ledger-withholding-amount', $form);
-        $this->assertStringContainsString('data-ledger-net', $form);
+        $this->assertStringContainsString('data-ledger-vat-base', $form);
         $this->assertStringContainsString('ledger-amounts-row', $form);
+        $this->assertStringContainsString('ledger-totals-row', $form);
         $this->assertStringContainsString('ledger-pay-row', $form);
         $this->assertStringContainsString('NOTE', $form);
         $this->assertStringNotContainsString('onclick=', $form);
@@ -265,9 +405,18 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/app.js');
         $this->assertStringContainsString('[data-ledger-form]', $js);
         $this->assertStringContainsString('vat_percent', $js);
+        $this->assertStringContainsString('pension_fund_percent', $js);
+        $this->assertStringContainsString('parseSignedAmountIt', $js);
+        $this->assertStringContainsString('[data-ledger-select]', $js);
+        $this->assertStringContainsString('data-ledger-select-all', $list);
+        $this->assertStringContainsString('data-ledger-pick', $list);
+        $this->assertStringContainsString('/duplica', $list);
+        $this->assertStringNotContainsString('<script', $list);
+        $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
+        $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString('/assets/js/app.js?v=89', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=148', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=90', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=149', $layout);
     }
 
     /**
@@ -281,6 +430,8 @@ final class AccountingLedgerTest extends DatabaseTestCase
             'invoice_on' => $date,
             'description' => $extra['description'] ?? 'Fattura',
             'taxable_amount' => $extra['taxable_amount'] ?? ($debit + $credit),
+            'pension_fund_percent' => $extra['pension_fund_percent'] ?? 0,
+            'pension_fund_amount' => $extra['pension_fund_amount'] ?? 0,
             'vat_percent' => $extra['vat_percent'] ?? 0,
             'vat_amount' => $extra['vat_amount'] ?? 0,
             'total_amount' => $extra['total_amount'] ?? ($debit + $credit),

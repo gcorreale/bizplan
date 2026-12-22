@@ -151,7 +151,8 @@ final class EverythingSearch
             'accounting_ledgers' => [
                 'table' => 'accounting_ledgers',
                 'include' => [
-                    'subject', 'invoice_on', 'description', 'taxable_amount', 'vat_percent', 'vat_amount', 'total_amount',
+                    'subject', 'invoice_on', 'description', 'taxable_amount', 'pension_fund_percent', 'pension_fund_amount',
+                    'vat_percent', 'vat_amount', 'total_amount',
                     'debit_amount', 'credit_amount', 'withholding_percent', 'withholding_amount', 'net_amount',
                     'collection_days', 'paid_on', 'payment_description',
                     'cost_center', 'notes', 'hide_from_family',
@@ -1269,7 +1270,8 @@ final class EverythingSearch
         $cols = [
             'l.subject', 'l.description', 'l.notes', 'l.payment_description', 'l.cost_center',
             'l.invoice_on', 'l.paid_on',
-            'CAST(l.taxable_amount AS TEXT)', 'CAST(l.vat_percent AS TEXT)', 'CAST(l.vat_amount AS TEXT)', 'CAST(l.total_amount AS TEXT)',
+            'CAST(l.taxable_amount AS TEXT)', 'CAST(l.pension_fund_percent AS TEXT)', 'CAST(l.pension_fund_amount AS TEXT)',
+            'CAST(l.vat_percent AS TEXT)', 'CAST(l.vat_amount AS TEXT)', 'CAST(l.total_amount AS TEXT)',
             'CAST(l.withholding_percent AS TEXT)', 'CAST(l.withholding_amount AS TEXT)', 'CAST(l.net_amount AS TEXT)',
             'CAST(l.debit_amount AS TEXT)', 'CAST(l.credit_amount AS TEXT)', 'CAST(l.collection_days AS TEXT)',
             $attAgg,
@@ -1304,6 +1306,8 @@ final class EverythingSearch
                 ['label' => 'Pagamento', 'value' => (string) ($row['payment_description'] ?? '')],
                 ['label' => 'Centro di costo', 'value' => (string) ($row['cost_center'] ?? '')],
                 ['label' => 'Imponibile', 'value' => self::amountSearchText((float) ($row['taxable_amount'] ?? 0))],
+                ['label' => 'Cassa %', 'value' => self::amountSearchText((float) ($row['pension_fund_percent'] ?? 0))],
+                ['label' => 'Cassa', 'value' => self::amountSearchText((float) ($row['pension_fund_amount'] ?? 0))],
                 ['label' => 'IVA %', 'value' => self::amountSearchText((float) ($row['vat_percent'] ?? 0))],
                 ['label' => 'IVA', 'value' => self::amountSearchText((float) ($row['vat_amount'] ?? 0))],
                 ['label' => 'Totale', 'value' => self::amountSearchText((float) ($row['total_amount'] ?? 0))],

@@ -97,14 +97,186 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('Ritenuta d\'acconto %', $html);
         $this->assertStringContainsString('IVA %', $html);
         $this->assertStringContainsString('name="vat_percent"', $html);
-        $this->assertStringContainsString('220,00 €', $html);
-        $this->assertStringContainsString('200,00 €', $html);
-        $this->assertStringContainsString('1.020,00 €', $html);
+        $this->assertStringContainsString('name="vat_amount" autocomplete="off" value="220,00"', $html);
+        $this->assertStringContainsString('name="total_amount" autocomplete="off" value="1.220,00"', $html);
+        $this->assertStringContainsString('name="withholding_amount" autocomplete="off" value="200,00"', $html);
+        $this->assertStringContainsString('name="net_amount" autocomplete="off" value="1.020,00"', $html);
+        $this->assertStringContainsString('Cassa %', $html);
+        $this->assertStringContainsString('name="pension_fund_amount" autocomplete="off" value="0,00"', $html);
+        $this->assertStringNotContainsString('is-manual', $html);
+        $this->assertStringContainsString('name="vat_amount_manual" value="0"', $html);
+        $this->assertStringContainsString('/app/schede-contabili/9/duplica', $html);
         $this->assertStringContainsString('data-ledger-form', $html);
         $this->assertStringContainsString('ledger-amounts-row', $html);
         $this->assertStringContainsString('ledger-pay-row', $html);
         $this->assertStringContainsString('Descrizione pagamento', $html);
         $this->assertStringNotContainsString('<script', $html);
+    }
+
+    public function testFormMarksStoredManualAmountAndKeepsNegativeValues(): void
+    {
+        $html = $this->renderForm([
+            'id' => 10,
+            'subject' => 'Cliente Nota',
+            'invoice_on' => '2026-02-01',
+            'description' => 'Nota di credito',
+            'taxable_amount' => '-1000',
+            'pension_fund_percent' => '4',
+            'pension_fund_amount' => '-40',
+            'vat_percent' => '22',
+            'vat_amount' => '-230',
+            'total_amount' => '-1270',
+            'withholding_percent' => '0',
+            'withholding_amount' => '0',
+            'net_amount' => '-1270',
+            'debit_amount' => '0',
+            'credit_amount' => '-1270',
+            'paid_on' => '',
+            'collection_days' => null,
+            'payment_description' => 'Compensazione',
+            'cost_center' => 'Sede',
+            'notes' => '',
+            'hide_from_family' => 0,
+        ]);
+        $this->assertStringContainsString('value="-1.000,00"', $html);
+        $this->assertStringContainsString('name="pension_fund_amount" autocomplete="off" value="-40,00"', $html);
+        $this->assertStringContainsString('name="vat_amount" autocomplete="off" value="-230,00"', $html);
+        $this->assertStringContainsString('name="vat_amount_manual" value="1"', $html);
+        $this->assertStringContainsString('name="total_amount_manual" value="0"', $html);
+        $this->assertStringContainsString('name="total_amount" autocomplete="off" value="-1.270,00"', $html);
+        $this->assertSame(1, substr_count($html, 'is-manual'));
+        $this->assertSame(1, substr_count($html, 'data-ledger-tag>manuale<'));
+        $this->assertStringContainsString('data-ledger-recalc="vat_amount">', $html);
+        $this->assertStringContainsString('data-ledger-recalc="total_amount" hidden>', $html);
+    }
+
+    public function testDuplicateFormPostsNewLedgerWithSourceValues(): void
+    {
+        $ledger = null;
+        $duplicate = [
+            'id' => 12,
+            'subject' => 'Studio Verdi',
+            'invoice_on' => '2026-07-01',
+            'description' => 'Parcella luglio',
+            'taxable_amount' => '1000',
+            'pension_fund_percent' => '4',
+            'pension_fund_amount' => '40',
+            'vat_percent' => '22',
+            'vat_amount' => '228.8',
+            'total_amount' => '1268.8',
+            'withholding_percent' => '20',
+            'withholding_amount' => '200',
+            'net_amount' => '1068.8',
+            'debit_amount' => '1268.8',
+            'credit_amount' => '0',
+            'paid_on' => '',
+            'collection_days' => 30,
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+            'notes' => 'Nota',
+            'hide_from_family' => 1,
+        ];
+        $sourceAttachments = 2;
+        $old = [];
+        $errors = [];
+        $attachments = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/ledger-form.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Duplica scheda contabile', $html);
+        $this->assertStringContainsString('action="/app/schede-contabili"', $html);
+        $this->assertStringContainsString('name="duplicate_of" value="12"', $html);
+        $this->assertStringContainsString('value="Parcella luglio"', $html);
+        $this->assertStringContainsString('name="pension_fund_amount" autocomplete="off" value="40,00"', $html);
+        $this->assertStringContainsString('name="vat_amount" autocomplete="off" value="228,80"', $html);
+        $this->assertStringContainsString('name="net_amount" autocomplete="off" value="1.068,80"', $html);
+        $this->assertStringContainsString('allegati dell\'originale (2) non vengono copiati', $html);
+        $this->assertStringContainsString('name="hide_from_family" value="1" checked', $html);
+        $this->assertStringContainsString('> Registra</button>', $html);
+        $this->assertStringNotContainsString('is-manual', $html);
+        $this->assertStringNotContainsString('/12/duplica', $html);
+    }
+
+    public function testListOffersDuplicateSelectionSumsAndNegativeAmounts(): void
+    {
+        $html = $this->render([
+            [
+                'id' => 3,
+                'user_id' => 7,
+                'subject' => 'Cliente Nota',
+                'invoice_on' => '2026-03-01',
+                'description' => 'Nota di credito',
+                'taxable_amount' => -1000,
+                'pension_fund_percent' => 4,
+                'pension_fund_amount' => -40,
+                'vat_amount' => -228.8,
+                'total_amount' => -1268.8,
+                'withholding_percent' => 0,
+                'withholding_amount' => 0,
+                'net_amount' => -1268.8,
+                'debit_amount' => 0,
+                'credit_amount' => -1268.8,
+                'balance' => 1268.8,
+                'collection_days' => null,
+                'payment_description' => 'Compensazione',
+                'cost_center' => 'Sede',
+                'hide_from_family' => 0,
+                'owner_name' => 'Ada',
+            ],
+        ]);
+        $this->assertStringContainsString('-1.268,80 €', $html);
+        $this->assertStringContainsString('-40,00 €', $html);
+        $this->assertStringContainsString('4,00%', $html);
+        $this->assertStringContainsString('data-ledger-select-all', $html);
+        $this->assertStringContainsString('data-ledger-sum-out', $html);
+        $this->assertStringContainsString('data-taxable-amount="-1000.00"', $html);
+        $this->assertStringContainsString('data-pension-fund-amount="-40.00"', $html);
+        $this->assertStringContainsString('data-total-amount="-1268.80"', $html);
+        $this->assertStringContainsString('data-credit-amount="-1268.80"', $html);
+        $this->assertStringContainsString('href="/app/schede-contabili/3/duplica"', $html);
+        $this->assertStringContainsString('Imponibile -1.000,00 € · Cassa -40,00 € · IVA -228,80 € · Totale -1.268,80 €', $html);
+        $this->assertStringContainsString('colspan="16"', $html);
+
+        $items = [
+            [
+                'subject' => 'Cliente Nota',
+                'invoice_on' => '2026-03-01',
+                'description' => 'Nota di credito',
+                'taxable_amount' => -1000,
+                'pension_fund_percent' => 4,
+                'pension_fund_amount' => -40,
+                'vat_amount' => -228.8,
+                'total_amount' => -1268.8,
+                'withholding_percent' => 0,
+                'withholding_amount' => 0,
+                'net_amount' => -1268.8,
+                'debit_amount' => 0,
+                'credit_amount' => -1268.8,
+                'balance' => 1268.8,
+                'payment_description' => 'Compensazione',
+            ],
+        ];
+        $filters = [];
+        $shared = [];
+        $settings = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/ledgers-print.php';
+        $print = (string) ob_get_clean();
+        $this->assertStringContainsString('<th class="num">Cassa</th>', $print);
+        $this->assertStringContainsString('-1.268,80 €', $print);
+        $this->assertStringContainsString('1.268,80 €', $print);
+    }
+
+    /** @param array<string, mixed> $ledger */
+    private function renderForm(array $ledger): string
+    {
+        $old = [];
+        $errors = [];
+        $attachments = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/ledger-form.php';
+
+        return (string) ob_get_clean();
     }
 
     /** @param list<array<string, mixed>> $items */

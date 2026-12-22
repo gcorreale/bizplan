@@ -19,16 +19,7 @@ if ($userId > 0) {
         }
     }
 }
-$sumDebit = 0.0;
-$sumCredit = 0.0;
-$sumWithholding = 0.0;
-$sumNet = 0.0;
-foreach ($items as $row) {
-    $sumDebit += (float) ($row['debit_amount'] ?? 0);
-    $sumCredit += (float) ($row['credit_amount'] ?? 0);
-    $sumWithholding += (float) ($row['withholding_amount'] ?? 0);
-    $sumNet += (float) ($row['net_amount'] ?? 0);
-}
+$sum = \App\Models\AccountingLedger::totals($items);
 $printLandscape = true;
 $printHeading = 'Schede contabili filtrate';
 $metaBits = ['Chi: ' . e($who)];
@@ -74,6 +65,7 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
           <th>Data fattura</th>
           <th>Descrizione</th>
           <th class="num">Imponibile</th>
+          <th class="num">Cassa</th>
           <th class="num">IVA</th>
           <th class="num">Totale fattura</th>
           <th class="num">Rit. %</th>
@@ -95,7 +87,7 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
               $currentSubject = $rowSubject;
         ?>
           <tr>
-            <th colspan="13">Soggetto: <?= e($rowSubject !== '' ? $rowSubject : 'Senza soggetto') ?></th>
+            <th colspan="14">Soggetto: <?= e($rowSubject !== '' ? $rowSubject : 'Senza soggetto') ?></th>
           </tr>
         <?php endif; ?>
           <tr>
@@ -107,6 +99,7 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
               <?php endif; ?>
             </td>
             <td class="num"><?= e(money((float) ($row['taxable_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($row['pension_fund_amount'] ?? 0))) ?><?php if ((float) ($row['pension_fund_percent'] ?? 0) > 0): ?><br><span><?= e(format_amount_it((float) $row['pension_fund_percent'])) ?>%</span><?php endif; ?></td>
             <td class="num"><?= e(money((float) ($row['vat_amount'] ?? 0))) ?></td>
             <td class="num"><?= e(money((float) ($row['total_amount'] ?? 0))) ?></td>
             <td class="num"><?= e(format_amount_it((float) ($row['withholding_percent'] ?? 0))) ?>%</td>
@@ -122,13 +115,17 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="5">Totali filtrati · <?= count($items) ?> sched<?= count($items) === 1 ? 'a' : 'e' ?></td>
+          <td colspan="2">Totali filtrati · <?= count($items) ?> sched<?= count($items) === 1 ? 'a' : 'e' ?></td>
+          <td class="num"><?= e(money($sum['taxable_amount'])) ?></td>
+          <td class="num"><?= e(money($sum['pension_fund_amount'])) ?></td>
+          <td class="num"><?= e(money($sum['vat_amount'])) ?></td>
+          <td class="num"><?= e(money($sum['total_amount'])) ?></td>
           <td class="num"></td>
-          <td class="num"><?= e(money($sumWithholding)) ?></td>
-          <td class="num"><?= e(money($sumNet)) ?></td>
-          <td class="num"><?= e(money($sumDebit)) ?></td>
-          <td class="num"><?= e(money($sumCredit)) ?></td>
-          <td class="num"><?= e(money($sumDebit - $sumCredit)) ?></td>
+          <td class="num"><?= e(money($sum['withholding_amount'])) ?></td>
+          <td class="num"><?= e(money($sum['net_amount'])) ?></td>
+          <td class="num"><?= e(money($sum['debit_amount'])) ?></td>
+          <td class="num"><?= e(money($sum['credit_amount'])) ?></td>
+          <td class="num"><?= e(money($sum['balance'])) ?></td>
           <td colspan="2"></td>
         </tr>
       </tfoot>

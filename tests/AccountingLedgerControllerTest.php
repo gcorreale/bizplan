@@ -1,0 +1,276 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Controllers\App\AccountingLedgerController;
+use App\Core\App;
+use App\Core\Auth;
+use App\Core\HttpFlowException;
+use App\Core\Request;
+use App\Core\Session;
+use App\Models\AccountingLedger;
+use App\Models\Household;
+use App\Models\User;
+
+final class AccountingLedgerControllerTest extends DatabaseTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            Session::start();
+        }
+        $_SESSION = [];
+    }
+
+    public function testDuplicateOpensPrefilledNewFormAndStoreLeavesOriginalUntouched(): void
+    {
+        $uid = $this->user('Ada', 'ada-dup@example.test');
+        Household::ensure($uid);
+        $sourceId = AccountingLedger::create([
+            'user_id' => $uid,
+            'subject' => 'Studio Verdi',
+            'invoice_on' => '2026-07-01',
+            'description' => 'Parcella luglio',
+            'taxable_amount' => 1000,
+            'pension_fund_percent' => 4,
+            'pension_fund_amount' => 40,
+            'vat_percent' => 22,
+            'vat_amount' => 228.8,
+            'total_amount' => 1268.8,
+            'debit_amount' => 1268.8,
+            'credit_amount' => 0,
+            'withholding_percent' => 20,
+            'withholding_amount' => 200,
+            'net_amount' => 1068.8,
+            'collection_days' => 30,
+            'paid_on' => '',
+            'payment_description' => 'Bonifico 30 gg',
+            'cost_center' => 'Sede',
+            'notes' => 'Nota originale',
+            'hide_from_family' => 0,
+        ]);
+        $dir = App::path('public/uploads/ledgers');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        file_put_contents(App::path('public/uploads/ledgers/dup-test.txt'), "x\n");
+        AccountingLedger::addAttachment($sourceId, $uid, [
+            'path' => '/uploads/ledgers/dup-test.txt',
+            'mime' => 'text/plain',
+            'size' => 2,
+            'original' => 'fattura.txt',
+        ]);
+        $this->login($uid);
+
+        $flow = $this->invoke('duplicate', $this->request('GET', '/app/schede-contabili/' . $sourceId . '/duplica', [], $sourceId));
+        $this->assertSame('html', $flow->kind);
+        $html = $flow->body;
+        $this->assertStringContainsString('Duplica scheda contabile', $html);
+        $this->assertStringContainsString('action="/app/schede-contabili"', $html);
+        $this->assertStringNotContainsString('action="/app/schede-contabili/' . $sourceId . '"', $html);
+        $this->assertStringContainsString('name="duplicate_of" value="' . $sourceId . '"', $html);
+        $this->assertStringContainsString('value="Studio Verdi"', $html);
+        $this->assertStringContainsString('value="Parcella luglio"', $html);
+        $this->assertStringContainsString('value="4,00"', $html);
+        $this->assertStringContainsString('value="1.268,80"', $html);
+        $this->assertStringContainsString('Nota originale', $html);
+        $this->assertStringContainsString('allegati dell\'originale (1) non vengono copiati', $html);
+        $this->assertStringNotContainsString('fattura.txt', $html);
+
+        $flow = $this->invoke('store', $this->request('POST', '/app/schede-contabili', [
+            'subject' => 'Studio Verdi',
+            'invoice_on' => '2026-08-01',
+            'description' => 'Parcella agosto',
+            'taxable_amount' => '2.000,00',
+            'pension_fund_percent' => '4',
+            'vat_percent' => '22',
+            'withholding_percent' => '20',
+            'debit_amount' => '2.537,60',
+            'credit_amount' => '0',
+            'payment_description' => 'Bonifico 30 gg',
+            'cost_center' => 'Sede',
+            'notes' => 'Copia modificata',
+            'duplicate_of' => (string) $sourceId,
+        ]));
+        $this->assertSame('redirect', $flow->kind);
+
+        $original = AccountingLedger::find($sourceId);
+        $this->assertNotNull($original);
+        $this->assertSame('Parcella luglio', $original['description']);
+        $this->assertSame(1268.8, (float) $original['total_amount']);
+        $this->assertCount(1, AccountingLedger::attachments($sourceId));
+
+        $copy = \App\Core\Database::fetch('SELECT * FROM accounting_ledgers WHERE id <> ? AND user_id = ?', [$sourceId, $uid]);
+        $this->assertNotNull($copy);
+        $this->assertSame('Parcella agosto', $copy['description']);
+        $this->assertSame(80.0, (float) $copy['pension_fund_amount']);
+        $this->assertSame(457.6, (float) $copy['vat_amount']);
+        $this->assertSame(2537.6, (float) $copy['total_amount']);
+        $this->assertSame(400.0, (float) $copy['withholding_amount']);
+        $this->assertSame(2137.6, (float) $copy['net_amount']);
+        $this->assertCount(0, AccountingLedger::attachments((int) $copy['id']));
+        $this->assertStringContainsString('duplicata', (string) ($_SESSION['_flash']['success'] ?? ''));
+        @unlink(App::path('public/uploads/ledgers/dup-test.txt'));
+    }
+
+    public function testDuplicateRespectsHouseholdVisibility(): void
+    {
+        [$owner, $member, $stranger] = $this->triangle();
+        $hidden = $this->simpleLedger($owner, 1);
+        $shared = $this->simpleLedger($owner, 0);
+
+        $this->login($stranger);
+        $flow = $this->invoke('duplicate', $this->request('GET', '/app/schede-contabili/' . $shared . '/duplica', [], $shared));
+        $this->assertSame('abort', $flow->kind);
+        $this->assertSame(404, $flow->status);
+
+        $this->login($member);
+        $flow = $this->invoke('duplicate', $this->request('GET', '/app/schede-contabili/' . $hidden . '/duplica', [], $hidden));
+        $this->assertSame('abort', $flow->kind);
+        $this->assertSame(404, $flow->status);
+        $flow = $this->invoke('duplicate', $this->request('GET', '/app/schede-contabili/' . $shared . '/duplica', [], $shared));
+        $this->assertSame('html', $flow->kind);
+        $this->assertStringContainsString('Duplica scheda contabile', $flow->body);
+    }
+
+    public function testStoreKeepsManualOverridesAndNegativeAmounts(): void
+    {
+        $uid = $this->user('Ada', 'ada-manual@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        $flow = $this->invoke('store', $this->request('POST', '/app/schede-contabili', [
+            'subject' => 'Cliente Nota',
+            'invoice_on' => '2026-09-01',
+            'description' => 'Nota di credito',
+            'taxable_amount' => '-1.000,00',
+            'pension_fund_percent' => '4',
+            'vat_percent' => '22',
+            'vat_amount' => '-230,00',
+            'vat_amount_manual' => '1',
+            'total_amount' => '999,00',
+            'total_amount_manual' => '0',
+            'withholding_percent' => '0',
+            'debit_amount' => '0',
+            'credit_amount' => '-1.270,00',
+            'payment_description' => 'Compensazione',
+            'cost_center' => 'Sede',
+        ]));
+        $this->assertSame('redirect', $flow->kind);
+        $row = \App\Core\Database::fetch('SELECT * FROM accounting_ledgers WHERE user_id = ?', [$uid]);
+        $this->assertNotNull($row);
+        $this->assertSame(-1000.0, (float) $row['taxable_amount']);
+        $this->assertSame(-40.0, (float) $row['pension_fund_amount']);
+        $this->assertSame(-230.0, (float) $row['vat_amount']);
+        $this->assertSame(-1270.0, (float) $row['total_amount']);
+        $this->assertSame(-1270.0, (float) $row['net_amount']);
+        $this->assertSame(-1270.0, (float) $row['credit_amount']);
+        $flags = AccountingLedger::manualFlags($row);
+        $this->assertTrue($flags['vat_amount']);
+        $this->assertFalse($flags['total_amount']);
+    }
+
+    public function testStoreRejectsNegativePercent(): void
+    {
+        $uid = $this->user('Ada', 'ada-neg-pct@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        $_SERVER['HTTP_REFERER'] = '/app/schede-contabili/nuova';
+        $flow = $this->invoke('store', $this->request('POST', '/app/schede-contabili', [
+            'subject' => 'X',
+            'invoice_on' => '2026-09-01',
+            'description' => 'Y',
+            'taxable_amount' => '100',
+            'pension_fund_percent' => '-4',
+            'vat_percent' => '22',
+            'debit_amount' => '0',
+            'credit_amount' => '0',
+            'payment_description' => 'Z',
+            'cost_center' => 'Sede',
+        ]));
+        unset($_SERVER['HTTP_REFERER']);
+        $this->assertSame('redirect', $flow->kind);
+        $this->assertSame('/app/schede-contabili/nuova', $flow->target);
+        $this->assertNull(\App\Core\Database::fetch('SELECT id FROM accounting_ledgers WHERE user_id = ?', [$uid]));
+    }
+
+    private function simpleLedger(int $userId, int $hidden): int
+    {
+        return AccountingLedger::create([
+            'user_id' => $userId,
+            'subject' => 'Soggetto ' . $hidden,
+            'invoice_on' => '2026-03-01',
+            'description' => 'Fattura',
+            'taxable_amount' => 100,
+            'vat_percent' => 22,
+            'vat_amount' => 22,
+            'total_amount' => 122,
+            'debit_amount' => 122,
+            'credit_amount' => 0,
+            'withholding_percent' => 0,
+            'withholding_amount' => 0,
+            'net_amount' => 122,
+            'collection_days' => null,
+            'paid_on' => '',
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+            'notes' => '',
+            'hide_from_family' => $hidden,
+        ]);
+    }
+
+    /** @param array<string, string> $body */
+    private function request(string $method, string $path, array $body = [], ?int $id = null): Request
+    {
+        $request = new Request($method, $path, [], $body, []);
+        if ($id !== null) {
+            $request->setParams(['id' => (string) $id]);
+        }
+
+        return $request;
+    }
+
+    private function invoke(string $method, Request $request): HttpFlowException
+    {
+        try {
+            (new AccountingLedgerController())->{$method}($request);
+            $this->fail($method . ' doveva terminare con html/redirect/abort');
+        } catch (HttpFlowException $e) {
+            return $e;
+        }
+    }
+
+    private function login(int $userId): void
+    {
+        $user = User::find($userId);
+        $this->assertNotNull($user);
+        Auth::loginUser($user);
+    }
+
+    /** @return array{0:int,1:int,2:int} */
+    private function triangle(): array
+    {
+        $owner = $this->user('Owner', 'owner-dup@example.test');
+        $member = $this->user('Member', 'member-dup@example.test');
+        $stranger = $this->user('Stranger', 'stranger-dup@example.test');
+        Household::ensure($owner);
+        Household::ensure($member);
+        Household::ensure($stranger);
+        $invite = Household::invite($owner, 'member-dup@example.test');
+        Household::acceptToken($member, $invite['token']);
+
+        return [$owner, $member, $stranger];
+    }
+
+    private function user(string $name, string $email): int
+    {
+        return User::create([
+            'name' => $name,
+            'email' => $email,
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+    }
+}

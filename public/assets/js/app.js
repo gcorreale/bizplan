@@ -1557,34 +1557,179 @@ document.querySelectorAll('[data-amount-it]').forEach((input) => {
   if (input.value.trim() !== '') sync();
 });
 
+const parseSignedAmountIt = (raw) => {
+  let value = String(raw ?? '').trim().replace(/\u00a0/g, '').replace(/\s/g, '').replace('€', '').replace(/\u2212/g, '-');
+  let sign = 1;
+  if (value.startsWith('-')) {
+    sign = -1;
+    value = value.slice(1);
+  } else if (value.startsWith('+')) {
+    value = value.slice(1);
+  }
+  if (value === '' || /[-+]/.test(value)) return null;
+  const parsed = parseAmountIt(value);
+  return parsed === null ? null : sign * parsed;
+};
+
+const roundCents = (value) => Math.sign(value) * Math.round(Math.abs(value) * 100 + 1e-9) / 100;
+
+const formatSignedAmountIt = (value, withEuro = false) => {
+  const n = roundCents(Number(value));
+  if (!Number.isFinite(n)) return '';
+  return (n < 0 ? '-' : '') + formatAmountIt(n, withEuro);
+};
+
 document.querySelectorAll('[data-ledger-form]').forEach((form) => {
   if (!(form instanceof HTMLFormElement)) return;
-  const taxable = form.querySelector('[name="taxable_amount"]');
-  const vatPercent = form.querySelector('[name="vat_percent"]');
-  const total = form.querySelector('[name="total_amount"]');
-  const percent = form.querySelector('[name="withholding_percent"]');
-  const vatOut = form.querySelector('[data-ledger-vat-amount]');
-  const amountOut = form.querySelector('[data-ledger-withholding-amount]');
-  const netOut = form.querySelector('[data-ledger-net]');
-  const refresh = () => {
-    const tax = parseAmountIt(taxable instanceof HTMLInputElement ? taxable.value : '') ?? 0;
-    const vatRaw = vatPercent instanceof HTMLInputElement ? vatPercent.value.trim() : '';
-    const vatPct = vatRaw === '' ? 0 : (parseAmountIt(vatRaw) ?? 0);
-    const vatAmount = Math.round((tax * vatPct / 100) * 100) / 100;
-    const tot = Math.round((tax + vatAmount) * 100) / 100;
-    const pctRaw = percent instanceof HTMLInputElement ? percent.value.trim() : '';
-    const pct = pctRaw === '' ? 0 : (parseAmountIt(pctRaw) ?? 0);
-    const withheld = Math.round((tax * pct / 100) * 100) / 100;
-    const net = Math.round((tot - withheld) * 100) / 100;
-    if (total instanceof HTMLInputElement) total.value = formatAmountIt(tot);
-    if (vatOut) vatOut.textContent = formatAmountIt(vatAmount, true);
-    if (amountOut) amountOut.textContent = formatAmountIt(withheld, true);
-    if (netOut) netOut.textContent = formatAmountIt(net, true);
+  const input = (name) => {
+    const el = form.querySelector('[name="' + name + '"]');
+    return el instanceof HTMLInputElement ? el : null;
   };
-  [taxable, vatPercent, percent].forEach((field) => {
-    field?.addEventListener('input', refresh);
-    field?.addEventListener('change', refresh);
+  const amount = (name) => parseSignedAmountIt(input(name)?.value ?? '') ?? 0;
+  const percent = (name) => Math.min(100, parseAmountIt(input(name)?.value ?? '') ?? 0);
+  // Ordine di dipendenza: ogni importo si ricalcola quando cambia una delle sue fonti.
+  const derived = [
+    {
+      name: 'pension_fund_amount',
+      sources: ['taxable_amount', 'pension_fund_percent'],
+      calc: (v) => roundCents(v.taxable_amount * percent('pension_fund_percent') / 100),
+    },
+    {
+      name: 'vat_amount',
+      sources: ['taxable_amount', 'pension_fund_amount', 'vat_percent'],
+      calc: (v) => roundCents((v.taxable_amount + v.pension_fund_amount) * percent('vat_percent') / 100),
+    },
+    {
+      name: 'total_amount',
+      sources: ['taxable_amount', 'pension_fund_amount', 'vat_amount'],
+      calc: (v) => roundCents(v.taxable_amount + v.pension_fund_amount + v.vat_amount),
+    },
+    {
+      name: 'withholding_amount',
+      sources: ['taxable_amount', 'withholding_percent'],
+      calc: (v) => roundCents(v.taxable_amount * percent('withholding_percent') / 100),
+    },
+    {
+      name: 'net_amount',
+      sources: ['total_amount', 'withholding_amount'],
+      calc: (v) => roundCents(v.total_amount - v.withholding_amount),
+    },
+  ];
+  const derivedNames = derived.map((d) => d.name);
+  const baseOut = form.querySelector('[data-ledger-vat-base]');
+  const isManual = (name) => {
+    const flag = form.querySelector('[data-ledger-manual="' + name + '"]');
+    return flag instanceof HTMLInputElement && flag.value === '1';
+  };
+  const setManual = (name, on) => {
+    const flag = form.querySelector('[data-ledger-manual="' + name + '"]');
+    if (flag instanceof HTMLInputElement) flag.value = on ? '1' : '0';
+    const box = form.querySelector('[data-ledger-derived="' + name + '"]');
+    box?.classList.toggle('is-manual', on);
+    const tag = box?.querySelector('[data-ledger-tag]');
+    if (tag) tag.textContent = on ? 'manuale' : 'calcolato';
+    const reset = box?.querySelector('[data-ledger-recalc]');
+    if (reset instanceof HTMLElement) reset.hidden = !on;
+  };
+  const recompute = (changedName) => {
+    const changed = new Set(changedName ? [changedName] : []);
+    const values = { taxable_amount: amount('taxable_amount') };
+    derived.forEach((d) => {
+      const field = input(d.name);
+      if (!field) return;
+      if (d.sources.some((source) => changed.has(source))) setManual(d.name, false);
+      if (isManual(d.name)) {
+        values[d.name] = amount(d.name);
+        return;
+      }
+      const next = d.calc(values);
+      const formatted = formatSignedAmountIt(next);
+      if (field.value !== formatted) {
+        if (roundCents(amount(d.name)) !== next) changed.add(d.name);
+        field.value = formatted;
+      }
+      values[d.name] = next;
+    });
+    if (baseOut) baseOut.textContent = formatSignedAmountIt(values.taxable_amount + (values.pension_fund_amount ?? 0), true);
+  };
+  form.querySelectorAll('input[name]').forEach((field) => {
+    if (!(field instanceof HTMLInputElement) || field.type === 'hidden') return;
+    const name = field.name;
+    const tracked = name === 'taxable_amount' || name.endsWith('_percent') || derivedNames.includes(name);
+    if (!tracked) return;
+    field.addEventListener('input', () => {
+      if (derivedNames.includes(name)) setManual(name, true);
+      recompute(name);
+    });
   });
+  form.querySelectorAll('[data-ledger-signed]').forEach((field) => {
+    if (!(field instanceof HTMLInputElement)) return;
+    field.addEventListener('change', () => {
+      const parsed = parseSignedAmountIt(field.value);
+      if (parsed !== null) field.value = formatSignedAmountIt(parsed);
+    });
+  });
+  form.querySelectorAll('[data-ledger-recalc]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const name = button.getAttribute('data-ledger-recalc') || '';
+      setManual(name, false);
+      recompute(null);
+      input(name)?.focus();
+    });
+  });
+  recompute(null);
+});
+
+document.querySelectorAll('[data-ledger-select]').forEach((box) => {
+  const picks = () => Array.from(box.querySelectorAll('[data-ledger-pick]')).filter((el) => el instanceof HTMLInputElement);
+  const selectAll = box.querySelector('[data-ledger-select-all]');
+  const sumOut = box.querySelector('[data-ledger-sum-out]');
+  const hint = box.querySelector('[data-ledger-sum-hint]');
+  const columns = [
+    ['taxableAmount', 'Imponibile'],
+    ['pensionFundAmount', 'Cassa'],
+    ['vatAmount', 'IVA'],
+    ['totalAmount', 'Totale'],
+    ['withholdingAmount', 'Ritenuta'],
+    ['netAmount', 'Netto'],
+    ['debitAmount', 'Dare'],
+    ['creditAmount', 'Avere'],
+  ];
+  const refresh = () => {
+    const sums = Object.fromEntries(columns.map(([key]) => [key, 0]));
+    let count = 0;
+    picks().forEach((pick) => {
+      pick.closest('tr')?.classList.toggle('is-picked', pick.checked);
+      if (!pick.checked) return;
+      count += 1;
+      columns.forEach(([key]) => {
+        const n = Number(pick.dataset[key] || '0');
+        if (Number.isFinite(n)) sums[key] += n;
+      });
+    });
+    if (selectAll instanceof HTMLInputElement) {
+      const all = picks();
+      selectAll.checked = all.length > 0 && count === all.length;
+      selectAll.indeterminate = count > 0 && count < all.length;
+    }
+    if (hint instanceof HTMLElement) hint.hidden = count > 0;
+    if (!(sumOut instanceof HTMLElement)) return;
+    if (count === 0) {
+      sumOut.hidden = true;
+      sumOut.textContent = '';
+      return;
+    }
+    const parts = columns.map(([key, label]) => label + ' ' + formatSignedAmountIt(sums[key], true));
+    parts.push('Saldo ' + formatSignedAmountIt(sums.debitAmount - sums.creditAmount, true));
+    sumOut.hidden = false;
+    sumOut.textContent = 'Totale selezionate (' + count + (count === 1 ? ' voce' : ' voci') + '): ' + parts.join(' · ');
+  };
+  selectAll?.addEventListener('change', () => {
+    if (!(selectAll instanceof HTMLInputElement)) return;
+    picks().forEach((pick) => { pick.checked = selectAll.checked; });
+    refresh();
+  });
+  picks().forEach((pick) => pick.addEventListener('change', refresh));
   refresh();
 });
 

@@ -78,13 +78,40 @@ final class AccountingLedgerController
         ], 'app');
     }
 
+    /**
+     * Apre il form di una nuova scheda già compilato con i dati di una scheda visibile.
+     * Il salvataggio passa da store(): l'originale non cambia e gli allegati non vengono copiati.
+     */
+    public function duplicate(Request $request): void
+    {
+        $uid = Auth::userId();
+        $source = AccountingLedger::find((int) $request->param('id'));
+        if ($source === null || !HouseholdAccess::canViewRecord(
+            $uid,
+            (int) ($source['user_id'] ?? 0),
+            'ledgers',
+            HouseholdAccess::rowIsShared($source)
+        )) {
+            Response::abort(404, 'Scheda contabile non trovata.');
+        }
+        View::render('app.ledger-form', [
+            'title' => 'Duplica scheda contabile',
+            'ledger' => null,
+            'duplicate' => $source,
+            'sourceAttachments' => count(AccountingLedger::attachments((int) $source['id'])),
+            'attachments' => [],
+        ], 'app');
+    }
+
     public function store(Request $request): void
     {
         $uid = Auth::userId();
         $data = $this->payload($request);
         $id = AccountingLedger::create(['user_id' => $uid, ...$data]);
         $this->storeAttachments($request, $id, $uid);
-        Session::flash('success', 'Scheda contabile registrata.');
+        Session::flash('success', $request->int('duplicate_of') > 0
+            ? 'Scheda contabile duplicata: l\'originale non è cambiato.'
+            : 'Scheda contabile registrata.');
         Response::redirect('/app/schede-contabili');
     }
 
@@ -184,33 +211,44 @@ final class AccountingLedgerController
             'debit_amount' => 'Dare',
             'credit_amount' => 'Avere',
         ] as $field => $label) {
-            $parsed = parse_amount_it($request->input($field));
+            $parsed = parse_signed_amount_it($request->input($field));
             if ($parsed === null) {
                 $errors[$field] = $label . ' non valido.';
             } else {
                 $amounts[$field] = round($parsed, 2);
             }
         }
-        $vatPercentRaw = trim((string) $request->input('vat_percent', ''));
-        $vatPercent = 0.0;
-        if ($vatPercentRaw === '') {
+        if (trim((string) $request->input('vat_percent', '')) === '') {
             $errors['vat_percent'] = 'Indica l\'IVA in percentuale.';
-        } else {
-            $parsedVatPercent = parse_amount_it($vatPercentRaw);
-            if ($parsedVatPercent === null || $parsedVatPercent > 100) {
-                $errors['vat_percent'] = 'L\'IVA deve essere una percentuale tra 0 e 100.';
+        }
+        $percents = [];
+        foreach ([
+            'pension_fund_percent' => 'La cassa',
+            'vat_percent' => 'L\'IVA',
+            'withholding_percent' => 'La ritenuta d\'acconto',
+        ] as $field => $label) {
+            $raw = trim((string) $request->input($field, ''));
+            $percents[$field] = 0.0;
+            if ($raw === '' || isset($errors[$field])) {
+                continue;
+            }
+            $parsed = parse_signed_amount_it($raw);
+            if ($parsed === null || $parsed < 0 || $parsed > 100) {
+                $errors[$field] = $label . ' deve essere una percentuale tra 0 e 100.';
             } else {
-                $vatPercent = round($parsedVatPercent, 2);
+                $percents[$field] = round($parsed, 2);
             }
         }
-        $percentRaw = trim((string) $request->input('withholding_percent', ''));
-        $percent = 0.0;
-        if ($percentRaw !== '') {
-            $parsedPercent = parse_amount_it($percentRaw);
-            if ($parsedPercent === null || $parsedPercent > 100) {
-                $errors['withholding_percent'] = 'La ritenuta d\'acconto deve essere una percentuale tra 0 e 100.';
+        $manual = [];
+        foreach (AccountingLedger::DERIVED_AMOUNTS as $field => $label) {
+            if ((string) $request->input($field . '_manual', '0') !== '1') {
+                continue;
+            }
+            $parsed = parse_signed_amount_it($request->input($field));
+            if ($parsed === null) {
+                $errors[$field] = $label . ' non valido.';
             } else {
-                $percent = round($parsedPercent, 2);
+                $manual[$field] = round($parsed, 2);
             }
         }
         $paidOn = parse_date_ymd($request->string('paid_on'));
@@ -229,11 +267,12 @@ final class AccountingLedgerController
             Validator::fail($request, $errors);
         }
 
-        $vat = AccountingLedger::vatParts($amounts['taxable_amount'], $vatPercent);
-        $parts = AccountingLedger::withholdingParts(
+        $calc = AccountingLedger::amounts(
             $amounts['taxable_amount'],
-            $vat['total_amount'],
-            $percent
+            $percents['pension_fund_percent'],
+            $percents['vat_percent'],
+            $percents['withholding_percent'],
+            $manual
         );
 
         return [
@@ -241,14 +280,9 @@ final class AccountingLedgerController
             'invoice_on' => $invoiceOn,
             'description' => mb_substr($request->string('description'), 0, 240),
             'taxable_amount' => $amounts['taxable_amount'],
-            'vat_percent' => $vat['vat_percent'],
-            'vat_amount' => $vat['vat_amount'],
-            'total_amount' => $vat['total_amount'],
+            ...$calc,
             'debit_amount' => $amounts['debit_amount'],
             'credit_amount' => $amounts['credit_amount'],
-            'withholding_percent' => $parts['withholding_percent'],
-            'withholding_amount' => $parts['withholding_amount'],
-            'net_amount' => $parts['net_amount'],
             'collection_days' => $days,
             'paid_on' => $paidOn,
             'payment_description' => mb_substr($request->string('payment_description'), 0, 240),

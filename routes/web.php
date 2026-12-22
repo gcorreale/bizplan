@@ -106,6 +106,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/schede-contabili', [AccountingLedgerController::class, 'index']);
     $router->get('/schede-contabili/nuova', [AccountingLedgerController::class, 'create']);
     $router->post('/schede-contabili', [AccountingLedgerController::class, 'store']);
+    $router->get('/schede-contabili/{id}/duplica', [AccountingLedgerController::class, 'duplicate']);
     $router->get('/schede-contabili/{id}', [AccountingLedgerController::class, 'edit']);
     $router->post('/schede-contabili/{id}', [AccountingLedgerController::class, 'update']);
     $router->post('/schede-contabili/{id}/elimina', [AccountingLedgerController::class, 'destroy']);

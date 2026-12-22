@@ -281,6 +281,9 @@ final class Database
             54 => static function (): void {
                 self::ensureAccountingLedgerVatPercent();
             },
+            55 => static function (): void {
+                self::ensureAccountingLedgerPensionFund();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -292,7 +295,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version === 48 || $version === 49 || $version === 50 || $version === 51 || $version === 52 || $version === 53 || $version === 54) {
+                if ($version >= 48 && $version <= 55) {
                     // Outlook / archive-remind / event cost center / schede contabili: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -351,6 +354,11 @@ final class Database
             self::ensureAccountingLedgerVatPercent();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureAccountingLedgerVatPercent fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureAccountingLedgerPensionFund();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureAccountingLedgerPensionFund fallito: ' . $e->getMessage());
         }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -1352,6 +1360,8 @@ final class Database
                     invoice_on VARCHAR(10) NOT NULL,
                     description VARCHAR(240) NOT NULL DEFAULT \'\',
                     taxable_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    pension_fund_percent DECIMAL(6,2) NOT NULL DEFAULT 0,
+                    pension_fund_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
                     vat_percent DECIMAL(6,2) NOT NULL DEFAULT 0,
                     vat_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
                     total_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
@@ -1391,6 +1401,8 @@ final class Database
                     invoice_on TEXT NOT NULL,
                     description TEXT NOT NULL DEFAULT \'\',
                     taxable_amount REAL NOT NULL DEFAULT 0,
+                    pension_fund_percent REAL NOT NULL DEFAULT 0,
+                    pension_fund_amount REAL NOT NULL DEFAULT 0,
                     vat_percent REAL NOT NULL DEFAULT 0,
                     vat_amount REAL NOT NULL DEFAULT 0,
                     total_amount REAL NOT NULL DEFAULT 0,
@@ -1518,6 +1530,27 @@ final class Database
                AND COALESCE(taxable_amount, 0) <> 0
                AND COALESCE(vat_amount, 0) <> 0'
         );
+    }
+
+    /**
+     * Schema v55: cassa previdenziale (% e importo) sulle schede contabili.
+     * Le schede già salvate restano a cassa 0: nessun importo esistente viene riscritto.
+     */
+    private static function ensureAccountingLedgerPensionFund(): void
+    {
+        if (!self::tableExists('accounting_ledgers')) {
+            self::ensureAccountingLedgersTables();
+        }
+        if (!self::tableExists('accounting_ledgers')) {
+            return;
+        }
+        if (self::driver() === 'mysql') {
+            self::ensureColumn('accounting_ledgers', 'pension_fund_percent', 'DECIMAL(6,2) NOT NULL DEFAULT 0');
+            self::ensureColumn('accounting_ledgers', 'pension_fund_amount', 'DECIMAL(14,2) NOT NULL DEFAULT 0');
+        } else {
+            self::ensureColumn('accounting_ledgers', 'pension_fund_percent', 'REAL NOT NULL DEFAULT 0');
+            self::ensureColumn('accounting_ledgers', 'pension_fund_amount', 'REAL NOT NULL DEFAULT 0');
+        }
     }
 
     private static function ensureEventCostCenterColumn(): void

@@ -313,6 +313,34 @@ function parse_amount_it(mixed $raw): ?float
     return null;
 }
 
+/**
+ * Come parse_amount_it ma conserva il segno: -1.000,50 → -1000.5 (note di credito).
+ * Accetta anche il segno meno tipografico (−).
+ */
+function parse_signed_amount_it(mixed $raw): ?float
+{
+    if ($raw === null) {
+        return null;
+    }
+    $value = str_replace(["\u{00A0}", ' ', '€', "\u{2212}"], ['', '', '', '-'], trim((string) $raw));
+    $negative = false;
+    if (str_starts_with($value, '-')) {
+        $negative = true;
+        $value = substr($value, 1);
+    } elseif (str_starts_with($value, '+')) {
+        $value = substr($value, 1);
+    }
+    if ($value === '' || str_contains($value, '-') || str_contains($value, '+')) {
+        return null;
+    }
+    $parsed = parse_amount_it($value);
+    if ($parsed === null) {
+        return null;
+    }
+
+    return $negative && $parsed != 0.0 ? -$parsed : $parsed;
+}
+
 /** @return array{0:string,1:string} Lunedì e domenica della settimana che contiene il giorno. */
 function week_containing(string $day): array
 {

@@ -36,16 +36,8 @@ $hasFilters = ($filters['from'] ?? '') !== ''
     || ($filters['cost_center'] ?? '') !== ''
     || ($filters['withholding'] ?? '') !== ''
     || $perPage !== 25;
-$shownDebit = 0.0;
-$shownCredit = 0.0;
-$shownWithholding = 0.0;
-$shownNet = 0.0;
-foreach ($filtered as $row) {
-    $shownDebit += (float) ($row['debit_amount'] ?? 0);
-    $shownCredit += (float) ($row['credit_amount'] ?? 0);
-    $shownWithholding += (float) ($row['withholding_amount'] ?? 0);
-    $shownNet += (float) ($row['net_amount'] ?? 0);
-}
+$shown = \App\Models\AccountingLedger::totals($filtered);
+$sumKeys = \App\Models\AccountingLedger::SUM_AMOUNTS;
 $printUrl = (string) ($printUrl ?? '/app/schede-contabili?stampa=1');
 $fmtDate = static function (string $raw): string {
     if ($raw === '') {
@@ -64,7 +56,7 @@ $fmtDate = static function (string $raw): string {
 <section class="card">
   <div class="section-head">
     <h2>Filtra le schede contabili</h2>
-    <p class="muted">Dare <?= e(money($shownDebit)) ?> · Avere <?= e(money($shownCredit)) ?> · Saldo <?= e(money($shownDebit - $shownCredit)) ?> · Ritenute <?= e(money($shownWithholding)) ?> · Netto <?= e(money($shownNet)) ?></p>
+    <p class="muted">Imponibile <?= e(money($shown['taxable_amount'])) ?> · Cassa <?= e(money($shown['pension_fund_amount'])) ?> · IVA <?= e(money($shown['vat_amount'])) ?> · Totale <?= e(money($shown['total_amount'])) ?> · Dare <?= e(money($shown['debit_amount'])) ?> · Avere <?= e(money($shown['credit_amount'])) ?> · Saldo <?= e(money($shown['balance'])) ?> · Ritenute <?= e(money($shown['withholding_amount'])) ?> · Netto <?= e(money($shown['net_amount'])) ?></p>
   </div>
   <form id="schede-filters" class="filters" method="get" action="/app/schede-contabili">
     <div class="grid-2">
@@ -138,13 +130,24 @@ $fmtDate = static function (string $raw): string {
   <?php if ($items === []): ?>
     <p class="muted">Nessuna scheda contabile con questi filtri.</p>
   <?php else: ?>
+  <div data-ledger-select>
+  <div class="deadline-bulk-bar ledger-select-bar">
+    <label class="check">
+      <input type="checkbox" data-ledger-select-all>
+      Seleziona tutte
+    </label>
+    <span class="muted" data-ledger-sum-hint>Seleziona più righe per sommarne gli importi.</span>
+    <span class="deadline-bulk-sum" data-ledger-sum-out hidden></span>
+  </div>
   <div class="table-wrap">
   <table class="table table-ledgers">
     <thead>
       <tr>
+        <th class="ledger-pick-col"><span class="sr-only">Seleziona</span></th>
         <th>Data fattura</th>
         <th>Descrizione</th>
         <th class="num">Imponibile</th>
+        <th class="num">Cassa</th>
         <th class="num">IVA</th>
         <th class="num">Totale fattura</th>
         <th class="num">Rit. %</th>
@@ -167,10 +170,20 @@ $fmtDate = static function (string $raw): string {
           $currentSubject = $subject;
     ?>
       <tr class="ledger-subject">
-        <th colspan="14">Soggetto: <?= e($subject !== '' ? $subject : 'Senza soggetto') ?></th>
+        <th colspan="16">Soggetto: <?= e($subject !== '' ? $subject : 'Senza soggetto') ?></th>
       </tr>
     <?php endif; ?>
       <tr>
+        <td class="ledger-pick-col">
+          <input
+            type="checkbox"
+            aria-label="Seleziona scheda del <?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?>"
+            data-ledger-pick
+            <?php foreach ($sumKeys as $key): ?>
+              data-<?= e(str_replace('_', '-', $key)) ?>="<?= e(number_format((float) ($row[$key] ?? 0), 2, '.', '')) ?>"
+            <?php endforeach; ?>
+          >
+        </td>
         <td><?= e($fmtDate((string) ($row['invoice_on'] ?? ''))) ?></td>
         <td>
           <?= e((string) ($row['description'] ?? '')) ?>
@@ -191,6 +204,7 @@ $fmtDate = static function (string $raw): string {
           <?php endif; ?>
         </td>
         <td class="num"><?= e(money((float) ($row['taxable_amount'] ?? 0))) ?></td>
+        <td class="num"><?= e(money((float) ($row['pension_fund_amount'] ?? 0))) ?><?php if ((float) ($row['pension_fund_percent'] ?? 0) > 0): ?><span class="ledger-note"><?= e(format_amount_it((float) $row['pension_fund_percent'])) ?>%</span><?php endif; ?></td>
         <td class="num"><?= e(money((float) ($row['vat_amount'] ?? 0))) ?></td>
         <td class="num"><?= e(money((float) ($row['total_amount'] ?? 0))) ?></td>
         <td class="num"><?= e(format_amount_it((float) ($row['withholding_percent'] ?? 0))) ?>%</td>
@@ -202,19 +216,23 @@ $fmtDate = static function (string $raw): string {
         <td class="num"><?= ($row['collection_days'] ?? null) === null || $row['collection_days'] === '' ? '—' : e((string) (int) $row['collection_days']) ?></td>
         <td><?= e((string) ($row['payment_description'] ?? '')) ?></td>
         <td>
-          <?php if (company_can_manage($row, 'ledgers', $currentUserId)): ?>
           <div class="row-actions">
+            <?php if (company_can_manage($row, 'ledgers', $currentUserId)): ?>
             <a class="btn btn-ghost btn-sm" href="/app/schede-contabili/<?= (int) $row['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+            <?php endif; ?>
+            <a class="btn btn-ghost btn-sm" href="/app/schede-contabili/<?= (int) $row['id'] ?>/duplica"><?= icon('plus', 'btn-icon') ?> Duplica</a>
+            <?php if (company_can_manage($row, 'ledgers', $currentUserId)): ?>
             <form method="post" action="/app/schede-contabili/<?= (int) $row['id'] ?>/elimina" data-confirm="Eliminare la scheda contabile?">
               <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
             </form>
+            <?php endif; ?>
           </div>
-          <?php endif; ?>
         </td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table>
+  </div>
   </div>
     <?php if ($totalPages > 1): ?>
       <nav class="deadline-pager" aria-label="Paginazione schede contabili" style="margin-top:16px">

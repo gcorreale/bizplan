@@ -159,6 +159,8 @@ CREATE TABLE IF NOT EXISTS accounting_ledgers (
     invoice_on TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     taxable_amount REAL NOT NULL DEFAULT 0,
+    pension_fund_percent REAL NOT NULL DEFAULT 0,
+    pension_fund_amount REAL NOT NULL DEFAULT 0,
     vat_percent REAL NOT NULL DEFAULT 0,
     vat_amount REAL NOT NULL DEFAULT 0,
     total_amount REAL NOT NULL DEFAULT 0,

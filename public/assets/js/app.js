@@ -1385,6 +1385,46 @@ document.querySelectorAll('form.filters select[data-auto-submit], #cal-chi').for
   });
 });
 
+(function initListFilterEnter() {
+  const isFilterForm = (form) => form instanceof HTMLFormElement
+    && (form.getAttribute('method') || 'get').toLowerCase() === 'get'
+    && form.matches('form.filters, form.contact-toolbar, form.inline[action="/app/budget"], form.admin-users-filters, form.visit-filters');
+
+  const submitForm = (form) => {
+    if (typeof form.requestSubmit === 'function') form.requestSubmit();
+    else form.submit();
+  };
+
+  const isEnterSubmitInput = (el) => {
+    if (!(el instanceof HTMLInputElement) || el.list) return false;
+    const type = (el.getAttribute('type') || 'text').toLowerCase();
+    return ['text', 'search', 'date', 'month', 'week', 'time', 'datetime-local', 'number'].includes(type);
+  };
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    const form = (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) ? target.form : null;
+    if (!isFilterForm(form) || !form.contains(target)) return;
+
+    if (target instanceof HTMLSelectElement) {
+      // Chromium non emette keyup su Invio dentro un select: si invia dopo il default.
+      window.setTimeout(() => {
+        if (target.hasAttribute('data-cat-add') && target.value !== '') {
+          target.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        submitForm(form);
+      }, 0);
+      return;
+    }
+
+    if (!isEnterSubmitInput(target)) return;
+    event.preventDefault();
+    submitForm(form);
+  });
+})();
+
 document.querySelectorAll('[data-chart-visibility]').forEach((control) => {
   if (!(control instanceof HTMLElement)) return;
   const key = control.getAttribute('data-chart-key') || 'charts';

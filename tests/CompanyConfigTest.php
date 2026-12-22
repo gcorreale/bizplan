@@ -219,7 +219,7 @@ final class CompanyConfigTest extends DatabaseTestCase
         $this->assertStringContainsString('initShiftColleagueDialog', $appJs);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertStringContainsString('/assets/css/app.css?v=151', $layout);
-        $this->assertStringContainsString('/assets/js/app.js?v=91', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=92', $layout);
         $csp = (string) file_get_contents(dirname(__DIR__) . '/app/Middleware/SecurityHeaders.php');
         $this->assertStringContainsString("script-src 'self'", $csp);
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $csp);

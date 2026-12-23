@@ -115,6 +115,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/bacheca', [BoardController::class, 'index']);
     $router->get('/bacheca/nuovo', [BoardController::class, 'create']);
     $router->post('/bacheca', [BoardController::class, 'store']);
+    $router->post('/bacheca/massive', [BoardController::class, 'bulk']);
     $router->get('/bacheca/{id}/modifica', [BoardController::class, 'edit']);
     $router->post('/bacheca/{id}/allegati/{attId}/elimina', [BoardController::class, 'destroyAttachment']);
     $router->post('/bacheca/{id}/nascondi', [BoardController::class, 'hide']);

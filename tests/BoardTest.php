@@ -153,6 +153,63 @@ final class BoardTest extends DatabaseTestCase
         $this->assertSame(2, BoardPost::unreadCountFor($bea));
     }
 
+    public function testVisibilityCountsIgnoreSearchAndFollowPermissions(): void
+    {
+        [$ada, $bea] = $this->family();
+        $now = date('Y-m-d H:i:s');
+        BoardPost::create([
+            'user_id' => $ada,
+            'title' => 'Attivo condiviso',
+            'body' => 'Magazzino',
+            'color' => '#F7E9A0',
+            'shared_with_family' => 1,
+            'is_hidden' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        BoardPost::create([
+            'user_id' => $ada,
+            'title' => 'Nascosto Ada',
+            'body' => 'Solo Ada',
+            'color' => '#C7E4F8',
+            'shared_with_family' => 1,
+            'is_hidden' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        BoardPost::create([
+            'user_id' => $bea,
+            'title' => 'Privato Bea',
+            'body' => 'Solo Bea',
+            'color' => '#F8C8DC',
+            'shared_with_family' => 0,
+            'is_hidden' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        BoardPost::create([
+            'user_id' => $bea,
+            'title' => 'Nascosto Bea',
+            'body' => 'Nascosto collega',
+            'color' => '#D4EDC5',
+            'shared_with_family' => 1,
+            'is_hidden' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $ids = [$ada, $bea];
+        $adaCounts = BoardPost::visibilityCounts($ids, $ada);
+        $this->assertSame(['total' => 4, 'visible' => 2, 'hidden' => 2], $adaCounts);
+
+        $beaCounts = BoardPost::visibilityCounts($ids, $bea);
+        $this->assertSame(['total' => 3, 'visible' => 2, 'hidden' => 1], $beaCounts);
+
+        $filtered = BoardPost::listed($ids, $ada, 'magazzino', 'attivi');
+        $this->assertCount(1, $filtered);
+        $this->assertSame($adaCounts, BoardPost::visibilityCounts($ids, $ada));
+    }
+
     /** @return array{0:int,1:int} */
     private function family(): array
     {

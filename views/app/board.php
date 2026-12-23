@@ -17,6 +17,9 @@ $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
 $totalRows = (int) ($totalRows ?? count($posts));
 $totalPages = max(1, (int) ($totalPages ?? 1));
+$boardTotal = (int) ($boardTotal ?? 0);
+$boardVisible = (int) ($boardVisible ?? 0);
+$boardHidden = (int) ($boardHidden ?? 0);
 $currentUserId = (int) ($currentUserId ?? 0);
 $canEdit = !empty($canEdit);
 $readNotices = is_array($readNotices ?? null) ? $readNotices : [];
@@ -47,6 +50,7 @@ $vistaHref = static function (string $target) use ($query, $stato, $perPage): st
 
     return '/app/bacheca' . ($params !== [] ? '?' . http_build_query($params) : '');
 };
+$listUrl = $pageHref($page);
 $hasFilters = $query !== '' || $stato !== 'attivi' || $perPage !== 25;
 $emptyMsg = match (true) {
     $query !== '' => 'Nessun post-it con questa ricerca.',
@@ -54,7 +58,7 @@ $emptyMsg = match (true) {
     default => 'La bacheca è vuota. Aggiungi il primo post-it.',
 };
 
-$boardActions = static function (int $pid, bool $canManage, bool $hidden): void {
+$boardActions = static function (int $pid, bool $canManage, bool $hidden) use ($listUrl): void {
     ?>
     <div class="row-actions board-note-actions">
       <a class="btn btn-ghost btn-sm board-action" href="/app/bacheca/<?= $pid ?>" title="Visualizza"><?= icon('sticky', 'btn-icon board-ico') ?> <span class="board-action-label">Visualizza</span></a>
@@ -63,20 +67,42 @@ $boardActions = static function (int $pid, bool $canManage, bool $hidden): void 
         <?php if ($hidden): ?>
           <form method="post" action="/app/bacheca/<?= $pid ?>/mostra">
             <?= csrf_field() ?>
+            <input type="hidden" name="to" value="<?= e($listUrl) ?>">
             <button class="btn btn-ghost btn-sm board-action" type="submit" title="Mostra Post-it"><?= icon('eye', 'btn-icon board-ico') ?> <span class="board-action-label">Mostra</span></button>
           </form>
         <?php else: ?>
           <form method="post" action="/app/bacheca/<?= $pid ?>/nascondi">
             <?= csrf_field() ?>
+            <input type="hidden" name="to" value="<?= e($listUrl) ?>">
             <button class="btn btn-ghost btn-sm board-action" type="submit" title="Nascondi Post-it"><?= icon('eye-off', 'btn-icon board-ico') ?> <span class="board-action-label">Nascondi</span></button>
           </form>
         <?php endif; ?>
         <form method="post" action="/app/bacheca/<?= $pid ?>/elimina" data-confirm="Spostare questo post-it nel cestino?">
           <?= csrf_field() ?>
+          <input type="hidden" name="to" value="<?= e($listUrl) ?>">
           <button class="btn btn-ghost btn-sm board-action" type="submit" title="Elimina"><?= icon('trash', 'btn-icon board-ico') ?> <span class="board-action-label">Elimina</span></button>
         </form>
       <?php endif; ?>
     </div>
+    <?php
+};
+
+$boardPick = static function (int $pid, string $title) use ($canEdit): void {
+    if (!$canEdit) {
+        return;
+    }
+    $label = $title !== '' ? $title : 'Post-it';
+    ?>
+    <label class="board-pick check">
+      <input
+        type="checkbox"
+        name="ids[]"
+        value="<?= $pid ?>"
+        form="board-bulk"
+        data-board-pick
+        aria-label="Seleziona <?= e($label) ?>"
+      >
+    </label>
     <?php
 };
 
@@ -131,16 +157,23 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
     </div>
   </div>
 
+  <p class="board-summary" data-board-summary>
+    <span>Post-it totali: <strong><?= $boardTotal ?></strong></span>
+    <span>Visibili: <strong><?= $boardVisible ?></strong></span>
+    <span>Nascosti: <strong><?= $boardHidden ?></strong></span>
+  </p>
+  <p class="muted board-summary-note">Riepilogo di tutta la bacheca che puoi vedere, anche con un filtro attivo. I tre numeri restano confrontabili.</p>
+
   <form class="form filters" method="get" action="/app/bacheca">
     <?php if ($vista !== 'griglia'): ?>
       <input type="hidden" name="vista" value="<?= e($vista) ?>">
     <?php endif; ?>
     <div class="deadline-search-row">
-      <div class="field" style="margin:0;flex:1;min-width:160px">
+      <div class="field board-filter-field board-filter-grow">
         <label for="board-q">Cerca</label>
         <input id="board-q" type="search" name="q" value="<?= e($query) ?>" placeholder="Titolo o testo…">
       </div>
-      <div class="field" style="margin:0">
+      <div class="field board-filter-field">
         <label for="board-stato">Visualizza</label>
         <select id="board-stato" name="stato" data-auto-submit>
           <option value="attivi" <?= $stato === 'attivi' ? 'selected' : '' ?>>Post-it attivi</option>
@@ -148,7 +181,7 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
           <option value="tutti" <?= $stato === 'tutti' ? 'selected' : '' ?>>Tutti</option>
         </select>
       </div>
-      <div class="field" style="margin:0">
+      <div class="field board-filter-field">
         <label for="board-per-page">Per pagina</label>
         <select id="board-per-page" name="per_page" data-auto-submit>
           <?php foreach (per_page_choices() as $n): ?>
@@ -166,7 +199,7 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
   </form>
 
   <div class="board-toolbar">
-    <p class="muted board-result-meta" style="margin:0">
+    <p class="muted board-result-meta">
       <?php if ($totalRows > 0): ?>
         <?= $totalRows ?> risultat<?= $totalRows === 1 ? 'o' : 'i' ?>
         <?php if ($totalPages > 1): ?> · pagina <?= $page ?>/<?= $totalPages ?><?php endif; ?>
@@ -180,8 +213,23 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
     </div>
   </div>
 
+  <?php if ($canEdit && $posts !== []): ?>
+    <form id="board-bulk" class="deadline-bulk-bar board-bulk-bar" method="post" action="/app/bacheca/massive" data-board-bulk>
+      <?= csrf_field() ?>
+      <input type="hidden" name="to" value="<?= e($listUrl) ?>">
+      <label class="check">
+        <input type="checkbox" data-board-select-all>
+        Seleziona tutti
+      </label>
+      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Nascondere i post-it selezionati?" data-board-bulk-hide><?= icon('eye-off', 'btn-icon') ?> Nascondi</button>
+      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="mostra" data-confirm="Mostrare i post-it selezionati?" data-board-bulk-show><?= icon('eye', 'btn-icon') ?> Mostra</button>
+      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Spostare nel cestino i post-it selezionati?" data-board-bulk-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
+      <span class="muted" data-board-bulk-count>Nessun post-it selezionato</span>
+    </form>
+  <?php endif; ?>
+
   <?php if ($posts === []): ?>
-    <p class="muted" style="margin-top:16px"><?= e($emptyMsg) ?></p>
+    <p class="muted board-empty"><?= e($emptyMsg) ?></p>
   <?php elseif ($vista === 'elenco'): ?>
     <ul class="board-list">
       <?php foreach ($posts as $post):
@@ -190,7 +238,7 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
         $shared = (int) ($post['shared_with_family'] ?? 0) === 1;
         $hidden = (int) ($post['is_hidden'] ?? 0) === 1;
         $color = (string) ($post['color'] ?? '#F7E9A0');
-        $title = trim((string) ($post['title'] ?? ''));
+        $postTitle = trim((string) ($post['title'] ?? ''));
         $body = trim((string) ($post['body'] ?? ''));
         $atts = is_array($attachmentsByPost[$pid] ?? null) ? $attachmentsByPost[$pid] : [];
         $readers = is_array($readersByPost[$pid] ?? null) ? $readersByPost[$pid] : [];
@@ -209,11 +257,12 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
             $preview .= '…';
         }
       ?>
-        <li class="board-list-item<?= $hidden ? ' is-hidden' : '' ?>">
-          <span class="board-list-swatch" style="background: <?= e($color) ?>" aria-hidden="true"></span>
+        <li class="board-list-item<?= $hidden ? ' is-hidden' : '' ?><?= $canEdit ? ' has-pick' : '' ?>">
+          <?php $boardPick($pid, $postTitle); ?>
+          <span class="board-list-swatch board-swatch-<?= e(strtoupper(ltrim($color, '#'))) ?>" aria-hidden="true"></span>
           <div class="board-list-main">
             <div class="board-list-title-row">
-              <strong><?= e($title !== '' ? $title : 'Post-it') ?></strong>
+              <strong><?= e($postTitle !== '' ? $postTitle : 'Post-it') ?></strong>
               <?php $readBadge($mine, $shared, $readerCount, $readerTip); ?>
             </div>
             <p class="muted board-note-meta">
@@ -239,7 +288,7 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
         $shared = (int) ($post['shared_with_family'] ?? 0) === 1;
         $hidden = (int) ($post['is_hidden'] ?? 0) === 1;
         $color = (string) ($post['color'] ?? '#F7E9A0');
-        $title = trim((string) ($post['title'] ?? ''));
+        $postTitle = trim((string) ($post['title'] ?? ''));
         $body = trim((string) ($post['body'] ?? ''));
         $atts = is_array($attachmentsByPost[$pid] ?? null) ? $attachmentsByPost[$pid] : [];
         $readers = is_array($readersByPost[$pid] ?? null) ? $readersByPost[$pid] : [];
@@ -254,11 +303,12 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
             ? ('Letto da: ' . implode(', ', $readerNames))
             : 'Non ancora letto da nessuno';
       ?>
-        <article class="board-note<?= $hidden ? ' is-hidden' : '' ?>" style="--note-color: <?= e($color) ?>">
+        <article class="board-note board-note-<?= e(strtoupper(ltrim($color, '#'))) ?><?= $hidden ? ' is-hidden' : '' ?>">
           <div class="board-note-top">
             <div class="board-note-heading">
+              <?php $boardPick($pid, $postTitle); ?>
               <div class="board-note-heading-text">
-                <?php if ($title !== ''): ?><h3><?= e($title) ?></h3><?php endif; ?>
+                <?php if ($postTitle !== ''): ?><h3><?= e($postTitle) ?></h3><?php endif; ?>
                 <p class="muted board-note-meta">
                   <?= $mine ? 'Tuo' : e((string) ($post['owner_name'] ?? 'Collega')) ?>
                   <?php if ($shared): ?> · Condiviso<?php else: ?> · Privato<?php endif; ?>
@@ -290,7 +340,7 @@ $readBadge = static function (bool $mine, bool $shared, int $readerCount, string
   <?php endif; ?>
 
   <?php if ($posts !== [] && $totalPages > 1): ?>
-    <div class="deadline-pager" style="margin-top:16px">
+    <div class="deadline-pager board-pager">
       <?php if ($page > 1): ?>
         <a class="btn btn-ghost btn-sm" href="<?= e($pageHref($page - 1)) ?>">Precedente</a>
       <?php endif; ?>

@@ -39,6 +39,7 @@ final class BoardController
 
         $allPosts = BoardPost::listed($ids, $uid, $q, $stato);
         [$posts, $page, $totalPages, $totalRows] = paginate_slice($allPosts, $page, $perPage);
+        $counts = BoardPost::visibilityCounts($ids, $uid);
 
         $notices = BoardPost::pendingReadNotices($uid);
         if ($notices !== []) {
@@ -70,6 +71,9 @@ final class BoardController
             'page' => $page,
             'totalPages' => $totalPages,
             'totalRows' => $totalRows,
+            'boardTotal' => $counts['total'],
+            'boardVisible' => $counts['visible'],
+            'boardHidden' => $counts['hidden'],
             'currentUserId' => $uid,
             'canEdit' => HouseholdAccess::can($uid, 'board', HouseholdAccess::ACTION_EDIT),
             'readNotices' => $notices,
@@ -166,7 +170,7 @@ final class BoardController
         $post = BoardPost::findManageable((int) $request->param('id'), $uid, 'board', 'Post-it non trovato.');
         \App\Services\Trash::discardBoardPost($post, $uid);
         Session::flash('success', 'Post-it spostato nel cestino.');
-        Response::redirect('/app/bacheca');
+        Response::redirect($this->backTo($request));
     }
 
     public function hide(Request $request): void
@@ -176,7 +180,7 @@ final class BoardController
         $id = (int) $request->param('id');
         BoardPost::setHidden($id, $uid, true);
         Session::flash('success', 'Post-it nascosto.');
-        Response::redirect('/app/bacheca');
+        Response::redirect($this->backTo($request));
     }
 
     public function unhide(Request $request): void
@@ -186,7 +190,88 @@ final class BoardController
         $id = (int) $request->param('id');
         BoardPost::setHidden($id, $uid, false);
         Session::flash('success', 'Post-it di nuovo attivo.');
-        Response::redirect('/app/bacheca?stato=attivi');
+        Response::redirect($this->backTo($request));
+    }
+
+    /**
+     * Operazioni massive: Nascondi, Mostra, Elimina.
+     * Stesse regole del singolo post-it; quelli senza permesso si saltano.
+     */
+    public function bulk(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'board', HouseholdAccess::ACTION_EDIT, '/app/bacheca');
+        $azione = $request->string('azione');
+        $rawIds = $request->input('ids', []);
+        $ids = [];
+        foreach (is_array($rawIds) ? $rawIds : [] as $raw) {
+            $id = (int) $raw;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === [] || !in_array($azione, ['nascondi', 'mostra', 'elimina'], true)) {
+            Session::flash('error', 'Seleziona almeno un post-it.');
+            Response::redirect($this->backTo($request));
+        }
+        $done = 0;
+        $skippedState = 0;
+        foreach ($ids as $id) {
+            $row = BoardPost::find($id);
+            if ($row === null) {
+                continue;
+            }
+            $recordOwner = (int) ($row['user_id'] ?? 0);
+            if (!HouseholdAccess::canEditRecord($uid, $recordOwner, 'board', HouseholdAccess::rowIsShared($row))) {
+                continue;
+            }
+            $hidden = (int) ($row['is_hidden'] ?? 0) === 1;
+            if ($azione === 'nascondi') {
+                if ($hidden) {
+                    $skippedState++;
+                    continue;
+                }
+                BoardPost::updateById($id, ['is_hidden' => 1]);
+                $done++;
+                continue;
+            }
+            if ($azione === 'mostra') {
+                if (!$hidden) {
+                    $skippedState++;
+                    continue;
+                }
+                BoardPost::updateById($id, ['is_hidden' => 0]);
+                $done++;
+                continue;
+            }
+            \App\Services\Trash::discardBoardPost($row, $uid);
+            $done++;
+        }
+        $noPermission = count($ids) - $done - $skippedState;
+        $msg = match ($azione) {
+            'nascondi' => $done === 1 ? '1 post-it nascosto.' : $done . ' post-it nascosti.',
+            'mostra' => $done === 1 ? '1 post-it di nuovo attivo.' : $done . ' post-it di nuovo attivi.',
+            default => $done === 1 ? '1 post-it spostato nel cestino.' : $done . ' post-it spostati nel cestino.',
+        };
+        if ($skippedState > 0) {
+            $already = $azione === 'mostra'
+                ? ($skippedState === 1 ? '1 saltato (già visibile).' : $skippedState . ' saltati (già visibili).')
+                : ($skippedState === 1 ? '1 saltato (già nascosto).' : $skippedState . ' saltati (già nascosti).');
+            $msg .= ' ' . $already;
+        }
+        if ($noPermission > 0) {
+            $msg .= ' ' . ($noPermission === 1 ? '1 saltato (senza permesso).' : $noPermission . ' saltati (senza permesso).');
+        }
+        Session::flash('success', $msg);
+        Response::redirect($this->backTo($request));
+    }
+
+    private function backTo(Request $request): string
+    {
+        $to = $request->string('to');
+
+        return $to !== '' ? safe_app_path($to, '/app/bacheca') : '/app/bacheca';
     }
 
     public function destroyAttachment(Request $request): void

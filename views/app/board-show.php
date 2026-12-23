@@ -23,7 +23,7 @@ $readerTip = $readerCount > 0
 ?>
 <section class="card">
   <p><a href="/app/bacheca">← Bacheca</a></p>
-  <article class="board-note board-note-full<?= $hidden ? ' is-hidden' : '' ?>" style="--note-color: <?= e($color) ?>">
+  <article class="board-note board-note-full board-note-<?= e(strtoupper(ltrim($color, '#'))) ?><?= $hidden ? ' is-hidden' : '' ?>">
     <div class="section-head">
       <div>
         <div class="board-note-heading">

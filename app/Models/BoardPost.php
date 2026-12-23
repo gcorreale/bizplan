@@ -94,6 +94,32 @@ final class BoardPost extends UserScopedModel
         return Database::fetchAll($sql, $params);
     }
 
+    /**
+     * Conteggi sulla bacheca che l’utente può vedere: tutti, visibili, nascosti.
+     * Non applica ricerca né filtro Visualizza, così i tre numeri restano confrontabili.
+     *
+     * @param list<int> $userIds
+     * @return array{total:int,visible:int,hidden:int}
+     */
+    public static function visibilityCounts(array $userIds, int $viewerId): array
+    {
+        $visible = 0;
+        $hidden = 0;
+        foreach (self::listed($userIds, $viewerId, '', 'tutti') as $row) {
+            if ((int) ($row['is_hidden'] ?? 0) === 1) {
+                $hidden++;
+            } else {
+                $visible++;
+            }
+        }
+
+        return [
+            'total' => $visible + $hidden,
+            'visible' => $visible,
+            'hidden' => $hidden,
+        ];
+    }
+
     public static function setHidden(int $id, int $userId, bool $hidden): void
     {
         self::findManageable($id, $userId, 'board', 'Post-it non trovato.');

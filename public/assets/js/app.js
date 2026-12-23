@@ -1774,6 +1774,52 @@ document.querySelectorAll('[data-ledger-select]').forEach((box) => {
   refresh();
 });
 
+document.querySelectorAll('[data-board-bulk]').forEach((form) => {
+  if (!(form instanceof HTMLFormElement)) return;
+  const picks = () => Array.from(document.querySelectorAll('[data-board-pick]')).filter((el) => (
+    el instanceof HTMLInputElement && el.getAttribute('form') === form.id
+  ));
+  const selectAll = form.querySelector('[data-board-select-all]');
+  const countOut = form.querySelector('[data-board-bulk-count]');
+  const hideBtn = form.querySelector('[data-board-bulk-hide]');
+  const showBtn = form.querySelector('[data-board-bulk-show]');
+  const deleteBtn = form.querySelector('[data-board-bulk-delete]');
+  const refresh = () => {
+    const all = picks();
+    const selected = all.filter((pick) => pick.checked);
+    const count = selected.length;
+    all.forEach((pick) => {
+      pick.closest('.board-note, .board-list-item')?.classList.toggle('is-picked', pick.checked);
+    });
+    if (selectAll instanceof HTMLInputElement) {
+      selectAll.checked = all.length > 0 && count === all.length;
+      selectAll.indeterminate = count > 0 && count < all.length;
+    }
+    if (countOut instanceof HTMLElement) {
+      countOut.textContent = count === 0
+        ? 'Nessun post-it selezionato'
+        : (count === 1 ? '1 post-it selezionato' : count + ' post-it selezionati');
+    }
+    const none = 'Seleziona almeno un post-it.';
+    if (hideBtn instanceof HTMLElement) {
+      hideBtn.setAttribute('data-confirm', count === 0 ? none : (count === 1 ? 'Nascondere 1 post-it selezionato?' : 'Nascondere ' + count + ' post-it selezionati?'));
+    }
+    if (showBtn instanceof HTMLElement) {
+      showBtn.setAttribute('data-confirm', count === 0 ? none : (count === 1 ? 'Mostrare 1 post-it selezionato?' : 'Mostrare ' + count + ' post-it selezionati?'));
+    }
+    if (deleteBtn instanceof HTMLElement) {
+      deleteBtn.setAttribute('data-confirm', count === 0 ? none : (count === 1 ? 'Spostare nel cestino 1 post-it selezionato?' : 'Spostare nel cestino ' + count + ' post-it selezionati?'));
+    }
+  };
+  selectAll?.addEventListener('change', () => {
+    if (!(selectAll instanceof HTMLInputElement)) return;
+    picks().forEach((pick) => { pick.checked = selectAll.checked; });
+    refresh();
+  });
+  picks().forEach((pick) => pick.addEventListener('change', refresh));
+  refresh();
+});
+
 document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   if (!(form instanceof HTMLFormElement)) return;
   const picks = () => Array.from(form.querySelectorAll('[data-deadline-pick]')).filter((el) => el instanceof HTMLInputElement);

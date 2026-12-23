@@ -367,6 +367,11 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('<span class="tx-badge is-done">Completata</span>', $html);
         $this->assertStringContainsString('formaction="/app/schede-contabili/9/completa"', $html);
         $this->assertStringContainsString('formaction="/app/schede-contabili/9/elimina"', $html);
+        $return = '?to=%2Fapp%2Fschede-contabili%3Fcentro_costo%255B0%255D%3DSede%26centro_costo%255B1%255D%3DBar%26stato%3Dcompletate';
+        $this->assertStringContainsString('href="/app/schede-contabili/9' . $return . '"', $html);
+        $this->assertStringContainsString('href="/app/schede-contabili/9/duplica' . $return . '"', $html);
+        $this->assertStringContainsString('href="/app/schede-contabili/nuova' . $return . '"', $html);
+        $this->assertStringContainsString('<a class="btn btn-ghost btn-sm" href="/app/schede-contabili">', $html);
         $this->assertStringContainsString('Riapri</button>', $html);
         $this->assertStringContainsString('<option value="completate" selected>Completate</option>', $html);
         $this->assertStringContainsString('<input type="hidden" name="centro_costo[]" value="Bar">', substr($html, (int) strpos($html, 'deadline-pager-goto')));
@@ -380,6 +385,9 @@ final class AccountingLedgerViewTest extends TestCase
         $open = $this->render([$row]);
         $this->assertStringContainsString('<tr class="ledger-row">', $open);
         $this->assertStringContainsString('Completata</button>', $open);
+        $this->assertStringContainsString('href="/app/schede-contabili/9"', $open);
+        $this->assertStringContainsString('href="/app/schede-contabili/9/duplica"', $open);
+        $this->assertStringContainsString('href="/app/schede-contabili/nuova"', $open);
         $this->assertStringContainsString('<option value="" selected>Tutte (anche completate)</option>', $open);
     }
 

@@ -47,6 +47,13 @@ $hasFilters = ($filters['from'] ?? '') !== ''
     || $statusParam !== ''
     || $perPage !== 25;
 $listUrl = $pageHref($page);
+$withReturn = static function (string $path) use ($listUrl): string {
+    if ($listUrl === '/app/schede-contabili') {
+        return $path;
+    }
+
+    return $path . '?' . http_build_query(['to' => $listUrl]);
+};
 $mineCount = 0;
 $manageCount = 0;
 foreach ($items as $row) {
@@ -71,7 +78,7 @@ $fmtDate = static function (string $raw): string {
 ?>
 <div class="page-action">
   <a class="btn btn-ghost" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#schede-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
-  <a class="btn btn-accent" href="/app/schede-contabili/nuova"><?= icon('plus', 'btn-icon') ?> Nuova Scheda contabile</a>
+  <a class="btn btn-accent" href="<?= e($withReturn('/app/schede-contabili/nuova')) ?>"><?= icon('plus', 'btn-icon') ?> Nuova Scheda contabile</a>
 </div>
 
 <section class="card">
@@ -277,9 +284,9 @@ $fmtDate = static function (string $raw): string {
           <div class="row-actions">
             <?php if ($canManage): ?>
             <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scheda contabile' : 'Segna come completata' ?>"><?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?></button>
-            <a class="btn btn-ghost btn-sm" href="/app/schede-contabili/<?= (int) $row['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'])) ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
             <?php endif; ?>
-            <a class="btn btn-ghost btn-sm" href="/app/schede-contabili/<?= (int) $row['id'] ?>/duplica"><?= icon('plus', 'btn-icon') ?> Duplica</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('plus', 'btn-icon') ?> Duplica</a>
             <?php if ($canManage): ?>
             <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare la scheda contabile?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
             <?php endif; ?>

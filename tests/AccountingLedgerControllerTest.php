@@ -203,6 +203,65 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $this->assertSame('Cliente Senza Descrizione', (string) $updated['subject']);
     }
 
+    public function testOpeningLedgerFromFilteredListReturnsToSameFilters(): void
+    {
+        $uid = $this->user('Ada', 'ada-return@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        $id = $this->simpleLedger($uid, 0);
+        $back = '/app/schede-contabili?from=2026-01-01&to=2026-12-31&q=Fattura&soggetto=Soggetto+0'
+            . '&centro_costo%5B0%5D=Sede&centro_costo%5B1%5D=Bar&ritenuta=senza&stato=aperte&per_page=50&page=2';
+        $escaped = htmlspecialchars($back, ENT_QUOTES, 'UTF-8');
+        $returnQuery = htmlspecialchars('?' . http_build_query(['to' => $back]), ENT_QUOTES, 'UTF-8');
+
+        $edit = new Request('GET', '/app/schede-contabili/' . $id, ['to' => $back], [], []);
+        $edit->setParams(['id' => (string) $id]);
+        $flow = $this->invoke('edit', $edit);
+        $this->assertStringContainsString('<a href="' . $escaped . '">← Schede contabili</a>', $flow->body);
+        $this->assertStringContainsString('<input type="hidden" name="to" value="' . $escaped . '">', $flow->body);
+        $this->assertStringContainsString('href="/app/schede-contabili/' . $id . '/duplica' . $returnQuery . '"', $flow->body);
+
+        $body = [
+            'subject' => 'Soggetto 0',
+            'invoice_on' => '2026-03-01',
+            'description' => 'Fattura aggiornata',
+            'taxable_amount' => '100',
+            'vat_percent' => '22',
+            'debit_amount' => '122',
+            'credit_amount' => '0',
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+        ];
+        $flow = $this->invoke('update', $this->request('POST', '/app/schede-contabili/' . $id, $body + ['to' => $back], $id));
+        $this->assertSame('redirect', $flow->kind);
+        $this->assertSame($back, $flow->target);
+        $this->assertSame('Fattura aggiornata', (string) AccountingLedger::find($id)['description']);
+
+        $dup = new Request('GET', '/app/schede-contabili/' . $id . '/duplica', ['to' => $back], [], []);
+        $dup->setParams(['id' => (string) $id]);
+        $flow = $this->invoke('duplicate', $dup);
+        $this->assertStringContainsString('<a href="' . $escaped . '">← Schede contabili</a>', $flow->body);
+        $this->assertStringContainsString('<input type="hidden" name="to" value="' . $escaped . '">', $flow->body);
+        $flow = $this->invoke('store', $this->request('POST', '/app/schede-contabili', $body + ['to' => $back, 'duplicate_of' => (string) $id]));
+        $this->assertSame($back, $flow->target);
+
+        $flow = $this->invoke('create', new Request('GET', '/app/schede-contabili/nuova', ['to' => $back], [], []));
+        $this->assertStringContainsString('<a href="' . $escaped . '">← Schede contabili</a>', $flow->body);
+
+        foreach (['https://evil.example/app/schede-contabili', '//evil.example/app', '/login?x=1'] as $evil) {
+            $flow = $this->invoke('update', $this->request('POST', '/app/schede-contabili/' . $id, $body + ['to' => $evil], $id));
+            $this->assertSame('/app/schede-contabili', $flow->target);
+        }
+
+        $plain = new Request('GET', '/app/schede-contabili/' . $id, [], [], []);
+        $plain->setParams(['id' => (string) $id]);
+        $flow = $this->invoke('edit', $plain);
+        $this->assertStringContainsString('<a href="/app/schede-contabili">← Schede contabili</a>', $flow->body);
+        $this->assertStringNotContainsString('name="to"', $flow->body);
+        $flow = $this->invoke('update', $this->request('POST', '/app/schede-contabili/' . $id, $body, $id));
+        $this->assertSame('/app/schede-contabili', $flow->target);
+    }
+
     public function testOtherRequiredFieldsStillBlockSave(): void
     {
         $uid = $this->user('Ada', 'ada-required@example.test');

@@ -95,6 +95,8 @@ $derivedInput = static function (string $name, string $id) use ($manualFlags, $c
       </div>
     <?php
 };
+$backTo = safe_app_path((string) ($backTo ?? '/app/schede-contabili'), '/app/schede-contabili');
+$returnQuery = $backTo !== '/app/schede-contabili' ? '?' . http_build_query(['to' => $backTo]) : '';
 $formAction = $editing ? '/app/schede-contabili/' . (int) $ledger['id'] : '/app/schede-contabili';
 $fmtSourceDate = static function (string $raw): string {
     $ts = $raw !== '' ? strtotime($raw) : false;
@@ -103,11 +105,11 @@ $fmtSourceDate = static function (string $raw): string {
 };
 ?>
 <section class="card">
-  <p><a href="/app/schede-contabili">← Schede contabili</a></p>
+  <p><a href="<?= e($backTo) ?>">← Schede contabili</a></p>
   <div class="section-head">
     <h2><?= e($heading) ?></h2>
     <?php if ($editing): ?>
-      <a class="btn btn-ghost btn-sm" href="/app/schede-contabili/<?= (int) $ledger['id'] ?>/duplica"><?= icon('plus', 'btn-icon') ?> Duplica</a>
+      <a class="btn btn-ghost btn-sm" href="/app/schede-contabili/<?= (int) $ledger['id'] ?>/duplica<?= e($returnQuery) ?>"><?= icon('plus', 'btn-icon') ?> Duplica</a>
     <?php endif; ?>
   </div>
   <?php if ($duplicate !== null): ?>
@@ -122,6 +124,9 @@ $fmtSourceDate = static function (string $raw): string {
   <p class="muted">Registra la riga di partitario: soggetto, data e descrizione fattura, imponibile, cassa %, IVA %, totale, ritenuta d'acconto, dare, avere, descrizione pagamento, centro di costo e note. Puoi allegare un file.</p>
   <form class="form ledger-form" method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data" data-ledger-form>
     <?= csrf_field() ?>
+    <?php if ($returnQuery !== ''): ?>
+      <input type="hidden" name="to" value="<?= e($backTo) ?>">
+    <?php endif; ?>
     <?php if ($duplicate !== null): ?>
       <input type="hidden" name="duplicate_of" value="<?= (int) ($duplicate['id'] ?? 0) ?>">
     <?php endif; ?>

@@ -81,6 +81,7 @@ final class AccountingLedgerController
             'title' => 'Nuova Scheda contabile',
             'ledger' => null,
             'attachments' => [],
+            'backTo' => $this->backTo($request),
         ], 'app');
     }
 
@@ -106,6 +107,7 @@ final class AccountingLedgerController
             'duplicate' => $source,
             'sourceAttachments' => count(AccountingLedger::attachments((int) $source['id'])),
             'attachments' => [],
+            'backTo' => $this->backTo($request),
         ], 'app');
     }
 
@@ -118,7 +120,7 @@ final class AccountingLedgerController
         Session::flash('success', $request->int('duplicate_of') > 0
             ? 'Scheda contabile duplicata: l\'originale non è cambiato.'
             : 'Scheda contabile registrata.');
-        Response::redirect('/app/schede-contabili');
+        Response::redirect($this->backTo($request));
     }
 
     public function edit(Request $request): void
@@ -129,6 +131,7 @@ final class AccountingLedgerController
             'title' => 'Modifica scheda contabile',
             'ledger' => $ledger,
             'attachments' => AccountingLedger::attachments((int) $ledger['id']),
+            'backTo' => $this->backTo($request),
         ], 'app');
     }
 
@@ -149,7 +152,7 @@ final class AccountingLedgerController
             }
         }
         Session::flash('success', 'Scheda contabile aggiornata.');
-        Response::redirect('/app/schede-contabili');
+        Response::redirect($this->backTo($request));
     }
 
     public function destroy(Request $request): void

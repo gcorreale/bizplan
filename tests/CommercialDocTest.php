@@ -101,6 +101,11 @@ final class CommercialDocTest extends DatabaseTestCase
         $this->assertStringContainsString('Visibile in stampa', $html);
         $this->assertStringContainsString('name="notes_print_visible"', $html);
         $this->assertStringContainsString('Fatturazione elettronica', $html);
+        $this->assertSame(2, substr_count($html, 'commercial-fold-toggle'));
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
+        $this->assertStringContainsString('.commercial-fold-toggle > summary::after', $css);
+        $this->assertStringContainsString('.commercial-fold-toggle[open] > summary::after', $css);
+        $this->assertStringContainsString('cursor: pointer', $css);
         $this->assertStringContainsString('Allega PDF al documento elettronico', $html);
         $this->assertStringContainsString('Pubblica Amministrazione', $html);
         $this->assertStringContainsString('placeholder="000000"', $html);

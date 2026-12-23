@@ -3279,6 +3279,59 @@ button.biz-hero-cta {
 .commercial-fold-nested {
   margin-top: 4px;
 }
+.commercial-fold-toggle {
+  padding: 0;
+  overflow: hidden;
+}
+.commercial-fold-toggle > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 14px;
+  cursor: pointer;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--pine) 12%, var(--card));
+  border-bottom: 1px solid transparent;
+  user-select: none;
+}
+.commercial-fold-toggle > summary::marker,
+.commercial-fold-toggle > summary::-webkit-details-marker {
+  display: none;
+  content: "";
+}
+.commercial-fold-toggle > summary::after {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: 0 0 auto;
+  border-right: 2.5px solid var(--pine);
+  border-bottom: 2.5px solid var(--pine);
+  transform: rotate(45deg);
+  margin-top: -0.2rem;
+}
+.commercial-fold-toggle[open] > summary {
+  border-bottom-color: var(--line);
+  margin-bottom: 0;
+}
+.commercial-fold-toggle[open] > summary::after {
+  transform: rotate(-135deg);
+  margin-top: 0.2rem;
+}
+.commercial-fold-toggle > summary:hover,
+.commercial-fold-toggle > summary:focus-visible {
+  background: color-mix(in srgb, var(--pine) 18%, var(--card));
+}
+.commercial-fold-toggle > summary:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: -2px;
+}
+.commercial-fold-toggle > .commercial-fold-body {
+  padding: 12px 14px 14px;
+}
 .commercial-attrs-title {
   margin: 0;
   font-weight: 700;

@@ -223,7 +223,7 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
     </div>
 
     <?php if ($isInvoice): ?>
-    <details class="commercial-fold">
+    <details class="commercial-fold commercial-fold-toggle">
       <summary>Fatturazione elettronica</summary>
       <div class="commercial-fold-body">
         <label class="check">
@@ -309,7 +309,7 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
         <p class="muted commercial-hint">I campi si salvano sulla fattura. L’invio allo SDI non è incluso.</p>
       </div>
     </details>
-    <details class="commercial-fold">
+    <details class="commercial-fold commercial-fold-toggle">
       <summary>Contributi e ritenute</summary>
       <div class="commercial-fold-body">
         <div class="commercial-pair">

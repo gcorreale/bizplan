@@ -2797,12 +2797,22 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
     set('[data-total-net]', net);
     set('[data-total-vat]', vat);
     set('[data-total-gross]', gross);
+    const fundPct = parseIt(form.querySelector('[data-invoice-fund]')?.value);
+    const withholdingPct = parseIt(form.querySelector('[data-invoice-withholding]')?.value);
+    const fundAmount = form.querySelector('[data-invoice-fund-amount]');
+    const withholdingAmount = form.querySelector('[data-invoice-withholding-amount]');
+    if (fundAmount instanceof HTMLInputElement) {
+      fundAmount.value = formatIt(Math.round(net * (fundPct / 100) * 100) / 100);
+    }
+    if (withholdingAmount instanceof HTMLInputElement) {
+      withholdingAmount.value = formatIt(Math.round(net * (withholdingPct / 100) * 100) / 100);
+    }
   };
 
   form.addEventListener('input', (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
-    if (target.matches('[data-line-qty], [data-line-price], [data-line-vat]')) recalc();
+    if (target.matches('[data-line-qty], [data-line-price], [data-line-vat], [data-invoice-fund], [data-invoice-withholding]')) recalc();
   });
   form.addEventListener('commercial-recalc', recalc);
   form.querySelectorAll('[data-add-row]').forEach((button) => {

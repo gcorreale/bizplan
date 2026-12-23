@@ -287,6 +287,9 @@ final class Database
             56 => static function (): void {
                 self::ensureAccountingLedgerCompleted();
             },
+            57 => static function (): void {
+                self::ensureCommercialDocInvoiceExtras();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -298,7 +301,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 56) {
+                if ($version >= 48 && $version <= 57) {
                     // Outlook / archive-remind / event cost center / schede contabili: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -368,6 +371,11 @@ final class Database
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureAccountingLedgerCompleted fallito: ' . $e->getMessage());
         }
+        try {
+            self::ensureCommercialDocInvoiceExtras();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureCommercialDocInvoiceExtras fallito: ' . $e->getMessage());
+        }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -399,6 +407,11 @@ final class Database
         self::ensureUserModulesColumn();
         self::ensureCommercialDocsTable();
         self::ensureCommercialDocInvoiceTypeColumn();
+        try {
+            self::ensureCommercialDocInvoiceExtras();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureCommercialDocInvoiceExtras fallito: ' . $e->getMessage());
+        }
         self::ensureWorkShiftsTable();
         self::ensureHouseholdPrivacyColumn();
         Seeder::run();
@@ -410,6 +423,41 @@ final class Database
             return;
         }
         self::ensureColumn('commercial_docs', 'invoice_type', "TEXT NOT NULL DEFAULT 'fiscale'");
+    }
+
+    /**
+     * Schema v57: note in stampa, fatturazione elettronica e contributi sulle fatture.
+     * Idempotente. Le fatture già salvate restano con note visibili in stampa,
+     * cassa e ritenuta a 0: nessun totale esistente viene riscritto.
+     */
+    private static function ensureCommercialDocInvoiceExtras(): void
+    {
+        if (!self::tableExists('commercial_docs')) {
+            self::ensureCommercialDocsTable();
+        }
+        if (!self::tableExists('commercial_docs')) {
+            return;
+        }
+        $mysql = self::driver() === 'mysql';
+        $flagOn = $mysql ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+        $flagOff = $mysql ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        $text = $mysql ? "TEXT NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
+        $percent = $mysql ? 'DECIMAL(6,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0';
+        self::ensureColumn('commercial_docs', 'notes_print_visible', $flagOn);
+        self::ensureColumn('commercial_docs', 'einvoice_attach_pdf', $flagOff);
+        self::ensureColumn('commercial_docs', 'einvoice_pa', $flagOff);
+        self::ensureColumn('commercial_docs', 'recipient_code', $text);
+        self::ensureColumn('commercial_docs', 'pec', $text);
+        self::ensureColumn('commercial_docs', 'vat_collectability', $text);
+        self::ensureColumn('commercial_docs', 'issued_following', $text);
+        self::ensureColumn('commercial_docs', 'payment_method', $text);
+        self::ensureColumn('commercial_docs', 'bank_name', $text);
+        self::ensureColumn('commercial_docs', 'iban', $text);
+        self::ensureColumn('commercial_docs', 'beneficiary_name', $text);
+        self::ensureColumn('commercial_docs', 'document_type', $mysql ? "VARCHAR(8) NOT NULL DEFAULT 'TD01'" : "TEXT NOT NULL DEFAULT 'TD01'");
+        self::ensureColumn('commercial_docs', 'extra_attributes', $text);
+        self::ensureColumn('commercial_docs', 'pension_fund_percent', $percent);
+        self::ensureColumn('commercial_docs', 'withholding_percent', $percent);
     }
 
     private static function ensureHouseholdBrandingColumns(): void

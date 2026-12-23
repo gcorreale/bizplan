@@ -32,6 +32,21 @@ $isInvoice = $kind === 'invoice';
 $isQuote = $kind === 'quote';
 $isProforma = $isInvoice && $invoiceType === 'proforma';
 $isFiscal = $isInvoice && $invoiceType === 'fiscale';
+$notesPrintVisible = (string) $current('notes_print_visible', '1') !== '0';
+$attachPdf = (string) $current('einvoice_attach_pdf', '0') === '1';
+$publicAdmin = (string) $current('einvoice_pa', '0') === '1';
+$recipientCode = (string) $current('recipient_code');
+$pec = (string) $current('pec');
+$vatCollectability = \App\Models\CommercialDoc::normalizeVatCollectability((string) $current('vat_collectability'));
+$issuedFollowing = \App\Models\CommercialDoc::normalizeIssuedFollowing((string) $current('issued_following'));
+$paymentMethod = \App\Models\CommercialDoc::normalizePaymentMethod((string) $current('payment_method'));
+$bankName = (string) $current('bank_name');
+$iban = (string) $current('iban');
+$beneficiaryName = (string) $current('beneficiary_name');
+$documentType = \App\Models\CommercialDoc::normalizeDocumentType((string) $current('document_type', 'TD01'));
+$extraAttributes = (string) $current('extra_attributes');
+$fundPercent = \App\Models\CommercialDoc::normalizePercent($current('pension_fund_percent', '0'));
+$withholdingPercent = \App\Models\CommercialDoc::normalizePercent($current('withholding_percent', '0'));
 $units = \App\Models\CommercialDoc::UNITS;
 $normalizedLines = [];
 foreach ($lines as $row) {
@@ -52,6 +67,7 @@ $totals = \App\Models\CommercialDoc::totals(array_map(static function (array $ro
         'vat' => (float) (is_numeric($row['vat']) ? $row['vat'] : (parse_amount_it((string) $row['vat']) ?? 22)),
     ];
 }, $lines));
+$contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals['net'], $fundPercent, $withholdingPercent);
 ?>
 <section class="card">
   <p><a href="<?= e($basePath) ?>">← Torna all’elenco</a></p>
@@ -69,63 +85,94 @@ $totals = \App\Models\CommercialDoc::totals(array_map(static function (array $ro
     <?php endif; ?>
   >
     <?= csrf_field() ?>
-    <div class="grid-2">
+    <div class="commercial-head">
       <?php if ($isInvoice): ?>
+        <div class="commercial-pair commercial-pair-hint">
+          <div class="field">
+            <label>Tipo fattura</label>
+            <select name="invoice_type" data-invoice-type>
+              <?php foreach (\App\Models\CommercialDoc::INVOICE_TYPES as $value => $label): ?>
+                <option value="<?= e($value) ?>" <?= $invoiceType === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="field">
+            <label>Numero</label>
+            <input name="number" maxlength="80" value="<?= e($numberValue) ?>" placeholder="<?= e($invoiceType === 'proforma' ? 'PF/2026/001' : 'FT/2026/001') ?>" data-invoice-number>
+            <p class="muted commercial-hint">Numerazione separata: fiscali <code>FT/…</code>, pro forma <code>PF/…</code>.</p>
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Data</label>
+            <input type="date" name="doc_date" required value="<?= e((string) $current('doc_date', date('Y-m-d'))) ?>">
+          </div>
+          <div class="field">
+            <label>Cliente</label>
+            <input name="customer_name" maxlength="200" value="<?= e((string) $current('customer_name')) ?>" placeholder="Ragione sociale o nome">
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>P. IVA / CF</label>
+            <input name="customer_vat" maxlength="40" value="<?= e((string) $current('customer_vat')) ?>">
+          </div>
+          <div class="field">
+            <label>Indirizzo</label>
+            <input name="customer_address" maxlength="2000" value="<?= e((string) $current('customer_address')) ?>">
+          </div>
+        </div>
+      <?php else: ?>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Numero</label>
+            <input name="number" maxlength="80" value="<?= e($numberValue) ?>" placeholder="Es. 2026/001" data-invoice-number>
+          </div>
+          <div class="field">
+            <label>Data</label>
+            <input type="date" name="doc_date" required value="<?= e((string) $current('doc_date', date('Y-m-d'))) ?>">
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Cliente</label>
+            <input name="customer_name" maxlength="200" value="<?= e((string) $current('customer_name')) ?>" placeholder="Ragione sociale o nome">
+          </div>
+          <div class="field">
+            <label>P. IVA / CF</label>
+            <input name="customer_vat" maxlength="40" value="<?= e((string) $current('customer_vat')) ?>">
+          </div>
+        </div>
         <div class="field">
-          <label>Tipo fattura</label>
-          <select name="invoice_type" data-invoice-type>
-            <?php foreach (\App\Models\CommercialDoc::INVOICE_TYPES as $value => $label): ?>
-              <option value="<?= e($value) ?>" <?= $invoiceType === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+          <label>Indirizzo</label>
+          <input name="customer_address" maxlength="2000" value="<?= e((string) $current('customer_address')) ?>">
+        </div>
+      <?php endif; ?>
+      <div class="commercial-pair">
+        <div class="field">
+          <label>Stato</label>
+          <select name="status">
+            <?php foreach (['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato'] as $value => $label): ?>
+              <option value="<?= e($value) ?>" <?= $status === $value ? 'selected' : '' ?>><?= e($label) ?></option>
             <?php endforeach; ?>
           </select>
         </div>
-      <?php endif; ?>
-      <div class="field">
-        <label>Numero</label>
-        <input name="number" maxlength="80" value="<?= e($numberValue) ?>" placeholder="<?= e($isInvoice ? ($invoiceType === 'proforma' ? 'PF/2026/001' : 'FT/2026/001') : 'Es. 2026/001') ?>" data-invoice-number>
-        <?php if ($isInvoice): ?>
-          <p class="muted" style="margin:6px 0 0">Numerazione separata: fiscali <code>FT/…</code>, pro forma <code>PF/…</code>.</p>
-        <?php endif; ?>
-      </div>
-      <div class="field">
-        <label>Data</label>
-        <input type="date" name="doc_date" required value="<?= e((string) $current('doc_date', date('Y-m-d'))) ?>">
-      </div>
-      <div class="field">
-        <label>Cliente</label>
-        <input name="customer_name" maxlength="200" value="<?= e((string) $current('customer_name')) ?>" placeholder="Ragione sociale o nome">
-      </div>
-      <div class="field">
-        <label>P. IVA / CF</label>
-        <input name="customer_vat" maxlength="40" value="<?= e((string) $current('customer_vat')) ?>">
-      </div>
-      <div class="field field-span">
-        <label>Indirizzo</label>
-        <input name="customer_address" maxlength="2000" value="<?= e((string) $current('customer_address')) ?>">
-      </div>
-      <div class="field">
-        <label>Stato</label>
-        <select name="status">
-          <?php foreach (['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato'] as $value => $label): ?>
-            <option value="<?= e($value) ?>" <?= $status === $value ? 'selected' : '' ?>><?= e($label) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="field">
-        <label>Valuta</label>
-        <select name="currency">
-          <?php foreach (document_currencies() as $code => $label): ?>
-            <option value="<?= e($code) ?>" <?= $currency === $code ? 'selected' : '' ?>><?= e($label) ?></option>
-          <?php endforeach; ?>
-        </select>
+        <div class="field">
+          <label>Valuta</label>
+          <select name="currency">
+            <?php foreach (document_currencies() as $code => $label): ?>
+              <option value="<?= e($code) ?>" <?= $currency === $code ? 'selected' : '' ?>><?= e($label) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
       </div>
     </div>
 
-    <div class="section-head" style="margin-top:18px">
-      <h3 style="margin:0">Righe</h3>
+    <div class="section-head commercial-lines-head">
+      <h3>Righe</h3>
       <?php if ($warehouseEnabled): ?>
         <div class="row-actions">
-          <select data-warehouse-pick style="min-width:220px">
+          <select data-warehouse-pick class="commercial-warehouse-pick">
             <option value="">Aggiungi da magazzino…</option>
             <?php foreach ($warehouseProducts as $product): ?>
               <option
@@ -175,8 +222,132 @@ $totals = \App\Models\CommercialDoc::totals(array_map(static function (array $ro
       <div><span>Totale ivato</span><strong data-total-gross><?= e(money($totals['gross'], $currency)) ?></strong></div>
     </div>
 
-    <div class="field">
-      <label>Note</label>
+    <?php if ($isInvoice): ?>
+    <details class="commercial-fold">
+      <summary>Fatturazione elettronica</summary>
+      <div class="commercial-fold-body">
+        <label class="check">
+          <input type="checkbox" name="einvoice_attach_pdf" value="1" <?= $attachPdf ? 'checked' : '' ?>>
+          Allega PDF al documento elettronico
+        </label>
+        <label class="check">
+          <input type="checkbox" name="einvoice_pa" value="1" <?= $publicAdmin ? 'checked' : '' ?>>
+          Pubblica Amministrazione
+        </label>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Codice destinatario</label>
+            <input name="recipient_code" maxlength="16" value="<?= e($recipientCode) ?>" placeholder="000000">
+          </div>
+          <div class="field">
+            <label>Indirizzo PEC</label>
+            <input name="pec" maxlength="200" value="<?= e($pec) ?>" placeholder="Opzionale">
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Esigibilità IVA</label>
+            <select name="vat_collectability">
+              <?php foreach (\App\Models\CommercialDoc::VAT_COLLECTABILITY as $value => $label): ?>
+                <option value="<?= e($value) ?>" <?= $vatCollectability === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="field">
+            <label>Emesso in seguito a</label>
+            <select name="issued_following">
+              <?php foreach (\App\Models\CommercialDoc::ISSUED_FOLLOWING as $value => $label): ?>
+                <option value="<?= e($value) ?>" <?= $issuedFollowing === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Metodo di pagamento</label>
+            <select name="payment_method">
+              <?php foreach (\App\Models\CommercialDoc::PAYMENT_METHODS as $value => $label): ?>
+                <option value="<?= e($value) ?>" <?= $paymentMethod === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="field">
+            <label>Nome istituto di credito</label>
+            <input name="bank_name" maxlength="200" value="<?= e($bankName) ?>" placeholder="Opzionale">
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>IBAN</label>
+            <input name="iban" maxlength="34" value="<?= e($iban) ?>">
+          </div>
+          <div class="field">
+            <label>Nome beneficiario</label>
+            <input name="beneficiary_name" maxlength="200" value="<?= e($beneficiaryName) ?>" placeholder="Opzionale">
+          </div>
+        </div>
+        <div class="commercial-attrs">
+          <p class="commercial-attrs-title">Altri attributi</p>
+          <div class="commercial-pair">
+            <div class="field">
+              <label>2.1.1 TipoDocumento</label>
+              <select name="document_type">
+                <?php foreach (\App\Models\CommercialDoc::DOCUMENT_TYPES as $value => $label): ?>
+                  <option value="<?= e($value) ?>" <?= $documentType === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+          </div>
+          <details class="commercial-fold commercial-fold-nested">
+            <summary>Modifica attributi avanzati</summary>
+            <div class="field">
+              <label>Attributi avanzati</label>
+              <textarea name="extra_attributes" rows="4" maxlength="4000" placeholder="Altri attributi del documento elettronico"><?= e($extraAttributes) ?></textarea>
+            </div>
+          </details>
+        </div>
+        <p class="muted commercial-hint">I campi si salvano sulla fattura. L’invio allo SDI non è incluso.</p>
+      </div>
+    </details>
+    <details class="commercial-fold">
+      <summary>Contributi e ritenute</summary>
+      <div class="commercial-fold-body">
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Cassa %</label>
+            <input name="pension_fund_percent" inputmode="decimal" data-amount-it data-invoice-fund value="<?= e(format_amount_it($fundPercent)) ?>" placeholder="Es. 4">
+          </div>
+          <div class="field">
+            <label>Importo cassa</label>
+            <input value="<?= e(format_amount_it($contributions['pension_fund_amount'])) ?>" readonly tabindex="-1" data-invoice-fund-amount>
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Ritenuta d'acconto %</label>
+            <input name="withholding_percent" inputmode="decimal" data-amount-it data-invoice-withholding value="<?= e(format_amount_it($withholdingPercent)) ?>" placeholder="Es. 20">
+          </div>
+          <div class="field">
+            <label>Importo ritenuta</label>
+            <input value="<?= e(format_amount_it($contributions['withholding_amount'])) ?>" readonly tabindex="-1" data-invoice-withholding-amount>
+          </div>
+        </div>
+        <p class="muted commercial-hint">Importo cassa = totale imponibile × cassa %. Importo ritenuta = totale imponibile × ritenuta %. Totale, IVA e totale ivato delle righe restano quelli già calcolati.</p>
+      </div>
+    </details>
+    <?php endif; ?>
+
+    <div class="field commercial-notes">
+      <div class="commercial-notes-head">
+        <label>Note</label>
+        <?php if ($isInvoice): ?>
+          <label class="check">
+            <input type="hidden" name="notes_print_visible" value="0">
+            <input type="checkbox" name="notes_print_visible" value="1" <?= $notesPrintVisible ? 'checked' : '' ?>>
+            Visibile in stampa
+          </label>
+        <?php endif; ?>
+      </div>
       <textarea name="notes" rows="3"><?= e((string) $current('notes')) ?></textarea>
     </div>
     <label class="check">

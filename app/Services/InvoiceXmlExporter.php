@@ -31,6 +31,7 @@ final class InvoiceXmlExporter
         $notes = trim((string) ($doc['notes'] ?? ''));
         $company = trim((string) ($branding['name'] ?? '')) ?: 'Azienda';
         $companyEmail = trim((string) ($branding['company_email'] ?? ''));
+        $publicAdmin = (int) ($doc['einvoice_pa'] ?? 0) === 1;
 
         $xml = new \DOMDocument('1.0', 'UTF-8');
         $xml->formatOutput = true;
@@ -48,7 +49,15 @@ final class InvoiceXmlExporter
         self::text($xml, $idTx, 'IdCodice', self::digitsOrFallback($customerVat, '00000000000'));
         self::text($xml, $datiTrasmissione, 'ProgressivoInvio', self::progressivo($doc));
         self::text($xml, $datiTrasmissione, 'FormatoTrasmissione', 'FPR12');
-        self::text($xml, $datiTrasmissione, 'CodiceDestinatario', '0000000');
+        $recipient = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($doc['recipient_code'] ?? '')) ?? '');
+        if ($recipient === '') {
+            $recipient = '0000000';
+        }
+        self::text($xml, $datiTrasmissione, 'CodiceDestinatario', mb_substr($recipient, 0, 7));
+        $pec = trim((string) ($doc['pec'] ?? ''));
+        if ($pec !== '' && !$publicAdmin) {
+            self::text($xml, $datiTrasmissione, 'PECDestinatario', mb_substr($pec, 0, 256));
+        }
 
         $cedente = self::append($xml, $header, 'CedentePrestatore');
         $datiAnagrafici = self::append($xml, $cedente, 'DatiAnagrafici');
@@ -85,7 +94,7 @@ final class InvoiceXmlExporter
         $body = self::append($xml, $root, 'FatturaElettronicaBody');
         $datiGenerali = self::append($xml, $body, 'DatiGenerali');
         $datiDoc = self::append($xml, $datiGenerali, 'DatiGeneraliDocumento');
-        self::text($xml, $datiDoc, 'TipoDocumento', 'TD01');
+        self::text($xml, $datiDoc, 'TipoDocumento', CommercialDoc::normalizeDocumentType((string) ($doc['document_type'] ?? 'TD01')));
         self::text($xml, $datiDoc, 'Divisa', $currency !== '' ? $currency : 'EUR');
         self::text($xml, $datiDoc, 'Data', $date);
         self::text($xml, $datiDoc, 'Numero', $number);
@@ -126,7 +135,29 @@ final class InvoiceXmlExporter
             self::text($xml, $riep, 'AliquotaIVA', (string) $rate);
             self::text($xml, $riep, 'ImponibileImporto', self::amount(round((float) $bucket['net'], 2)));
             self::text($xml, $riep, 'Imposta', self::amount(round((float) $bucket['vat'], 2)));
-            self::text($xml, $riep, 'EsigibilitaIVA', 'I');
+            $collect = CommercialDoc::normalizeVatCollectability((string) ($doc['vat_collectability'] ?? ''));
+            self::text($xml, $riep, 'EsigibilitaIVA', $collect !== '' ? $collect : 'I');
+        }
+
+        $paymentMethod = CommercialDoc::normalizePaymentMethod((string) ($doc['payment_method'] ?? ''));
+        $iban = strtoupper(preg_replace('/\s+/', '', (string) ($doc['iban'] ?? '')) ?? '');
+        $bankName = trim((string) ($doc['bank_name'] ?? ''));
+        $beneficiary = trim((string) ($doc['beneficiary_name'] ?? ''));
+        if ($paymentMethod !== '' || $iban !== '' || $bankName !== '' || $beneficiary !== '') {
+            $pagamento = self::append($xml, $body, 'DatiPagamento');
+            self::text($xml, $pagamento, 'CondizioniPagamento', 'TP02');
+            $detPag = self::append($xml, $pagamento, 'DettaglioPagamento');
+            self::text($xml, $detPag, 'ModalitaPagamento', self::paymentCode($paymentMethod));
+            self::text($xml, $detPag, 'ImportoPagamento', self::amount($totals['gross']));
+            if ($iban !== '') {
+                self::text($xml, $detPag, 'IBAN', mb_substr($iban, 0, 34));
+            }
+            if ($bankName !== '') {
+                self::text($xml, $detPag, 'IstitutoFinanziario', mb_substr($bankName, 0, 80));
+            }
+            if ($beneficiary !== '') {
+                self::text($xml, $detPag, 'Beneficiario', mb_substr($beneficiary, 0, 200));
+            }
         }
 
         return (string) $xml->saveXML();
@@ -175,6 +206,18 @@ final class InvoiceXmlExporter
         $digits = preg_replace('/\D+/', '', $value) ?: '';
 
         return $digits !== '' ? $digits : $fallback;
+    }
+
+    private static function paymentCode(string $method): string
+    {
+        return match ($method) {
+            'Contanti' => 'MP01',
+            'Assegno' => 'MP02',
+            'Bonifico' => 'MP05',
+            'RID' => 'MP12',
+            'Carta', 'PayPal' => 'MP08',
+            default => 'MP05',
+        };
     }
 
     private static function looksLikeVat(string $value): bool

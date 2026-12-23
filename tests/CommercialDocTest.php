@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Core\Database;
 use App\Models\CommercialDoc;
 use App\Models\Household;
 use App\Models\User;
@@ -96,6 +97,134 @@ final class CommercialDocTest extends DatabaseTestCase
         $this->assertStringContainsString('data-line-total', $html);
         $this->assertStringContainsString('Totale ivato', $html);
         $this->assertStringContainsString('commercial-line-desc', $html);
+        $this->assertStringContainsString('commercial-pair', $html);
+        $this->assertStringContainsString('Visibile in stampa', $html);
+        $this->assertStringContainsString('name="notes_print_visible"', $html);
+        $this->assertStringContainsString('Fatturazione elettronica', $html);
+        $this->assertStringContainsString('Allega PDF al documento elettronico', $html);
+        $this->assertStringContainsString('Pubblica Amministrazione', $html);
+        $this->assertStringContainsString('placeholder="000000"', $html);
+        $this->assertStringContainsString('name="pec"', $html);
+        $this->assertStringContainsString('Non specificata', $html);
+        $this->assertStringContainsString('Non specificato', $html);
+        $this->assertStringContainsString('name="payment_method"', $html);
+        $this->assertStringContainsString('name="iban"', $html);
+        $this->assertStringContainsString('2.1.1 TipoDocumento', $html);
+        $this->assertStringContainsString('TD01', $html);
+        $this->assertStringContainsString('Modifica attributi avanzati', $html);
+        $this->assertStringContainsString('Contributi e ritenute', $html);
+        $this->assertStringContainsString('name="pension_fund_percent"', $html);
+        $this->assertStringContainsString('name="withholding_percent"', $html);
+        $this->assertStringNotContainsString(' style=', $html);
+        $this->assertMatchesRegularExpression('/name="notes_print_visible" value="1"[^>]*checked/', $html);
+    }
+
+    public function testQuoteFormKeepsOwnFieldsWithoutInvoiceExtras(): void
+    {
+        $kind = 'quote';
+        $basePath = '/app/preventivi';
+        $doc = null;
+        $invoiceType = '';
+        $suggestedNumber = 'PR/2026/001';
+        $suggestedFiscal = '';
+        $suggestedProforma = '';
+        $lines = [['description' => '', 'unit' => 'Pz', 'qty' => '1', 'price' => '', 'vat' => '22']];
+        $warehouseEnabled = false;
+        $warehouseProducts = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/commercial-doc-form.php';
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('commercial-pair', $html);
+        $this->assertStringContainsString('name="customer_address"', $html);
+        $this->assertStringNotContainsString('Fatturazione elettronica', $html);
+        $this->assertStringNotContainsString('Visibile in stampa', $html);
+        $this->assertStringNotContainsString('Contributi e ritenute', $html);
+        $this->assertStringNotContainsString('Tipo fattura', $html);
+    }
+
+    public function testSavedInvoiceKeepsNotesVisibleAndStoresExtrasWithoutChangingTotals(): void
+    {
+        $userId = $this->user('Extras', 'extras-invoice@example.test');
+        $hid = Household::ensure($userId);
+        $legacyId = CommercialDoc::create($this->doc($userId, $hid, 'fiscale', 'FT/2026/010', '2026-12-01', 'Nota storica'));
+        $legacy = CommercialDoc::findOwned($legacyId, $userId);
+        $this->assertTrue(CommercialDoc::notesVisibleInPrint($legacy));
+        $this->assertSame(100.0, (float) $legacy['total_amount']);
+
+        $id = CommercialDoc::create(array_merge(
+            $this->doc($userId, $hid, 'fiscale', 'FT/2026/011', '2026-12-02', 'Nota da nascondere'),
+            CommercialDoc::invoiceExtrasFrom([
+                'notes_print_visible' => 0,
+                'einvoice_attach_pdf' => 1,
+                'einvoice_pa' => 1,
+                'recipient_code' => 'ABC123',
+                'pec' => 'cliente@pec.example',
+                'vat_collectability' => 'S',
+                'issued_following' => 'ordine',
+                'payment_method' => 'Contanti',
+                'bank_name' => 'Banca Test',
+                'iban' => 'IT60X0542811101000000123456',
+                'beneficiary_name' => 'Acme Srl',
+                'document_type' => 'TD01',
+                'extra_attributes' => 'Rif. interno 12',
+                'pension_fund_percent' => 4,
+                'withholding_percent' => 20,
+            ])
+        ));
+        $saved = CommercialDoc::findOwned($id, $userId);
+        $this->assertFalse(CommercialDoc::notesVisibleInPrint($saved));
+        $this->assertSame(1, (int) $saved['einvoice_attach_pdf']);
+        $this->assertSame(1, (int) $saved['einvoice_pa']);
+        $this->assertSame('ABC123', $saved['recipient_code']);
+        $this->assertSame('cliente@pec.example', $saved['pec']);
+        $this->assertSame('S', $saved['vat_collectability']);
+        $this->assertSame('ordine', $saved['issued_following']);
+        $this->assertSame('Contanti', $saved['payment_method']);
+        $this->assertSame('IT60X0542811101000000123456', $saved['iban']);
+        $this->assertSame('TD01', $saved['document_type']);
+        $this->assertSame('Rif. interno 12', $saved['extra_attributes']);
+        $this->assertEquals(4.0, (float) $saved['pension_fund_percent']);
+        $this->assertEquals(20.0, (float) $saved['withholding_percent']);
+        $this->assertSame(100.0, (float) $saved['total_amount']);
+        $this->assertSame(100.0, (float) $legacy['total_amount']);
+
+        $kind = 'invoice';
+        $doc = $saved;
+        $lines = CommercialDoc::decodeLines($saved['lines_json'] ?? '[]');
+        ob_start();
+        require dirname(__DIR__) . '/views/app/commercial-doc-print.php';
+        $printHidden = (string) ob_get_clean();
+        $this->assertStringNotContainsString('Nota da nascondere', $printHidden);
+        $this->assertStringNotContainsString('<h2>Note</h2>', $printHidden);
+
+        $doc = $legacy;
+        $lines = CommercialDoc::decodeLines($legacy['lines_json'] ?? '[]');
+        ob_start();
+        require dirname(__DIR__) . '/views/app/commercial-doc-print.php';
+        $printLegacy = (string) ob_get_clean();
+        $this->assertStringContainsString('Nota storica', $printLegacy);
+        $this->assertStringContainsString('<h2>Note</h2>', $printLegacy);
+
+        $xml = InvoiceXmlExporter::build($saved, $userId);
+        $this->assertStringContainsString('<CodiceDestinatario>ABC123</CodiceDestinatario>', $xml);
+        $this->assertStringContainsString('<TipoDocumento>TD01</TipoDocumento>', $xml);
+        $this->assertStringContainsString('<EsigibilitaIVA>S</EsigibilitaIVA>', $xml);
+        $this->assertStringContainsString('<IBAN>IT60X0542811101000000123456</IBAN>', $xml);
+    }
+
+    public function testMigrationAddsInvoiceColumnsWithoutRewritingTotals(): void
+    {
+        $userId = $this->user('Migr', 'migr-invoice@example.test');
+        $hid = Household::ensure($userId);
+        $id = CommercialDoc::create($this->doc($userId, $hid, 'fiscale', 'FT/2026/020'));
+        $before = CommercialDoc::findOwned($id, $userId);
+        Database::execute('DELETE FROM schema_migrations WHERE version >= 57');
+        Database::migrate();
+        $after = CommercialDoc::findOwned($id, $userId);
+        $this->assertSame((float) $before['total_amount'], (float) $after['total_amount']);
+        $this->assertTrue(CommercialDoc::notesVisibleInPrint($after));
+        $this->assertEquals(0.0, (float) ($after['pension_fund_percent'] ?? 0));
+        $this->assertEquals(0.0, (float) ($after['withholding_percent'] ?? 0));
     }
 
     public function testListShowsViewPrintEmailActions(): void

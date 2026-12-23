@@ -13,8 +13,12 @@ final class CommercialDoc extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'household_id', 'kind', 'invoice_type', 'number', 'doc_date',
         'customer_name', 'customer_vat', 'customer_address',
-        'status', 'currency', 'notes', 'lines_json', 'total_amount',
+        'status', 'currency', 'notes', 'notes_print_visible', 'lines_json', 'total_amount',
         'shared_with_family',
+        'einvoice_attach_pdf', 'einvoice_pa', 'recipient_code', 'pec',
+        'vat_collectability', 'issued_following', 'payment_method', 'bank_name',
+        'iban', 'beneficiary_name', 'document_type', 'extra_attributes',
+        'pension_fund_percent', 'withholding_percent',
     ];
 
     public const KINDS = [
@@ -48,6 +52,48 @@ final class CommercialDoc extends UserScopedModel
     public const INVOICE_TYPES = [
         'fiscale' => 'Fattura fiscale',
         'proforma' => 'Pro forma',
+    ];
+
+    /** @var array<string, string> */
+    public const DOCUMENT_TYPES = [
+        'TD01' => 'TD01 Fattura',
+        'TD02' => 'TD02 Acconto/anticipo su fattura',
+        'TD03' => 'TD03 Acconto/anticipo su parcella',
+        'TD04' => 'TD04 Nota di credito',
+        'TD05' => 'TD05 Nota di debito',
+        'TD06' => 'TD06 Parcella',
+        'TD24' => 'TD24 Fattura differita',
+        'TD25' => 'TD25 Fattura differita (art. 21 c.4 lett. b)',
+    ];
+
+    /** @var array<string, string> */
+    public const VAT_COLLECTABILITY = [
+        '' => 'Non specificata',
+        'I' => 'Immediata',
+        'D' => 'Differita',
+        'S' => 'Scissione dei pagamenti',
+    ];
+
+    /** @var array<string, string> */
+    public const ISSUED_FOLLOWING = [
+        '' => 'Non specificato',
+        'ordine' => 'Ordine',
+        'contratto' => 'Contratto',
+        'convenzione' => 'Convenzione',
+        'ricezione' => 'Ricezione',
+        'fattura' => 'Fattura collegata',
+    ];
+
+    /** @var array<string, string> */
+    public const PAYMENT_METHODS = [
+        '' => 'Non specificato',
+        'Contanti' => 'Contanti',
+        'Bonifico' => 'Bonifico',
+        'Carta' => 'Carta',
+        'Assegno' => 'Assegno',
+        'RID' => 'RID',
+        'PayPal' => 'PayPal',
+        'Altro' => 'Altro',
     ];
 
     /** @var array<string, string> */
@@ -139,6 +185,100 @@ final class CommercialDoc extends UserScopedModel
     {
         return (string) ($doc['kind'] ?? '') === 'invoice'
             && self::normalizeInvoiceType('invoice', (string) ($doc['invoice_type'] ?? 'fiscale')) === 'fiscale';
+    }
+
+    /** Le fatture già salvate, senza il flag, restano con le note in stampa. */
+    public static function notesVisibleInPrint(array $doc): bool
+    {
+        if (!array_key_exists('notes_print_visible', $doc) || $doc['notes_print_visible'] === null || $doc['notes_print_visible'] === '') {
+            return true;
+        }
+
+        return (int) $doc['notes_print_visible'] === 1;
+    }
+
+    public static function flagOn(mixed $value): int
+    {
+        return (int) $value === 1 ? 1 : 0;
+    }
+
+    public static function normalizeDocumentType(string $type): string
+    {
+        $type = strtoupper(trim($type));
+
+        return array_key_exists($type, self::DOCUMENT_TYPES) ? $type : 'TD01';
+    }
+
+    public static function normalizeVatCollectability(string $value): string
+    {
+        $value = strtoupper(trim($value));
+
+        return array_key_exists($value, self::VAT_COLLECTABILITY) ? $value : '';
+    }
+
+    public static function normalizeIssuedFollowing(string $value): string
+    {
+        $value = trim($value);
+
+        return array_key_exists($value, self::ISSUED_FOLLOWING) ? $value : '';
+    }
+
+    public static function normalizePaymentMethod(string $value): string
+    {
+        $value = trim($value);
+
+        return array_key_exists($value, self::PAYMENT_METHODS) ? $value : '';
+    }
+
+    public static function normalizePercent(mixed $raw): float
+    {
+        if ($raw === null || $raw === '') {
+            return 0.0;
+        }
+        $parsed = is_numeric($raw) ? (float) $raw : parse_amount_it((string) $raw);
+        if ($parsed === null) {
+            return 0.0;
+        }
+
+        return max(0.0, min(100.0, round($parsed, 2)));
+    }
+
+    /**
+     * Importi informativi di cassa e ritenuta. Non modificano totale, IVA o totale ivato delle righe.
+     *
+     * @return array{pension_fund_amount:float,withholding_amount:float}
+     */
+    public static function contributionAmounts(float $net, float $fundPercent, float $withholdingPercent): array
+    {
+        return [
+            'pension_fund_amount' => round($net * ($fundPercent / 100), 2),
+            'withholding_amount' => round($net * ($withholdingPercent / 100), 2),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $src
+     * @return array<string, mixed>
+     */
+    public static function invoiceExtrasFrom(array $src): array
+    {
+        return [
+            'notes_print_visible' => self::notesVisibleInPrint($src) ? 1 : 0,
+            'einvoice_attach_pdf' => self::flagOn($src['einvoice_attach_pdf'] ?? 0),
+            'einvoice_pa' => self::flagOn($src['einvoice_pa'] ?? 0),
+            'recipient_code' => mb_substr(trim((string) ($src['recipient_code'] ?? '')), 0, 16),
+            'pec' => mb_substr(trim((string) ($src['pec'] ?? '')), 0, 200),
+            'vat_collectability' => self::normalizeVatCollectability((string) ($src['vat_collectability'] ?? '')),
+            'issued_following' => self::normalizeIssuedFollowing((string) ($src['issued_following'] ?? '')),
+            'payment_method' => self::normalizePaymentMethod((string) ($src['payment_method'] ?? '')),
+            'bank_name' => mb_substr(trim((string) ($src['bank_name'] ?? '')), 0, 200),
+            'iban' => mb_substr(strtoupper(preg_replace('/\s+/', '', (string) ($src['iban'] ?? '')) ?? ''), 0, 34),
+            'beneficiary_name' => mb_substr(trim((string) ($src['beneficiary_name'] ?? '')), 0, 200),
+            'document_type' => self::normalizeDocumentType((string) ($src['document_type'] ?? 'TD01')),
+            'extra_attributes' => mb_substr((string) ($src['extra_attributes'] ?? ''), 0, 4000),
+            'pension_fund_percent' => self::normalizePercent($src['pension_fund_percent'] ?? 0),
+            'withholding_percent' => self::normalizePercent($src['withholding_percent'] ?? 0),
+        ];
     }
 
     public static function normalizeUnit(string $unit): string
@@ -249,6 +389,7 @@ final class CommercialDoc extends UserScopedModel
             'lines_json' => (string) ($proforma['lines_json'] ?? '[]'),
             'total_amount' => (float) ($proforma['total_amount'] ?? 0),
             'shared_with_family' => (int) ($proforma['shared_with_family'] ?? 1) === 1 ? 1 : 0,
+            ...self::invoiceExtrasFrom($proforma),
         ]);
 
         return self::findOwned($id, $userId);
@@ -290,6 +431,7 @@ final class CommercialDoc extends UserScopedModel
             'lines_json' => (string) ($quote['lines_json'] ?? '[]'),
             'total_amount' => (float) ($quote['total_amount'] ?? 0),
             'shared_with_family' => (int) ($quote['shared_with_family'] ?? 1) === 1 ? 1 : 0,
+            ...self::invoiceExtrasFrom($quote),
         ]);
 
         return self::findOwned($id, $userId);

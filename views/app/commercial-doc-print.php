@@ -55,10 +55,14 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
     <div><span>Totale ivato</span><strong><?= e(money($totals['gross'], $currency)) ?></strong></div>
   </div>
 </section>
-<?php if (trim((string) ($doc['notes'] ?? '')) !== ''): ?>
+<?php
+$notesText = trim((string) ($doc['notes'] ?? ''));
+$showNotes = $notesText !== '' && ($kind !== 'invoice' || \App\Models\CommercialDoc::notesVisibleInPrint($doc));
+?>
+<?php if ($showNotes): ?>
 <section class="print-section">
   <h2>Note</h2>
-  <p style="white-space:pre-wrap"><?= e((string) $doc['notes']) ?></p>
+  <p class="print-notes"><?= e((string) $doc['notes']) ?></p>
 </section>
 <?php endif; ?>
 <?php require dirname(__DIR__) . '/partials/print-document-end.php'; ?>

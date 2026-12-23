@@ -85,8 +85,12 @@ final class EverythingSearch
                 'table' => 'commercial_docs',
                 'include' => [
                     'kind', 'number', 'doc_date', 'customer_name', 'customer_vat', 'customer_address',
-                    'status', 'currency', 'notes', 'lines_json', 'total_amount', 'invoice_type',
+                    'status', 'currency', 'notes', 'notes_print_visible', 'lines_json', 'total_amount', 'invoice_type',
                     'shared_with_family',
+                    'einvoice_attach_pdf', 'einvoice_pa', 'recipient_code', 'pec',
+                    'vat_collectability', 'issued_following', 'payment_method', 'bank_name',
+                    'iban', 'beneficiary_name', 'document_type', 'extra_attributes',
+                    'pension_fund_percent', 'withholding_percent',
                 ],
                 'exclude' => ['id', 'user_id', 'household_id', 'created_at', 'updated_at'],
             ],
@@ -916,6 +920,8 @@ final class EverythingSearch
             'd.number', 'd.doc_date', 'd.customer_name', 'd.customer_vat', 'd.customer_address',
             'd.status', $statusExpr, 'd.currency', 'd.notes', 'd.lines_json',
             'CAST(d.total_amount AS TEXT)', $invoiceExpr, 'd.invoice_type', 'd.kind',
+            'd.recipient_code', 'd.pec', 'd.iban', 'd.bank_name', 'd.beneficiary_name',
+            'd.payment_method', 'd.document_type', 'd.extra_attributes',
             "(CASE WHEN d.shared_with_family = 1 THEN 'condiviso azienda' ELSE 'privato' END)",
         ];
         $sql = 'SELECT d.*
@@ -972,6 +978,11 @@ final class EverythingSearch
                 ['label' => 'Totale', 'value' => self::amountSearchText(isset($row['total_amount']) ? (float) $row['total_amount'] : null)],
                 ['label' => 'Valuta', 'value' => (string) ($row['currency'] ?? '')],
                 ['label' => 'Tipo fattura', 'value' => (string) ($row['invoice_type'] ?? '')],
+                ['label' => 'Codice destinatario', 'value' => (string) ($row['recipient_code'] ?? '')],
+                ['label' => 'PEC', 'value' => (string) ($row['pec'] ?? '')],
+                ['label' => 'IBAN', 'value' => (string) ($row['iban'] ?? '')],
+                ['label' => 'Pagamento', 'value' => (string) ($row['payment_method'] ?? '')],
+                ['label' => 'Tipo documento', 'value' => (string) ($row['document_type'] ?? '')],
             ];
             $match = self::matchExcerpt($fields, $tokenGroups, $title);
             $out[] = [

@@ -32,7 +32,7 @@ final class PrintPreviewTest extends TestCase
         $this->assertStringContainsString('data-print-orientation', $start);
         $this->assertStringContainsString('Verticale', $start);
         $this->assertStringContainsString('Orizzontale', $start);
-        $this->assertStringContainsString('/assets/css/print-sheet.css?v=', $start);
+        $this->assertStringContainsString('/assets/css/print-sheet.css?v=5', $start);
         $this->assertStringContainsString('id="print-page-rule"', $start);
         $this->assertStringNotContainsString('onclick=', $start);
         $this->assertStringContainsString('/assets/js/print-sheet.js?v=3', $end);

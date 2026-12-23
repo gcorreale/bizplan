@@ -437,7 +437,7 @@ final class CommercialDocController
             );
         }
 
-        return [
+        $payload = [
             'user_id' => $uid,
             'household_id' => Household::ensure($uid),
             'kind' => $kind,
@@ -458,6 +458,27 @@ final class CommercialDocController
             'total_amount' => CommercialDoc::sumLines($lines),
             'shared_with_family' => HouseholdAccess::sharedFlag($uid, CommercialDoc::SECTIONS[$kind], $request->bool('shared_with_family')),
         ];
+        if ($kind === 'invoice') {
+            $payload = array_merge($payload, CommercialDoc::invoiceExtrasFrom([
+                'notes_print_visible' => $request->bool('notes_print_visible') ? 1 : 0,
+                'einvoice_attach_pdf' => $request->bool('einvoice_attach_pdf') ? 1 : 0,
+                'einvoice_pa' => $request->bool('einvoice_pa') ? 1 : 0,
+                'recipient_code' => $request->string('recipient_code'),
+                'pec' => $request->string('pec'),
+                'vat_collectability' => $request->string('vat_collectability'),
+                'issued_following' => $request->string('issued_following'),
+                'payment_method' => $request->string('payment_method'),
+                'bank_name' => $request->string('bank_name'),
+                'iban' => $request->string('iban'),
+                'beneficiary_name' => $request->string('beneficiary_name'),
+                'document_type' => $request->string('document_type', 'TD01'),
+                'extra_attributes' => $request->string('extra_attributes'),
+                'pension_fund_percent' => $request->string('pension_fund_percent'),
+                'withholding_percent' => $request->string('withholding_percent'),
+            ]));
+        }
+
+        return $payload;
     }
 
     /**

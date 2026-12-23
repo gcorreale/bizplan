@@ -185,6 +185,10 @@ em {
   font-style: italic;
   font-weight: 500;
 }
+.print-notes {
+  margin: 10px;
+  white-space: pre-wrap;
+}
 .print-section {
   border: 1px solid #cfd5d1;
   margin: 0 0 14px;

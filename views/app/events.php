@@ -54,6 +54,12 @@ $costCenterOptions = is_array($costCenterOptions ?? null) ? $costCenterOptions :
 $q = trim((string) ($q ?? ''));
 $dateFrom = (string) ($dateFrom ?? '');
 $dateTo = (string) ($dateTo ?? '');
+$periodo = (string) ($periodo ?? '') === 'tutti' ? 'tutti' : '';
+$allPeriods = $periodo === 'tutti';
+if ($allPeriods) {
+    $selectedDay = 0;
+}
+$showList = $vista === 'elenco' || $allPeriods;
 $perPage = (int) ($perPage ?? 25);
 $page = max(1, (int) ($page ?? 1));
 $scopeLabel = $scopeLabel ?? 'Solo i tuoi appuntamenti';
@@ -77,7 +83,7 @@ if ($vista === 'settimanale') {
         $weekEnd = $weekDates[6] ?? $weekEnd;
     }
 }
-$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q, $dateFrom, $dateTo, $weekStart, $costCenterFilter): string {
+$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q, $dateFrom, $dateTo, $weekStart, $costCenterFilter, $periodo): string {
     $effectiveChi = array_key_exists('chi', $extra) ? (string) $extra['chi'] : (string) $chi;
     $effectiveTipo = array_key_exists('tipo', $extra) ? (string) $extra['tipo'] : $tipo;
     $effectiveVista = array_key_exists('vista', $extra) ? (string) $extra['vista'] : $vista;
@@ -87,6 +93,7 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
     $effectiveCost = array_key_exists('centro_costo', $extra) ? trim((string) $extra['centro_costo']) : $costCenterFilter;
     $effectivePerPage = array_key_exists('per_page', $extra) ? (int) $extra['per_page'] : $perPage;
     $effectiveWeek = array_key_exists('settimana', $extra) ? trim((string) $extra['settimana']) : $weekStart;
+    $effectivePeriodo = array_key_exists('periodo', $extra) ? trim((string) $extra['periodo']) : $periodo;
 
     $query = ['year' => $y, 'month' => $m, 'chi' => $effectiveChi !== '' ? $effectiveChi : 'io'];
     if ($effectiveTipo !== '' && $effectiveTipo !== 'tutti') {
@@ -107,7 +114,10 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
     if ($effectiveCost !== '') {
         $query['centro_costo'] = $effectiveCost;
     }
-    if ($effectiveVista === 'elenco' && $effectivePerPage !== 25) {
+    if ($effectivePeriodo === 'tutti') {
+        $query['periodo'] = 'tutti';
+    }
+    if (($effectiveVista === 'elenco' || $effectivePeriodo === 'tutti') && $effectivePerPage !== 25) {
         $query['per_page'] = (string) $effectivePerPage;
     }
     if ($effectiveVista === 'settimanale') {
@@ -120,7 +130,7 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
         $query['day'] = $day;
     }
     foreach ($extra as $key => $value) {
-        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'dal', 'al', 'centro_costo', 'per_page', 'settimana'], true)) {
+        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'dal', 'al', 'centro_costo', 'per_page', 'settimana', 'periodo'], true)) {
             continue;
         }
         if ($value !== null && $value !== '') {
@@ -165,7 +175,9 @@ if ($vista === 'settimanale' && $weekDates !== []) {
             . ' – ' . $ld . ' ' . substr($monthNames[$lm] ?? '', 0, 3) . ' ' . $ly;
     }
 }
-$headingLabel = $vista === 'settimanale' && $weekHeading !== '' ? $weekHeading : $monthLabel;
+$headingLabel = $allPeriods
+    ? 'tutti i periodi'
+    : ($vista === 'settimanale' && $weekHeading !== '' ? $weekHeading : $monthLabel);
 $listItems = [];
 foreach ($events as $event) {
     $event['_kind'] = 'event';
@@ -190,7 +202,7 @@ usort($listItems, static function (array $a, array $b): int {
     return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
 });
 $listTotalRows = count($listItems);
-if ($vista === 'elenco') {
+if ($showList) {
     [$pagedListItems, $page, $listTotalPages, $listTotalRows] = paginate_slice($listItems, $page, $perPage);
 } else {
     $pagedListItems = $listItems;
@@ -205,7 +217,8 @@ $listQueryBase = array_filter([
     'q' => $q !== '' ? $q : null,
     'dal' => $dateFrom !== '' ? $dateFrom : null,
     'al' => $dateTo !== '' ? $dateTo : null,
-    'vista' => 'elenco',
+    'vista' => $vista !== 'griglia' ? $vista : null,
+    'periodo' => $allPeriods ? 'tutti' : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
 ], static fn ($v) => $v !== null && $v !== '');
 $listPageHref = static function (int $target) use ($listQueryBase): string {
@@ -234,8 +247,11 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     <?php if ($selectedDay > 0): ?>
       <input type="hidden" name="day" value="<?= (int) $selectedDay ?>">
     <?php endif; ?>
-    <?php if ($vista === 'elenco' && $perPage !== 25): ?>
+    <?php if ($showList && $perPage !== 25): ?>
       <input type="hidden" name="per_page" value="<?= (int) $perPage ?>">
+    <?php endif; ?>
+    <?php if ($allPeriods): ?>
+      <input type="hidden" name="periodo" value="tutti">
     <?php endif; ?>
     <div class="deadline-search-layout cal-filters-layout">
       <div class="deadline-search-row cal-filters-row">
@@ -289,30 +305,37 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
           <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#cal-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
           <?php if ($hasSearchFilters): ?>
-            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'centro_costo' => '', 'q' => '', 'dal' => '', 'al' => ''])) ?>">Azzera</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'centro_costo' => '', 'q' => '', 'dal' => '', 'al' => '', 'periodo' => $allPeriods ? 'tutti' : ''])) ?>">Azzera</a>
           <?php endif; ?>
         </div>
+      </div>
+      <div class="cal-filter-period" role="group" aria-label="Periodo">
+        <a class="btn btn-sm<?= !$allPeriods && $isCurrentMonth ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), 0, ['periodo' => '', 'settimana' => ''])) ?>">Mese corrente</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth, 0, ['periodo' => '', 'settimana' => ''])) ?>">Mese precedente</a>
+        <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth, 0, ['periodo' => '', 'settimana' => ''])) ?>">Mese prossimo</a>
+        <a class="btn btn-sm<?= $allPeriods ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['periodo' => 'tutti'])) ?>">Tutti</a>
       </div>
     </div>
   </form>
   <div class="cal-toolbar-row">
     <div class="cal-toolbar-left">
       <div class="cal-view-toggle" role="group" aria-label="Vista calendario">
-        <a class="btn btn-sm<?= $vista === 'griglia' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, $selectedDay, ['vista' => 'griglia', 'settimana' => ''])) ?>" data-cal-vista-link="griglia"><?= icon('grid', 'btn-icon') ?> Mensile</a>
-        <a class="btn btn-sm<?= $vista === 'settimanale' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, $selectedDay > 0 ? $selectedDay : ($todayDay ?: 0), ['vista' => 'settimanale', 'settimana' => $weekStart !== '' ? $weekStart : ($selectedDay > 0 ? sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $selectedDay) : ($isCurrentMonth ? $todayIso : sprintf('%04d-%02d-01', (int) $year, (int) $month)))])) ?>" data-cal-vista-link="settimanale"><?= icon('week', 'btn-icon') ?> Settimanale</a>
-        <a class="btn btn-sm<?= $vista === 'elenco' ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'elenco', 'settimana' => ''])) ?>" data-cal-vista-link="elenco"><?= icon('list', 'btn-icon') ?> Elenco</a>
+        <a class="btn btn-sm<?= $vista === 'griglia' && !$allPeriods ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, $selectedDay, ['vista' => 'griglia', 'settimana' => '', 'periodo' => ''])) ?>" data-cal-vista-link="griglia"><?= icon('grid', 'btn-icon') ?> Mensile</a>
+        <a class="btn btn-sm<?= $vista === 'settimanale' && !$allPeriods ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, $selectedDay > 0 ? $selectedDay : ($todayDay ?: 0), ['vista' => 'settimanale', 'periodo' => '', 'settimana' => $weekStart !== '' ? $weekStart : ($selectedDay > 0 ? sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $selectedDay) : ($isCurrentMonth ? $todayIso : sprintf('%04d-%02d-01', (int) $year, (int) $month)))])) ?>" data-cal-vista-link="settimanale"><?= icon('week', 'btn-icon') ?> Settimanale</a>
+        <a class="btn btn-sm<?= $vista === 'elenco' && !$allPeriods ? ' btn-primary' : ' btn-ghost' ?>" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['vista' => 'elenco', 'settimana' => '', 'periodo' => ''])) ?>" data-cal-vista-link="elenco"><?= icon('list', 'btn-icon') ?> Elenco</a>
       </div>
-      <?php if ($vista === 'elenco'): ?>
+      <?php if ($showList): ?>
         <form class="cal-per-page" method="get" action="/app/avvenimenti">
           <input type="hidden" name="year" value="<?= (int) $year ?>">
           <input type="hidden" name="month" value="<?= (int) $month ?>">
           <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
           <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
-          <input type="hidden" name="vista" value="elenco">
+          <input type="hidden" name="vista" value="<?= e($vista) ?>">
           <?php if ($costCenterFilter !== ''): ?><input type="hidden" name="centro_costo" value="<?= e($costCenterFilter) ?>"><?php endif; ?>
           <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
           <?php if ($dateFrom !== ''): ?><input type="hidden" name="dal" value="<?= e($dateFrom) ?>"><?php endif; ?>
           <?php if ($dateTo !== ''): ?><input type="hidden" name="al" value="<?= e($dateTo) ?>"><?php endif; ?>
+          <?php if ($allPeriods): ?><input type="hidden" name="periodo" value="tutti"><?php endif; ?>
           <label for="cal-per-page">Per pagina</label>
           <select id="cal-per-page" name="per_page" data-auto-submit>
             <?php foreach (per_page_choices() as $n): ?>
@@ -324,14 +347,14 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     </div>
     <div class="cal-toolbar-nav">
       <div class="row-actions cal-month-nav">
-        <?php if ($vista === 'settimanale' && $prevWeekStart !== ''): ?>
-          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($prevWeekStart, 0, 4), (int) substr($prevWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $prevWeekStart])) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($todayWeekStart, 0, 4), (int) substr($todayWeekStart, 5, 2), (int) date('j'), ['vista' => 'settimanale', 'settimana' => $todayWeekStart])) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($nextWeekStart, 0, 4), (int) substr($nextWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $nextWeekStart])) ?>">Succ</a>
+        <?php if ($vista === 'settimanale' && !$allPeriods && $prevWeekStart !== ''): ?>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($prevWeekStart, 0, 4), (int) substr($prevWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $prevWeekStart, 'periodo' => ''])) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($todayWeekStart, 0, 4), (int) substr($todayWeekStart, 5, 2), (int) date('j'), ['vista' => 'settimanale', 'settimana' => $todayWeekStart, 'periodo' => ''])) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) substr($nextWeekStart, 0, 4), (int) substr($nextWeekStart, 5, 2), 0, ['vista' => 'settimanale', 'settimana' => $nextWeekStart, 'periodo' => ''])) ?>">Succ</a>
         <?php else: ?>
-          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth)) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'))) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
-          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth)) ?>">Succ</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($prevYear, $prevMonth, 0, ['periodo' => ''])) ?>"><?= icon('undo', 'btn-icon') ?> Prec</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) date('Y'), (int) date('n'), (int) date('j'), ['periodo' => ''])) ?>"><?= icon('calendar', 'btn-icon') ?> Oggi</a>
+          <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery($nextYear, $nextMonth, 0, ['periodo' => ''])) ?>">Succ</a>
         <?php endif; ?>
       </div>
       <?php
@@ -349,7 +372,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
         <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
         <?php if ($dateFrom !== ''): ?><input type="hidden" name="dal" value="<?= e($dateFrom) ?>"><?php endif; ?>
         <?php if ($dateTo !== ''): ?><input type="hidden" name="al" value="<?= e($dateTo) ?>"><?php endif; ?>
-        <?php if ($vista === 'elenco' && $perPage !== 25): ?><input type="hidden" name="per_page" value="<?= (int) $perPage ?>"><?php endif; ?>
+        <?php if ($showList && $perPage !== 25): ?><input type="hidden" name="per_page" value="<?= (int) $perPage ?>"><?php endif; ?>
         <label class="cal-goto-label" for="cal-goto-date">Vai alla data</label>
         <input id="cal-goto-date" type="date" name="data" value="<?= e($gotoValue) ?>" required>
         <button class="btn btn-ghost btn-sm" type="submit"><?= icon('calendar', 'btn-icon') ?> Vai</button>
@@ -361,17 +384,17 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
   <?php endif; ?>
 </section>
 
-<?php if ($vista === 'elenco'): ?>
+<?php if ($showList): ?>
 <section class="card" style="margin-top:18px">
   <div class="section-head">
-    <h2>Elenco del mese</h2>
+    <h2><?= $allPeriods ? 'Elenco di tutti i periodi' : 'Elenco del mese' ?></h2>
     <p class="muted">
       <?= $listTotalRows ?> voc<?= $listTotalRows === 1 ? 'e' : 'i' ?>
       <?php if ($listTotalPages > 1): ?> · pagina <?= $page ?>/<?= $listTotalPages ?><?php endif; ?>
     </p>
   </div>
   <?php if ($listItems === []): ?>
-    <p class="muted">Nessun avvenimento o scadenza in questo mese con i filtri scelti.</p>
+    <p class="muted"><?= $allPeriods ? 'Nessun avvenimento o scadenza con i filtri scelti.' : 'Nessun avvenimento o scadenza in questo mese con i filtri scelti.' ?></p>
   <?php else: ?>
     <ul class="cal-list">
       <?php foreach ($pagedListItems as $event):
@@ -382,10 +405,11 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
           : substr((string) ($event['start_at'] ?? ''), 0, 10);
         $dayNum = (int) date('j', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
         $listMonth = (int) date('n', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
+        $listYear = (int) date('Y', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
         $eventCostCenter = trim((string) ($event['cost_center'] ?? ''));
       ?>
         <li class="cal-list-item">
-          <span class="cal-list-date"><?= $dayNum ?> <?= e(substr($monthNames[$listMonth] ?? '', 0, 3)) ?></span>
+          <span class="cal-list-date"><?= $dayNum ?> <?= e(substr($monthNames[$listMonth] ?? '', 0, 3)) ?><?= $allPeriods ? ' ' . $listYear : '' ?></span>
           <span class="chip<?= $isDeadline ? ' is-deadline is-' . e($tone) : '' ?>" style="background: <?= e($event['color']) ?>"><?= $isDeadline ? 'Scadenza' : 'Evento' ?></span>
           <div>
             <strong><?= e($event['title']) ?></strong>
@@ -494,7 +518,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     </form>
   </section>
 </section>
-<?php elseif ($vista === 'settimanale'): ?>
+<?php elseif ($vista === 'settimanale' && !$allPeriods): ?>
 <?php require __DIR__ . '/../partials/calendar-week.php'; ?>
 <?php else: ?>
 <section class="card calendar-wrap" style="margin-top:18px">

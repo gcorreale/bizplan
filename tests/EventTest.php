@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Controllers\App\EventController;
+use App\Core\Auth;
 use App\Core\Database;
+use App\Core\HttpFlowException;
+use App\Core\Request;
+use App\Core\Session;
 use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\Household;
@@ -366,6 +370,89 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('name="q" value="leasing"', $searchHtml);
         $this->assertStringContainsString('q=leasing', $searchHtml);
         $this->assertStringContainsString('Azzera', $searchHtml);
+        $this->assertStringContainsString('Mese corrente', $searchHtml);
+        $this->assertStringContainsString('Mese precedente', $searchHtml);
+        $this->assertStringContainsString('Mese prossimo', $searchHtml);
+        $this->assertStringContainsString('>Tutti</a>', $searchHtml);
+        $this->assertMatchesRegularExpression('/Mese precedente<\/a>/', $searchHtml);
+        $this->assertStringContainsString('year=2026&amp;month=10&amp;chi=io&amp;tipo=scadenze&amp;vista=elenco&amp;q=leasing', $searchHtml);
+        $this->assertStringContainsString('year=2026&amp;month=12&amp;chi=io&amp;tipo=scadenze&amp;vista=elenco&amp;q=leasing', $searchHtml);
+        $this->assertStringContainsString('periodo=tutti', $searchHtml);
+    }
+
+    public function testPeriodButtonsKeepSearchAndAllPeriodsListsOtherMonths(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            Session::start();
+        }
+        $_SESSION = [];
+
+        $uid = $this->user('Ada Periodo', 'ada-periodo@example.test');
+        Household::ensure($uid);
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Leasing novembre',
+            'start_at' => '2026-11-12 09:00:00',
+            'shared_with_family' => 0,
+        ]);
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Leasing dicembre',
+            'start_at' => '2026-12-08 09:00:00',
+            'shared_with_family' => 0,
+        ]);
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Riunione dicembre',
+            'start_at' => '2026-12-09 09:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $user = User::find($uid);
+        $this->assertNotNull($user);
+        Auth::loginUser($user);
+
+        $monthHtml = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'famiglia',
+            'q' => 'leasing',
+        ]);
+        $this->assertStringContainsString('Leasing dicembre', $monthHtml);
+        $this->assertStringNotContainsString('Leasing novembre', $monthHtml);
+        $this->assertStringNotContainsString('Riunione dicembre', $monthHtml);
+        $this->assertStringContainsString('name="q" value="leasing"', $monthHtml);
+        $this->assertStringContainsString('year=2026&amp;month=11&amp;chi=famiglia&amp;q=leasing', $monthHtml);
+        $this->assertStringContainsString('year=2027&amp;month=1&amp;chi=famiglia&amp;q=leasing', $monthHtml);
+
+        $prevHtml = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '11',
+            'chi' => 'famiglia',
+            'q' => 'leasing',
+        ]);
+        $this->assertStringContainsString('Leasing novembre', $prevHtml);
+        $this->assertStringNotContainsString('Leasing dicembre', $prevHtml);
+        $this->assertStringContainsString('name="q" value="leasing"', $prevHtml);
+
+        $allHtml = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'famiglia',
+            'q' => 'leasing',
+            'periodo' => 'tutti',
+        ]);
+        $this->assertStringContainsString('Tutti i periodi', $allHtml);
+        $this->assertStringContainsString('Leasing novembre', $allHtml);
+        $this->assertStringContainsString('Leasing dicembre', $allHtml);
+        $this->assertStringNotContainsString('Riunione dicembre', $allHtml);
+        $this->assertStringContainsString('name="q" value="leasing"', $allHtml);
+        $this->assertStringContainsString('name="periodo" value="tutti"', $allHtml);
+        $this->assertStringContainsString('year=2026&amp;month=11&amp;chi=famiglia&amp;q=leasing', $allHtml);
+        $this->assertStringContainsString('year=2027&amp;month=1&amp;chi=famiglia&amp;q=leasing', $allHtml);
+        $this->assertDoesNotMatchRegularExpression('/month=11[^"]*vista=elenco/', $allHtml);
     }
 
     public function testWeeklyViewRendersPlannerLayoutAndKeepsFilters(): void
@@ -619,6 +706,22 @@ final class EventTest extends DatabaseTestCase
         Household::acceptToken($bea, $invite['token']);
 
         return [$ada, $bea];
+    }
+
+    /** @param array<string, string> $query */
+    private function calendarHtml(array $query): string
+    {
+        try {
+            (new EventController())->index(new Request('GET', '/app/avvenimenti', $query, [], []));
+            $this->fail('Il calendario doveva terminare con Response::html');
+        } catch (HttpFlowException $e) {
+            $this->assertSame('html', $e->kind);
+            $this->assertSame(200, $e->status);
+
+            return $e->body;
+        }
+
+        return '';
     }
 
     private function user(string $name, string $email): int

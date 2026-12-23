@@ -31,10 +31,12 @@ final class EventController
         $selectedDay = $request->int('day', 0);
         // «Vai alla data»: salta a giorno/mese/settimana senza perdere filtri in query.
         $gotoDate = parse_date_ymd($request->string('data'));
+        $periodo = $request->string('periodo') === 'tutti' ? 'tutti' : '';
         if ($gotoDate !== '') {
             $year = (int) substr($gotoDate, 0, 4);
             $month = (int) substr($gotoDate, 5, 2);
             $selectedDay = (int) substr($gotoDate, 8, 2);
+            $periodo = '';
         }
         $start = sprintf('%04d-%02d-01 00:00:00', $year, $month);
         $end = date('Y-m-t 23:59:59', strtotime($start) ?: time());
@@ -51,6 +53,9 @@ final class EventController
         $vista = $request->string('vista', 'griglia');
         if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
             $vista = 'griglia';
+        }
+        if ($periodo === 'tutti') {
+            $selectedDay = 0;
         }
         $costCenter = mb_substr(trim($request->string('centro_costo')), 0, 120);
         $perPage = normalize_per_page($request->input('per_page', 25));
@@ -97,6 +102,11 @@ final class EventController
         if ($vista === 'settimanale' && $weekStart !== '' && $weekEnd !== '') {
             $rangeStartDate = $weekStart;
             $rangeEndDate = $weekEnd;
+        }
+        if ($periodo === 'tutti') {
+            // Tutti i periodi che il calendario può elencare, poi Dal/Al e la ricerca restringono.
+            $rangeStartDate = '1970-01-01';
+            $rangeEndDate = '2099-12-31';
         }
         if ($dateFrom !== '' && $dateFrom < $rangeStartDate) {
             $rangeStartDate = $dateFrom;
@@ -155,6 +165,7 @@ final class EventController
             'al' => $dateTo !== '' ? $dateTo : null,
             'vista' => $vista !== 'griglia' ? $vista : null,
             'settimana' => $vista === 'settimanale' && $weekStart !== '' ? $weekStart : null,
+            'periodo' => $periodo === 'tutti' ? 'tutti' : null,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
         if ($request->string('stampa') === '1') {
@@ -170,6 +181,7 @@ final class EventController
                 'q' => $q,
                 'dateFrom' => $dateFrom,
                 'dateTo' => $dateTo,
+                'periodo' => $periodo,
                 'scopeLabel' => $scopeLabel,
             ], '');
         }
@@ -187,6 +199,7 @@ final class EventController
             'q' => $q,
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
+            'periodo' => $periodo,
             'perPage' => $perPage,
             'page' => $page,
             'scopeLabel' => $scopeLabel,

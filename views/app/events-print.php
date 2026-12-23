@@ -16,7 +16,8 @@ $tipoLabels = [
     'eventi' => 'Solo eventi',
     'scadenze' => 'Solo scadenze',
 ];
-$printHeading = 'Calendario — ' . $monthLabel;
+$periodo = (string) ($periodo ?? '');
+$printHeading = $periodo === 'tutti' ? 'Calendario — Tutti i periodi' : 'Calendario — ' . $monthLabel;
 $metaBits = [
     e($scopeLabel),
     'Tipo: ' . e($tipoLabels[$tipo] ?? $tipo),

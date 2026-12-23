@@ -270,7 +270,7 @@ if ($selectedDay > 0) {
     </div>
   <?php endforeach; ?>
 
-  <form class="form" id="event-form" hidden method="post" action="/app/avvenimenti">
+  <form class="form" id="event-form" hidden method="post" action="/app/avvenimenti" enctype="multipart/form-data">
     <?= csrf_field() ?>
     <input type="hidden" name="vista" value="settimanale">
     <input type="hidden" name="settimana" value="<?= e($weekStart) ?>">
@@ -301,6 +301,13 @@ if ($selectedDay > 0) {
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
         $remindFieldId = 'week-remind';
         require __DIR__ . '/remind-before.php';
+      ?>
+      <?php
+        $attachments = [];
+        $attachmentInputId = 'week-event-attachments';
+        $attachmentCanEdit = true;
+        $attachmentHref = null;
+        require __DIR__ . '/record-attachments.php';
       ?>
     </div>
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Crea</button>

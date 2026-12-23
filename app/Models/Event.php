@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Core\Database;
 use App\Core\Response;
+use App\Services\RecordAttachments;
 
 final class Event extends UserScopedModel
 {
@@ -117,6 +118,107 @@ final class Event extends UserScopedModel
         usort($list, static fn (string $a, string $b): int => strcasecmp($a, $b));
 
         return $list;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function attachments(int $eventId): array
+    {
+        if (!Database::tableExists('event_attachments')) {
+            return [];
+        }
+
+        return Database::fetchAll(
+            'SELECT * FROM event_attachments WHERE event_id = ? ORDER BY id ASC',
+            [$eventId]
+        );
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function findAttachment(int $attachmentId): ?array
+    {
+        if (!Database::tableExists('event_attachments')) {
+            return null;
+        }
+
+        return Database::fetch(
+            'SELECT * FROM event_attachments WHERE id = ? LIMIT 1',
+            [$attachmentId]
+        );
+    }
+
+    /**
+     * @param array{path:string,mime:string,size:int,original:string} $file
+     */
+    public static function addAttachment(int $eventId, int $userId, array $file): int
+    {
+        return Database::insert(
+            'INSERT INTO event_attachments (event_id, user_id, original_name, path, mime, size_bytes)
+             VALUES (?, ?, ?, ?, ?, ?)',
+            [
+                $eventId,
+                $userId,
+                mb_substr((string) ($file['original'] ?? 'file'), 0, 240),
+                (string) $file['path'],
+                mb_substr((string) ($file['mime'] ?? ''), 0, 120),
+                (int) ($file['size'] ?? 0),
+            ]
+        );
+    }
+
+    public static function deleteAttachmentOwned(int $attachmentId, int $userId): void
+    {
+        $row = Database::fetch(
+            'SELECT a.id, a.path, a.user_id AS uploader_id, e.user_id AS record_owner, e.shared_with_family
+             FROM event_attachments a
+             INNER JOIN events e ON e.id = a.event_id
+             WHERE a.id = ? LIMIT 1',
+            [$attachmentId]
+        );
+        if ($row === null) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        $owner = (int) ($row['record_owner'] ?? 0);
+        $uploader = (int) ($row['uploader_id'] ?? 0);
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        if ($owner !== $userId
+            && $uploader !== $userId
+            && !HouseholdAccess::isPrincipalOf($userId, $owner)
+            && !HouseholdAccess::canEditRecord($userId, $owner, 'events', $shared)
+        ) {
+            Response::abort(403, 'Non puoi eliminare questo allegato.');
+        }
+        Database::execute('DELETE FROM event_attachments WHERE id = ?', [$attachmentId]);
+        RecordAttachments::unlinkUpload((string) ($row['path'] ?? ''));
+    }
+
+    public static function deleteAttachmentsForEvent(int $eventId): void
+    {
+        if (!Database::tableExists('event_attachments')) {
+            return;
+        }
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM event_attachments WHERE event_id = ?',
+            [$eventId]
+        );
+        Database::execute('DELETE FROM event_attachments WHERE event_id = ?', [$eventId]);
+        foreach ($rows as $row) {
+            RecordAttachments::unlinkUpload((string) ($row['path'] ?? ''));
+        }
+    }
+
+    public static function deleteAttachmentsForUser(int $userId): void
+    {
+        if (!Database::tableExists('event_attachments')) {
+            return;
+        }
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM event_attachments WHERE user_id = ?',
+            [$userId]
+        );
+        Database::execute('DELETE FROM event_attachments WHERE user_id = ?', [$userId]);
+        foreach ($rows as $row) {
+            RecordAttachments::unlinkUpload((string) ($row['path'] ?? ''));
+        }
     }
 
     /** @param list<int> $ids */

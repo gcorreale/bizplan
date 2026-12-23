@@ -60,13 +60,20 @@ final class Trash
     public static function discardEvent(array $row, int $userId): int
     {
         $id = (int) $row['id'];
+        $attachments = Database::tableExists('event_attachments')
+            ? Database::fetchAll('SELECT * FROM event_attachments WHERE event_id = ?', [$id])
+            : [];
         $trashId = self::discard(
             'event',
             $userId,
             $row,
             (string) ($row['title'] ?? 'Appuntamento'),
-            (string) ($row['start_at'] ?? '')
+            (string) ($row['start_at'] ?? ''),
+            ['attachments' => $attachments]
         );
+        if (Database::tableExists('event_attachments')) {
+            Database::execute('DELETE FROM event_attachments WHERE event_id = ?', [$id]);
+        }
         // Cancella per titolare del record (il referente può aver autorizzato la delete).
         self::deleteRecordRow(Event::class, $row);
 
@@ -76,13 +83,20 @@ final class Trash
     public static function discardDeadline(array $row, int $userId): int
     {
         $id = (int) $row['id'];
+        $attachments = Database::tableExists('deadline_attachments')
+            ? Database::fetchAll('SELECT * FROM deadline_attachments WHERE deadline_id = ?', [$id])
+            : [];
         $trashId = self::discard(
             'deadline',
             $userId,
             $row,
             (string) ($row['title'] ?? 'Scadenza'),
-            trim((string) ($row['due_on'] ?? '') . ' ' . (string) ($row['recipient'] ?? ''))
+            trim((string) ($row['due_on'] ?? '') . ' ' . (string) ($row['recipient'] ?? '')),
+            ['attachments' => $attachments]
         );
+        if (Database::tableExists('deadline_attachments')) {
+            Database::execute('DELETE FROM deadline_attachments WHERE deadline_id = ?', [$id]);
+        }
         self::deleteRecordRow(Deadline::class, $row);
 
         return $trashId;
@@ -422,6 +436,22 @@ final class Trash
             }
             unset($att);
         }
+        if ($type === 'deadline' && isset($related['attachments']) && is_array($related['attachments'])) {
+            foreach ($related['attachments'] as &$att) {
+                if (is_array($att)) {
+                    $att['deadline_id'] = $parentId;
+                }
+            }
+            unset($att);
+        }
+        if ($type === 'event' && isset($related['attachments']) && is_array($related['attachments'])) {
+            foreach ($related['attachments'] as &$att) {
+                if (is_array($att)) {
+                    $att['event_id'] = $parentId;
+                }
+            }
+            unset($att);
+        }
         if ($type === 'transaction' && isset($related['attachments']) && is_array($related['attachments'])) {
             foreach ($related['attachments'] as &$att) {
                 if ((int) ($att['transaction_id'] ?? 0) === $fromId) {
@@ -501,6 +531,26 @@ final class Trash
                 $att['contact_id'] = $parentId;
                 unset($att['id']);
                 self::insertRow('contact_attachments', $att, false);
+            }
+        }
+        if ($type === 'deadline') {
+            foreach (($related['attachments'] ?? []) as $att) {
+                if (!is_array($att)) {
+                    continue;
+                }
+                $att['deadline_id'] = $parentId;
+                unset($att['id']);
+                self::insertRow('deadline_attachments', $att, false);
+            }
+        }
+        if ($type === 'event') {
+            foreach (($related['attachments'] ?? []) as $att) {
+                if (!is_array($att)) {
+                    continue;
+                }
+                $att['event_id'] = $parentId;
+                unset($att['id']);
+                self::insertRow('event_attachments', $att, false);
             }
         }
         if ($type === 'transaction') {

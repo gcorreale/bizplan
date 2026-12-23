@@ -15,6 +15,8 @@ use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Services\FilePreview;
+use App\Services\RecordAttachments;
 use App\Services\Trash;
 
 final class EventController
@@ -368,7 +370,8 @@ final class EventController
     {
         $uid = Auth::userId();
         $payload = $this->payload($request, $uid);
-        Event::create(['user_id' => $uid, ...$payload]);
+        $eventId = Event::create(['user_id' => $uid, ...$payload]);
+        $this->storeAttachments($request, $eventId, $uid);
         Session::flash('success', 'Avvenimento creato.');
         $this->redirectToEvent(
             $payload['start_at'],
@@ -466,7 +469,13 @@ final class EventController
     public function edit(Request $request): void
     {
         $uid = Auth::userId();
-        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
+        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
+        $canEdit = HouseholdAccess::canEditRecord(
+            $uid,
+            (int) ($event['user_id'] ?? 0),
+            'events',
+            (int) ($event['shared_with_family'] ?? 0) === 1
+        );
         $returnVista = $request->string('vista', 'griglia');
         if (!in_array($returnVista, ['griglia', 'elenco', 'settimanale'], true)) {
             $returnVista = 'griglia';
@@ -476,8 +485,10 @@ final class EventController
             $returnSettimana = week_monday(substr((string) $event['start_at'], 0, 10));
         }
         View::render('app.event-form', [
-            'title' => 'Modifica avvenimento',
+            'title' => $canEdit ? 'Modifica avvenimento' : 'Dettaglio avvenimento',
             'event' => $event,
+            'attachments' => Event::attachments((int) $event['id']),
+            'canEditEvent' => $canEdit,
             'people' => Household::members($uid),
             'returnVista' => $returnVista,
             'returnSettimana' => $returnSettimana,
@@ -490,6 +501,8 @@ final class EventController
         $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         $payload = $this->payload($request, $uid);
         Event::updateById((int) $event['id'], $payload);
+        $this->storeAttachments($request, (int) $event['id'], $uid);
+        $this->removeAttachments($request, $uid);
         Session::flash('success', 'Avvenimento aggiornato.');
         $this->redirectToEvent(
             $payload['start_at'],
@@ -686,7 +699,7 @@ final class EventController
             $delta = $oldEnd - $oldStart;
             $endAt = date('Y-m-d H:i:s', (strtotime($startAt) ?: time()) + max(0, $delta));
         }
-        Event::create([
+        $newId = Event::create([
             'user_id' => $uid,
             'interested_user_id' => (int) ($source['interested_user_id'] ?? $uid),
             'shared_with_family' => (int) ($source['shared_with_family'] ?? 0),
@@ -700,7 +713,57 @@ final class EventController
             'remind_before_minutes' => remind_before_normalize($source['remind_before_minutes'] ?? 0),
             'cost_center' => mb_substr(trim((string) ($source['cost_center'] ?? '')), 0, 120),
         ]);
+        $this->storeAttachments($request, $newId, $uid);
         Session::flash('success', 'Evento duplicato.');
         $this->redirectToEvent($startAt, 'io', $request->string('vista', 'griglia'), $request->string('settimana'));
+    }
+
+    public function downloadAttachment(Request $request): void
+    {
+        $uid = Auth::userId();
+        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
+        $att = Event::findAttachment((int) $request->param('attId'));
+        if ($att === null || (int) ($att['event_id'] ?? 0) !== (int) $event['id']) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        $full = FilePreview::safeResolveUpload((string) ($att['path'] ?? ''));
+        if ($full === null) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        $body = (string) file_get_contents($full);
+        $name = (string) ($att['original_name'] ?? 'file');
+        $mime = (string) ($att['mime'] ?? 'application/octet-stream');
+        Response::download($body, $name !== '' ? $name : 'file.bin', $mime !== '' ? $mime : 'application/octet-stream');
+    }
+
+    private function storeAttachments(Request $request, int $eventId, int $userId): void
+    {
+        if ($eventId < 1) {
+            return;
+        }
+        RecordAttachments::storeUploaded(
+            $request,
+            $eventId,
+            $userId,
+            'events',
+            [Event::class, 'addAttachment'],
+            $request->bool('shared_with_family'),
+            'Calendario',
+            'Caricato dall\'avvenimento #'
+        );
+    }
+
+    private function removeAttachments(Request $request, int $userId): void
+    {
+        $remove = $request->input('remove_attachments');
+        if (!is_array($remove)) {
+            return;
+        }
+        foreach ($remove as $attachmentId) {
+            $aid = (int) $attachmentId;
+            if ($aid > 0) {
+                Event::deleteAttachmentOwned($aid, $userId);
+            }
+        }
     }
 }

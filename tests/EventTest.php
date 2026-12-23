@@ -25,6 +25,96 @@ final class EventTest extends DatabaseTestCase
         $this->assertContains('interested_user_id', $names);
         $this->assertContains('shared_with_family', $names);
         $this->assertContains('cost_center', $names);
+        $this->assertTrue(Database::tableExists('event_attachments'));
+    }
+
+    public function testEventFormsHaveAttachmentFieldOnCreateAndEdit(): void
+    {
+        $createViews = [
+            (string) file_get_contents(dirname(__DIR__) . '/views/app/events.php'),
+            (string) file_get_contents(dirname(__DIR__) . '/views/partials/calendar-week.php'),
+        ];
+        foreach ($createViews as $html) {
+            $this->assertStringContainsString('enctype="multipart/form-data"', $html);
+            $this->assertStringContainsString('record-attachments.php', $html);
+        }
+
+        $event = [
+            'id' => 4,
+            'title' => 'Riunione',
+            'start_at' => '2026-12-10 09:00:00',
+            'end_at' => '',
+            'all_day' => 0,
+            'color' => '#1F5C45',
+            'shared_with_family' => 0,
+            'interested_user_id' => 1,
+            'cost_center' => '',
+            'description' => '',
+            'location' => '',
+            'remind_before_minutes' => 0,
+        ];
+        $old = [];
+        $people = [];
+        $authUser = ['id' => 1];
+        $attachments = [[
+            'id' => 8,
+            'original_name' => 'ordine.pdf',
+            'path' => '/uploads/events/ordine.pdf',
+        ]];
+        $canEditEvent = true;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/event-form.php';
+        $edit = (string) ob_get_clean();
+        $this->assertStringContainsString('enctype="multipart/form-data"', $edit);
+        $this->assertStringContainsString('name="attachments[]"', $edit);
+        $this->assertStringContainsString('ordine.pdf', $edit);
+        $this->assertStringContainsString('/app/avvenimenti/4/allegati/8', $edit);
+        $this->assertStringContainsString('name="remove_attachments[]"', $edit);
+
+        $canEditEvent = false;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/event-form.php';
+        $view = (string) ob_get_clean();
+        $this->assertStringContainsString('ordine.pdf', $view);
+        $this->assertStringNotContainsString('name="attachments[]"', $view);
+        $this->assertStringContainsString('permesso di visualizzazione', $view);
+    }
+
+    public function testEventAttachmentRoundTripAndTrash(): void
+    {
+        $uid = $this->user('AdaEventFile', 'ada-event-file@example.test');
+        Household::ensure($uid);
+        $id = Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Con file',
+            'start_at' => '2026-12-22 10:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $dir = \App\Core\App::path('public/uploads/events');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        $relative = '/uploads/events/demo-evento.txt';
+        file_put_contents(\App\Core\App::path('public' . $relative), "evento\n");
+        Event::addAttachment($id, $uid, [
+            'path' => $relative,
+            'mime' => 'text/plain',
+            'size' => 7,
+            'original' => 'demo-evento.txt',
+        ]);
+        $this->assertCount(1, Event::attachments($id));
+        $row = Event::find($id);
+        $this->assertNotNull($row);
+        \App\Services\Trash::discardEvent($row, $uid);
+        $this->assertNull(Event::find($id));
+        $trash = Database::fetch('SELECT id FROM trash_items WHERE user_id = ? AND entity_type = ?', [$uid, 'event']);
+        $this->assertNotNull($trash);
+        \App\Services\Trash::restore((int) $trash['id'], $uid);
+        $restored = Database::fetch('SELECT id FROM events WHERE user_id = ? AND title = ?', [$uid, 'Con file']);
+        $this->assertNotNull($restored);
+        $this->assertCount(1, Event::attachments((int) $restored['id']));
+        @unlink(\App\Core\App::path('public' . $relative));
     }
 
     public function testEventCostCenterPersistsAndIsListed(): void

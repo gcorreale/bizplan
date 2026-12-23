@@ -234,6 +234,20 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS idx_events_user ON events (user_id);
 CREATE INDEX IF NOT EXISTS idx_events_start ON events (start_at);
 
+CREATE TABLE IF NOT EXISTS event_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    original_name TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_attachments_event ON event_attachments (event_id, id);
+CREATE INDEX IF NOT EXISTS idx_event_attachments_user ON event_attachments (user_id, id);
+
 CREATE TABLE IF NOT EXISTS deadlines (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -270,6 +284,20 @@ CREATE TABLE IF NOT EXISTS deadlines (
 
 CREATE INDEX IF NOT EXISTS idx_deadlines_user ON deadlines (user_id);
 CREATE INDEX IF NOT EXISTS idx_deadlines_due ON deadlines (due_on);
+
+CREATE TABLE IF NOT EXISTS deadline_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    deadline_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    original_name TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_deadline_attachments_deadline ON deadline_attachments (deadline_id, id);
+CREATE INDEX IF NOT EXISTS idx_deadline_attachments_user ON deadline_attachments (user_id, id);
 
 CREATE TABLE IF NOT EXISTS deadline_archive_folders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

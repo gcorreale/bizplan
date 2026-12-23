@@ -39,6 +39,89 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertContains('remind_all_day', $deadlineCols);
         $tables = array_column(Database::fetchAll("SELECT name FROM sqlite_master WHERE type = 'table'"), 'name');
         $this->assertContains('deadline_archive_folders', $tables);
+        $this->assertContains('deadline_attachments', $tables);
+    }
+
+    public function testDeadlineFormHasAttachmentFieldOnCreateAndEdit(): void
+    {
+        $deadline = null;
+        $old = [];
+        $errors = [];
+        $people = [];
+        $currentUserId = 1;
+        $attachments = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadline-form.php';
+        $create = (string) ob_get_clean();
+        $this->assertStringContainsString('enctype="multipart/form-data"', $create);
+        $this->assertStringContainsString('name="attachments[]"', $create);
+        $this->assertStringContainsString('id="deadline-attachments"', $create);
+
+        $deadline = [
+            'id' => 9,
+            'title' => 'Bolletta',
+            'due_on' => '2026-12-20',
+            'user_id' => 1,
+            'shared_with_family' => 1,
+        ];
+        $attachments = [[
+            'id' => 3,
+            'original_name' => 'fattura.pdf',
+            'path' => '/uploads/deadlines/abc.pdf',
+        ]];
+        $canEditDeadline = true;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadline-form.php';
+        $edit = (string) ob_get_clean();
+        $this->assertStringContainsString('fattura.pdf', $edit);
+        $this->assertStringContainsString('/app/scadenze/9/allegati/3', $edit);
+        $this->assertStringContainsString('name="remove_attachments[]"', $edit);
+
+        $canEditDeadline = false;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadline-form.php';
+        $view = (string) ob_get_clean();
+        $this->assertStringContainsString('fattura.pdf', $view);
+        $this->assertStringNotContainsString('name="attachments[]"', $view);
+        $this->assertStringNotContainsString('name="remove_attachments[]"', $view);
+    }
+
+    public function testDeadlineAttachmentRoundTripAndTrash(): void
+    {
+        $uid = $this->user('AdaFile', 'ada-deadline-file@example.test');
+        Household::ensure($uid);
+        $id = Deadline::create([
+            'user_id' => $uid,
+            'title' => 'Con allegato',
+            'due_on' => '2026-12-21',
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        $dir = \App\Core\App::path('public/uploads/deadlines');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        $relative = '/uploads/deadlines/demo-scadenza.txt';
+        file_put_contents(\App\Core\App::path('public' . $relative), "scadenza\n");
+        Deadline::addAttachment($id, $uid, [
+            'path' => $relative,
+            'mime' => 'text/plain',
+            'size' => 9,
+            'original' => 'demo-scadenza.txt',
+        ]);
+        $this->assertCount(1, Deadline::attachments($id));
+        $row = Deadline::find($id);
+        $this->assertNotNull($row);
+        \App\Services\Trash::discardDeadline($row, $uid);
+        $this->assertNull(Deadline::find($id));
+        $this->assertCount(0, Deadline::attachments($id));
+        $trash = Database::fetch('SELECT id FROM trash_items WHERE user_id = ? AND entity_type = ?', [$uid, 'deadline']);
+        $this->assertNotNull($trash);
+        \App\Services\Trash::restore((int) $trash['id'], $uid);
+        $restored = Database::fetch('SELECT id FROM deadlines WHERE user_id = ? AND title = ?', [$uid, 'Con allegato']);
+        $this->assertNotNull($restored);
+        $this->assertCount(1, Deadline::attachments((int) $restored['id']));
+        @unlink(\App\Core\App::path('public' . $relative));
     }
 
     public function testListedAndCalendarHideInactiveAndPrivateOfOthers(): void

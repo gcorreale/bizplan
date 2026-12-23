@@ -600,9 +600,11 @@ final class UserDataPortability
             Database::execute('DELETE FROM categories WHERE user_id = ?', [$userId]);
         }
         if (in_array('events', $keys, true)) {
+            \App\Models\Event::deleteAttachmentsForUser($userId);
             Database::execute('DELETE FROM events WHERE user_id = ?', [$userId]);
         }
         if (in_array('deadlines', $keys, true)) {
+            \App\Models\Deadline::deleteAttachmentsForUser($userId);
             Database::execute('DELETE FROM deadlines WHERE user_id = ?', [$userId]);
         }
         if (in_array('transactions', $keys, true) && Database::tableExists('accounting_ledgers')) {

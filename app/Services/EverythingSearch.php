@@ -109,6 +109,12 @@ final class EverythingSearch
                     'archived_at', 'created_at', 'updated_at',
                 ],
             ],
+            'deadline_attachments' => [
+                'table' => 'deadline_attachments',
+                'include' => ['original_name'],
+                'exclude' => ['id', 'deadline_id', 'user_id', 'path', 'mime', 'size_bytes', 'created_at'],
+                'via' => 'deadlines',
+            ],
             'events' => [
                 'table' => 'events',
                 'include' => [
@@ -116,6 +122,12 @@ final class EverythingSearch
                     'shared_with_family', 'remind_before_minutes', 'cost_center',
                 ],
                 'exclude' => ['id', 'user_id', 'member_id', 'interested_user_id', 'created_at', 'updated_at'],
+            ],
+            'event_attachments' => [
+                'table' => 'event_attachments',
+                'include' => ['original_name'],
+                'exclude' => ['id', 'event_id', 'user_id', 'path', 'mime', 'size_bytes', 'created_at'],
+                'via' => 'events',
             ],
             'company_assets' => [
                 'table' => 'company_assets',
@@ -1020,6 +1032,9 @@ final class EverythingSearch
             ELSE ''
         END)";
         $params = [...$ids, $userId];
+        $attAgg = Database::tableExists('deadline_attachments')
+            ? '(SELECT GROUP_CONCAT(da.original_name, \' \') FROM deadline_attachments da WHERE da.deadline_id = d.id)'
+            : '\'\'';
         $cols = [
             'd.title', 'd.description', 'd.due_on', 'CAST(d.amount AS TEXT)', 'd.color',
             'd.payment_method', 'CAST(d.installment_number AS TEXT)', 'CAST(d.installment_total AS TEXT)',
@@ -1032,8 +1047,9 @@ final class EverythingSearch
             'COALESCE(d.remind_from, \'\')',
             'COALESCE(d.remind_to, \'\')',
             "(CASE WHEN COALESCE(d.remind_all_day, 1) = 1 THEN 'ricorda tutto il giorno' ELSE '' END)",
+            $attAgg,
         ];
-        $sql = 'SELECT d.*, u.name AS owner_name, pu.name AS payer_name
+        $sql = 'SELECT d.*, u.name AS owner_name, pu.name AS payer_name, ' . $attAgg . ' AS att_agg
              FROM deadlines d
              LEFT JOIN users u ON u.id = d.user_id
              LEFT JOIN users pu ON pu.id = d.payer_user_id
@@ -1071,6 +1087,7 @@ final class EverythingSearch
                 ['label' => 'Pagamento', 'value' => $pay . ' ' . (string) ($row['payment_method'] ?? '')],
                 ['label' => 'Chi paga', 'value' => trim((string) ($row['payer_other'] ?? '') . ' ' . (string) ($row['payer_name'] ?? '') . ' ' . (string) ($row['payer_mode'] ?? ''))],
                 ['label' => 'Rate', 'value' => trim((string) ($row['installment_number'] ?? '') . '/' . (string) ($row['installment_total'] ?? ''))],
+                ['label' => 'Allegati', 'value' => (string) ($row['att_agg'] ?? '')],
             ];
             $match = self::matchExcerpt($fields, $tokenGroups, $title);
             $out[] = [
@@ -1094,6 +1111,9 @@ final class EverythingSearch
             return [];
         }
         $params = [...$ids, $userId];
+        $attAgg = Database::tableExists('event_attachments')
+            ? '(SELECT GROUP_CONCAT(ea.original_name, \' \') FROM event_attachments ea WHERE ea.event_id = e.id)'
+            : '\'\'';
         $cols = [
             'e.title', 'e.description', 'e.location', 'e.start_at', 'e.end_at', 'e.color',
             'e.cost_center',
@@ -1101,8 +1121,9 @@ final class EverythingSearch
             "(CASE WHEN e.shared_with_family = 1 THEN 'condiviso azienda' ELSE 'privato' END)",
             'CAST(e.remind_before_minutes AS TEXT)',
             'iu.name',
+            $attAgg,
         ];
-        $sql = 'SELECT e.*, iu.name AS interested_name
+        $sql = 'SELECT e.*, iu.name AS interested_name, ' . $attAgg . ' AS att_agg
              FROM events e
              LEFT JOIN users iu ON iu.id = e.interested_user_id
              WHERE e.user_id IN (' . self::inClause($ids) . ')
@@ -1123,6 +1144,7 @@ final class EverythingSearch
                 ['label' => 'Fine', 'value' => self::dateSearchText((string) ($row['end_at'] ?? ''))],
                 ['label' => 'Interessato', 'value' => (string) ($row['interested_name'] ?? '')],
                 ['label' => 'Tutto il giorno', 'value' => self::boolLabel((int) ($row['all_day'] ?? 0) === 1, 'Tutto il giorno', 'Orario')],
+                ['label' => 'Allegati', 'value' => (string) ($row['att_agg'] ?? '')],
             ];
             $match = self::matchExcerpt($fields, $tokenGroups, $title);
             $out[] = [

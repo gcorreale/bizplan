@@ -26,6 +26,8 @@ final class FileLibrary
             'rapportini' => 'Rapportini',
             'prima_nota' => 'Prima nota',
             'schede_contabili' => 'Schede contabili',
+            'scadenze' => 'Scadenze',
+            'calendario' => 'Calendario',
             'componenti' => 'Componenti',
         ];
     }
@@ -129,6 +131,20 @@ final class FileLibrary
                 $sourceUrl = '/app/schede-contabili/' . (int) $m[1];
             } else {
                 $sourceUrl = '/app/schede-contabili';
+            }
+        } elseif (strcasecmp($category, 'Scadenze') === 0 || str_contains($description, 'scadenza #')) {
+            $source = 'scadenze';
+            if (preg_match('/scadenza #(\d+)/i', $description, $m) === 1) {
+                $sourceUrl = '/app/scadenze/' . (int) $m[1];
+            } else {
+                $sourceUrl = '/app/scadenze';
+            }
+        } elseif (strcasecmp($category, 'Calendario') === 0 || str_contains($description, 'avvenimento #')) {
+            $source = 'calendario';
+            if (preg_match('/avvenimento #(\d+)/i', $description, $m) === 1) {
+                $sourceUrl = '/app/avvenimenti/' . (int) $m[1];
+            } else {
+                $sourceUrl = '/app/avvenimenti';
             }
         }
 

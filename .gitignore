@@ -10,6 +10,8 @@
 /public/uploads/files/*
 /public/uploads/documents/*
 /public/uploads/ledgers/*
+/public/uploads/deadlines/*
+/public/uploads/events/*
 /database/*.sqlite
 /database/*.sqlite-journal
 /database/*.sqlite-wal

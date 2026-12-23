@@ -147,6 +147,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/avvenimenti/{id}', [EventController::class, 'edit']);
     $router->post('/avvenimenti/{id}', [EventController::class, 'update']);
     $router->post('/avvenimenti/{id}/elimina', [EventController::class, 'destroy']);
+    $router->get('/avvenimenti/{id}/allegati/{attId}', [EventController::class, 'downloadAttachment']);
     $router->get('/scadenze', [DeadlineController::class, 'index']);
     $router->get('/scadenze/nuova', [DeadlineController::class, 'create']);
     $router->get('/scadenze/template.xlsx', [DeadlineController::class, 'downloadTemplate']);
@@ -158,6 +159,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/scadenze/{id}/duplica', [DeadlineController::class, 'duplicateForm']);
     $router->post('/scadenze/{id}/duplica', [DeadlineController::class, 'duplicate']);
     $router->get('/scadenze/{id}', [DeadlineController::class, 'edit']);
+    $router->get('/scadenze/{id}/allegati/{attId}', [DeadlineController::class, 'downloadAttachment']);
     $router->post('/scadenze/{id}', [DeadlineController::class, 'update']);
     $router->post('/scadenze/{id}/attiva', [DeadlineController::class, 'toggle']);
     $router->post('/scadenze/{id}/completa', [DeadlineController::class, 'complete']);

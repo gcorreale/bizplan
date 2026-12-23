@@ -528,7 +528,7 @@ if ($showList) {
       <h2 id="day-sheet-title">Nuovo evento</h2>
       <button class="btn btn-ghost btn-sm" type="button" data-close-day><?= icon('close', 'btn-icon') ?> Chiudi</button>
     </div>
-    <form class="form" id="event-form" hidden method="post" action="/app/avvenimenti">
+    <form class="form" id="event-form" hidden method="post" action="/app/avvenimenti" enctype="multipart/form-data">
       <?= csrf_field() ?>
       <h3>Nuovo evento</h3>
       <div class="grid-2">
@@ -556,6 +556,13 @@ if ($showList) {
           $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
           $remindFieldId = 'list-remind';
           require __DIR__ . '/../partials/remind-before.php';
+        ?>
+        <?php
+          $attachments = [];
+          $attachmentInputId = 'list-event-attachments';
+          $attachmentCanEdit = true;
+          $attachmentHref = null;
+          require __DIR__ . '/../partials/record-attachments.php';
         ?>
       </div>
       <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Crea</button>
@@ -734,7 +741,7 @@ if ($showList) {
     </div>
   <?php endfor; ?>
 
-  <form class="form" id="event-form" hidden method="post" action="/app/avvenimenti">
+  <form class="form" id="event-form" hidden method="post" action="/app/avvenimenti" enctype="multipart/form-data">
     <?= csrf_field() ?>
     <h3>Nuovo evento</h3>
     <div class="grid-2">
@@ -762,6 +769,13 @@ if ($showList) {
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
         $remindFieldId = 'new-remind';
         require __DIR__ . '/../partials/remind-before.php';
+      ?>
+      <?php
+        $attachments = [];
+        $attachmentInputId = 'new-event-attachments';
+        $attachmentCanEdit = true;
+        $attachmentHref = null;
+        require __DIR__ . '/../partials/record-attachments.php';
       ?>
     </div>
     <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Crea</button>

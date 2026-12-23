@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Core\Database;
 use App\Core\Response;
+use App\Services\RecordAttachments;
 
 final class Deadline extends UserScopedModel
 {
@@ -430,6 +431,107 @@ final class Deadline extends UserScopedModel
             'count' => count($rows),
             'with_amount' => $withAmount,
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function attachments(int $deadlineId): array
+    {
+        if (!Database::tableExists('deadline_attachments')) {
+            return [];
+        }
+
+        return Database::fetchAll(
+            'SELECT * FROM deadline_attachments WHERE deadline_id = ? ORDER BY id ASC',
+            [$deadlineId]
+        );
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function findAttachment(int $attachmentId): ?array
+    {
+        if (!Database::tableExists('deadline_attachments')) {
+            return null;
+        }
+
+        return Database::fetch(
+            'SELECT * FROM deadline_attachments WHERE id = ? LIMIT 1',
+            [$attachmentId]
+        );
+    }
+
+    /**
+     * @param array{path:string,mime:string,size:int,original:string} $file
+     */
+    public static function addAttachment(int $deadlineId, int $userId, array $file): int
+    {
+        return Database::insert(
+            'INSERT INTO deadline_attachments (deadline_id, user_id, original_name, path, mime, size_bytes)
+             VALUES (?, ?, ?, ?, ?, ?)',
+            [
+                $deadlineId,
+                $userId,
+                mb_substr((string) ($file['original'] ?? 'file'), 0, 240),
+                (string) $file['path'],
+                mb_substr((string) ($file['mime'] ?? ''), 0, 120),
+                (int) ($file['size'] ?? 0),
+            ]
+        );
+    }
+
+    public static function deleteAttachmentOwned(int $attachmentId, int $userId): void
+    {
+        $row = Database::fetch(
+            'SELECT a.id, a.path, a.user_id AS uploader_id, d.user_id AS record_owner, d.shared_with_family
+             FROM deadline_attachments a
+             INNER JOIN deadlines d ON d.id = a.deadline_id
+             WHERE a.id = ? LIMIT 1',
+            [$attachmentId]
+        );
+        if ($row === null) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        $owner = (int) ($row['record_owner'] ?? 0);
+        $uploader = (int) ($row['uploader_id'] ?? 0);
+        $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+        if ($owner !== $userId
+            && $uploader !== $userId
+            && !HouseholdAccess::isPrincipalOf($userId, $owner)
+            && !HouseholdAccess::canEditRecord($userId, $owner, 'deadlines', $shared)
+        ) {
+            Response::abort(403, 'Non puoi eliminare questo allegato.');
+        }
+        Database::execute('DELETE FROM deadline_attachments WHERE id = ?', [$attachmentId]);
+        RecordAttachments::unlinkUpload((string) ($row['path'] ?? ''));
+    }
+
+    public static function deleteAttachmentsForDeadline(int $deadlineId): void
+    {
+        if (!Database::tableExists('deadline_attachments')) {
+            return;
+        }
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM deadline_attachments WHERE deadline_id = ?',
+            [$deadlineId]
+        );
+        Database::execute('DELETE FROM deadline_attachments WHERE deadline_id = ?', [$deadlineId]);
+        foreach ($rows as $row) {
+            RecordAttachments::unlinkUpload((string) ($row['path'] ?? ''));
+        }
+    }
+
+    public static function deleteAttachmentsForUser(int $userId): void
+    {
+        if (!Database::tableExists('deadline_attachments')) {
+            return;
+        }
+        $rows = Database::fetchAll(
+            'SELECT id, path FROM deadline_attachments WHERE user_id = ?',
+            [$userId]
+        );
+        Database::execute('DELETE FROM deadline_attachments WHERE user_id = ?', [$userId]);
+        foreach ($rows as $row) {
+            RecordAttachments::unlinkUpload((string) ($row['path'] ?? ''));
+        }
     }
 
     /** @param list<int> $ids */

@@ -290,6 +290,9 @@ final class Database
             57 => static function (): void {
                 self::ensureCommercialDocInvoiceExtras();
             },
+            58 => static function (): void {
+                self::ensureDeadlineAndEventAttachmentsTables();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -301,8 +304,8 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 57) {
-                    // Outlook / archive-remind / event cost center / schede contabili: sito resta su, feature degrada finché completa.
+                if ($version >= 48 && $version <= 58) {
+                    // Outlook / archive-remind / event cost center / schede / allegati scadenze-eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
                 throw $e;
@@ -375,6 +378,11 @@ final class Database
             self::ensureCommercialDocInvoiceExtras();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureCommercialDocInvoiceExtras fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureDeadlineAndEventAttachmentsTables();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureDeadlineAndEventAttachmentsTables fallito: ' . $e->getMessage());
         }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
@@ -1676,6 +1684,86 @@ final class Database
         self::pdo()->exec(
             'ALTER TABLE `events` MODIFY COLUMN `title` VARCHAR(' . (int) \App\Models\Event::TITLE_MAX . ') NOT NULL'
         );
+    }
+
+    /**
+     * Schema v58: allegati su scadenze ed eventi del calendario.
+     * Idempotente: CREATE TABLE IF NOT EXISTS, safe da richiamare in repair.
+     */
+    private static function ensureDeadlineAndEventAttachmentsTables(): void
+    {
+        if (self::driver() === 'mysql') {
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS deadline_attachments (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    deadline_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                    path VARCHAR(255) NOT NULL,
+                    mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                    size_bytes INT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            self::pdo()->exec(
+                'CREATE TABLE IF NOT EXISTS event_attachments (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    event_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    original_name VARCHAR(240) NOT NULL DEFAULT \'\',
+                    path VARCHAR(255) NOT NULL,
+                    mime VARCHAR(120) NOT NULL DEFAULT \'\',
+                    size_bytes INT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )'
+            );
+            try {
+                self::pdo()->exec('CREATE INDEX idx_deadline_attachments_deadline ON deadline_attachments (deadline_id, id)');
+            } catch (\Throwable) {
+            }
+            try {
+                self::pdo()->exec('CREATE INDEX idx_deadline_attachments_user ON deadline_attachments (user_id, id)');
+            } catch (\Throwable) {
+            }
+            try {
+                self::pdo()->exec('CREATE INDEX idx_event_attachments_event ON event_attachments (event_id, id)');
+            } catch (\Throwable) {
+            }
+            try {
+                self::pdo()->exec('CREATE INDEX idx_event_attachments_user ON event_attachments (user_id, id)');
+            } catch (\Throwable) {
+            }
+
+            return;
+        }
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS deadline_attachments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                deadline_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                original_name TEXT NOT NULL DEFAULT \'\',
+                path TEXT NOT NULL,
+                mime TEXT NOT NULL DEFAULT \'\',
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec(
+            'CREATE TABLE IF NOT EXISTS event_attachments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                original_name TEXT NOT NULL DEFAULT \'\',
+                path TEXT NOT NULL,
+                mime TEXT NOT NULL DEFAULT \'\',
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'
+        );
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_deadline_attachments_deadline ON deadline_attachments (deadline_id, id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_deadline_attachments_user ON deadline_attachments (user_id, id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_event_attachments_event ON event_attachments (event_id, id)');
+        self::pdo()->exec('CREATE INDEX IF NOT EXISTS idx_event_attachments_user ON event_attachments (user_id, id)');
     }
 
     /**

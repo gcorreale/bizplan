@@ -17,6 +17,8 @@ use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Models\HouseholdParam;
 use App\Services\DeadlineExcelImport;
+use App\Services\FilePreview;
+use App\Services\RecordAttachments;
 
 final class DeadlineController
 {
@@ -232,6 +234,7 @@ final class DeadlineController
         View::render('app.deadline-form', [
             'title' => 'Nuova scadenza',
             'deadline' => null,
+            'attachments' => [],
             'people' => Household::members($uid),
             'currentUserId' => $uid,
             'backTo' => $this->backTo($request, '/app/scadenze'),
@@ -243,10 +246,12 @@ final class DeadlineController
         $uid = Auth::userId();
         [$payload, $cadence, $amountMode] = $this->payload($request, true, $uid);
         $created = $this->createInstallmentSeries($uid, $payload, $cadence, $amountMode);
+        $this->storeAttachments($request, $created['first_id'], $uid);
+        $count = $created['count'];
         Session::flash(
             'success',
-            $created > 1
-                ? 'Create ' . $created . ' scadenze a rate.'
+            $count > 1
+                ? 'Create ' . $count . ' scadenze a rate.'
                 : 'Scadenza creata.'
         );
         Response::redirect($this->backTo($request, '/app/scadenze'));
@@ -265,6 +270,7 @@ final class DeadlineController
         View::render('app.deadline-form', [
             'title' => 'Modifica scadenza',
             'deadline' => $deadline,
+            'attachments' => Deadline::attachments((int) $deadline['id']),
             'people' => Household::members($uid),
             'currentUserId' => $uid,
             'canEditDeadline' => $canEdit,
@@ -282,8 +288,28 @@ final class DeadlineController
             $payload['prevent_auto_complete'] = 0;
         }
         Deadline::updateById((int) $deadline['id'], $payload);
+        $this->storeAttachments($request, (int) $deadline['id'], $uid);
+        $this->removeAttachments($request, $uid);
         Session::flash('success', 'Scadenza aggiornata.');
         Response::redirect($this->backTo($request, '/app/scadenze'));
+    }
+
+    public function downloadAttachment(Request $request): void
+    {
+        $uid = Auth::userId();
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
+        $att = Deadline::findAttachment((int) $request->param('attId'));
+        if ($att === null || (int) ($att['deadline_id'] ?? 0) !== (int) $deadline['id']) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        $full = FilePreview::safeResolveUpload((string) ($att['path'] ?? ''));
+        if ($full === null) {
+            Response::abort(404, 'Allegato non trovato.');
+        }
+        $body = (string) file_get_contents($full);
+        $name = (string) ($att['original_name'] ?? 'file');
+        $mime = (string) ($att['mime'] ?? 'application/octet-stream');
+        Response::download($body, $name !== '' ? $name : 'file.bin', $mime !== '' ? $mime : 'application/octet-stream');
     }
 
     public function toggle(Request $request): void
@@ -552,6 +578,8 @@ final class DeadlineController
             'deadline' => null,
             'old' => $old,
             'duplicating' => true,
+            'sourceAttachments' => count(Deadline::attachments((int) $source['id'])),
+            'attachments' => [],
             'people' => Household::members($uid),
             'currentUserId' => $uid,
             'canEditDeadline' => true,
@@ -642,12 +670,14 @@ final class DeadlineController
 
         if ($paymentMethod === 'installments' && $createSeries) {
             $created = $this->createInstallmentSeries($uid, $copy, $cadence, $amountMode);
+            $this->storeAttachments($request, $created['first_id'], $uid);
             Session::flash(
                 'success',
-                $created === 1 ? 'Scadenza duplicata.' : ('Serie duplicata: create ' . $created . ' rate.')
+                $created['count'] === 1 ? 'Scadenza duplicata.' : ('Serie duplicata: create ' . $created['count'] . ' rate.')
             );
         } else {
-            Deadline::create(['user_id' => $uid, ...$copy]);
+            $newId = Deadline::create(['user_id' => $uid, ...$copy]);
+            $this->storeAttachments($request, $newId, $uid);
             Session::flash('success', 'Scadenza duplicata.');
         }
         Response::redirect($this->backTo($request, '/app/scadenze'));
@@ -826,8 +856,11 @@ final class DeadlineController
         return $folderId;
     }
 
-    /** @param array<string, mixed> $payload */
-    private function createInstallmentSeries(int $uid, array $payload, string $cadence, string $amountMode = 'repeat'): int
+    /**
+     * @param array<string, mixed> $payload
+     * @return array{count:int,first_id:int}
+     */
+    private function createInstallmentSeries(int $uid, array $payload, string $cadence, string $amountMode = 'repeat'): array
     {
         $total = (int) ($payload['installment_total'] ?? 0);
         $method = (string) ($payload['payment_method'] ?? '');
@@ -839,19 +872,19 @@ final class DeadlineController
         $payload['prevent_auto_complete'] = 0;
         if ($method !== 'installments' || $total < 1) {
             $payload['installment_group_id'] = '';
-            Deadline::create(['user_id' => $uid, ...$payload]);
+            $firstId = Deadline::create(['user_id' => $uid, ...$payload]);
 
-            return 1;
+            return ['count' => 1, 'first_id' => $firstId];
         }
         $groupId = bin2hex(random_bytes(8));
         $payload['installment_group_id'] = $groupId;
         $amounts = installment_amounts($baseAmount, $total, $amountMode);
         $payload['installment_number'] = 1;
         $payload['amount'] = $amounts[0] ?? $baseAmount;
-        Deadline::create(['user_id' => $uid, ...$payload]);
+        $firstId = Deadline::create(['user_id' => $uid, ...$payload]);
         $created = 1;
         if ($total === 1 || $cadence === '' || installment_cadence_months($cadence) < 1) {
-            return $created;
+            return ['count' => $created, 'first_id' => $firstId];
         }
         for ($n = 2; $n <= $total; $n++) {
             $row = $payload;
@@ -866,7 +899,38 @@ final class DeadlineController
             $created++;
         }
 
-        return $created;
+        return ['count' => $created, 'first_id' => $firstId];
+    }
+
+    private function storeAttachments(Request $request, int $deadlineId, int $userId): void
+    {
+        if ($deadlineId < 1) {
+            return;
+        }
+        RecordAttachments::storeUploaded(
+            $request,
+            $deadlineId,
+            $userId,
+            'deadlines',
+            [Deadline::class, 'addAttachment'],
+            $request->bool('shared_with_family'),
+            'Scadenze',
+            'Caricato dalla scadenza #'
+        );
+    }
+
+    private function removeAttachments(Request $request, int $userId): void
+    {
+        $remove = $request->input('remove_attachments');
+        if (!is_array($remove)) {
+            return;
+        }
+        foreach ($remove as $attachmentId) {
+            $aid = (int) $attachmentId;
+            if ($aid > 0) {
+                Deadline::deleteAttachmentOwned($aid, $userId);
+            }
+        }
     }
 
     /**

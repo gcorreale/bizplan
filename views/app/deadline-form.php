@@ -33,6 +33,8 @@ $amountMode = (string) $current('amount_mode', 'repeat');
 $canEditDeadline = !empty($canEditDeadline ?? true);
 $readOnly = $editing && !$canEditDeadline;
 $duplicating = !empty($duplicating);
+$attachments = is_array($attachments ?? null) ? $attachments : [];
+$sourceAttachments = (int) ($sourceAttachments ?? 0);
 $backTo = safe_app_path((string) ($backTo ?? '/app/scadenze'), '/app/scadenze');
 $completeReturn = $editing
     ? safe_app_path(
@@ -60,14 +62,14 @@ $submitLabel = $duplicating ? 'Crea duplicato' : ($editing ? 'Salva' : 'Crea');
     <?php endif; ?>
   </div>
   <?php if ($duplicating): ?>
-    <p class="muted">Modifica pure tutti i campi: verrà creata una nuova scadenza (non completata). Il giorno dopo la data viene segnata come completata in automatico.</p>
+    <p class="muted">Modifica pure tutti i campi: verrà creata una nuova scadenza (non completata). Il giorno dopo la data viene segnata come completata in automatico.<?php if ($sourceAttachments > 0): ?> Gli allegati dell'originale (<?= $sourceAttachments ?>) non vengono copiati: se servono, caricali qui sotto.<?php endif; ?></p>
   <?php else: ?>
     <p class="muted">La scadenza compare nell’elenco e nel calendario. Puoi disattivarla senza eliminarla e silenziare il campanellino di allarme. Il giorno dopo la data viene segnata come completata in automatico (puoi riaprirla).</p>
   <?php endif; ?>
   <?php if ($editing && $isCompleted): ?>
     <p class="chip" style="display:inline-flex;margin-bottom:12px">Completata</p>
   <?php endif; ?>
-  <form class="form deadline-form" method="post" action="<?= $editing ? '/app/scadenze/' . (int) $deadline['id'] : '/app/scadenze' ?>"<?= $readOnly ? ' onsubmit="return false;"' : '' ?>>
+  <form class="form deadline-form" method="post" action="<?= $editing ? '/app/scadenze/' . (int) $deadline['id'] : '/app/scadenze' ?>" enctype="multipart/form-data"<?= $readOnly ? ' onsubmit="return false;"' : '' ?>>
     <?= csrf_field() ?>
     <?php if ($backTo !== '/app/scadenze'): ?>
       <input type="hidden" name="to" value="<?= e($backTo === '/app/avvenimenti' ? 'calendario' : $backTo) ?>">
@@ -225,6 +227,15 @@ $submitLabel = $duplicating ? 'Crea duplicato' : ($editing ? 'Salva' : 'Crea');
         $remindFrom = (string) $current('remind_from', '');
         $remindTo = (string) $current('remind_to', '');
         require __DIR__ . '/../partials/remind-before.php';
+      ?>
+      <?php
+        $attachmentInputId = 'deadline-attachments';
+        $attachmentCanEdit = !$readOnly;
+        $deadlineIdForAtt = $editing ? (int) $deadline['id'] : 0;
+        $attachmentHref = $deadlineIdForAtt > 0
+            ? static fn (array $file): string => '/app/scadenze/' . $deadlineIdForAtt . '/allegati/' . (int) ($file['id'] ?? 0)
+            : null;
+        require __DIR__ . '/../partials/record-attachments.php';
       ?>
     </div>
     <div class="deadline-form-flags">

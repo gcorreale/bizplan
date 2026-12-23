@@ -231,6 +231,20 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
 };
 $hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $costCenterFilter !== '' || $q !== '' || $dateFrom !== '' || $dateTo !== '';
 $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
+$listUrl = $listPageHref($page);
+$actorId = (int) ($authUser['id'] ?? $currentUserId);
+$listManageCount = 0;
+if ($showList) {
+    foreach ($pagedListItems as $listRow) {
+        $rowIsDeadline = ($listRow['_kind'] ?? '') === 'deadline';
+        $rowManage = $rowIsDeadline
+            ? company_can_manage($listRow, 'deadlines', $actorId)
+            : company_can_manage($listRow, 'events', $actorId);
+        if ($rowManage) {
+            $listManageCount++;
+        }
+    }
+}
 ?>
 <section class="card calendar-toolbar" data-cal-page data-cal-vista="<?= e($vista) ?>"<?= $weekStart !== '' ? ' data-cal-week="' . e($weekStart) . '"' : '' ?>>
   <div class="section-head">
@@ -396,6 +410,19 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
   <?php if ($listItems === []): ?>
     <p class="muted"><?= $allPeriods ? 'Nessun avvenimento o scadenza con i filtri scelti.' : 'Nessun avvenimento o scadenza in questo mese con i filtri scelti.' ?></p>
   <?php else: ?>
+    <?php if ($listManageCount > 0): ?>
+      <form id="cal-bulk" class="deadline-bulk-bar cal-bulk-bar" method="post" action="/app/avvenimenti/massive" data-cal-bulk>
+        <?= csrf_field() ?>
+        <input type="hidden" name="to" value="<?= e($listUrl) ?>">
+        <label class="check">
+          <input type="checkbox" data-cal-select-all>
+          Seleziona tutti
+        </label>
+        <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="disattiva" data-confirm="Disattivare le scadenze selezionate? Gli avvenimenti non si disattivano." data-cal-bulk-deactivate><?= icon('close', 'btn-icon') ?> Disattiva</button>
+        <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Spostare nel cestino le voci selezionate?" data-cal-bulk-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
+        <span class="muted" data-cal-bulk-count>Nessuna voce selezionata</span>
+        <p class="muted cal-bulk-note">Disattiva vale per le scadenze. Gli avvenimenti si possono eliminare.</p>
+    <?php endif; ?>
     <ul class="cal-list">
       <?php foreach ($pagedListItems as $event):
         $isDeadline = ($event['_kind'] ?? '') === 'deadline';
@@ -407,8 +434,27 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
         $listMonth = (int) date('n', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
         $listYear = (int) date('Y', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
         $eventCostCenter = trim((string) ($event['cost_center'] ?? ''));
+        $eventManage = $isDeadline
+          ? company_can_manage($event, 'deadlines', $actorId)
+          : company_can_manage($event, 'events', $actorId);
       ?>
         <li class="cal-list-item">
+          <?php if ($listManageCount > 0): ?>
+            <?php if ($eventManage): ?>
+              <label class="cal-pick check">
+                <input
+                  type="checkbox"
+                  name="<?= $isDeadline ? 'deadline_ids[]' : 'event_ids[]' ?>"
+                  value="<?= (int) $event['id'] ?>"
+                  data-cal-pick
+                  data-cal-kind="<?= $isDeadline ? 'deadline' : 'event' ?>"
+                  aria-label="Seleziona <?= e((string) $event['title']) ?>"
+                >
+              </label>
+            <?php else: ?>
+              <span class="cal-pick is-empty" aria-hidden="true"></span>
+            <?php endif; ?>
+          <?php endif; ?>
           <span class="cal-list-date"><?= $dayNum ?> <?= e(substr($monthNames[$listMonth] ?? '', 0, 3)) ?><?= $allPeriods ? ' ' . $listYear : '' ?></span>
           <span class="chip<?= $isDeadline ? ' is-deadline is-' . e($tone) : '' ?>" style="background: <?= e($event['color']) ?>"><?= $isDeadline ? 'Scadenza' : 'Evento' ?></span>
           <div>
@@ -438,12 +484,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
               <?php endif; ?>
             </p>
           </div>
-          <?php
-            $eventManage = $isDeadline
-              ? company_can_manage($event, 'deadlines', (int) ($authUser['id'] ?? 0))
-              : company_can_manage($event, 'events', (int) ($authUser['id'] ?? 0));
-            if ($eventManage):
-          ?>
+          <?php if ($eventManage): ?>
             <div class="row-actions">
               <?php if ($isDeadline): ?>
                 <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
@@ -455,6 +496,9 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
         </li>
       <?php endforeach; ?>
     </ul>
+    <?php if ($listManageCount > 0): ?>
+      </form>
+    <?php endif; ?>
     <?php if ($listTotalPages > 1): ?>
       <nav class="deadline-pager" aria-label="Paginazione calendario">
         <?php if ($page > 1): ?>
@@ -488,7 +532,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
       <?= csrf_field() ?>
       <h3>Nuovo evento</h3>
       <div class="grid-2">
-        <div class="field"><label>Titolo</label><input name="title" required></div>
+        <div class="field"><label>Titolo</label><input name="title" required maxlength="<?= (int) \App\Models\Event::TITLE_MAX ?>"></div>
         <div class="field"><label>Luogo</label><input name="location"></div>
         <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required></div>
         <div class="field"><label>Fine</label><input type="datetime-local" name="end_at"></div>
@@ -694,7 +738,7 @@ $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
     <?= csrf_field() ?>
     <h3>Nuovo evento</h3>
     <div class="grid-2">
-      <div class="field"><label>Titolo</label><input name="title" required></div>
+      <div class="field"><label>Titolo</label><input name="title" required maxlength="<?= (int) \App\Models\Event::TITLE_MAX ?>"></div>
       <div class="field"><label>Luogo</label><input name="location"></div>
       <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required></div>
       <div class="field"><label>Fine</label><input type="datetime-local" name="end_at"></div>

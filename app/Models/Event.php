@@ -9,6 +9,8 @@ use App\Core\Response;
 
 final class Event extends UserScopedModel
 {
+    public const TITLE_MAX = 500;
+
     protected static string $table = 'events';
     protected static array $fillable = [
         'user_id', 'member_id', 'interested_user_id', 'shared_with_family',

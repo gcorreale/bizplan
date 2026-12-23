@@ -63,7 +63,7 @@ final class ListFilterEnterTest extends TestCase
         $auth = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/auth.php');
         $public = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/public.php');
 
-        $this->assertStringContainsString('/assets/js/app.js?v=94', $app);
+        $this->assertStringContainsString('/assets/js/app.js?v=95', $app);
         $this->assertStringContainsString('/assets/js/app.js?v=66', $admin);
         $this->assertStringContainsString('/assets/js/app.js?v=34', $auth);
         $this->assertStringContainsString('/assets/js/app.js?v=34', $public);

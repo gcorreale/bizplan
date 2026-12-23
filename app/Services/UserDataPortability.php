@@ -1340,7 +1340,7 @@ final class UserDataPortability
         $count = 0;
         $skipped = 0;
         foreach ($rows as $row) {
-            $title = self::clip($row['title'] ?? '', 200);
+            $title = self::clip($row['title'] ?? '', \App\Models\Event::TITLE_MAX);
             $start = self::dateTime($row['start_at'] ?? null, false);
             if ($title === '' || $start === null) {
                 $skipped++;

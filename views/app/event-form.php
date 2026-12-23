@@ -55,7 +55,7 @@ if (!empty($event['start_at'])) {
       <input type="hidden" name="settimana" value="<?= e($returnSettimana) ?>">
     <?php endif; ?>
     <div class="grid-2">
-      <div class="field"><label>Titolo</label><input name="title" required value="<?= e($old['title'] ?? ($event['title'] ?? '')) ?>"></div>
+      <div class="field"><label>Titolo</label><input name="title" required maxlength="<?= (int) \App\Models\Event::TITLE_MAX ?>" value="<?= e($old['title'] ?? ($event['title'] ?? '')) ?>"></div>
       <div class="field"><label>Luogo</label><input name="location" value="<?= e($old['location'] ?? ($event['location'] ?? '')) ?>"></div>
       <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required value="<?= e($old['start_at'] ?? $start) ?>"></div>
       <div class="field"><label>Fine</label><input type="datetime-local" name="end_at" value="<?= e($old['end_at'] ?? $end) ?>"></div>

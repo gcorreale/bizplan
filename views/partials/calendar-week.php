@@ -277,7 +277,7 @@ if ($selectedDay > 0) {
     <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
     <h3>Nuovo evento</h3>
     <div class="grid-2">
-      <div class="field"><label>Titolo</label><input name="title" required></div>
+      <div class="field"><label>Titolo</label><input name="title" required maxlength="<?= (int) \App\Models\Event::TITLE_MAX ?>"></div>
       <div class="field"><label>Luogo</label><input name="location"></div>
       <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required></div>
       <div class="field"><label>Fine</label><input type="datetime-local" name="end_at"></div>

@@ -266,6 +266,10 @@ final class EventTest extends DatabaseTestCase
 
     public function testMonthLinksKeepTheChiFilterAndDefaultViewIsAzienda(): void
     {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            Session::start();
+        }
+        $_SESSION = [];
         $chi = 'famiglia';
         $year = 2026;
         $month = 11;
@@ -362,12 +366,20 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('data-auto-submit', $listHtml);
         $this->assertStringContainsString('id="cal-per-page"', $listHtml);
         $this->assertStringNotContainsString('class="calendar"', $listHtml);
+        $this->assertStringContainsString('id="cal-bulk"', $listHtml);
+        $this->assertStringContainsString('action="/app/avvenimenti/massive"', $listHtml);
+        $this->assertStringContainsString('name="deadline_ids[]"', $listHtml);
+        $this->assertStringContainsString('Disattiva</button>', $listHtml);
+        $this->assertStringContainsString('Elimina</button>', $listHtml);
+        $this->assertStringContainsString('Seleziona tutti', $listHtml);
 
         $q = 'leasing';
         ob_start();
         require dirname(__DIR__) . '/views/app/events.php';
         $searchHtml = (string) ob_get_clean();
         $this->assertStringContainsString('name="q" value="leasing"', $searchHtml);
+        $this->assertStringContainsString('name="to" value="/app/avvenimenti?', $searchHtml);
+        $this->assertStringContainsString('q=leasing', $searchHtml);
         $this->assertStringContainsString('q=leasing', $searchHtml);
         $this->assertStringContainsString('Azzera', $searchHtml);
         $this->assertStringContainsString('Mese corrente', $searchHtml);
@@ -696,6 +708,222 @@ final class EventTest extends DatabaseTestCase
         }
     }
 
+    public function testEventTitleAcceptsFiveHundredCharactersOnCreateAndEdit(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            Session::start();
+        }
+        $_SESSION = [];
+        $uid = $this->user('Ada Titolo', 'ada-titolo@example.test');
+        Household::ensure($uid);
+        $user = User::find($uid);
+        $this->assertNotNull($user);
+        Auth::loginUser($user);
+
+        $title = str_repeat('A', Event::TITLE_MAX);
+        $flow = $this->invokeEvent('store', new Request('POST', '/app/avvenimenti', [], [
+            'title' => $title,
+            'start_at' => '2026-12-15T09:00',
+            'chi' => 'io',
+            'vista' => 'elenco',
+        ], []));
+        $this->assertSame('redirect', $flow->kind);
+        $row = Database::fetch('SELECT * FROM events WHERE user_id = ? AND title = ?', [$uid, $title]);
+        $this->assertNotNull($row);
+        $this->assertSame($title, (string) $row['title']);
+
+        $tooLong = $this->invokeEvent('store', new Request('POST', '/app/avvenimenti', [], [
+            'title' => str_repeat('B', Event::TITLE_MAX + 1),
+            'start_at' => '2026-12-16T09:00',
+        ], []));
+        $this->assertSame('redirect', $tooLong->kind);
+        $this->assertSame('Massimo ' . Event::TITLE_MAX . ' caratteri.', $_SESSION['_flash']['errors']['title'] ?? '');
+
+        $edited = str_repeat('C', Event::TITLE_MAX);
+        $update = new Request('POST', '/app/avvenimenti/' . (int) $row['id'], [], [
+            'title' => $edited,
+            'start_at' => '2026-12-15T09:00',
+            'chi' => 'io',
+            'vista' => 'elenco',
+        ], []);
+        $update->setParams(['id' => (string) (int) $row['id']]);
+        $updated = $this->invokeEvent('update', $update);
+        $this->assertSame('redirect', $updated->kind);
+        $fresh = Event::find((int) $row['id']);
+        $this->assertNotNull($fresh);
+        $this->assertSame($edited, (string) $fresh['title']);
+
+        $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/event-form.php');
+        $eventsView = (string) file_get_contents(dirname(__DIR__) . '/views/app/events.php');
+        $weekView = (string) file_get_contents(dirname(__DIR__) . '/views/partials/calendar-week.php');
+        $max = 'maxlength="<?= (int) \\App\\Models\\Event::TITLE_MAX ?>"';
+        $this->assertStringContainsString($max, $form);
+        $this->assertGreaterThanOrEqual(2, substr_count($eventsView, $max));
+        $this->assertStringContainsString($max, $weekView);
+
+        $html = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'io',
+            'vista' => 'elenco',
+        ]);
+        $this->assertStringContainsString('maxlength="' . Event::TITLE_MAX . '"', $html);
+        $this->assertStringContainsString($edited, $html);
+    }
+
+    public function testCalendarBulkDeleteAndDeactivateKeepFilters(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            Session::start();
+        }
+        $_SESSION = [];
+        [$ada, $bea] = $this->family();
+        $ownEvent = Event::create([
+            'user_id' => $bea,
+            'interested_user_id' => $bea,
+            'title' => 'Leasing riunione',
+            'start_at' => '2026-12-10 09:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $keepEvent = Event::create([
+            'user_id' => $bea,
+            'interested_user_id' => $bea,
+            'title' => 'Leasing backup',
+            'start_at' => '2026-12-11 09:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $ownDeadline = Deadline::create([
+            'user_id' => $bea,
+            'title' => 'Leasing rata',
+            'due_on' => '2026-12-12',
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        $keepDeadline = Deadline::create([
+            'user_id' => $bea,
+            'title' => 'Leasing residuo',
+            'due_on' => '2026-12-13',
+            'is_active' => 1,
+            'shared_with_family' => 0,
+        ]);
+        $privateAda = Event::create([
+            'user_id' => $ada,
+            'interested_user_id' => $ada,
+            'title' => 'Leasing privato Ada',
+            'start_at' => '2026-12-14 09:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $user = User::find($bea);
+        $this->assertNotNull($user);
+        Auth::loginUser($user);
+
+        $listHtml = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'io',
+            'vista' => 'elenco',
+            'q' => 'leasing',
+            'tipo' => 'tutti',
+        ]);
+        $this->assertStringContainsString('id="cal-bulk"', $listHtml);
+        $this->assertStringContainsString('Leasing riunione', $listHtml);
+        $this->assertStringContainsString('Leasing rata', $listHtml);
+        $this->assertStringNotContainsString('Leasing privato Ada', $listHtml);
+        $this->assertStringContainsString('q=leasing', $listHtml);
+
+        $back = '/app/avvenimenti?year=2026&month=12&chi=io&vista=elenco&q=leasing';
+        $deactivated = $this->invokeEvent('bulk', new Request('POST', '/app/avvenimenti/massive', [], [
+            'azione' => 'disattiva',
+            'event_ids' => [(string) $ownEvent],
+            'deadline_ids' => [(string) $ownDeadline],
+            'to' => $back,
+        ], []));
+        $this->assertSame('redirect', $deactivated->kind);
+        $this->assertSame($back, $deactivated->target);
+        $this->assertSame(0, (int) Deadline::find($ownDeadline)['is_active']);
+        $this->assertSame(1, (int) Deadline::find($keepDeadline)['is_active']);
+        $this->assertNotNull(Event::find($ownEvent));
+        $this->assertSame(
+            '1 scadenza disattivata. Gli avvenimenti non si disattivano.',
+            $_SESSION['_flash']['success'] ?? ''
+        );
+
+        $deleted = $this->invokeEvent('bulk', new Request('POST', '/app/avvenimenti/massive', [], [
+            'azione' => 'elimina',
+            'event_ids' => [(string) $ownEvent, (string) $privateAda],
+            'deadline_ids' => [(string) $keepDeadline],
+            'to' => $back,
+        ], []));
+        $this->assertSame($back, $deleted->target);
+        $this->assertNull(Event::find($ownEvent));
+        $this->assertNotNull(Event::find($keepEvent));
+        $this->assertNotNull(Event::find($privateAda));
+        $this->assertNull(Deadline::find($keepDeadline));
+        $this->assertSame(
+            '1 avvenimento spostato nel cestino. 1 scadenza spostata nel cestino. 1 saltata (senza permesso).',
+            $_SESSION['_flash']['success'] ?? ''
+        );
+
+        $after = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'io',
+            'vista' => 'elenco',
+            'q' => 'leasing',
+        ]);
+        $this->assertStringContainsString('name="q" value="leasing"', $after);
+        $this->assertStringContainsString('Leasing backup', $after);
+        $this->assertStringNotContainsString('Leasing riunione', $after);
+        $this->assertStringNotContainsString('Leasing rata', $after);
+
+        $empty = $this->invokeEvent('bulk', new Request('POST', '/app/avvenimenti/massive', [], [
+            'azione' => 'elimina',
+            'to' => $back,
+        ], []));
+        $this->assertSame($back, $empty->target);
+        $this->assertSame('Seleziona almeno una voce.', $_SESSION['_flash']['error'] ?? '');
+
+        $evil = $this->invokeEvent('bulk', new Request('POST', '/app/avvenimenti/massive', [], [
+            'azione' => 'elimina',
+            'event_ids' => [(string) $keepEvent],
+            'to' => 'https://evil.example/app',
+        ], []));
+        $this->assertSame('/app/avvenimenti', $evil->target);
+        $this->assertNull(Event::find($keepEvent));
+    }
+
+    public function testAllPeriodsListShowsBulkActions(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            Session::start();
+        }
+        $_SESSION = [];
+        $uid = $this->user('Ada Tutti', 'ada-tutti-bulk@example.test');
+        Household::ensure($uid);
+        Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Fuori mese',
+            'start_at' => '2026-11-04 09:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $user = User::find($uid);
+        $this->assertNotNull($user);
+        Auth::loginUser($user);
+        $html = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'io',
+            'periodo' => 'tutti',
+            'q' => 'fuori',
+        ]);
+        $this->assertStringContainsString('Elenco di tutti i periodi', $html);
+        $this->assertStringContainsString('id="cal-bulk"', $html);
+        $this->assertStringContainsString('name="event_ids[]"', $html);
+        $this->assertStringContainsString('periodo=tutti', $html);
+        $this->assertStringContainsString('q=fuori', $html);
+    }
+
     /** @return array{0:int,1:int} */
     private function family(): array
     {
@@ -706,6 +934,18 @@ final class EventTest extends DatabaseTestCase
         Household::acceptToken($bea, $invite['token']);
 
         return [$ada, $bea];
+    }
+
+    private function invokeEvent(string $method, Request $request): HttpFlowException
+    {
+        try {
+            (new EventController())->{$method}($request);
+            $this->fail($method . ' doveva terminare con html/redirect/abort');
+        } catch (HttpFlowException $e) {
+            return $e;
+        }
+
+        throw new \RuntimeException('unreachable');
     }
 
     /** @param array<string, string> $query */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\App;
 
 use App\Core\Auth;
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -14,6 +15,7 @@ use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Services\Trash;
 
 final class EventController
 {
@@ -411,7 +413,7 @@ final class EventController
     private function payload(Request $request, int $uid): array
     {
         $errors = Validator::validate($request->all(), [
-            'title' => 'required|max:120',
+            'title' => 'required|max:' . Event::TITLE_MAX,
             'start_at' => 'required',
         ]);
         if ($errors !== []) {
@@ -495,6 +497,139 @@ final class EventController
             $request->string('vista', 'griglia'),
             $request->string('settimana')
         );
+    }
+
+    /**
+     * Operazioni massive sull’elenco calendario: Elimina (eventi e scadenze) e Disattiva (solo scadenze).
+     * Gli avvenimenti non hanno un flag attivo. Si agisce solo sulle voci inviate, con i permessi del singolo record.
+     */
+    public function bulk(Request $request): void
+    {
+        $uid = Auth::userId();
+        $azione = $request->string('azione');
+        $eventIds = $this->postedIds($request->input('event_ids', []));
+        $deadlineIds = $this->postedIds($request->input('deadline_ids', []));
+        $back = $this->calendarBack($request);
+        if (($eventIds === [] && $deadlineIds === []) || !in_array($azione, ['elimina', 'disattiva'], true)) {
+            Session::flash('error', 'Seleziona almeno una voce.');
+            Response::redirect($back);
+        }
+
+        if ($azione === 'disattiva') {
+            $done = 0;
+            $noPermission = 0;
+            foreach ($deadlineIds as $id) {
+                $row = Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$id]);
+                if (!is_array($row)) {
+                    $noPermission++;
+                    continue;
+                }
+                $owner = (int) ($row['user_id'] ?? 0);
+                $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+                if (!HouseholdAccess::canEditRecord($uid, $owner, 'deadlines', $shared)) {
+                    $noPermission++;
+                    continue;
+                }
+                Deadline::updateById($id, [
+                    'is_active' => 0,
+                    'alert_muted' => 1,
+                ]);
+                $done++;
+            }
+            $msg = $done === 0
+                ? 'Nessuna scadenza disattivata.'
+                : ($done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.');
+            if ($eventIds !== []) {
+                $msg .= ' Gli avvenimenti non si disattivano.';
+            }
+            if ($noPermission > 0) {
+                $msg .= ' ' . ($noPermission === 1 ? '1 saltata (senza permesso).' : $noPermission . ' saltate (senza permesso).');
+            }
+            Session::flash($done > 0 ? 'success' : 'error', $msg);
+            Response::redirect($back);
+        }
+
+        $eventsDone = 0;
+        $deadlinesDone = 0;
+        $noPermission = 0;
+        foreach ($eventIds as $id) {
+            $row = Database::fetch('SELECT * FROM events WHERE id = ? LIMIT 1', [$id]);
+            if (!is_array($row)) {
+                $noPermission++;
+                continue;
+            }
+            $owner = (int) ($row['user_id'] ?? 0);
+            $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+            if (!HouseholdAccess::canEditRecord($uid, $owner, 'events', $shared)) {
+                $noPermission++;
+                continue;
+            }
+            Trash::discardEvent($row, $uid);
+            $eventsDone++;
+        }
+        foreach ($deadlineIds as $id) {
+            $row = Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$id]);
+            if (!is_array($row)) {
+                $noPermission++;
+                continue;
+            }
+            $owner = (int) ($row['user_id'] ?? 0);
+            $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+            if (!HouseholdAccess::canEditRecord($uid, $owner, 'deadlines', $shared)) {
+                $noPermission++;
+                continue;
+            }
+            $isAuthor = $owner === $uid;
+            $isPrincipal = HouseholdAccess::isPrincipalOf($uid, $owner);
+            if (!$isAuthor && !$isPrincipal) {
+                $noPermission++;
+                continue;
+            }
+            Trash::discardDeadline($row, $uid);
+            $deadlinesDone++;
+        }
+        $done = $eventsDone + $deadlinesDone;
+        $parts = [];
+        if ($eventsDone === 1) {
+            $parts[] = '1 avvenimento spostato nel cestino';
+        } elseif ($eventsDone > 1) {
+            $parts[] = $eventsDone . ' avvenimenti spostati nel cestino';
+        }
+        if ($deadlinesDone === 1) {
+            $parts[] = '1 scadenza spostata nel cestino';
+        } elseif ($deadlinesDone > 1) {
+            $parts[] = $deadlinesDone . ' scadenze spostate nel cestino';
+        }
+        $msg = $parts === [] ? 'Nessuna voce eliminata.' : implode('. ', $parts) . '.';
+        if ($noPermission > 0) {
+            $msg .= ' ' . ($noPermission === 1 ? '1 saltata (senza permesso).' : $noPermission . ' saltate (senza permesso).');
+        }
+        Session::flash($done > 0 ? 'success' : 'error', $msg);
+        Response::redirect($back);
+    }
+
+    /** @return list<int> */
+    private function postedIds(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $ids = [];
+        foreach ($raw as $value) {
+            $id = (int) $value;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    private function calendarBack(Request $request): string
+    {
+        $to = $request->string('to');
+
+        return $to !== '' ? safe_app_path($to, '/app/avvenimenti') : '/app/avvenimenti';
     }
 
     public function destroy(Request $request): void

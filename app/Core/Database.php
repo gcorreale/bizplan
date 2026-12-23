@@ -389,6 +389,11 @@ final class Database
         if (self::tableExists('events')) {
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureEventCostCenterColumn();
+            try {
+                self::ensureEventTitleLength();
+            } catch (\Throwable $e) {
+                error_log('Database::migrate repair ensureEventTitleLength fallito: ' . $e->getMessage());
+            }
         }
         self::ensureContactsTable();
         self::ensureContactNotesTable();
@@ -411,6 +416,11 @@ final class Database
             self::ensureCommercialDocInvoiceExtras();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureCommercialDocInvoiceExtras fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureEventTitleLength();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureEventTitleLength fallito: ' . $e->getMessage());
         }
         self::ensureWorkShiftsTable();
         self::ensureHouseholdPrivacyColumn();
@@ -1634,6 +1644,38 @@ final class Database
         }
         $type = self::driver() === 'mysql' ? "VARCHAR(120) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
         self::ensureColumn('events', 'cost_center', $type);
+    }
+
+    /**
+     * Titolo avvenimento: allarga la colonna se è più corta del limite del form.
+     * SQLite TEXT non ha un tetto breve. Su MySQL si interviene solo se events.title
+     * è un VARCHAR più corto di Event::TITLE_MAX. Idempotente; il chiamante non blocca il boot.
+     */
+    private static function ensureEventTitleLength(): void
+    {
+        if (!self::tableExists('events') || !self::columnExists('events', 'title')) {
+            return;
+        }
+        if (self::driver() !== 'mysql') {
+            return;
+        }
+        $row = self::fetch(
+            'SELECT DATA_TYPE AS data_type, CHARACTER_MAXIMUM_LENGTH AS max_len
+             FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+            ['events', 'title']
+        );
+        $type = strtolower((string) ($row['data_type'] ?? ''));
+        if (in_array($type, ['text', 'tinytext', 'mediumtext', 'longtext'], true)) {
+            return;
+        }
+        $maxLen = $row['max_len'] ?? null;
+        if ($maxLen !== null && (int) $maxLen >= \App\Models\Event::TITLE_MAX) {
+            return;
+        }
+        self::pdo()->exec(
+            'ALTER TABLE `events` MODIFY COLUMN `title` VARCHAR(' . (int) \App\Models\Event::TITLE_MAX . ') NOT NULL'
+        );
     }
 
     /**

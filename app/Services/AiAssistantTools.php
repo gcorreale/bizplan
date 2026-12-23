@@ -46,7 +46,7 @@ final class AiAssistantTools
                         'properties' => [
                             'title' => [
                                 'type' => 'string',
-                                'description' => 'Titolo breve dell’appuntamento (max 120 caratteri).',
+                                'description' => 'Titolo dell’appuntamento (max 500 caratteri).',
                             ],
                             'start_at' => [
                                 'type' => 'string',
@@ -837,7 +837,7 @@ final class AiAssistantTools
         if ($deny = self::denyUnlessCanEdit($userId, $user, 'events', 'events')) {
             return $deny;
         }
-        $title = trim(mb_substr((string) ($arguments['title'] ?? ''), 0, 120));
+        $title = trim(mb_substr((string) ($arguments['title'] ?? ''), 0, \App\Models\Event::TITLE_MAX));
         if ($title === '') {
             return ['ok' => false, 'message' => 'Serve un titolo per creare l’appuntamento.'];
         }

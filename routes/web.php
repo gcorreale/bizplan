@@ -141,6 +141,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/budget/{id}/elimina', [BudgetController::class, 'destroy']);
     $router->get('/avvenimenti', [EventController::class, 'index']);
     $router->post('/avvenimenti', [EventController::class, 'store']);
+    $router->post('/avvenimenti/massive', [EventController::class, 'bulk']);
     $router->get('/avvenimenti/{id}/duplica', [EventController::class, 'duplicateForm']);
     $router->post('/avvenimenti/{id}/duplica', [EventController::class, 'duplicate']);
     $router->get('/avvenimenti/{id}', [EventController::class, 'edit']);

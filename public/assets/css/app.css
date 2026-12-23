@@ -990,6 +990,15 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   display: flex; gap: 12px; align-items: flex-start; min-width: 0;
   padding: 10px 0; border-bottom: 1px solid var(--line);
 }
+.cal-pick {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; margin-top: 2px; flex: 0 0 auto;
+}
+.cal-pick input { width: 16px; height: 16px; margin: 0; }
+.cal-pick.is-empty { width: 22px; }
+.cal-bulk-bar { margin-top: 4px; }
+.cal-bulk-note { flex: 1 1 100%; margin: 0; }
+.cal-list-item.is-picked { background: color-mix(in srgb, var(--pine) 8%, transparent); }
 .cal-list-item:last-child { border-bottom: 0; padding-bottom: 0; }
 .cal-list-item > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cal-list-date {

@@ -1820,6 +1820,62 @@ document.querySelectorAll('[data-board-bulk]').forEach((form) => {
   refresh();
 });
 
+document.querySelectorAll('[data-cal-bulk]').forEach((form) => {
+  if (!(form instanceof HTMLFormElement)) return;
+  const picks = () => Array.from(form.querySelectorAll('[data-cal-pick]')).filter((el) => el instanceof HTMLInputElement);
+  const selectAll = form.querySelector('[data-cal-select-all]');
+  const countOut = form.querySelector('[data-cal-bulk-count]');
+  const deactivateBtn = form.querySelector('[data-cal-bulk-deactivate]');
+  const deleteBtn = form.querySelector('[data-cal-bulk-delete]');
+  const refresh = () => {
+    const all = picks();
+    const selected = all.filter((pick) => pick.checked);
+    const count = selected.length;
+    const deadlines = selected.filter((pick) => pick.getAttribute('data-cal-kind') === 'deadline').length;
+    const events = count - deadlines;
+    all.forEach((pick) => {
+      pick.closest('.cal-list-item')?.classList.toggle('is-picked', pick.checked);
+    });
+    if (selectAll instanceof HTMLInputElement) {
+      selectAll.checked = all.length > 0 && count === all.length;
+      selectAll.indeterminate = count > 0 && count < all.length;
+    }
+    if (countOut instanceof HTMLElement) {
+      countOut.textContent = count === 0
+        ? 'Nessuna voce selezionata'
+        : (count === 1 ? '1 voce selezionata' : count + ' voci selezionate');
+    }
+    const none = 'Seleziona almeno una voce.';
+    if (deactivateBtn instanceof HTMLElement) {
+      if (count === 0) {
+        deactivateBtn.setAttribute('data-confirm', none);
+      } else if (deadlines === 0) {
+        deactivateBtn.setAttribute('data-confirm', 'Gli avvenimenti non si disattivano. Continuare senza disattivare nulla?');
+      } else if (events > 0) {
+        deactivateBtn.setAttribute('data-confirm', deadlines === 1
+          ? 'Disattivare 1 scadenza selezionata? Gli avvenimenti selezionati restano attivi.'
+          : 'Disattivare ' + deadlines + ' scadenze selezionate? Gli avvenimenti selezionati restano attivi.');
+      } else {
+        deactivateBtn.setAttribute('data-confirm', deadlines === 1
+          ? 'Disattivare 1 scadenza selezionata?'
+          : 'Disattivare ' + deadlines + ' scadenze selezionate?');
+      }
+    }
+    if (deleteBtn instanceof HTMLElement) {
+      deleteBtn.setAttribute('data-confirm', count === 0
+        ? none
+        : (count === 1 ? 'Spostare nel cestino 1 voce selezionata?' : 'Spostare nel cestino ' + count + ' voci selezionate?'));
+    }
+  };
+  selectAll?.addEventListener('change', () => {
+    if (!(selectAll instanceof HTMLInputElement)) return;
+    picks().forEach((pick) => { pick.checked = selectAll.checked; });
+    refresh();
+  });
+  picks().forEach((pick) => pick.addEventListener('change', refresh));
+  refresh();
+});
+
 document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   if (!(form instanceof HTMLFormElement)) return;
   const picks = () => Array.from(form.querySelectorAll('[data-deadline-pick]')).filter((el) => el instanceof HTMLInputElement);

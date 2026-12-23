@@ -24,7 +24,7 @@ final class AccountingLedgerController
     /** Filtro Stato: valore nell'URL (`stato`) → filtro del modello. Senza parametro valgono tutte. */
     private const STATUS_PARAMS = ['open' => 'aperte', 'completed' => 'completate'];
 
-    private const BULK_ACTIONS = ['completa', 'condividi', 'nascondi'];
+    private const BULK_ACTIONS = ['completa', 'riapri', 'condividi', 'nascondi'];
 
     public function index(Request $request): void
     {
@@ -167,13 +167,13 @@ final class AccountingLedgerController
         $uid = Auth::userId();
         $ledger = AccountingLedger::findManageable((int) $request->param('id'), $uid, 'ledgers', 'Scheda contabile non trovata.');
         $done = (int) ($ledger['is_completed'] ?? 0) === 1;
-        AccountingLedger::updateById((int) $ledger['id'], ['is_completed' => $done ? 0 : 1]);
+        $this->setCompleted((int) $ledger['id'], !$done);
         Session::flash('success', $done ? 'Scheda contabile riaperta.' : 'Scheda contabile completata.');
         Response::redirect($this->backTo($request));
     }
 
     /**
-     * Operazioni massive come in Scadenze: Completa, Condividi con l'azienda, Non condividere.
+     * Operazioni massive come in Scadenze: Completa, Riapri, Condividi con l'azienda, Non condividere.
      * Ogni scheda passa dai permessi del record; condividere o nascondere spetta all'autore o al referente.
      */
     public function bulk(Request $request): void
@@ -194,6 +194,7 @@ final class AccountingLedgerController
             Response::redirect($this->backTo($request));
         }
         $done = 0;
+        $alreadyOpen = 0;
         foreach ($ids as $id) {
             $row = AccountingLedger::find($id);
             if ($row === null) {
@@ -204,7 +205,16 @@ final class AccountingLedgerController
                 continue;
             }
             if ($azione === 'completa') {
-                AccountingLedger::updateById($id, ['is_completed' => 1]);
+                $this->setCompleted($id, true);
+                $done++;
+                continue;
+            }
+            if ($azione === 'riapri') {
+                if ((int) ($row['is_completed'] ?? 0) !== 1) {
+                    $alreadyOpen++;
+                    continue;
+                }
+                $this->setCompleted($id, false);
                 $done++;
                 continue;
             }
@@ -217,15 +227,18 @@ final class AccountingLedgerController
         }
         $msg = match ($azione) {
             'completa' => $done === 1 ? '1 scheda contabile completata.' : $done . ' schede contabili completate.',
+            'riapri' => $done === 1 ? '1 scheda contabile riaperta.' : $done . ' schede contabili riaperte.',
             'condividi' => $done === 1 ? '1 scheda contabile condivisa con l\'azienda.' : $done . ' schede contabili condivise con l\'azienda.',
             default => $done === 1 ? '1 scheda contabile non più condivisa.' : $done . ' schede contabili non più condivise.',
         };
-        $skipped = count($ids) - $done;
-        if ($skipped > 0) {
-            $msg .= ' ' . ($skipped === 1 ? '1 saltata' : $skipped . ' saltate') . ' (senza permesso).';
-        }
+        $msg .= bulk_skipped_note($alreadyOpen, count($ids) - $done - $alreadyOpen);
         Session::flash('success', $msg);
         Response::redirect($this->backTo($request));
+    }
+
+    private function setCompleted(int $id, bool $completed): void
+    {
+        AccountingLedger::updateById($id, ['is_completed' => $completed ? 1 : 0]);
     }
 
     private function backTo(Request $request): string

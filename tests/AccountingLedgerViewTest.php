@@ -356,6 +356,8 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('<form method="post" action="/app/schede-contabili/massive" data-ledger-select>', $html);
         $this->assertStringContainsString('<input type="hidden" name="to" value="/app/schede-contabili?centro_costo%5B0%5D=Sede&amp;centro_costo%5B1%5D=Bar&amp;stato=completate">', $html);
         $this->assertStringContainsString('name="azione" value="completa"', $html);
+        $this->assertStringContainsString('name="azione" value="riapri" data-confirm="Riaprire le schede contabili selezionate?"', $html);
+        $this->assertLessThan(strpos($html, 'value="condividi"'), strpos($html, 'value="riapri"'));
         $this->assertStringContainsString("Condividi con l'azienda</button>", $html);
         $this->assertStringContainsString('name="azione" value="nascondi"', $html);
         $this->assertStringContainsString('Non condividere</button>', $html);

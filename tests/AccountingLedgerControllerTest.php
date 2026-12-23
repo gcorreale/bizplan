@@ -353,6 +353,35 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $this->assertNotNull(AccountingLedger::find($ownerShared));
     }
 
+    public function testBulkReopenSkipsOpenAndForbiddenLedgers(): void
+    {
+        [$owner, $member, $stranger] = $this->triangle();
+        $done = $this->simpleLedger($member, 0);
+        $doneHidden = $this->simpleLedger($member, 1);
+        $open = $this->simpleLedger($member, 0);
+        $foreign = $this->simpleLedger($stranger, 0);
+        foreach ([$done, $doneHidden, $foreign] as $id) {
+            AccountingLedger::updateById($id, ['is_completed' => 1]);
+        }
+        $back = '/app/schede-contabili?centro_costo%5B0%5D=Sede&centro_costo%5B1%5D=Bar&stato=completate';
+        $this->login($owner);
+        $flow = $this->invoke('bulk', $this->request('POST', '/app/schede-contabili/massive', [
+            'azione' => 'riapri',
+            'ids' => [(string) $done, (string) $doneHidden, (string) $open, (string) $foreign],
+            'to' => $back,
+        ]));
+        $this->assertSame('redirect', $flow->kind);
+        $this->assertSame($back, $flow->target);
+        $this->assertSame('2 schede contabili riaperte. 1 saltata (già aperta). 1 saltata (senza permesso).', $_SESSION['_flash']['success'] ?? '');
+        $this->assertSame(0, (int) AccountingLedger::find($done)['is_completed']);
+        $this->assertSame(0, (int) AccountingLedger::find($doneHidden)['is_completed']);
+        $this->assertSame(1, (int) AccountingLedger::find($doneHidden)['hide_from_family']);
+        $this->assertSame(0, (int) AccountingLedger::find($open)['is_completed']);
+        $this->assertSame(1, (int) AccountingLedger::find($foreign)['is_completed']);
+        $this->assertSame(122.0, (float) AccountingLedger::find($done)['total_amount']);
+        $this->assertSame(122.0, (float) AccountingLedger::find($done)['debit_amount']);
+    }
+
     public function testCompleteTogglesSingleLedgerAndKeepsFilters(): void
     {
         $uid = $this->user('Ada', 'ada-toggle@example.test');

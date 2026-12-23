@@ -362,6 +362,7 @@ $hasFilters = $showMonthTotal
             <?php endif; ?>
           <?php else: ?>
             <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="completa" data-confirm="Segnare come completate le scadenze selezionate?"><?= icon('check', 'btn-icon') ?> Completa</button>
+            <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="riapri" data-confirm="Riaprire le scadenze selezionate?"><?= icon('undo', 'btn-icon') ?> Riapri</button>
             <?php if ($mineCount > 0): ?>
               <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le scadenze selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
               <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle scadenze selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>

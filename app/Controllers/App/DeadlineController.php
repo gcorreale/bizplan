@@ -305,12 +305,7 @@ final class DeadlineController
         $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         $done = (int) ($deadline['is_completed'] ?? 0) === 1;
         if ($done) {
-            $due = (string) ($deadline['due_on'] ?? '');
-            Deadline::updateById((int) $deadline['id'], [
-                'is_completed' => 0,
-                'prevent_auto_complete' => $due < date('Y-m-d') ? 1 : 0,
-                'alert_muted' => 0,
-            ]);
+            Deadline::updateById((int) $deadline['id'], $this->reopenFields($deadline));
             Session::flash('success', 'Scadenza riaperta.');
         } else {
             Deadline::updateById((int) $deadline['id'], [
@@ -320,6 +315,23 @@ final class DeadlineController
             Session::flash('success', 'Scadenza completata.');
         }
         Response::redirect($this->backTo($request, '/app/scadenze'));
+    }
+
+    /**
+     * Una scadenza già passata riaperta a mano non deve richiudersi da sola al prossimo controllo.
+     *
+     * @param array<string, mixed> $deadline
+     * @return array<string, int>
+     */
+    private function reopenFields(array $deadline): array
+    {
+        $due = (string) ($deadline['due_on'] ?? '');
+
+        return [
+            'is_completed' => 0,
+            'prevent_auto_complete' => $due < date('Y-m-d') ? 1 : 0,
+            'alert_muted' => 0,
+        ];
     }
 
     public function mute(Request $request): void
@@ -371,7 +383,7 @@ final class DeadlineController
             }
         }
         $ids = array_values(array_unique($ids));
-        if ($ids === [] || !in_array($azione, ['annulla', 'completa', 'elimina', 'condividi', 'nascondi', 'archivia', 'ripristina'], true)) {
+        if ($ids === [] || !in_array($azione, ['annulla', 'completa', 'riapri', 'elimina', 'condividi', 'nascondi', 'archivia', 'ripristina'], true)) {
             Session::flash('error', 'Seleziona almeno una scadenza.');
             Response::redirect($this->backTo($request, '/app/scadenze'));
         }
@@ -385,6 +397,7 @@ final class DeadlineController
             }
         }
         $done = 0;
+        $alreadyOpen = 0;
         foreach ($ids as $id) {
             $row = Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$id]);
             if (!is_array($row)) {
@@ -410,6 +423,15 @@ final class DeadlineController
                     'is_completed' => 1,
                     'alert_muted' => 1,
                 ]);
+                $done++;
+                continue;
+            }
+            if ($azione === 'riapri') {
+                if ((int) ($row['is_completed'] ?? 0) !== 1) {
+                    $alreadyOpen++;
+                    continue;
+                }
+                Deadline::updateById($id, $this->reopenFields($row));
                 $done++;
                 continue;
             }
@@ -459,6 +481,7 @@ final class DeadlineController
         }
         $msg = match ($azione) {
             'completa' => $done === 1 ? '1 scadenza completata.' : $done . ' scadenze completate.',
+            'riapri' => $done === 1 ? '1 scadenza riaperta.' : $done . ' scadenze riaperte.',
             'elimina' => $done === 1 ? '1 scadenza eliminata.' : $done . ' scadenze eliminate.',
             'condividi' => $done === 1 ? '1 scadenza condivisa con l\'azienda.' : $done . ' scadenze condivise con l\'azienda.',
             'nascondi' => $done === 1 ? '1 scadenza non più condivisa.' : $done . ' scadenze non più condivise.',
@@ -466,6 +489,9 @@ final class DeadlineController
             'ripristina' => $done === 1 ? '1 scadenza ripristinata.' : $done . ' scadenze ripristinate.',
             default => $done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.',
         };
+        if ($azione === 'riapri') {
+            $msg .= bulk_skipped_note($alreadyOpen, count($ids) - $done - $alreadyOpen);
+        }
         Session::flash('success', $msg);
         Response::redirect($this->backTo($request, '/app/scadenze'));
     }

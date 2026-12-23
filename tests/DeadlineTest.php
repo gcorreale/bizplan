@@ -1125,6 +1125,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('Annulla', $html);
         $this->assertStringContainsString('Elimina', $html);
         $this->assertStringContainsString('value="completa"', $html);
+        $this->assertStringContainsString('name="azione" value="riapri" data-confirm="Riaprire le scadenze selezionate?"', $html);
+        $this->assertLessThan(strpos($html, 'value="riapri"'), strpos($html, 'value="completa"'));
         $this->assertStringContainsString('value="condividi"', $html);
         $this->assertStringContainsString('value="nascondi"', $html);
         $this->assertStringContainsString('value="archivia"', $html);

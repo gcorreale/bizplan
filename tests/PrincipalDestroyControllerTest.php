@@ -147,6 +147,43 @@ final class PrincipalDestroyControllerTest extends DatabaseTestCase
         $this->assertGreaterThanOrEqual(2, TrashItem::countForUser($owner));
     }
 
+    public function testDeadlineBulkReopenSkipsOpenAndForbidden(): void
+    {
+        [$owner, $member] = $this->pair();
+        $stranger = User::create([
+            'name' => 'Stranger Reopen',
+            'email' => 'stranger-reopen-' . uniqid('', true) . '@example.test',
+            'password' => 'not-a-login-hash',
+            'status' => 1,
+        ]);
+        Household::ensure($stranger);
+        $base = ['shared_with_family' => 0, 'is_active' => 1, 'amount' => 120];
+        $past = Deadline::create($base + ['user_id' => $member, 'title' => 'Passata chiusa', 'due_on' => date('Y-m-d', strtotime('-10 days')), 'is_completed' => 1, 'alert_muted' => 1]);
+        $future = Deadline::create($base + ['user_id' => $member, 'title' => 'Futura chiusa', 'due_on' => date('Y-m-d', strtotime('+10 days')), 'is_completed' => 1, 'alert_muted' => 1]);
+        $open = Deadline::create($base + ['user_id' => $member, 'title' => 'Già aperta', 'due_on' => date('Y-m-d', strtotime('+5 days')), 'is_completed' => 0]);
+        $foreign = Deadline::create($base + ['user_id' => $stranger, 'title' => 'Altrui', 'due_on' => date('Y-m-d', strtotime('+5 days')), 'is_completed' => 1]);
+        $this->login($owner);
+        $back = '/app/scadenze?stato=completate&centro_costo=Bar';
+        $flow = $this->invokeDestroy(new DeadlineController(), 'bulk', new Request('POST', '/app/scadenze/massive', [], [
+            'azione' => 'riapri',
+            'ids' => [(string) $past, (string) $future, (string) $open, (string) $foreign],
+            'to' => $back,
+        ], []));
+        $this->assertSame('redirect', $flow->kind);
+        $this->assertSame($back, $flow->target);
+        $this->assertSame('2 scadenze riaperte. 1 saltata (già aperta). 1 saltata (senza permesso).', $_SESSION['_flash']['success'] ?? '');
+        $pastRow = Deadline::find($past);
+        $this->assertSame(0, (int) $pastRow['is_completed']);
+        $this->assertSame(1, (int) $pastRow['prevent_auto_complete']);
+        $this->assertSame(0, (int) $pastRow['alert_muted']);
+        $futureRow = Deadline::find($future);
+        $this->assertSame(0, (int) $futureRow['is_completed']);
+        $this->assertSame(0, (int) $futureRow['prevent_auto_complete']);
+        $this->assertSame(120.0, (float) $futureRow['amount']);
+        $this->assertSame(0, (int) Deadline::find($open)['is_completed']);
+        $this->assertSame(1, (int) Deadline::find($foreign)['is_completed']);
+    }
+
     public function testContactControllerDestroyAsPrincipal(): void
     {
         [$owner, $member] = $this->pair();

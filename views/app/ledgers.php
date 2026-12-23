@@ -179,6 +179,7 @@ $fmtDate = static function (string $raw): string {
     </label>
     <?php if ($manageCount > 0): ?>
       <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="completa" data-confirm="Segnare come completate le schede contabili selezionate?"><?= icon('check', 'btn-icon') ?> Completa</button>
+      <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="riapri" data-confirm="Riaprire le schede contabili selezionate?"><?= icon('undo', 'btn-icon') ?> Riapri</button>
       <?php if ($mineCount > 0): ?>
         <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="condividi" data-confirm="Condividere con l'azienda le schede contabili selezionate?"><?= icon('users', 'btn-icon') ?> Condividi con l'azienda</button>
         <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="nascondi" data-confirm="Togliere la condivisione con l'azienda alle schede contabili selezionate?"><?= icon('user', 'btn-icon') ?> Non condividere</button>

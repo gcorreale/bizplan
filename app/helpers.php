@@ -206,6 +206,20 @@ function url(string $path = '/'): string
     return App::url($path);
 }
 
+/** Coda del messaggio delle azioni massive: voci saltate perché già aperte o senza permesso. */
+function bulk_skipped_note(int $alreadyOpen, int $noPermission): string
+{
+    $note = '';
+    if ($alreadyOpen > 0) {
+        $note .= ' ' . ($alreadyOpen === 1 ? '1 saltata (già aperta).' : $alreadyOpen . ' saltate (già aperte).');
+    }
+    if ($noPermission > 0) {
+        $note .= ' ' . ($noPermission === 1 ? '1 saltata (senza permesso).' : $noPermission . ' saltate (senza permesso).');
+    }
+
+    return $note;
+}
+
 /**
  * Accetta solo path interni sotto /app (con query string opzionale).
  * Rifiuta URL assoluti, protocol-relative e path fuori da /app → niente open redirect.

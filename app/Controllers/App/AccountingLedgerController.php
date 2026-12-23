@@ -313,105 +313,12 @@ final class AccountingLedgerController
     /** @return array<string, mixed> */
     private function payload(Request $request): array
     {
-        $errors = Validator::validate($request->all(), [
-            'subject' => 'required',
-            'invoice_on' => 'required',
-            'taxable_amount' => 'required',
-            'vat_percent' => 'required',
-            'debit_amount' => 'required',
-            'credit_amount' => 'required',
-            'payment_description' => 'required',
-            'cost_center' => 'required',
-        ]);
-        $invoiceOn = parse_date_ymd($request->string('invoice_on'));
-        if ($invoiceOn === '') {
-            $errors['invoice_on'] = 'Indica la data fattura.';
-        }
-        $amounts = [];
-        foreach ([
-            'taxable_amount' => 'Imponibile',
-            'debit_amount' => 'Dare',
-            'credit_amount' => 'Avere',
-        ] as $field => $label) {
-            $parsed = parse_signed_amount_it($request->input($field));
-            if ($parsed === null) {
-                $errors[$field] = $label . ' non valido.';
-            } else {
-                $amounts[$field] = round($parsed, 2);
-            }
-        }
-        if (trim((string) $request->input('vat_percent', '')) === '') {
-            $errors['vat_percent'] = 'Indica l\'IVA in percentuale.';
-        }
-        $percents = [];
-        foreach ([
-            'pension_fund_percent' => 'La cassa',
-            'vat_percent' => 'L\'IVA',
-            'withholding_percent' => 'La ritenuta d\'acconto',
-        ] as $field => $label) {
-            $raw = trim((string) $request->input($field, ''));
-            $percents[$field] = 0.0;
-            if ($raw === '' || isset($errors[$field])) {
-                continue;
-            }
-            $parsed = parse_signed_amount_it($raw);
-            if ($parsed === null || $parsed < 0 || $parsed > 100) {
-                $errors[$field] = $label . ' deve essere una percentuale tra 0 e 100.';
-            } else {
-                $percents[$field] = round($parsed, 2);
-            }
-        }
-        $manual = [];
-        foreach (AccountingLedger::DERIVED_AMOUNTS as $field => $label) {
-            if ((string) $request->input($field . '_manual', '0') !== '1') {
-                continue;
-            }
-            $parsed = parse_signed_amount_it($request->input($field));
-            if ($parsed === null) {
-                $errors[$field] = $label . ' non valido.';
-            } else {
-                $manual[$field] = round($parsed, 2);
-            }
-        }
-        $paidOn = parse_date_ymd($request->string('paid_on'));
-        $daysRaw = trim((string) $request->input('collection_days', ''));
-        $days = null;
-        if ($daysRaw !== '') {
-            if (!preg_match('/^-?\d+$/', $daysRaw)) {
-                $errors['collection_days'] = 'I giorni di incasso devono essere un numero intero.';
-            } else {
-                $days = (int) $daysRaw;
-            }
-        } elseif ($paidOn !== '' && $invoiceOn !== '') {
-            $days = AccountingLedger::daysBetween($invoiceOn, $paidOn);
-        }
-        if ($errors !== []) {
-            Validator::fail($request, $errors);
+        $parsed = AccountingLedger::validatedPayload($request->all());
+        if (empty($parsed['ok'])) {
+            Validator::fail($request, is_array($parsed['errors'] ?? null) ? $parsed['errors'] : []);
         }
 
-        $calc = AccountingLedger::amounts(
-            $amounts['taxable_amount'],
-            $percents['pension_fund_percent'],
-            $percents['vat_percent'],
-            $percents['withholding_percent'],
-            $manual
-        );
-
-        return [
-            'subject' => mb_substr($request->string('subject'), 0, 160),
-            'invoice_on' => $invoiceOn,
-            'description' => mb_substr($request->string('description'), 0, 240),
-            'taxable_amount' => $amounts['taxable_amount'],
-            ...$calc,
-            'debit_amount' => $amounts['debit_amount'],
-            'credit_amount' => $amounts['credit_amount'],
-            'collection_days' => $days,
-            'paid_on' => $paidOn,
-            'payment_description' => mb_substr($request->string('payment_description'), 0, 240),
-            'cost_center' => mb_substr($request->string('cost_center'), 0, 120),
-            'notes' => mb_substr($request->string('notes'), 0, 4000),
-            'hide_from_family' => $request->bool('hide_from_family') ? 1 : 0,
-        ];
+        return $parsed['data'];
     }
 
     private function storeAttachments(Request $request, int $ledgerId, int $userId): void

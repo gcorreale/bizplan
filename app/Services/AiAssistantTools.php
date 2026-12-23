@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Core\Database;
 use App\Models\Account;
+use App\Models\AccountingLedger;
 use App\Models\Category;
 use App\Models\CommercialDoc;
 use App\Models\CompanyAsset;
@@ -400,6 +401,79 @@ final class AiAssistantTools
             }
         }
 
+        if (module_enabled($user, 'ledgers')) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'list_ledgers',
+                    'description' => 'Cerca o elenca schede contabili (soggetto, descrizione, note, centro di costo, importi). Usalo per trovare una scheda o un importo.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'query' => [
+                                'type' => 'string',
+                                'description' => 'Testo o importo da cercare (soggetto, descrizione, note, pagamento, centro di costo, importi).',
+                            ],
+                            'subject' => [
+                                'type' => 'string',
+                                'description' => 'Soggetto esatto, se noto.',
+                            ],
+                            'cost_center' => [
+                                'type' => 'string',
+                                'description' => 'Centro di costo esatto, se noto.',
+                            ],
+                            'date_from' => ['type' => 'string', 'description' => 'Dal YYYY-MM-DD (data fattura).'],
+                            'date_to' => ['type' => 'string', 'description' => 'Al YYYY-MM-DD (data fattura).'],
+                            'status' => [
+                                'type' => 'string',
+                                'enum' => ['', 'open', 'completed'],
+                                'description' => 'Stato: open (da completare), completed, oppure vuoto per tutte.',
+                            ],
+                            'limit' => ['type' => 'integer', 'description' => 'Max risultati (default 15, max 40).'],
+                        ],
+                    ],
+                ],
+            ];
+            if ($uid > 0 && HouseholdAccess::can($uid, 'ledgers', HouseholdAccess::ACTION_EDIT)) {
+                $tools[] = [
+                    'type' => 'function',
+                    'function' => [
+                        'name' => 'create_ledger',
+                        'description' => 'Propone la creazione di una scheda contabile. Verrà chiesta conferma all’utente prima del salvataggio. Non modifica e non cancella schede esistenti. La descrizione è facoltativa. Cassa, IVA, totale, ritenuta e netto si calcolano come nel form, salvo importi manuali.',
+                        'parameters' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'subject' => ['type' => 'string', 'description' => 'Soggetto / cliente o fornitore (obbligatorio).'],
+                                'invoice_on' => ['type' => 'string', 'description' => 'Data fattura YYYY-MM-DD (obbligatoria).'],
+                                'description' => ['type' => 'string', 'description' => 'Descrizione facoltativa.'],
+                                'taxable_amount' => ['type' => 'string', 'description' => 'Imponibile, es. 1000 oppure 1.000,00. Accetta il segno meno.'],
+                                'pension_fund_percent' => ['type' => 'string', 'description' => 'Cassa in percentuale, 0-100. Se omessa vale 0.'],
+                                'vat_percent' => ['type' => 'string', 'description' => 'IVA in percentuale, 0-100 (obbligatoria).'],
+                                'withholding_percent' => ['type' => 'string', 'description' => 'Ritenuta d’acconto in percentuale, 0-100. Se omessa vale 0.'],
+                                'debit_amount' => ['type' => 'string', 'description' => 'Dare (obbligatorio).'],
+                                'credit_amount' => ['type' => 'string', 'description' => 'Avere (obbligatorio).'],
+                                'payment_description' => ['type' => 'string', 'description' => 'Descrizione pagamento (obbligatoria).'],
+                                'cost_center' => ['type' => 'string', 'description' => 'Centro di costo (obbligatorio).'],
+                                'paid_on' => ['type' => 'string', 'description' => 'Data pagamento YYYY-MM-DD, facoltativa.'],
+                                'collection_days' => ['type' => 'string', 'description' => 'Giorni di incasso, numero intero facoltativo.'],
+                                'notes' => ['type' => 'string', 'description' => 'Note facoltative.'],
+                                'hide_from_family' => ['type' => 'boolean', 'description' => 'True per nascondere la scheda agli altri componenti.'],
+                                'pension_fund_amount' => ['type' => 'string', 'description' => 'Importo cassa manuale, solo se diverso dal calcolo.'],
+                                'vat_amount' => ['type' => 'string', 'description' => 'Importo IVA manuale, solo se diverso dal calcolo.'],
+                                'total_amount' => ['type' => 'string', 'description' => 'Totale fattura manuale, solo se diverso dal calcolo.'],
+                                'withholding_amount' => ['type' => 'string', 'description' => 'Importo ritenuta manuale, solo se diverso dal calcolo.'],
+                                'net_amount' => ['type' => 'string', 'description' => 'Netto manuale, solo se diverso dal calcolo.'],
+                            ],
+                            'required' => [
+                                'subject', 'invoice_on', 'taxable_amount', 'vat_percent',
+                                'debit_amount', 'credit_amount', 'payment_description', 'cost_center',
+                            ],
+                        ],
+                    ],
+                ];
+            }
+        }
+
         $tools[] = [
             'type' => 'function',
             'function' => [
@@ -645,7 +719,7 @@ final class AiAssistantTools
                             'enum' => [
                                 'all', 'contacts', 'quotes', 'orders', 'invoices', 'ddt',
                                 'deadlines', 'events', 'documents', 'files', 'transactions',
-                                'warehouse', 'work_reports', 'board', 'people', 'roles',
+                                'ledgers', 'warehouse', 'work_reports', 'board', 'people', 'roles',
                                 'shifts', 'shopping', 'categories',
                             ],
                             'description' => 'Sezione da cercare. Usa all se non è chiaro.',
@@ -675,10 +749,12 @@ final class AiAssistantTools
             'create_contact' => self::createContact($arguments, $userId, $user),
             'create_transaction' => self::createTransaction($arguments, $userId, $user),
             'create_work_report' => self::createWorkReport($arguments, $userId, $user),
+            'create_ledger' => self::createLedger($arguments, $userId, $user),
             'list_deadlines' => self::listDeadlines($arguments, $userId, $user),
             'list_events' => self::listEvents($arguments, $userId, $user),
             'list_contacts' => self::listContacts($arguments, $userId, $user),
             'list_transactions' => self::listTransactions($arguments, $userId, $user),
+            'list_ledgers' => self::listLedgers($arguments, $userId, $user),
             'list_work_reports' => self::listWorkReports($arguments, $userId, $user),
             'list_shifts' => self::listShifts($arguments, $userId, $user),
             'list_board' => self::listBoard($arguments, $userId, $user),
@@ -700,7 +776,7 @@ final class AiAssistantTools
     {
         return in_array($name, [
             'create_event', 'create_deadline', 'create_contact',
-            'create_transaction', 'create_work_report',
+            'create_transaction', 'create_work_report', 'create_ledger',
         ], true);
     }
 
@@ -725,6 +801,9 @@ final class AiAssistantTools
             'create_work_report' => 'Rapportino'
                 . (trim((string) ($arguments['client_name'] ?? '')) !== '' ? ' per «' . trim(mb_substr((string) $arguments['client_name'], 0, 60)) . '»' : '')
                 . (trim((string) ($arguments['work_description'] ?? '')) !== '' ? ': ' . trim(mb_substr((string) $arguments['work_description'], 0, 80)) : ''),
+            'create_ledger' => 'Scheda contabile «' . trim(mb_substr((string) ($arguments['subject'] ?? ''), 0, 80)) . '»'
+                . (trim((string) ($arguments['invoice_on'] ?? '')) !== '' ? ' del ' . trim((string) $arguments['invoice_on']) : '')
+                . (trim((string) ($arguments['taxable_amount'] ?? '')) !== '' ? ', imponibile ' . trim((string) $arguments['taxable_amount']) : ''),
             default => $name,
         };
     }
@@ -1466,6 +1545,101 @@ final class AiAssistantTools
      * @param array<string, mixed> $arguments
      * @return array{ok:bool,message:string,data?:mixed}
      */
+    private static function listLedgers(array $arguments, int $userId, ?array $user): array
+    {
+        if (!module_enabled($user, 'ledgers')) {
+            return ['ok' => false, 'message' => 'Il modulo Schede contabili non è attivo sul tuo profilo.'];
+        }
+        $limit = max(1, min(40, (int) ($arguments['limit'] ?? 15)));
+        $status = trim((string) ($arguments['status'] ?? ''));
+        if (!in_array($status, ['', 'open', 'completed'], true)) {
+            $status = '';
+        }
+        $filters = [
+            'q' => trim((string) ($arguments['query'] ?? '')),
+            'subject' => trim((string) ($arguments['subject'] ?? '')),
+            'cost_center' => trim((string) ($arguments['cost_center'] ?? '')),
+            'from' => trim((string) ($arguments['date_from'] ?? '')),
+            'to' => trim((string) ($arguments['date_to'] ?? '')),
+            'status' => $status,
+        ];
+        $ids = HouseholdAccess::visibleMemberIds($userId, 'ledgers');
+        $rows = array_slice(AccountingLedger::filtered($ids, $filters, 5000, $userId), 0, $limit);
+        $items = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            $items[] = [
+                'id' => $id,
+                'subject' => (string) ($row['subject'] ?? ''),
+                'invoice_on' => (string) ($row['invoice_on'] ?? ''),
+                'description' => (string) ($row['description'] ?? ''),
+                'taxable_amount' => money((float) ($row['taxable_amount'] ?? 0)),
+                'vat_percent' => (string) ($row['vat_percent'] ?? ''),
+                'total_amount' => money((float) ($row['total_amount'] ?? 0)),
+                'debit_amount' => money((float) ($row['debit_amount'] ?? 0)),
+                'credit_amount' => money((float) ($row['credit_amount'] ?? 0)),
+                'cost_center' => (string) ($row['cost_center'] ?? ''),
+                'payment_description' => (string) ($row['payment_description'] ?? ''),
+                'is_completed' => (int) ($row['is_completed'] ?? 0) === 1,
+                'owner' => (string) ($row['owner_name'] ?? ''),
+                'url' => '/app/schede-contabili/' . $id,
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => $items === [] ? 'Nessuna scheda contabile trovata.' : ('Trovate ' . count($items) . ' schede contabili.'),
+            'data' => ['items' => $items, 'count' => count($items), 'url' => '/app/schede-contabili'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function createLedger(array $arguments, int $userId, ?array $user): array
+    {
+        if ($deny = self::denyUnlessCanEdit($userId, $user, 'ledgers', 'ledgers')) {
+            return $deny;
+        }
+        $input = $arguments;
+        foreach (array_keys(AccountingLedger::DERIVED_AMOUNTS) as $field) {
+            if (!array_key_exists($field, $input)) {
+                continue;
+            }
+            $raw = $input[$field];
+            if ($raw === null || $raw === '') {
+                continue;
+            }
+            $input[$field . '_manual'] = '1';
+        }
+        $parsed = AccountingLedger::validatedPayload($input);
+        if (empty($parsed['ok']) || !is_array($parsed['data'] ?? null)) {
+            return [
+                'ok' => false,
+                'message' => (string) ($parsed['message'] ?? 'Dati della scheda contabile non validi.'),
+            ];
+        }
+        $id = AccountingLedger::create(['user_id' => $userId, ...$parsed['data']]);
+
+        return [
+            'ok' => true,
+            'message' => 'Scheda contabile creata.',
+            'data' => [
+                'id' => $id,
+                'subject' => (string) $parsed['data']['subject'],
+                'invoice_on' => (string) $parsed['data']['invoice_on'],
+                'taxable_amount' => money((float) $parsed['data']['taxable_amount']),
+                'total_amount' => money((float) $parsed['data']['total_amount']),
+                'url' => '/app/schede-contabili/' . $id,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
     private static function searchDocuments(array $arguments, int $userId, ?array $user): array
     {
         $query = trim(mb_substr((string) ($arguments['query'] ?? ''), 0, 120));
@@ -1748,6 +1922,7 @@ final class AiAssistantTools
             'documents' => '/app/documenti',
             'files' => '/app/file',
             'transactions' => '/app/movimenti',
+            'ledgers' => '/app/schede-contabili',
             'warehouse' => '/app/magazzino',
             'work_reports' => '/app/rapportini',
             'board' => '/app/bacheca',

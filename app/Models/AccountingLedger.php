@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Core\App;
 use App\Core\Database;
 use App\Core\Response;
+use App\Core\Validator;
 
 final class AccountingLedger extends UserScopedModel
 {
@@ -331,6 +332,145 @@ final class AccountingLedger extends UserScopedModel
         $sum['balance'] = round($sum['debit_amount'] - $sum['credit_amount'], 2);
 
         return $sum;
+    }
+
+    /**
+     * Stessa validazione e stessi calcoli del form Nuova scheda / modifica.
+     * La descrizione è facoltativa. Cassa % e ritenuta vuote valgono 0.
+     *
+     * @param array<string, mixed> $input
+     * @return array{ok:true,data:array<string,mixed>}|array{ok:false,errors:array<string,string>,message:string}
+     */
+    public static function validatedPayload(array $input): array
+    {
+        $errors = Validator::validate($input, [
+            'subject' => 'required',
+            'invoice_on' => 'required',
+            'taxable_amount' => 'required',
+            'vat_percent' => 'required',
+            'debit_amount' => 'required',
+            'credit_amount' => 'required',
+            'payment_description' => 'required',
+            'cost_center' => 'required',
+        ]);
+        $invoiceOn = parse_date_ymd(self::inputText($input, 'invoice_on'));
+        if ($invoiceOn === '') {
+            $errors['invoice_on'] = 'Indica la data fattura.';
+        }
+        $amounts = [];
+        foreach ([
+            'taxable_amount' => 'Imponibile',
+            'debit_amount' => 'Dare',
+            'credit_amount' => 'Avere',
+        ] as $field => $label) {
+            $parsed = parse_signed_amount_it($input[$field] ?? null);
+            if ($parsed === null) {
+                $errors[$field] = $label . ' non valido.';
+            } else {
+                $amounts[$field] = round($parsed, 2);
+            }
+        }
+        if (trim(self::inputText($input, 'vat_percent')) === '') {
+            $errors['vat_percent'] = 'Indica l\'IVA in percentuale.';
+        }
+        $percents = [];
+        foreach ([
+            'pension_fund_percent' => 'La cassa',
+            'vat_percent' => 'L\'IVA',
+            'withholding_percent' => 'La ritenuta d\'acconto',
+        ] as $field => $label) {
+            $raw = trim(self::inputText($input, $field));
+            $percents[$field] = 0.0;
+            if ($raw === '' || isset($errors[$field])) {
+                continue;
+            }
+            $parsed = parse_signed_amount_it($raw);
+            if ($parsed === null || $parsed < 0 || $parsed > 100) {
+                $errors[$field] = $label . ' deve essere una percentuale tra 0 e 100.';
+            } else {
+                $percents[$field] = round($parsed, 2);
+            }
+        }
+        $manual = [];
+        foreach (self::DERIVED_AMOUNTS as $field => $label) {
+            if (self::inputText($input, $field . '_manual') !== '1') {
+                continue;
+            }
+            $parsed = parse_signed_amount_it($input[$field] ?? null);
+            if ($parsed === null) {
+                $errors[$field] = $label . ' non valido.';
+            } else {
+                $manual[$field] = round($parsed, 2);
+            }
+        }
+        $paidOn = parse_date_ymd(self::inputText($input, 'paid_on'));
+        $daysRaw = trim(self::inputText($input, 'collection_days'));
+        $days = null;
+        if ($daysRaw !== '') {
+            if (!preg_match('/^-?\d+$/', $daysRaw)) {
+                $errors['collection_days'] = 'I giorni di incasso devono essere un numero intero.';
+            } else {
+                $days = (int) $daysRaw;
+            }
+        } elseif ($paidOn !== '' && $invoiceOn !== '') {
+            $days = self::daysBetween($invoiceOn, $paidOn);
+        }
+        if ($errors !== []) {
+            return [
+                'ok' => false,
+                'errors' => $errors,
+                'message' => implode(' ', array_values($errors)),
+            ];
+        }
+
+        $calc = self::amounts(
+            $amounts['taxable_amount'],
+            $percents['pension_fund_percent'],
+            $percents['vat_percent'],
+            $percents['withholding_percent'],
+            $manual
+        );
+
+        return [
+            'ok' => true,
+            'data' => [
+                'subject' => mb_substr(trim(self::inputText($input, 'subject')), 0, 160),
+                'invoice_on' => $invoiceOn,
+                'description' => mb_substr(trim(self::inputText($input, 'description')), 0, 240),
+                'taxable_amount' => $amounts['taxable_amount'],
+                ...$calc,
+                'debit_amount' => $amounts['debit_amount'],
+                'credit_amount' => $amounts['credit_amount'],
+                'collection_days' => $days,
+                'paid_on' => $paidOn,
+                'payment_description' => mb_substr(trim(self::inputText($input, 'payment_description')), 0, 240),
+                'cost_center' => mb_substr(trim(self::inputText($input, 'cost_center')), 0, 120),
+                'notes' => mb_substr(trim(self::inputText($input, 'notes')), 0, 4000),
+                'hide_from_family' => self::inputFlag($input, 'hide_from_family') ? 1 : 0,
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $input */
+    private static function inputText(array $input, string $key): string
+    {
+        $value = $input[$key] ?? '';
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        return is_string($value) ? $value : '';
+    }
+
+    /** @param array<string, mixed> $input */
+    private static function inputFlag(array $input, string $key): bool
+    {
+        $value = $input[$key] ?? null;
+
+        return $value === true || $value === 1 || $value === '1' || $value === 'on' || $value === 'yes';
     }
 
     public static function daysBetween(string $from, string $to): ?int

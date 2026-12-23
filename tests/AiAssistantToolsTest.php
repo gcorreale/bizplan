@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Core\Database;
 use App\Models\Account;
+use App\Models\AccountingLedger;
 use App\Models\Category;
 use App\Models\CommercialDoc;
 use App\Models\CompanyAsset;
@@ -125,6 +126,15 @@ final class AiAssistantToolsTest extends DatabaseTestCase
         $this->assertNotContains('list_events', $names);
         $this->assertContains('list_deadlines', $names);
         $this->assertContains('search_app', $names);
+        $this->assertContains('list_ledgers', $names);
+
+        $noLedgers = AiAssistantTools::definitions([
+            'id' => 1,
+            'modules_json' => json_encode(['ledgers' => false], JSON_THROW_ON_ERROR),
+        ]);
+        $ledgerNames = array_map(static fn (array $t): string => (string) ($t['function']['name'] ?? ''), $noLedgers);
+        $this->assertNotContains('list_ledgers', $ledgerNames);
+        $this->assertNotContains('create_ledger', $ledgerNames);
     }
 
     public function testSearchAppFindsAcrossModules(): void
@@ -606,13 +616,202 @@ final class AiAssistantToolsTest extends DatabaseTestCase
         $names = array_map(static fn (array $t): string => (string) ($t['function']['name'] ?? ''), $tools);
         foreach ([
             'list_contacts', 'list_documents', 'list_files', 'list_people',
-            'list_roles', 'list_shopping', 'list_categories', 'search_app',
+            'list_roles', 'list_shopping', 'list_categories', 'list_ledgers', 'create_ledger', 'search_app',
         ] as $expected) {
             $this->assertContains($expected, $names);
         }
         $this->assertFalse(AiAssistantTools::mutatesData('list_documents'));
         $this->assertFalse(AiAssistantTools::mutatesData('list_shopping'));
+        $this->assertFalse(AiAssistantTools::mutatesData('list_ledgers'));
         $this->assertFalse(AiAssistantTools::mutatesData('search_app'));
+        $this->assertTrue(AiAssistantTools::mutatesData('create_ledger'));
+        $roleForm = (string) file_get_contents(dirname(__DIR__) . '/views/app/household-role-form.php');
+        $this->assertStringContainsString('HouseholdAccess::sections()', $roleForm);
+        $this->assertSame('Schede contabili', HouseholdAccess::sections()['ledgers']);
+    }
+
+    public function testCreateAndListLedgersUseFormCalculations(): void
+    {
+        $uid = $this->user('Ledgers', 'ai-ledgers@example.test');
+        $user = ['id' => $uid, 'modules_json' => ''];
+
+        $created = AiAssistantTools::run('create_ledger', [
+            'subject' => 'Studio Verdi',
+            'invoice_on' => '2026-12-10',
+            'description' => '',
+            'taxable_amount' => '1.000,00',
+            'pension_fund_percent' => '4',
+            'vat_percent' => '22',
+            'withholding_percent' => '20',
+            'debit_amount' => '1.068,80',
+            'credit_amount' => '0',
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+        ], $uid, $user);
+        $this->assertTrue($created['ok'], (string) ($created['message'] ?? ''));
+        $row = AccountingLedger::find((int) ($created['data']['id'] ?? 0));
+        $this->assertNotNull($row);
+        $this->assertSame('Studio Verdi', $row['subject']);
+        $this->assertSame('', (string) $row['description']);
+        $this->assertEqualsWithDelta(1000.0, (float) $row['taxable_amount'], 0.001);
+        $this->assertEqualsWithDelta(40.0, (float) $row['pension_fund_amount'], 0.001);
+        $this->assertEqualsWithDelta(228.8, (float) $row['vat_amount'], 0.001);
+        $this->assertEqualsWithDelta(1268.8, (float) $row['total_amount'], 0.001);
+        $this->assertEqualsWithDelta(200.0, (float) $row['withholding_amount'], 0.001);
+        $this->assertEqualsWithDelta(1068.8, (float) $row['net_amount'], 0.001);
+        $this->assertSame('Sede', $row['cost_center']);
+
+        $listed = AiAssistantTools::run('list_ledgers', [
+            'query' => 'Verdi',
+            'limit' => 10,
+        ], $uid, $user);
+        $this->assertTrue($listed['ok']);
+        $this->assertSame(1, (int) ($listed['data']['count'] ?? 0));
+        $this->assertSame('Studio Verdi', $listed['data']['items'][0]['subject']);
+
+        $byAmount = AiAssistantTools::run('list_ledgers', [
+            'query' => '1.000,00',
+            'limit' => 10,
+        ], $uid, $user);
+        $this->assertTrue($byAmount['ok']);
+        $this->assertSame(1, (int) ($byAmount['data']['count'] ?? 0));
+
+        $missing = AiAssistantTools::run('create_ledger', [
+            'subject' => 'Senza centro',
+            'invoice_on' => '2026-12-11',
+            'taxable_amount' => '100',
+            'vat_percent' => '22',
+            'debit_amount' => '122',
+            'credit_amount' => '0',
+            'payment_description' => 'Bonifico',
+        ], $uid, $user);
+        $this->assertFalse($missing['ok']);
+        $this->assertSame(1, (int) Database::fetch('SELECT COUNT(*) AS c FROM accounting_ledgers WHERE user_id = ?', [$uid])['c']);
+    }
+
+    public function testLedgersDeniedWhenModuleDisabled(): void
+    {
+        $uid = $this->user('NoLedgers', 'ai-no-ledgers@example.test');
+        $user = ['id' => $uid, 'modules_json' => json_encode(['ledgers' => false], JSON_THROW_ON_ERROR)];
+
+        $listed = AiAssistantTools::run('list_ledgers', ['query' => 'Verdi'], $uid, $user);
+        $this->assertFalse($listed['ok']);
+        $this->assertStringContainsString('schede contabili', strtolower((string) $listed['message']));
+
+        $created = AiAssistantTools::run('create_ledger', [
+            'subject' => 'Studio Verdi',
+            'invoice_on' => '2026-12-10',
+            'taxable_amount' => '100',
+            'vat_percent' => '22',
+            'debit_amount' => '122',
+            'credit_amount' => '0',
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+        ], $uid, $user);
+        $this->assertFalse($created['ok']);
+        $this->assertSame(0, (int) Database::fetch('SELECT COUNT(*) AS c FROM accounting_ledgers WHERE user_id = ?', [$uid])['c']);
+    }
+
+    public function testLedgerToolsRespectViewAndEditPermissions(): void
+    {
+        $owner = $this->user('OwnerLedgers', 'ai-owner-ledgers@example.test');
+        $guest = $this->user('GuestLedgers', 'ai-guest-ledgers@example.test');
+        Household::ensure($owner);
+        Household::ensure($guest);
+        $invite = Household::invite($owner, 'ai-guest-ledgers@example.test');
+        Household::acceptToken($guest, $invite['token']);
+        HouseholdPerson::syncFromMembers($owner);
+
+        AccountingLedger::create([
+            'user_id' => $owner,
+            'subject' => 'Condivisa Owner',
+            'invoice_on' => '2026-12-01',
+            'description' => 'Visibile',
+            'taxable_amount' => 100,
+            'pension_fund_percent' => 0,
+            'pension_fund_amount' => 0,
+            'vat_percent' => 22,
+            'vat_amount' => 22,
+            'total_amount' => 122,
+            'withholding_percent' => 0,
+            'withholding_amount' => 0,
+            'net_amount' => 122,
+            'debit_amount' => 122,
+            'credit_amount' => 0,
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+            'hide_from_family' => 0,
+        ]);
+        AccountingLedger::create([
+            'user_id' => $guest,
+            'subject' => 'Propria Guest',
+            'invoice_on' => '2026-12-02',
+            'description' => '',
+            'taxable_amount' => 50,
+            'pension_fund_percent' => 0,
+            'pension_fund_amount' => 0,
+            'vat_percent' => 22,
+            'vat_amount' => 11,
+            'total_amount' => 61,
+            'withholding_percent' => 0,
+            'withholding_amount' => 0,
+            'net_amount' => 61,
+            'debit_amount' => 61,
+            'credit_amount' => 0,
+            'payment_description' => 'Contanti',
+            'cost_center' => 'Sede',
+            'hide_from_family' => 0,
+        ]);
+
+        $hid = Household::ensure($owner);
+        HouseholdRole::ensureDefaults($hid);
+        $collab = null;
+        foreach (HouseholdRole::listed($hid) as $role) {
+            if (($role['code'] ?? '') === 'collaboratore') {
+                $collab = $role;
+                break;
+            }
+        }
+        $this->assertNotNull($collab);
+        $perms = HouseholdAccess::defaultPermissions(true);
+        $perms['ledgers'] = ['view' => false, 'edit' => false];
+        HouseholdRole::updateRole((int) $collab['id'], $hid, [
+            'name' => (string) $collab['name'],
+            'code' => (string) $collab['code'],
+            'description' => '',
+            'is_active' => 1,
+            'sort_order' => (int) $collab['sort_order'],
+            'permissions' => $perms,
+        ]);
+
+        $guestUser = ['id' => $guest, 'modules_json' => ''];
+        $listed = AiAssistantTools::run('list_ledgers', ['limit' => 20], $guest, $guestUser);
+        $this->assertTrue($listed['ok']);
+        $subjects = array_column($listed['data']['items'] ?? [], 'subject');
+        $this->assertContains('Propria Guest', $subjects);
+        $this->assertNotContains('Condivisa Owner', $subjects);
+
+        $tools = AiAssistantTools::definitions($guestUser);
+        $names = array_map(static fn (array $t): string => (string) ($t['function']['name'] ?? ''), $tools);
+        $this->assertContains('list_ledgers', $names);
+        $this->assertNotContains('create_ledger', $names);
+
+        $created = AiAssistantTools::run('create_ledger', [
+            'subject' => 'Non salvata',
+            'invoice_on' => '2026-12-03',
+            'taxable_amount' => '10',
+            'vat_percent' => '22',
+            'debit_amount' => '12,20',
+            'credit_amount' => '0',
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+        ], $guest, $guestUser);
+        $this->assertFalse($created['ok']);
+        $this->assertStringContainsString('permesso', strtolower((string) $created['message']));
+        $this->assertSame(0, (int) Database::fetch(
+            'SELECT COUNT(*) AS c FROM accounting_ledgers WHERE user_id = ? AND subject = ?',
+            [$guest, 'Non salvata']
+        )['c']);
     }
 
     private function user(string $name, string $email): int

@@ -230,8 +230,21 @@ final class AccountingLedger extends UserScopedModel
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
             $like = '%' . $q . '%';
-            $sql .= ' AND (l.subject LIKE ? OR l.description LIKE ? OR l.payment_description LIKE ? OR l.cost_center LIKE ? OR l.notes LIKE ?)';
+            $amountSql = '';
+            $amount = self::searchAmount($q);
+            if ($amount !== null) {
+                $match = $amount < 0
+                    ? 'ABS(COALESCE(l.%s, 0) - ?) < 0.005'
+                    : 'ABS(ABS(COALESCE(l.%s, 0)) - ?) < 0.005';
+                foreach (self::SUM_AMOUNTS as $column) {
+                    $amountSql .= ' OR ' . sprintf($match, $column);
+                }
+            }
+            $sql .= ' AND (l.subject LIKE ? OR l.description LIKE ? OR l.payment_description LIKE ? OR l.cost_center LIKE ? OR l.notes LIKE ?' . $amountSql . ')';
             array_push($params, $like, $like, $like, $like, $like);
+            if ($amount !== null) {
+                array_push($params, ...array_fill(0, count(self::SUM_AMOUNTS), $amount));
+            }
         }
         $withholding = (string) ($filters['withholding'] ?? '');
         if ($withholding === 'con') {
@@ -274,6 +287,23 @@ final class AccountingLedger extends UserScopedModel
         unset($row);
 
         return $rows;
+    }
+
+    /**
+     * Importo cercato nel campo Cerca, in scrittura italiana (122, 122,00, 1.220,00, -500, € 1.220).
+     * Senza segno trova l'importo con qualsiasi segno; con il meno solo quello negativo. Lo zero non conta come importo.
+     */
+    public static function searchAmount(string $q): ?float
+    {
+        if (preg_match('/^[+\-\x{2212}]?\s*(€\s*)?\d[\d.\s\x{00A0}]*(,\d+)?\s*(€)?$/u', trim($q)) !== 1) {
+            return null;
+        }
+        $amount = parse_signed_amount_it($q);
+        if ($amount === null || abs($amount) < 0.005) {
+            return null;
+        }
+
+        return str_starts_with(str_replace("\u{2212}", '-', trim($q)), '-') ? $amount : abs($amount);
     }
 
     public const SUM_AMOUNTS = [

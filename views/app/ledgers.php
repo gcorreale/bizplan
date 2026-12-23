@@ -143,7 +143,7 @@ $fmtDate = static function (string $raw): string {
           <option value="completate" <?= $statusParam === 'completate' ? 'selected' : '' ?>>Completate</option>
         </select>
       </div>
-      <div class="field"><label for="schede-q">Cerca</label><input id="schede-q" name="q" value="<?= e($filters['q'] ?? '') ?>" placeholder="Soggetto, descrizione, note, pagamento…"></div>
+      <div class="field"><label for="schede-q">Cerca</label><input id="schede-q" name="q" value="<?= e($filters['q'] ?? '') ?>" placeholder="Soggetto, descrizione, note, pagamento o importo (es. 1.220,00)…"></div>
       <div class="field">
         <label for="schede-per-page">Risultati</label>
         <select id="schede-per-page" name="per_page">

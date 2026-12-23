@@ -262,6 +262,35 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $this->assertSame('/app/schede-contabili', $flow->target);
     }
 
+    public function testSearchByAmountFiltersListTotalsPrintAndReturn(): void
+    {
+        $uid = $this->user('Ada', 'ada-search-amount@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        $id = $this->simpleLedger($uid, 0);
+        $other = $this->simpleLedger($uid, 1);
+        AccountingLedger::updateById($other, ['taxable_amount' => 1000, 'vat_amount' => 220, 'total_amount' => 1220, 'net_amount' => 1220, 'debit_amount' => 1220]);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['q' => '1.220,00'], [], []));
+        $this->assertStringContainsString('placeholder="Soggetto, descrizione, note, pagamento o importo (es. 1.220,00)…"', $flow->body);
+        $this->assertStringContainsString('value="1.220,00"', $flow->body);
+        $this->assertStringContainsString('1 risultato', $flow->body);
+        $this->assertStringContainsString('Imponibile 1.000,00 € · Cassa 0,00 € · IVA 220,00 € · Totale 1.220,00 €', $flow->body);
+        $this->assertStringContainsString('/app/schede-contabili/' . $other . '?to=', $flow->body);
+        $this->assertStringNotContainsString('/app/schede-contabili/' . $id . '?to=', $flow->body);
+        $this->assertStringContainsString('q=1.220%2C00&amp;stampa=1', $flow->body);
+        $this->assertStringContainsString('<input type="hidden" name="to" value="/app/schede-contabili?q=1.220%2C00">', $flow->body);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['q' => '1.220,00', 'stampa' => '1'], [], []));
+        $this->assertStringContainsString('Cerca: 1.220,00', $flow->body);
+        $this->assertStringContainsString('1.220,00 €', $flow->body);
+        $this->assertStringNotContainsString('122,00 €', $flow->body);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['q' => 'Soggetto 0'], [], []));
+        $this->assertStringContainsString('1 risultato', $flow->body);
+        $this->assertStringContainsString('/app/schede-contabili/' . $id . '?to=', $flow->body);
+    }
+
     public function testOtherRequiredFieldsStillBlockSave(): void
     {
         $uid = $this->user('Ada', 'ada-required@example.test');

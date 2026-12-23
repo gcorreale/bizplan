@@ -145,6 +145,75 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertSame(56, (int) ($version['v'] ?? 0));
     }
 
+    public function testSearchFindsItalianAmountsAndKeepsTextSearch(): void
+    {
+        $uid = $this->user('Ada', 'ada-ledger-search-amount@example.test');
+        Household::ensure($uid);
+        $this->ledger($uid, 'Alfa', '2026-01-10', 1268.8, 0, [
+            'description' => 'Parcella 2026',
+            'taxable_amount' => 1000,
+            'pension_fund_percent' => 4,
+            'pension_fund_amount' => 40,
+            'vat_percent' => 22,
+            'vat_amount' => 228.8,
+            'total_amount' => 1268.8,
+            'withholding_percent' => 20,
+            'withholding_amount' => 200,
+            'net_amount' => 1068.8,
+        ]);
+        $this->ledger($uid, 'Beta', '2026-01-11', 122, 0, [
+            'description' => 'Fattura',
+            'taxable_amount' => 100,
+            'vat_percent' => 22,
+            'vat_amount' => 22,
+            'total_amount' => 122,
+        ]);
+        $this->ledger($uid, 'Nota', '2026-01-12', 0, -1220, [
+            'description' => 'Nota di credito',
+            'taxable_amount' => -1000,
+            'vat_percent' => 22,
+            'vat_amount' => -220,
+            'total_amount' => -1220,
+        ]);
+        $this->ledger($uid, 'Codice 122', '2026-01-13', 50, 0, ['description' => 'Rif. ordine']);
+        $find = static function (string $q) use ($uid): array {
+            $subjects = array_column(AccountingLedger::filtered([$uid], ['q' => $q], 100, $uid), 'subject');
+            sort($subjects);
+
+            return $subjects;
+        };
+
+        $this->assertSame(['Beta', 'Codice 122'], $find('122'));
+        $this->assertSame(['Beta'], $find('122,00'));
+        $this->assertSame(['Beta'], $find('€ 122,00'));
+        $this->assertSame(['Nota'], $find('1.220,00'));
+        $this->assertSame(['Nota'], $find('1220'));
+        $this->assertSame(['Nota'], $find('-1.220,00'));
+        $this->assertSame(['Nota'], $find("\u{2212}1.220,00"));
+        $this->assertSame([], $find('-122,00'));
+        $this->assertSame(['Alfa'], $find('228,80'));
+        $this->assertSame(['Alfa'], $find('40,00'));
+        $this->assertSame(['Alfa'], $find('200'));
+        $this->assertSame(['Alfa'], $find('1.068,80'));
+        $this->assertSame(['Alfa'], $find('1.268,80'));
+        $this->assertSame(['Alfa', 'Nota'], $find('1.000,00'));
+        $this->assertSame(['Alfa'], $find('Parcella'));
+        $this->assertSame(['Nota'], $find('credito'));
+        $this->assertSame(['Alfa'], $find('0'));
+        $this->assertSame([], $find('122 euro'));
+
+        $totals = AccountingLedger::totals(AccountingLedger::filtered([$uid], ['q' => '122,00'], 100, $uid));
+        $this->assertSame(100.0, $totals['taxable_amount']);
+        $this->assertSame(122.0, $totals['total_amount']);
+        $this->assertSame(122.0, $totals['debit_amount']);
+
+        $this->assertSame(1220.0, AccountingLedger::searchAmount('1.220,00'));
+        $this->assertSame(-500.0, AccountingLedger::searchAmount('-500'));
+        $this->assertNull(AccountingLedger::searchAmount('0,00'));
+        $this->assertNull(AccountingLedger::searchAmount('1e3'));
+        $this->assertNull(AccountingLedger::searchAmount('2026-10'));
+    }
+
     public function testStatusFilterIncludesOrExcludesCompleted(): void
     {
         $uid = $this->user('Ada', 'ada-ledger-status@example.test');

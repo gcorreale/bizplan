@@ -99,7 +99,7 @@ final class Settings
             'auth_visual_to' => '#0e2b20',
             'auth_visual_image' => '',
             'auth_login_eyebrow' => 'BizPlan',
-            'auth_login_title' => 'Bentornato nella tua casa digitale.',
+            'auth_login_title' => 'Bentornato nel tuo ufficio digitale.',
             'auth_login_text' => 'Ogni dato resta visibile solo a te. Attiva la 2FA per un livello in più.',
             'auth_register_eyebrow' => 'BizPlan',
             'auth_register_title' => 'Crea lo spazio della tua famiglia.',

@@ -30,6 +30,9 @@ final class Seeder
             }
         }
         Settings::hydrate();
+        if (Settings::get('auth_login_title') === 'Bentornato nella tua casa digitale.') {
+            Settings::put('auth_login_title', Settings::defaults()['auth_login_title']);
+        }
         if (Settings::get('theme_version', '') !== '3') {
             if (in_array(Settings::get('font_heading', ''), ['', 'Literata'], true)) {
                 Settings::put('font_heading', 'Plus Jakarta Sans');

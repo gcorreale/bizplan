@@ -9,14 +9,14 @@ use App\Core\Settings;
     <meta name="robots" content="noindex,nofollow">
     <title><?= e($title ?? 'Accesso') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=162">
+    <link rel="stylesheet" href="/assets/css/app.css?v=163">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body>
 <?php require __DIR__ . '/../partials/theme-toggle.php'; ?>
 <?= $content ?>
 <?php require __DIR__ . '/../partials/install-app.php'; ?>
-<script src="/assets/js/app.js?v=99"></script>
+<script src="/assets/js/app.js?v=100"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

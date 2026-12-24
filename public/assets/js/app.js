@@ -1851,6 +1851,43 @@ document.querySelectorAll('[data-cal-bulk]').forEach((form) => {
   refresh();
 });
 
+document.querySelectorAll('[data-tx-bulk]').forEach((form) => {
+  if (!(form instanceof HTMLFormElement)) return;
+  const picks = () => Array.from(form.querySelectorAll('[data-tx-pick]')).filter((el) => el instanceof HTMLInputElement);
+  const selectAll = form.querySelector('[data-tx-select-all]');
+  const countOut = form.querySelector('[data-tx-bulk-count]');
+  const deleteBtn = form.querySelector('[data-tx-bulk-delete]');
+  const refresh = () => {
+    const all = picks();
+    const selected = all.filter((pick) => pick.checked);
+    const count = selected.length;
+    all.forEach((pick) => {
+      pick.closest('tr')?.classList.toggle('is-picked', pick.checked);
+    });
+    if (selectAll instanceof HTMLInputElement) {
+      selectAll.checked = all.length > 0 && count === all.length;
+      selectAll.indeterminate = count > 0 && count < all.length;
+    }
+    if (countOut instanceof HTMLElement) {
+      countOut.textContent = count === 0
+        ? 'Nessun movimento selezionato'
+        : (count === 1 ? '1 movimento selezionato' : count + ' movimenti selezionati');
+    }
+    if (deleteBtn instanceof HTMLElement) {
+      deleteBtn.setAttribute('data-confirm', count === 0
+        ? 'Seleziona almeno un movimento.'
+        : (count === 1 ? 'Spostare nel cestino 1 movimento selezionato?' : 'Spostare nel cestino ' + count + ' movimenti selezionati?'));
+    }
+  };
+  selectAll?.addEventListener('change', () => {
+    if (!(selectAll instanceof HTMLInputElement)) return;
+    picks().forEach((pick) => { pick.checked = selectAll.checked; });
+    refresh();
+  });
+  picks().forEach((pick) => pick.addEventListener('change', refresh));
+  refresh();
+});
+
 document.querySelectorAll('[data-deadline-bulk]').forEach((form) => {
   if (!(form instanceof HTMLFormElement)) return;
   const picks = () => Array.from(form.querySelectorAll('[data-deadline-pick]')).filter((el) => el instanceof HTMLInputElement);

@@ -1,8 +1,9 @@
 <?php
 $transaction = $transaction ?? null;
 $old = is_array($old ?? null) ? $old : [];
-$editing = $transaction !== null;
-$planned = !$editing && !empty($planned);
+$duplicating = !empty($duplicating);
+$editing = $transaction !== null && !$duplicating;
+$planned = !$editing && !$duplicating && !empty($planned);
 $piggyEnabled = !empty($piggyEnabled);
 $preset = (string) ($presetType ?? '');
 $defaultType = ($piggyEnabled && in_array($preset, ['savings', 'withdrawal'], true)) ? $preset : 'expense';
@@ -18,23 +19,39 @@ $current = static function (string $key, mixed $fallback = '') use ($old, $trans
 $selectedType = (string) $current('type', $defaultType);
 $toCashSelected = (string) $current('to_cash', '0') === '1';
 $cashWithdrawal = $selectedType === 'withdrawal' && $toCashSelected;
-$heading = $editing ? 'Modifica movimento' : ($planned ? 'Spesa futura' : 'Nuovo movimento');
-if (!$editing && $defaultType === 'savings') {
+$heading = $editing ? 'Modifica movimento' : ($duplicating ? 'Duplica movimento' : ($planned ? 'Spesa futura' : 'Nuovo movimento'));
+if (!$editing && !$duplicating && $defaultType === 'savings') {
     $heading = 'Nuovo versamento';
-} elseif (!$editing && $defaultType === 'withdrawal') {
+} elseif (!$editing && !$duplicating && $defaultType === 'withdrawal') {
     $heading = 'Nuovo prelievo';
 }
-$backHref = in_array($selectedType, ['savings', 'withdrawal'], true) ? '/app/salvadanaio' : '/app/movimenti';
-$backLabel = in_array($selectedType, ['savings', 'withdrawal'], true) ? '← Salvadanaio' : '← Prima nota';
+$fallbackBack = in_array($selectedType, ['savings', 'withdrawal'], true) ? '/app/salvadanaio' : '/app/movimenti';
+$backTo = safe_app_path((string) ($backTo ?? $fallbackBack), $fallbackBack);
+$backLabel = str_starts_with($backTo, '/app/salvadanaio') ? '← Salvadanaio' : '← Prima nota';
 $accountLabel = $selectedType === 'withdrawal' ? 'Conto di destinazione' : ($selectedType === 'savings' ? 'Conto da cui esce' : 'Conto');
 $attachments = is_array($attachments ?? null) ? $attachments : [];
+$sourceAttachments = (int) ($sourceAttachments ?? 0);
 ?>
 <section class="card">
-  <p><a href="<?= e($backHref) ?>"><?= e($backLabel) ?></a></p>
+  <p><a href="<?= e($backTo) ?>"><?= e($backLabel) ?></a></p>
   <h2><?= e($heading) ?></h2>
+  <?php if ($duplicating && $transaction !== null): ?>
+    <p class="muted" data-tx-duplicate-note>
+      Copia di <strong><?= e((string) (($transaction['description'] ?? '') !== '' ? $transaction['description'] : movement_label((string) ($transaction['type'] ?? '')))) ?></strong>
+      del <?= e((string) ($transaction['occurred_on'] ?? '')) ?>.
+      Modifica i campi e premi <strong>Registra</strong>: viene creato un nuovo movimento, l'originale non cambia.
+      <?php if ($sourceAttachments > 0): ?>
+        Gli allegati dell'originale (<?= $sourceAttachments ?>) non vengono copiati: se servono, caricali qui sotto.
+      <?php endif; ?>
+    </p>
+  <?php endif; ?>
   <p class="muted">Se la data è successiva a oggi, il movimento non entra nel saldo dei conti e compare nella previsione della panoramica. Un trasferimento sposta il saldo tra due conti dell'azienda e non entra in entrate, uscite o budget. Un versamento nel salvadanaio non è un’uscita: viene tolto dal saldo del conto scelto. Un prelievo lo rimette su un conto, oppure lo sposta in contanti senza farlo rientrare in nessun conto.</p>
   <form class="form" method="post" action="<?= $editing ? '/app/movimenti/' . (int) $transaction['id'] : '/app/movimenti' ?>" enctype="multipart/form-data" data-transfer-form data-transfer-account-selected="<?= e((string) $current('transfer_to_account_id')) ?>">
     <?= csrf_field() ?>
+    <input type="hidden" name="to" value="<?= e($backTo) ?>">
+    <?php if ($duplicating && $transaction !== null): ?>
+      <input type="hidden" name="duplicate_of" value="<?= (int) $transaction['id'] ?>">
+    <?php endif; ?>
     <div class="grid-2">
       <div class="field">
         <label>Tipo</label>

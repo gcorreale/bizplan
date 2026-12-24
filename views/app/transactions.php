@@ -29,29 +29,8 @@ foreach ($items as $tx) {
 }
 $sort = $filters['sort'] ?? 'occurred_on';
 $dir = ($filters['dir'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
-$sortHref = static function (string $column) use ($filters, $sort, $dir): string {
-    $next = ($sort === $column && $dir === 'asc') ? 'desc' : 'asc';
-    $query = [
-        'type' => $filters['type'] ?? '',
-        'from' => $filters['from'] ?? '',
-        'to' => $filters['to'] ?? '',
-        'user_id' => (string) (int) ($filters['user_id'] ?? 0),
-        'q' => $filters['q'] ?? '',
-        'when' => $filters['when'] ?? '',
-        'categoria' => $filters['category'] ?? '',
-        'sort' => $column,
-        'dir' => $next,
-    ];
-    $query = array_filter($query, static fn ($value) => $value !== '');
-    return '/app/movimenti?' . http_build_query($query);
-};
-$sortHead = static function (string $column, string $label) use ($sort, $dir, $sortHref): string {
-    $class = 'sort-link' . ($sort === $column ? ' is-' . $dir : '');
-    return '<a class="' . $class . '" href="' . e($sortHref($column)) . '">'
-        . e($label)
-        . '<span class="sort-arrows" aria-hidden="true"><span class="sort-up">▲</span><span class="sort-down">▼</span></span></a>';
-};
-$exportQuery = [
+$currentUserId = (int) ($currentUserId ?? ($authUser['id'] ?? 0));
+$listQuery = [
     'type' => $filters['type'] ?? '',
     'from' => $filters['from'] ?? '',
     'to' => $filters['to'] ?? '',
@@ -62,8 +41,39 @@ $exportQuery = [
     'sort' => $sort,
     'dir' => $dir,
 ];
-$exportQuery = array_filter($exportQuery, static fn ($value) => $value !== '');
-$exportHref = '/app/movimenti/export' . ($exportQuery !== [] ? '?' . http_build_query($exportQuery) : '');
+$listQuery = array_filter($listQuery, static fn ($value) => $value !== '');
+$listUrl = '/app/movimenti' . ($listQuery !== [] ? '?' . http_build_query($listQuery) : '');
+$withReturn = static function (string $path) use ($listUrl): string {
+    if ($listUrl === '/app/movimenti') {
+        return $path;
+    }
+
+    return $path . '?' . http_build_query(['to' => $listUrl]);
+};
+$sortHref = static function (string $column) use ($listQuery, $sort, $dir): string {
+    $next = ($sort === $column && $dir === 'asc') ? 'desc' : 'asc';
+    $query = $listQuery;
+    $query['sort'] = $column;
+    $query['dir'] = $next;
+    $query = array_filter($query, static fn ($value) => $value !== '');
+
+    return '/app/movimenti?' . http_build_query($query);
+};
+$sortHead = static function (string $column, string $label) use ($sort, $dir, $sortHref): string {
+    $class = 'sort-link' . ($sort === $column ? ' is-' . $dir : '');
+    return '<a class="' . $class . '" href="' . e($sortHref($column)) . '">'
+        . e($label)
+        . '<span class="sort-arrows" aria-hidden="true"><span class="sort-up">▲</span><span class="sort-down">▼</span></span></a>';
+};
+$exportHref = '/app/movimenti/export' . ($listQuery !== [] ? '?' . http_build_query($listQuery) : '');
+$newHref = $withReturn('/app/movimenti/nuovo');
+$plannedHref = $newHref . (str_contains($newHref, '?') ? '&' : '?') . 'prevista=1';
+$manageCount = 0;
+foreach ($items as $tx) {
+    if (company_can_manage($tx, 'transactions', $currentUserId)) {
+        $manageCount++;
+    }
+}
 $chartSeries = is_array($chartSeries ?? null) ? $chartSeries : [];
 $chartStatus = is_array($chartStatus ?? null) ? $chartStatus : [];
 $hasTxFilters = ($filters['type'] ?? '') !== ''
@@ -78,8 +88,8 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
 <div class="page-action">
   <a class="btn btn-ghost" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#movimenti-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
   <a class="btn btn-ghost" href="<?= e($exportHref) ?>"><?= icon('download', 'btn-icon') ?> Esporta Excel</a>
-  <a class="btn btn-ghost" href="/app/movimenti/nuovo?prevista=1"><?= icon('clock', 'btn-icon') ?> Spesa futura</a>
-  <a class="btn btn-accent" href="/app/movimenti/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
+  <a class="btn btn-ghost" href="<?= e($plannedHref) ?>"><?= icon('clock', 'btn-icon') ?> Spesa futura</a>
+  <a class="btn btn-accent" href="<?= e($newHref) ?>"><?= icon('plus', 'btn-icon') ?> Nuovo movimento</a>
 </div>
 <section class="card chart-panel" data-chart-panel="prima-nota" style="margin-bottom:18px">
   <div class="section-head chart-panel-head">
@@ -191,9 +201,23 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
   <?php if (empty($items)): ?>
     <p class="muted">Nessun movimento con questi filtri.</p>
   <?php else: ?>
+  <?php if ($manageCount > 0): ?>
+  <form method="post" action="/app/movimenti/massive" data-tx-bulk>
+  <?= csrf_field() ?>
+  <input type="hidden" name="to" value="<?= e($listUrl) ?>">
+  <div class="deadline-bulk-bar tx-bulk-bar">
+    <label class="check">
+      <input type="checkbox" data-tx-select-all>
+      Seleziona tutti
+    </label>
+    <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Spostare nel cestino i movimenti selezionati?" data-tx-bulk-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
+    <span class="muted" data-tx-bulk-count>Nessun movimento selezionato</span>
+  </div>
+  <?php endif; ?>
   <table class="table table-movements">
     <thead>
       <tr>
+        <?php if ($manageCount > 0): ?><th class="tx-pick-col"><span class="sr-only">Seleziona</span></th><?php endif; ?>
         <th><?= $sortHead('occurred_on', 'Data') ?></th>
         <th><?= $sortHead('description', 'Descrizione') ?></th>
         <th><?= $sortHead('owner', 'Chi') ?></th>
@@ -212,8 +236,22 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
       $amount = (float) $tx['amount'];
       $formatted = movement_amount_prefix($type, $cashOut) . money($amount);
       $amountClass = movement_amount_class($type, $cashOut);
+      $canManage = company_can_manage($tx, 'transactions', $currentUserId);
     ?>
       <tr>
+        <?php if ($manageCount > 0): ?>
+        <td class="tx-pick-col">
+          <?php if ($canManage): ?>
+            <input
+              type="checkbox"
+              name="ids[]"
+              value="<?= (int) $tx['id'] ?>"
+              aria-label="Seleziona movimento del <?= e((string) ($tx['occurred_on'] ?? '')) ?>"
+              data-tx-pick
+            >
+          <?php endif; ?>
+        </td>
+        <?php endif; ?>
         <td><?= e($tx['occurred_on']) ?><?php if (($tx['occurred_on'] ?? '') > $today): ?> <span class="tx-badge">Prevista</span><?php endif; ?></td>
         <td><?= e($tx['description'] ?: $tx['category_name'] ?: movement_label($type)) ?><?php if (payment_method_label((string) ($tx['payment_method'] ?? '')) !== ''): ?> <span class="tx-badge"><?= e(payment_method_label((string) $tx['payment_method'])) ?></span><?php endif; ?><?php if (in_array($type, ['transfer', 'savings', 'withdrawal'], true)): ?> <span class="tx-badge"><?= e(movement_label($type)) ?></span><?php endif; ?><?php if ((int) ($tx['hide_from_family'] ?? 0) === 1): ?> <span class="tx-badge">Nascosto</span><?php endif; ?></td>
         <td><?= e($tx['owner_name'] ?? '') ?></td>
@@ -225,12 +263,11 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
           <td class="num<?= in_array($type, ['savings', 'withdrawal'], true) && $amountClass !== '' ? ' ' . e($amountClass) : '' ?>"><?= in_array($type, ['savings', 'withdrawal'], true) ? e($formatted) : '' ?></td>
         <?php endif; ?>
         <td>
-          <?php if (company_can_manage($tx, 'transactions', (int) ($authUser['id'] ?? 0))): ?>
+          <?php if ($canManage): ?>
           <div class="row-actions list-row-actions">
-            <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/movimenti/<?= (int) $tx['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
-            <form method="post" action="/app/movimenti/<?= (int) $tx['id'] ?>/elimina" data-confirm="Eliminare il movimento?">
-              <?= csrf_field() ?><button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
-            </form>
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/movimenti/' . (int) $tx['id'])) ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/movimenti/' . (int) $tx['id'] . '/duplica')) ?>" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
+            <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/movimenti/<?= (int) $tx['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare il movimento?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
           </div>
           <?php endif; ?>
         </td>
@@ -239,7 +276,7 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
     </tbody>
     <tfoot>
       <tr>
-        <th colspan="4">Totali</th>
+        <th colspan="<?= $manageCount > 0 ? 5 : 4 ?>">Totali</th>
         <th class="num amt-in"><?= $shownIncome > 0 ? e('+' . money($shownIncome)) : e(money(0)) ?></th>
         <th class="num amt-out"><?= $shownExpense > 0 ? e('−' . money($shownExpense)) : e(money(0)) ?></th>
         <th class="num"><?= e(money($shownTransfer)) ?></th>
@@ -256,5 +293,8 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
       </tr>
     </tfoot>
   </table>
+  <?php if ($manageCount > 0): ?>
+  </form>
+  <?php endif; ?>
   <?php endif; ?>
 </section>

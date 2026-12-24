@@ -70,6 +70,7 @@ final class TransactionController
             'printUrl' => '/app/movimenti?' . http_build_query($printQuery),
             'chartSeries' => $this->transactionChartSeries($items),
             'chartStatus' => $this->transactionTypeBreakdown($items),
+            'currentUserId' => $uid,
         ], 'app');
     }
 
@@ -111,16 +112,41 @@ final class TransactionController
     {
         $uid = Auth::userId();
         $planned = $request->string('prevista') === '1';
+        $presetType = $request->string('tipo');
         View::render('app.transaction-form', [
             'title' => $planned ? 'Spesa futura' : 'Nuovo movimento',
             'planned' => $planned,
             'plannedDate' => (new \DateTimeImmutable('first day of next month'))->format('Y-m-d'),
-            'presetType' => $request->string('tipo'),
+            'presetType' => $presetType,
             'piggyEnabled' => $this->piggyEnabled($uid),
             ...$this->transferChoices($uid),
             'accounts' => Account::forUser($uid),
             'categories' => Category::forUser($uid),
             'attachments' => [],
+            'backTo' => $this->backTo($request, $this->movementFallback($presetType)),
+        ], 'app');
+    }
+
+    /**
+     * Apre il form di un nuovo movimento già compilato. Il salvataggio passa da store():
+     * l'originale non cambia e gli allegati non vengono copiati.
+     */
+    public function duplicate(Request $request): void
+    {
+        $uid = Auth::userId();
+        $source = Transaction::findManageable((int) $request->param('id'), $uid, 'transactions', 'Movimento non trovato.');
+        $sourceType = (string) ($source['type'] ?? '');
+        View::render('app.transaction-form', [
+            'title' => 'Duplica movimento',
+            'transaction' => $source,
+            'duplicating' => true,
+            'sourceAttachments' => count(Transaction::attachments((int) $source['id'])),
+            'piggyEnabled' => $this->piggyEnabled($uid) || $this->isPiggyType($sourceType),
+            ...$this->transferChoices($uid),
+            'accounts' => Account::forUser($uid),
+            'categories' => Category::forUser($uid),
+            'attachments' => [],
+            'backTo' => $this->backTo($request, $this->movementFallback($sourceType)),
         ], 'app');
     }
 
@@ -133,8 +159,10 @@ final class TransactionController
         }
         $id = Transaction::create(['user_id' => $uid, ...$data]);
         $this->storeAttachments($request, $id, $uid);
-        Session::flash('success', 'Movimento registrato.');
-        Response::redirect($this->afterMovement((string) $data['type']));
+        Session::flash('success', $request->int('duplicate_of') > 0
+            ? 'Movimento duplicato: l\'originale non è cambiato.'
+            : 'Movimento registrato.');
+        Response::redirect($this->afterMovement($request, (string) $data['type']));
     }
 
     public function piggy(Request $request): void
@@ -176,6 +204,7 @@ final class TransactionController
             'accounts' => Account::forUser($ownerId),
             'categories' => Category::forUser($ownerId),
             'attachments' => Transaction::attachments((int) $transaction['id']),
+            'backTo' => $this->backTo($request, $this->movementFallback((string) ($transaction['type'] ?? ''))),
         ], 'app');
     }
 
@@ -205,7 +234,7 @@ final class TransactionController
             }
         }
         Session::flash('success', 'Movimento aggiornato.');
-        Response::redirect($this->afterMovement((string) $data['type']));
+        Response::redirect($this->afterMovement($request, (string) $data['type']));
     }
 
     public function destroy(Request $request): void
@@ -215,11 +244,90 @@ final class TransactionController
         if ((string) ($transaction['type'] ?? '') === 'savings'
             && !Transaction::piggyCovered(Household::memberIds($uid), $uid, (int) $transaction['id'])) {
             Session::flash('error', 'Non puoi eliminare questo versamento: un prelievo resterebbe scoperto.');
-            Response::redirect('/app/salvadanaio');
+            Response::redirect($this->afterMovement($request, 'savings'));
         }
         \App\Services\Trash::discardTransaction($transaction, $uid);
         Session::flash('success', 'Movimento spostato nel cestino.');
-        Response::redirect($this->afterMovement((string) ($transaction['type'] ?? '')));
+        Response::redirect($this->afterMovement($request, (string) ($transaction['type'] ?? '')));
+    }
+
+    /**
+     * Elimina in blocco i movimenti selezionati. Ogni riga passa dai permessi del record;
+     * un versamento che lascerebbe scoperto un prelievo viene saltato.
+     */
+    public function bulk(Request $request): void
+    {
+        $uid = Auth::userId();
+        $azione = $request->string('azione');
+        $rawIds = $request->input('ids', []);
+        $ids = [];
+        foreach (is_array($rawIds) ? $rawIds : [] as $raw) {
+            $id = (int) $raw;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === [] || $azione !== 'elimina') {
+            Session::flash('error', 'Seleziona almeno un movimento.');
+            Response::redirect($this->backTo($request));
+        }
+        $rows = [];
+        $noPermission = 0;
+        foreach ($ids as $id) {
+            $row = Transaction::find($id);
+            if ($row === null) {
+                $noPermission++;
+                continue;
+            }
+            $owner = (int) ($row['user_id'] ?? 0);
+            if (!HouseholdAccess::canEditRecord($uid, $owner, 'transactions', HouseholdAccess::rowIsShared($row))) {
+                $noPermission++;
+                continue;
+            }
+            $rows[] = $row;
+        }
+        usort(
+            $rows,
+            static fn (array $a, array $b): int => ((string) ($a['type'] ?? '') === 'savings' ? 1 : 0)
+                <=> ((string) ($b['type'] ?? '') === 'savings' ? 1 : 0)
+        );
+        $done = 0;
+        $blocked = 0;
+        $memberIds = Household::memberIds($uid);
+        foreach ($rows as $row) {
+            if ((string) ($row['type'] ?? '') === 'savings'
+                && !Transaction::piggyCovered($memberIds, $uid, (int) $row['id'])) {
+                $blocked++;
+                continue;
+            }
+            \App\Services\Trash::discardTransaction($row, $uid);
+            $done++;
+        }
+        $msg = $done === 1 ? '1 movimento spostato nel cestino.' : $done . ' movimenti spostati nel cestino.';
+        if ($done === 0) {
+            $msg = 'Nessun movimento eliminato.';
+        }
+        $msg .= bulk_skipped_note(0, $noPermission);
+        if ($blocked > 0) {
+            $msg .= ' ' . ($blocked === 1
+                ? '1 versamento saltato: un prelievo resterebbe scoperto.'
+                : $blocked . ' versamenti saltati: un prelievo resterebbe scoperto.');
+        }
+        Session::flash($done > 0 ? 'success' : 'error', $msg);
+        Response::redirect($this->backTo($request));
+    }
+
+    private function backTo(Request $request, string $fallback = '/app/movimenti'): string
+    {
+        $to = $request->string('to');
+
+        return $to !== '' ? safe_app_path($to, $fallback) : $fallback;
+    }
+
+    private function movementFallback(string $type): string
+    {
+        return $this->isPiggyType($type) ? '/app/salvadanaio' : '/app/movimenti';
     }
 
     public function categories(Request $request): void
@@ -426,9 +534,9 @@ final class TransactionController
         return in_array($type, ['savings', 'withdrawal'], true);
     }
 
-    private function afterMovement(string $type): string
+    private function afterMovement(Request $request, string $type): string
     {
-        return $this->isPiggyType($type) ? '/app/salvadanaio' : '/app/movimenti';
+        return $this->backTo($request, $this->movementFallback($type));
     }
 
     /** @param array<string, mixed> $data */

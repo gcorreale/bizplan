@@ -1563,7 +1563,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   background: color-mix(in srgb, var(--pine) 8%, var(--card));
 }
 .ledger-pick-col { width: 34px; text-align: center; }
-.table-ledgers tbody tr.is-picked td {
+.tx-pick-col { width: 34px; text-align: center; }
+.table-ledgers tbody tr.is-picked td,
+.table-movements tbody tr.is-picked td {
   background: color-mix(in srgb, var(--pine) 14%, var(--card));
 }
 .ledger-select-bar .deadline-bulk-sum { flex: 1 1 100%; font-variant-numeric: tabular-nums; }

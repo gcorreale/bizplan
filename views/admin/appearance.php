@@ -1,6 +1,6 @@
 <?php
-$headings = ['Plus Jakarta Sans', 'Outfit', 'Manrope', 'Sora', 'DM Sans', 'Literata', 'Newsreader', 'Fraunces'];
-$bodies = ['Plus Jakarta Sans', 'Outfit', 'Manrope', 'Sora', 'DM Sans', 'Nunito'];
+$headings = ['Inter', 'Plus Jakarta Sans', 'Outfit', 'Manrope', 'Sora', 'DM Sans', 'Literata', 'Newsreader', 'Fraunces'];
+$bodies = ['Inter', 'Plus Jakarta Sans', 'Outfit', 'Manrope', 'Sora', 'DM Sans', 'Nunito'];
 $logo = setting('logo_path');
 $icon = setting('favicon_path');
 $authImage = setting('auth_visual_image');

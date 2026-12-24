@@ -78,6 +78,32 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('ordine.pdf', $view);
         $this->assertStringNotContainsString('name="attachments[]"', $view);
         $this->assertStringContainsString('permesso di visualizzazione', $view);
+
+        $duplicating = true;
+        $sourceAttachments = 1;
+        $attachments = [];
+        $canEditEvent = true;
+        $old = [];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/event-form.php';
+        $dup = (string) ob_get_clean();
+        $this->assertStringContainsString('Duplica evento', $dup);
+        $this->assertStringContainsString('action="/app/avvenimenti/4/duplica"', $dup);
+        $this->assertStringContainsString('name="title"', $dup);
+        $this->assertStringContainsString('name="location"', $dup);
+        $this->assertStringContainsString('name="start_at"', $dup);
+        $this->assertStringContainsString('name="end_at"', $dup);
+        $this->assertStringContainsString('name="interested_user_id"', $dup);
+        $this->assertStringContainsString('name="shared_with_family"', $dup);
+        $this->assertStringContainsString('name="color"', $dup);
+        $this->assertStringContainsString('name="all_day"', $dup);
+        $this->assertStringContainsString('name="cost_center"', $dup);
+        $this->assertStringContainsString('name="description"', $dup);
+        $this->assertStringContainsString('name="remind_before_minutes"', $dup);
+        $this->assertStringContainsString('name="attachments[]"', $dup);
+        $this->assertStringContainsString('Crea duplicato', $dup);
+        $this->assertStringNotContainsString('readonly', $dup);
+        $this->assertStringContainsString('Riunione', $dup);
     }
 
     public function testEventAttachmentRoundTripAndTrash(): void

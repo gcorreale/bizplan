@@ -45,7 +45,7 @@ final class AccountingLedgerController
             'q' => $filters['q'] !== '' ? $filters['q'] : null,
             'soggetto' => $filters['subject'] !== '' ? $filters['subject'] : null,
             'centro_costo' => $filters['cost_centers'] !== [] ? $filters['cost_centers'] : null,
-            'ritenuta' => $filters['withholding'] !== '' ? $filters['withholding'] : null,
+            'fornitore' => $filters['supplier'] !== '' ? $filters['supplier'] : null,
             'stato' => self::STATUS_PARAMS[$filters['status']] ?? null,
             'stampa' => '1',
         ], static fn ($v) => $v !== null && $v !== '');
@@ -253,7 +253,7 @@ final class AccountingLedgerController
 
     /**
      * @param list<int> $ids
-     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_centers:list<string>,withholding:string,status:string}
+     * @return array{from:string,to:string,user_id:int,q:string,subject:string,cost_centers:list<string>,supplier:string,status:string}
      */
     private function listFilters(Request $request, array $ids): array
     {
@@ -267,10 +267,6 @@ final class AccountingLedgerController
                 $member = 0;
             }
         }
-        $withholding = $request->string('ritenuta');
-        if (!in_array($withholding, ['con', 'senza'], true)) {
-            $withholding = '';
-        }
         $status = (string) (array_search($request->string('stato'), self::STATUS_PARAMS, true) ?: '');
 
         return [
@@ -280,7 +276,7 @@ final class AccountingLedgerController
             'q' => mb_substr($request->string('q'), 0, 120),
             'subject' => mb_substr($request->string('soggetto'), 0, 160),
             'cost_centers' => $this->costCenterFilter($request->input('centro_costo')),
-            'withholding' => $withholding,
+            'supplier' => mb_substr($request->string('fornitore'), 0, 160),
             'status' => $status,
         ];
     }

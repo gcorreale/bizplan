@@ -184,7 +184,7 @@ final class AccountingLedger extends UserScopedModel
 
     /**
      * @param list<int> $ids
-     * @param array{from?:string,to?:string,user_id?:int,q?:string,subject?:string,cost_center?:string,cost_centers?:list<string>,withholding?:string,status?:string} $filters
+     * @param array{from?:string,to?:string,user_id?:int,q?:string,subject?:string,cost_center?:string,cost_centers?:list<string>,supplier?:string,withholding?:string,status?:string} $filters
      * @return list<array<string, mixed>>
      */
     public static function filtered(array $ids, array $filters, int $limit = 5000, int $viewerId = 0): array
@@ -218,6 +218,11 @@ final class AccountingLedger extends UserScopedModel
             $sql .= ' AND LOWER(l.subject) = LOWER(?)';
             $params[] = $subject;
         }
+        $supplier = trim((string) ($filters['supplier'] ?? ''));
+        if ($supplier !== '') {
+            $sql .= ' AND LOWER(l.subject) = LOWER(?)';
+            $params[] = $supplier;
+        }
         $costCenters = is_array($filters['cost_centers'] ?? null) ? $filters['cost_centers'] : [];
         $costCenters[] = $filters['cost_center'] ?? '';
         $costCenters = array_values(array_filter(
@@ -246,12 +251,6 @@ final class AccountingLedger extends UserScopedModel
             if ($amount !== null) {
                 array_push($params, ...array_fill(0, count(self::SUM_AMOUNTS), $amount));
             }
-        }
-        $withholding = (string) ($filters['withholding'] ?? '');
-        if ($withholding === 'con') {
-            $sql .= ' AND COALESCE(l.withholding_percent, 0) > 0';
-        } elseif ($withholding === 'senza') {
-            $sql .= ' AND COALESCE(l.withholding_percent, 0) = 0';
         }
         $status = (string) ($filters['status'] ?? '');
         if ($status === 'open') {

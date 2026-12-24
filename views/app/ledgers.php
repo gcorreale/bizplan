@@ -1,5 +1,5 @@
 <?php
-$filters = is_array($filters ?? null) ? $filters : ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'withholding' => '', 'status' => ''];
+$filters = is_array($filters ?? null) ? $filters : ['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'supplier' => '', 'status' => ''];
 $items = is_array($items ?? null) ? $items : [];
 $filtered = is_array($filtered ?? null) ? $filtered : $items;
 $shared = is_array($shared ?? null) ? $shared : [];
@@ -25,7 +25,7 @@ $queryBase = array_filter([
     'q' => ($filters['q'] ?? '') !== '' ? (string) $filters['q'] : null,
     'soggetto' => ($filters['subject'] ?? '') !== '' ? (string) $filters['subject'] : null,
     'centro_costo' => $chosenCenters !== [] ? $chosenCenters : null,
-    'ritenuta' => ($filters['withholding'] ?? '') !== '' ? (string) $filters['withholding'] : null,
+    'fornitore' => ($filters['supplier'] ?? '') !== '' ? (string) $filters['supplier'] : null,
     'stato' => $statusParam !== '' ? $statusParam : null,
     'per_page' => $perPage !== 25 ? (string) $perPage : null,
 ], static fn ($v) => $v !== null && $v !== '');
@@ -43,7 +43,7 @@ $hasFilters = ($filters['from'] ?? '') !== ''
     || ($filters['q'] ?? '') !== ''
     || ($filters['subject'] ?? '') !== ''
     || $chosenCenters !== []
-    || ($filters['withholding'] ?? '') !== ''
+    || ($filters['supplier'] ?? '') !== ''
     || $statusParam !== ''
     || $perPage !== 25;
 $listUrl = $pageHref($page);
@@ -128,11 +128,12 @@ $fmtDate = static function (string $raw): string {
         </div>
       </div>
       <div class="field">
-        <label for="schede-ritenuta">Ritenuta</label>
-        <select id="schede-ritenuta" name="ritenuta">
-          <option value="" <?= ($filters['withholding'] ?? '') === '' ? 'selected' : '' ?>>Tutte</option>
-          <option value="con" <?= ($filters['withholding'] ?? '') === 'con' ? 'selected' : '' ?>>Con ritenuta</option>
-          <option value="senza" <?= ($filters['withholding'] ?? '') === 'senza' ? 'selected' : '' ?>>Senza ritenuta</option>
+        <label for="schede-fornitore">Fornitore</label>
+        <select id="schede-fornitore" name="fornitore">
+          <option value="">Tutti i fornitori</option>
+          <?php foreach ($subjects as $name): ?>
+            <option value="<?= e($name) ?>" <?= ($filters['supplier'] ?? '') === $name ? 'selected' : '' ?>><?= e($name) ?></option>
+          <?php endforeach; ?>
         </select>
       </div>
       <div class="field">

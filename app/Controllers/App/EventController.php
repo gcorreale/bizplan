@@ -476,14 +476,7 @@ final class EventController
             'events',
             (int) ($event['shared_with_family'] ?? 0) === 1
         );
-        $returnVista = $request->string('vista', 'griglia');
-        if (!in_array($returnVista, ['griglia', 'elenco', 'settimanale'], true)) {
-            $returnVista = 'griglia';
-        }
-        $returnSettimana = parse_date_ymd($request->string('settimana'));
-        if ($returnVista === 'settimanale' && $returnSettimana === '' && !empty($event['start_at'])) {
-            $returnSettimana = week_monday(substr((string) $event['start_at'], 0, 10));
-        }
+        [$returnVista, $returnSettimana] = $this->returnVista($request, $event);
         View::render('app.event-form', [
             'title' => $canEdit ? 'Modifica avvenimento' : 'Dettaglio avvenimento',
             'event' => $event,
@@ -675,47 +668,52 @@ final class EventController
     {
         $uid = Auth::userId();
         $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
-        View::render('app.event-duplicate', [
+        [$returnVista, $returnSettimana] = $this->returnVista($request, $event);
+        View::render('app.event-form', [
             'title' => 'Duplica evento',
             'event' => $event,
+            'duplicating' => true,
+            'sourceAttachments' => count(Event::attachments((int) $event['id'])),
+            'attachments' => [],
+            'canEditEvent' => true,
+            'people' => Household::members($uid),
+            'returnVista' => $returnVista,
+            'returnSettimana' => $returnSettimana,
         ], 'app');
     }
 
     public function duplicate(Request $request): void
     {
         $uid = Auth::userId();
-        $source = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
-        $date = $request->string('due_on');
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            Validator::fail($request, ['due_on' => 'Scegli una data valida.']);
-        }
-        $allDay = (int) ($source['all_day'] ?? 0) === 1;
-        $oldStart = strtotime((string) $source['start_at']) ?: time();
-        $time = date('H:i:s', $oldStart);
-        $startAt = $allDay ? $date . ' 00:00:00' : $date . ' ' . $time;
-        $endAt = null;
-        if (!empty($source['end_at'])) {
-            $oldEnd = strtotime((string) $source['end_at']) ?: $oldStart;
-            $delta = $oldEnd - $oldStart;
-            $endAt = date('Y-m-d H:i:s', (strtotime($startAt) ?: time()) + max(0, $delta));
-        }
-        $newId = Event::create([
-            'user_id' => $uid,
-            'interested_user_id' => (int) ($source['interested_user_id'] ?? $uid),
-            'shared_with_family' => (int) ($source['shared_with_family'] ?? 0),
-            'title' => (string) $source['title'],
-            'description' => (string) ($source['description'] ?? ''),
-            'location' => (string) ($source['location'] ?? ''),
-            'start_at' => $startAt,
-            'end_at' => $endAt,
-            'all_day' => $allDay ? 1 : 0,
-            'color' => (string) ($source['color'] ?? '#1F5C45'),
-            'remind_before_minutes' => remind_before_normalize($source['remind_before_minutes'] ?? 0),
-            'cost_center' => mb_substr(trim((string) ($source['cost_center'] ?? '')), 0, 120),
-        ]);
+        Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
+        $payload = $this->payload($request, $uid);
+        $newId = Event::create(['user_id' => $uid, ...$payload]);
         $this->storeAttachments($request, $newId, $uid);
         Session::flash('success', 'Evento duplicato.');
-        $this->redirectToEvent($startAt, 'io', $request->string('vista', 'griglia'), $request->string('settimana'));
+        $this->redirectToEvent(
+            $payload['start_at'],
+            $request->string('chi', 'io'),
+            $request->string('vista', 'griglia'),
+            $request->string('settimana')
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $event
+     * @return array{0:string,1:string}
+     */
+    private function returnVista(Request $request, array $event): array
+    {
+        $returnVista = $request->string('vista', 'griglia');
+        if (!in_array($returnVista, ['griglia', 'elenco', 'settimanale'], true)) {
+            $returnVista = 'griglia';
+        }
+        $returnSettimana = parse_date_ymd($request->string('settimana'));
+        if ($returnVista === 'settimanale' && $returnSettimana === '' && !empty($event['start_at'])) {
+            $returnSettimana = week_monday(substr((string) $event['start_at'], 0, 10));
+        }
+
+        return [$returnVista, $returnSettimana];
     }
 
     public function downloadAttachment(Request $request): void

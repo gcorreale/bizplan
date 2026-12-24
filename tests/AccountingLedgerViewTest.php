@@ -60,7 +60,9 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('122,00 €', $html);
         $this->assertStringContainsString('72,00 €', $html);
         $this->assertStringContainsString('Nuova Scheda contabile', $html);
-        $this->assertStringContainsString('name="ritenuta"', $html);
+        $this->assertStringContainsString('name="fornitore"', $html);
+        $this->assertStringContainsString('>Fornitore</label>', $html);
+        $this->assertStringNotContainsString('name="ritenuta"', $html);
         $this->assertSame(1, substr_count($html, 'Soggetto: Alfa Srl'));
     }
 
@@ -397,7 +399,7 @@ final class AccountingLedgerViewTest extends TestCase
      */
     private function render(array $items, array $filterOverrides = [], int $pages = 1): string
     {
-        $filters = array_merge(['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'withholding' => '', 'status' => ''], $filterOverrides);
+        $filters = array_merge(['from' => '', 'to' => '', 'user_id' => 0, 'q' => '', 'subject' => '', 'cost_centers' => [], 'supplier' => '', 'status' => ''], $filterOverrides);
         $shared = [];
         $subjects = ['Alfa Srl'];
         $costCenters = ['Bar', 'Sede'];

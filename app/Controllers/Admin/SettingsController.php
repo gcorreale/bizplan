@@ -122,8 +122,8 @@ final class SettingsController
                 self::storeAuthVisual($request);
                 Session::flash('success', 'Grafica login e registrati aggiornata.');
             } else {
-                $heading = self::font($request->string('font_heading'), 'Plus Jakarta Sans');
-                $body = self::font($request->string('font_body'), 'Plus Jakarta Sans');
+                $heading = self::font($request->string('font_heading'), 'Inter');
+                $body = self::font($request->string('font_body'), 'Inter');
                 Settings::putMany([
                     'color_primary' => self::color($request->string('color_primary'), '#1F5C45'),
                     'color_button_text' => self::color($request->string('color_button_text'), '#FFFFFF'),

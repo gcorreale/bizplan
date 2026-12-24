@@ -494,7 +494,7 @@ if (pageEditor) {
     if (v === '' || v.startsWith('/') || v.startsWith('#') || /^https?:\/\//i.test(v)) return v || '#';
     return '#';
   };
-  const svg = (path) => '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  const svg = (path) => '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
   const icons = {
     plus: svg('<path d="M12 5v14M5 12h14"/>'),
     up: svg('<path d="m6 14 6-6 6 6"/>'),
@@ -507,7 +507,7 @@ if (pageEditor) {
     unlink: svg('<path d="M10 13a4 4 0 0 0 6 0l2-2a4 4 0 0 0-6-6"/><path d="m4 4 16 16"/>'),
     underline: svg('<path d="M7 4v7a5 5 0 0 0 10 0V4M6 20h12"/>'),
     strike: svg('<path d="M6 12h12M8 7.2A3.2 3.2 0 0 1 12 5c2 0 3.2 1 3.2 2.4M8.2 16.6C8.6 18 10 19 12.2 19c2.4 0 3.8-1.2 3.8-2.8"/>'),
-    list: svg('<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.15" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="5" cy="18" r="1.15" fill="currentColor" stroke="none"/>'),
+    list: svg('<path d="M10 6h10M10 12h10M10 18h10"/><path d="M5 6h.01M5 12h.01M5 18h.01"/>'),
     numbers: svg('<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>'),
     alignLeft: svg('<path d="M4 6h16M4 12h10M4 18h14"/>'),
     alignCenter: svg('<path d="M4 6h16M7 12h10M5 18h14"/>'),

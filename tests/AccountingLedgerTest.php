@@ -433,11 +433,11 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->ledger($uid, 'Fornitore Bianchi', '2026-06-02', 80, 0, [
             'notes' => 'Senza trattenuta',
         ]);
-        $with = AccountingLedger::filtered([$uid], ['withholding' => 'con'], 100, $uid);
+        $with = AccountingLedger::filtered([$uid], ['supplier' => 'Studio Rossi'], 100, $uid);
         $this->assertSame(['Studio Rossi'], array_column($with, 'subject'));
         $this->assertSame(200.0, (float) $with[0]['withholding_amount']);
         $this->assertSame(1020.0, (float) $with[0]['net_amount']);
-        $without = AccountingLedger::filtered([$uid], ['withholding' => 'senza'], 100, $uid);
+        $without = AccountingLedger::filtered([$uid], ['supplier' => 'Fornitore Bianchi'], 100, $uid);
         $this->assertSame(['Fornitore Bianchi'], array_column($without, 'subject'));
         $notes = AccountingLedger::filtered([$uid], ['q' => 'parcella'], 100, $uid);
         $this->assertSame(['Studio Rossi'], array_column($notes, 'subject'));
@@ -544,8 +544,8 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString('/assets/js/app.js?v=95', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=157', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=96', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=158', $layout);
     }
 
     /**

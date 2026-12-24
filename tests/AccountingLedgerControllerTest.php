@@ -210,7 +210,7 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $this->login($uid);
         $id = $this->simpleLedger($uid, 0);
         $back = '/app/schede-contabili?from=2026-01-01&to=2026-12-31&q=Fattura&soggetto=Soggetto+0'
-            . '&centro_costo%5B0%5D=Sede&centro_costo%5B1%5D=Bar&ritenuta=senza&stato=aperte&per_page=50&page=2';
+            . '&centro_costo%5B0%5D=Sede&centro_costo%5B1%5D=Bar&fornitore=Soggetto+0&stato=aperte&per_page=50&page=2';
         $escaped = htmlspecialchars($back, ENT_QUOTES, 'UTF-8');
         $returnQuery = htmlspecialchars('?' . http_build_query(['to' => $back]), ENT_QUOTES, 'UTF-8');
 

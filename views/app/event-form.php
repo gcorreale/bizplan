@@ -1,5 +1,7 @@
 <?php
 $event = $event ?? null;
+$duplicating = !empty($duplicating);
+$sourceAttachments = (int) ($sourceAttachments ?? 0);
 $start = '';
 if (!empty($event['start_at'])) {
     $stamp = strtotime((string) $event['start_at']);
@@ -20,8 +22,8 @@ if ($selectedPerson < 1) {
 $sharedOn = $hasOld
     ? !empty($old['shared_with_family'])
     : (int) ($event['shared_with_family'] ?? 0) === 1;
-$personFieldId = 'edit-interested';
-$shareFieldId = 'edit-share';
+$personFieldId = $duplicating ? 'dup-interested' : 'edit-interested';
+$shareFieldId = $duplicating ? 'dup-share' : 'edit-share';
 $returnVista = (string) ($returnVista ?? 'griglia');
 if (!in_array($returnVista, ['griglia', 'elenco', 'settimanale'], true)) {
     $returnVista = 'griglia';
@@ -29,7 +31,7 @@ if (!in_array($returnVista, ['griglia', 'elenco', 'settimanale'], true)) {
 $returnSettimana = (string) ($returnSettimana ?? '');
 $attachments = is_array($attachments ?? null) ? $attachments : [];
 $canEditEvent = !empty($canEditEvent ?? true);
-$readOnly = !$canEditEvent;
+$readOnly = !$duplicating && !$canEditEvent;
 $backQuery = ['chi' => 'io'];
 if ($returnVista !== 'griglia') {
     $backQuery['vista'] = $returnVista;
@@ -45,11 +47,29 @@ if (!empty($event['start_at'])) {
     $backQuery['month'] = $backQuery['month'] ?? (int) date('n', $backWhen);
     $backQuery['day'] = (int) date('j', $backWhen);
 }
+$startValue = (string) ($old['start_at'] ?? $start);
+$endValue = (string) ($old['end_at'] ?? $end);
+$startValue = str_replace(' ', 'T', $startValue);
+$endValue = str_replace(' ', 'T', $endValue);
+if ($duplicating) {
+    $formTitle = 'Duplica evento';
+    $formAction = '/app/avvenimenti/' . (int) ($event['id'] ?? 0) . '/duplica';
+    $submitLabel = 'Crea duplicato';
+} else {
+    $formTitle = $readOnly ? 'Dettaglio avvenimento' : 'Modifica avvenimento';
+    $formAction = '/app/avvenimenti/' . (int) ($event['id'] ?? 0);
+    $submitLabel = 'Salva';
+}
+$costFieldId = $duplicating ? 'dup-cost-center' : 'edit-cost-center';
+$remindFieldId = $duplicating ? 'dup-remind' : 'edit-remind';
 ?>
 <section class="card">
   <p><a href="/app/avvenimenti?<?= e(http_build_query($backQuery)) ?>">← Calendario</a></p>
-  <h2><?= $readOnly ? 'Dettaglio avvenimento' : 'Modifica avvenimento' ?></h2>
-  <form class="form" method="post" action="/app/avvenimenti/<?= (int) ($event['id'] ?? 0) ?>" enctype="multipart/form-data"<?= $readOnly ? ' onsubmit="return false;"' : '' ?>>
+  <h2><?= e($formTitle) ?></h2>
+  <?php if ($duplicating): ?>
+    <p class="muted">Modifica pure tutti i campi: verrà creato un nuovo avvenimento. L'originale non cambia.<?php if ($sourceAttachments > 0): ?> Gli allegati dell'originale (<?= $sourceAttachments ?>) non vengono copiati: se servono, caricali qui sotto.<?php endif; ?></p>
+  <?php endif; ?>
+  <form class="form" method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data"<?= $readOnly ? ' onsubmit="return false;"' : '' ?>>
     <?= csrf_field() ?>
     <?php if ($returnVista !== 'griglia'): ?>
       <input type="hidden" name="vista" value="<?= e($returnVista) ?>">
@@ -60,22 +80,21 @@ if (!empty($event['start_at'])) {
     <div class="grid-2">
       <div class="field"><label>Titolo</label><input name="title" required maxlength="<?= (int) \App\Models\Event::TITLE_MAX ?>" value="<?= e($old['title'] ?? ($event['title'] ?? '')) ?>"<?= $readOnly ? ' readonly' : '' ?>></div>
       <div class="field"><label>Luogo</label><input name="location" value="<?= e($old['location'] ?? ($event['location'] ?? '')) ?>"<?= $readOnly ? ' readonly' : '' ?>></div>
-      <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required value="<?= e($old['start_at'] ?? $start) ?>"></div>
-      <div class="field"><label>Fine</label><input type="datetime-local" name="end_at" value="<?= e($old['end_at'] ?? $end) ?>"></div>
+      <div class="field"><label>Inizio</label><input type="datetime-local" name="start_at" required value="<?= e($startValue) ?>"></div>
+      <div class="field"><label>Fine</label><input type="datetime-local" name="end_at" value="<?= e($endValue) ?>"></div>
       <?php require __DIR__ . '/../partials/event-person.php'; ?>
       <div class="field"><label>Colore</label><input type="color" name="color" value="<?= e($old['color'] ?? ($event['color'] ?? '#1F5C45')) ?>"></div>
-      <div class="field"><label><input type="checkbox" name="all_day" <?= !empty($old['all_day']) || (int) ($event['all_day'] ?? 0) === 1 ? 'checked' : '' ?>> Tutto il giorno</label></div>
-      <div class="field"><label for="edit-cost-center">Centro di costo</label><input id="edit-cost-center" name="cost_center" maxlength="120" value="<?= e($old['cost_center'] ?? ($event['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
+      <div class="field"><label><input type="checkbox" name="all_day" <?= !empty($old['all_day']) || (!$hasOld && (int) ($event['all_day'] ?? 0) === 1) ? 'checked' : '' ?>> Tutto il giorno</label></div>
+      <div class="field"><label for="<?= e($costFieldId) ?>">Centro di costo</label><input id="<?= e($costFieldId) ?>" name="cost_center" maxlength="120" value="<?= e($old['cost_center'] ?? ($event['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
       <div class="field field-span"><label>Note</label><textarea name="description"<?= $readOnly ? ' readonly' : '' ?>><?= e($old['description'] ?? ($event['description'] ?? '')) ?></textarea></div>
       <?php
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : ($event['remind_before_minutes'] ?? 0);
-        $remindFieldId = 'edit-remind';
         require __DIR__ . '/../partials/remind-before.php';
       ?>
       <?php
-        $attachmentInputId = 'edit-event-attachments';
+        $attachmentInputId = $duplicating ? 'dup-event-attachments' : 'edit-event-attachments';
         $attachmentCanEdit = !$readOnly;
-        $eventIdForAtt = (int) ($event['id'] ?? 0);
+        $eventIdForAtt = $duplicating ? 0 : (int) ($event['id'] ?? 0);
         $attachmentHref = $eventIdForAtt > 0
             ? static fn (array $file): string => '/app/avvenimenti/' . $eventIdForAtt . '/allegati/' . (int) ($file['id'] ?? 0)
             : null;
@@ -83,7 +102,7 @@ if (!empty($event['start_at'])) {
       ?>
     </div>
     <?php if (!$readOnly): ?>
-      <button class="btn btn-primary" type="submit"><?= icon('check', 'btn-icon') ?> Salva</button>
+      <button class="btn btn-primary" type="submit"><?= icon($duplicating ? 'copy' : 'check', 'btn-icon') ?> <?= e($submitLabel) ?></button>
     <?php else: ?>
       <p class="muted">Hai solo permesso di visualizzazione su questo avvenimento condiviso.</p>
     <?php endif; ?>

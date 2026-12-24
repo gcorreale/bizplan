@@ -1,7 +1,7 @@
 <?php
 use App\Core\Settings;
-$fh = Settings::get('font_heading', 'Plus Jakarta Sans');
-$fb = Settings::get('font_body', 'Plus Jakarta Sans');
+$fh = Settings::get('font_heading', 'Inter');
+$fb = Settings::get('font_body', 'Inter');
 $family = static function (string $name, string $weights): string {
     return 'family=' . str_replace('%20', '+', rawurlencode($name)) . ':wght@' . $weights;
 };

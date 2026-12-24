@@ -111,6 +111,12 @@ body:not(.has-app-nav) > .theme-toggle {
 .btn-icon { width: 16px; height: 16px; flex-shrink: 0; }
 .btn-sm .btn-icon { width: 15px; height: 15px; }
 .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+.btn-icon-only {
+  width: 36px; min-width: 36px; min-height: 36px; padding: 0; gap: 0;
+}
+.btn-sm.btn-icon-only {
+  width: 34px; min-width: 34px; min-height: 34px; padding: 0;
+}
 .btn-danger { background: #8b2e2e; color: #fff; }
 .btn-sm { padding: 8px 12px; font-size: 0.85rem; min-height: 38px; }
 .hero { padding: 32px 0 80px; }
@@ -987,11 +993,29 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
   max-width: min(160px, 100%); overflow: hidden; text-overflow: ellipsis;
 }
 .cal-chip:hover .cal-who, .cal-chip:focus .cal-who, .cal-chip.is-open .cal-who { display: block; }
-.cal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.card:has(.cal-list) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+#cal-bulk {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+#cal-bulk .cal-list,
+#cal-bulk .cal-bulk-note,
+#cal-bulk .deadline-pager {
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: 100%;
+}
+.cal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: 100%; max-width: 100%; }
 .cal-list-item {
-  display: flex; gap: 12px; align-items: flex-start; min-width: 0;
+  display: flex; gap: 12px; align-items: flex-start; min-width: 0; width: 100%;
   padding: 10px 0; border-bottom: 1px solid var(--line);
 }
+.cal-list-item .row-actions { flex: 0 0 auto; }
 .cal-pick {
   display: inline-flex; align-items: center; justify-content: center;
   width: 22px; margin-top: 2px; flex: 0 0 auto;
@@ -1432,7 +1456,17 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   padding-top: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--card) 88%, var(--ink) 4%);
 }
 .card:has(.table-movements) .table-movements { min-width: 720px; }
-.table-ledgers { min-width: 1280px; }
+.table-ledgers { min-width: 1180px; }
+.table-ledgers td.ledger-actions-col {
+  width: 1%;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.table-ledgers .ledger-row-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
 .table-ledgers .ledger-subject th {
   text-align: left;
   background: color-mix(in srgb, var(--pine) 12%, var(--card));
@@ -1867,6 +1901,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
   .subscription-banner .btn { max-width: 100%; }
   .inline { flex-direction: column; align-items: stretch; }
   .row-actions .btn { min-height: 40px; }
+  .row-actions .btn-icon-only { min-height: 40px; width: 40px; min-width: 40px; }
   input[type="color"] {
     width: 44px;
     height: 44px;

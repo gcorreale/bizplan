@@ -488,8 +488,10 @@ if ($showList) {
             <div class="row-actions">
               <?php if ($isDeadline): ?>
                 <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=<?= e(rawurlencode($listUrl)) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
               <?php else: ?>
                 <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica?vista=elenco"><?= icon('copy', 'btn-icon') ?> Duplica</a>
               <?php endif; ?>
             </div>
           <?php endif; ?>

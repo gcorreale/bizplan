@@ -281,15 +281,15 @@ $fmtDate = static function (string $raw): string {
         <td class="num"><?= e(money((float) ($row['balance'] ?? 0))) ?></td>
         <td class="num"><?= ($row['collection_days'] ?? null) === null || $row['collection_days'] === '' ? '—' : e((string) (int) $row['collection_days']) ?></td>
         <td><?= e((string) ($row['payment_description'] ?? '')) ?></td>
-        <td>
-          <div class="row-actions">
+        <td class="ledger-actions-col">
+          <div class="row-actions ledger-row-actions">
             <?php if ($canManage): ?>
-            <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scheda contabile' : 'Segna come completata' ?>"><?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?></button>
-            <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'])) ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+            <button class="btn btn-ghost btn-sm btn-icon-only<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri' : 'Completata' ?>" aria-label="<?= $completed ? 'Riapri' : 'Completata' ?>"><?= icon('check', 'btn-icon') ?></button>
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'])) ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
             <?php endif; ?>
-            <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('plus', 'btn-icon') ?> Duplica</a>
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'] . '/duplica')) ?>" title="Duplica" aria-label="Duplica"><?= icon('plus', 'btn-icon') ?></a>
             <?php if ($canManage): ?>
-            <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare la scheda contabile?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+            <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare la scheda contabile?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
             <?php endif; ?>
           </div>
         </td>

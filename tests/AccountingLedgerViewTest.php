@@ -374,7 +374,9 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('href="/app/schede-contabili/9/duplica' . $return . '"', $html);
         $this->assertStringContainsString('href="/app/schede-contabili/nuova' . $return . '"', $html);
         $this->assertStringContainsString('<a class="btn btn-ghost btn-sm" href="/app/schede-contabili">', $html);
-        $this->assertStringContainsString('Riapri</button>', $html);
+        $this->assertStringContainsString('title="Riapri"', $html);
+        $this->assertStringContainsString('aria-label="Riapri"', $html);
+        $this->assertStringContainsString('btn-icon-only', $html);
         $this->assertStringContainsString('<option value="completate" selected>Completate</option>', $html);
         $this->assertStringContainsString('<input type="hidden" name="centro_costo[]" value="Bar">', substr($html, (int) strpos($html, 'deadline-pager-goto')));
 
@@ -386,7 +388,14 @@ final class AccountingLedgerViewTest extends TestCase
         $row['is_completed'] = 0;
         $open = $this->render([$row]);
         $this->assertStringContainsString('<tr class="ledger-row">', $open);
-        $this->assertStringContainsString('Completata</button>', $open);
+        $this->assertStringContainsString('title="Completata"', $open);
+        $this->assertStringContainsString('aria-label="Completata"', $open);
+        $this->assertStringContainsString('title="Modifica"', $open);
+        $this->assertStringContainsString('title="Duplica"', $open);
+        $this->assertStringContainsString('title="Elimina"', $open);
+        $this->assertStringContainsString('ledger-row-actions', $open);
+        $this->assertStringNotContainsString('> Completata</button>', $open);
+        $this->assertStringNotContainsString('> Modifica</a>', $open);
         $this->assertStringContainsString('href="/app/schede-contabili/9"', $open);
         $this->assertStringContainsString('href="/app/schede-contabili/9/duplica"', $open);
         $this->assertStringContainsString('href="/app/schede-contabili/nuova"', $open);

@@ -494,6 +494,9 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('Disattiva</button>', $listHtml);
         $this->assertStringContainsString('Elimina</button>', $listHtml);
         $this->assertStringContainsString('Seleziona tutti', $listHtml);
+        $this->assertStringContainsString('/app/scadenze/11/duplica?to=', $listHtml);
+        $this->assertStringContainsString('Duplica</a>', $listHtml);
+        $this->assertStringContainsString('Modifica</a>', $listHtml);
 
         $q = 'leasing';
         ob_start();
@@ -1050,6 +1053,12 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('name="event_ids[]"', $html);
         $this->assertStringContainsString('periodo=tutti', $html);
         $this->assertStringContainsString('q=fuori', $html);
+        $this->assertStringContainsString('/duplica?vista=elenco', $html);
+        $this->assertStringContainsString('Duplica</a>', $html);
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
+        $this->assertStringContainsString('.card:has(.cal-list)', $css);
+        $this->assertStringContainsString('#cal-bulk .cal-list', $css);
+        $this->assertStringContainsString('.cal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: 100%; max-width: 100%; }', $css);
     }
 
     /** @return array{0:int,1:int} */

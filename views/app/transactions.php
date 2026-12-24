@@ -263,13 +263,18 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
           <td class="num<?= in_array($type, ['savings', 'withdrawal'], true) && $amountClass !== '' ? ' ' . e($amountClass) : '' ?>"><?= in_array($type, ['savings', 'withdrawal'], true) ? e($formatted) : '' ?></td>
         <?php endif; ?>
         <td>
-          <?php if ($canManage): ?>
           <div class="row-actions list-row-actions">
+            <?php
+              $recordViewKind = 'transaction';
+              $recordViewId = (int) $tx['id'];
+              require __DIR__ . '/../partials/record-view.php';
+            ?>
+            <?php if ($canManage): ?>
             <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/movimenti/' . (int) $tx['id'])) ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
             <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/movimenti/' . (int) $tx['id'] . '/duplica')) ?>" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
             <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/movimenti/<?= (int) $tx['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare il movimento?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
+            <?php endif; ?>
           </div>
-          <?php endif; ?>
         </td>
       </tr>
     <?php endforeach; ?>

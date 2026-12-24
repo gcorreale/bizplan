@@ -79,6 +79,10 @@ final class TransactionsViewTest extends TestCase
         $this->assertStringContainsString('Seleziona tutti', $html);
         $this->assertStringContainsString('data-tx-bulk', $html);
         $this->assertStringContainsString('name="azione" value="elimina"', $html);
+        $this->assertStringContainsString('title="Visualizza"', $html);
+        $this->assertStringContainsString('aria-label="Visualizza"', $html);
+        $this->assertStringContainsString('data-record-view', $html);
+        $this->assertStringContainsString('data-record-url="/app/movimenti/1/dettaglio"', $html);
         $this->assertStringContainsString('title="Duplica"', $html);
         $this->assertStringContainsString('aria-label="Duplica"', $html);
         $this->assertStringContainsString('/duplica', $html);
@@ -146,6 +150,7 @@ final class TransactionsViewTest extends TestCase
         $this->assertMatchesRegularExpression('/href="\/app\/movimenti\/9\?to=[^"]*type%3Dexpense/', $html);
         $this->assertMatchesRegularExpression('/href="\/app\/movimenti\/9\/duplica\?to=[^"]*q%3DUscita/', $html);
         $this->assertStringContainsString('href="/app/movimenti/nuovo?to=', $html);
+        $this->assertStringContainsString('data-record-url="/app/movimenti/9/dettaglio"', $html);
         $this->assertStringContainsString('formaction="/app/movimenti/9/elimina"', $html);
         $bulk = substr($html, (int) strpos($html, 'data-tx-bulk>'));
         $bulk = substr($bulk, 0, (int) strpos($bulk, '</form>'));

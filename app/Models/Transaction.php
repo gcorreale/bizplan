@@ -175,6 +175,50 @@ final class Transaction extends UserScopedModel
         return Database::fetchAll($sql, $params);
     }
 
+    /**
+     * Movimento visibile in prima nota: stesso ambito dell'elenco, con nomi di conto, categoria e autore.
+     *
+     * @return array<string, mixed>
+     */
+    public static function findVisible(int $id, int $viewerId): array
+    {
+        $ids = HouseholdAccess::visibleMemberIds($viewerId, 'transactions');
+        if ($ids === []) {
+            Response::abort(404, 'Movimento non trovato.');
+        }
+        $sql = 'SELECT t.*, a.name AS account_name, c.name AS category_name, u.name AS owner_name,
+                       da.name AS transfer_account_name, du.name AS transfer_owner_name
+                FROM transactions t
+                LEFT JOIN accounts a ON a.id = t.account_id
+                LEFT JOIN categories c ON c.id = t.category_id
+                LEFT JOIN users u ON u.id = t.user_id
+                LEFT JOIN accounts da ON da.id = t.transfer_to_account_id
+                LEFT JOIN users du ON du.id = t.transfer_to_user_id
+                WHERE t.id = ?
+                  AND (t.user_id IN (' . self::inClause($ids) . ') OR (t.type = \'transfer\' AND t.transfer_to_user_id IN (' . self::inClause($ids) . ')))';
+        $params = [$id, ...$ids, ...$ids];
+        [$visible, $visibleParams] = self::familyVisible('t.', $viewerId);
+        $sql .= $visible . ' LIMIT 1';
+        array_push($params, ...$visibleParams);
+        $row = Database::fetch($sql, $params);
+        if ($row === null) {
+            Response::abort(404, 'Movimento non trovato.');
+        }
+        $ownerId = (int) ($row['user_id'] ?? 0);
+        $shared = HouseholdAccess::rowIsShared($row);
+        if (!HouseholdAccess::canViewRecord($viewerId, $ownerId, 'transactions', $shared)) {
+            $toUserId = (int) ($row['transfer_to_user_id'] ?? 0);
+            $recipientOk = (string) ($row['type'] ?? '') === 'transfer'
+                && $toUserId === $viewerId
+                && in_array($toUserId, $ids, true);
+            if (!$recipientOk) {
+                Response::abort(404, 'Movimento non trovato.');
+            }
+        }
+
+        return $row;
+    }
+
     public static function globalSum(string $type, string $from, string $to): float
     {
         $row = Database::fetch(

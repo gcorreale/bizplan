@@ -6,6 +6,7 @@ $recordViewUrls = [
     'deadline' => '/app/scadenze/' . $recordViewId . '/dettaglio',
     'ledger' => '/app/schede-contabili/' . $recordViewId . '/dettaglio',
     'report' => '/app/rapportini/' . $recordViewId . '/dettaglio',
+    'transaction' => '/app/movimenti/' . $recordViewId . '/dettaglio',
 ];
 $recordViewUrl = $recordViewUrls[$recordViewKind] ?? '';
 if ($recordViewUrl === '' || $recordViewId < 1) {

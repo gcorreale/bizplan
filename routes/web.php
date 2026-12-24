@@ -102,6 +102,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/movimenti', [TransactionController::class, 'store']);
     $router->post('/movimenti/massive', [TransactionController::class, 'bulk']);
     $router->get('/movimenti/{id}/duplica', [TransactionController::class, 'duplicate']);
+    $router->get('/movimenti/{id}/dettaglio', [TransactionController::class, 'detail']);
     $router->get('/movimenti/{id}', [TransactionController::class, 'edit']);
     $router->post('/movimenti/{id}', [TransactionController::class, 'update']);
     $router->post('/movimenti/{id}/elimina', [TransactionController::class, 'destroy']);

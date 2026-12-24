@@ -7,15 +7,19 @@ namespace Tests;
 use App\Controllers\App\AccountingLedgerController;
 use App\Controllers\App\DeadlineController;
 use App\Controllers\App\EventController;
+use App\Controllers\App\TransactionController;
 use App\Controllers\App\WorkReportController;
 use App\Core\Auth;
 use App\Core\HttpFlowException;
 use App\Core\Request;
 use App\Core\Session;
+use App\Models\Account;
 use App\Models\AccountingLedger;
+use App\Models\Category;
 use App\Models\Deadline;
 use App\Models\Event;
 use App\Models\Household;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\WorkReport;
 
@@ -103,6 +107,45 @@ final class RecordDetailTest extends DatabaseTestCase
             'notes' => '',
             'hide_from_family' => 1,
         ]);
+        $accountId = Account::create([
+            'user_id' => $owner,
+            'name' => 'Bancoposta',
+            'type' => 'bank',
+            'opening_balance' => 0,
+        ]);
+        $categoryId = Category::create([
+            'user_id' => $owner,
+            'name' => 'Ufficio',
+            'type' => 'expense',
+        ]);
+        $txId = Transaction::create([
+            'user_id' => $owner,
+            'account_id' => $accountId,
+            'category_id' => $categoryId,
+            'type' => 'expense',
+            'amount' => 45.5,
+            'description' => 'Cancelleria',
+            'payment_method' => 'cash',
+            'occurred_on' => '2026-12-22',
+            'hide_from_family' => 0,
+            'to_cash' => 0,
+        ]);
+        Transaction::addAttachment($txId, $owner, [
+            'path' => '/uploads/transactions/scontrino.txt',
+            'mime' => 'text/plain',
+            'size' => 12,
+            'original' => 'scontrino.txt',
+        ]);
+        $hiddenTxId = Transaction::create([
+            'user_id' => $owner,
+            'account_id' => $accountId,
+            'type' => 'expense',
+            'amount' => 9,
+            'description' => 'Nascosto',
+            'occurred_on' => '2026-12-23',
+            'hide_from_family' => 1,
+            'to_cash' => 0,
+        ]);
         $reportId = WorkReport::create([
             'user_id' => $owner,
             'report_date' => '2026-12-18',
@@ -144,14 +187,80 @@ final class RecordDetailTest extends DatabaseTestCase
         $this->assertStringContainsString('Cantiere nord', $reportHtml);
         $this->assertStringContainsString('Operaio', $reportHtml);
 
+        $txHtml = $this->html(new TransactionController(), 'detail', $txId);
+        $this->assertStringContainsString('data-record-detail', $txHtml);
+        $this->assertStringContainsString('Cancelleria', $txHtml);
+        $this->assertStringContainsString('22/12/2026', $txHtml);
+        $this->assertStringContainsString('Uscita', $txHtml);
+        $this->assertStringContainsString('−45,50 €', $txHtml);
+        $this->assertStringContainsString('Bancoposta', $txHtml);
+        $this->assertStringContainsString('Ufficio', $txHtml);
+        $this->assertStringContainsString('Contanti', $txHtml);
+        $this->assertStringContainsString('scontrino.txt', $txHtml);
+        $this->assertStringContainsString('Owner', $txHtml);
+        $this->assertStringNotContainsString('<html', $txHtml);
+
         $this->assertAbort(404, fn () => $this->invoke(new EventController(), 'detail', $privateEventId));
         $this->assertAbort(404, fn () => $this->invoke(new AccountingLedgerController(), 'detail', $hiddenLedgerId));
+        $this->assertAbort(404, fn () => $this->invoke(new TransactionController(), 'detail', $hiddenTxId));
 
         $this->login($stranger);
         $this->assertAbort(404, fn () => $this->invoke(new EventController(), 'detail', $eventId));
         $this->assertAbort(404, fn () => $this->invoke(new DeadlineController(), 'detail', $deadlineId));
         $this->assertAbort(404, fn () => $this->invoke(new AccountingLedgerController(), 'detail', $ledgerId));
         $this->assertAbort(404, fn () => $this->invoke(new WorkReportController(), 'detail', $reportId));
+        $this->assertAbort(404, fn () => $this->invoke(new TransactionController(), 'detail', $txId));
+    }
+
+    public function testTransactionDetailDeniedWithoutViewPermission(): void
+    {
+        [$owner, $member] = $this->triangle();
+        $accountId = Account::create([
+            'user_id' => $owner,
+            'name' => 'Cassa',
+            'type' => 'cash',
+            'opening_balance' => 0,
+        ]);
+        $txId = Transaction::create([
+            'user_id' => $owner,
+            'account_id' => $accountId,
+            'type' => 'income',
+            'amount' => 10,
+            'description' => 'Incasso',
+            'occurred_on' => '2026-12-20',
+            'hide_from_family' => 0,
+            'to_cash' => 0,
+        ]);
+        $hid = Household::ensure($owner);
+        \App\Models\HouseholdPerson::syncFromMembers($owner);
+        \App\Models\HouseholdRole::ensureDefaults($hid);
+        $collab = null;
+        foreach (\App\Models\HouseholdRole::listed($hid) as $role) {
+            if (($role['code'] ?? '') === 'collaboratore') {
+                $collab = $role;
+                break;
+            }
+        }
+        $this->assertNotNull($collab);
+        $perms = \App\Models\HouseholdAccess::defaultPermissions(true);
+        $perms['transactions'] = ['view' => false, 'edit' => false];
+        \App\Models\HouseholdRole::updateRole((int) $collab['id'], $hid, [
+            'name' => (string) $collab['name'],
+            'code' => (string) $collab['code'],
+            'description' => '',
+            'is_active' => 1,
+            'sort_order' => (int) $collab['sort_order'],
+            'permissions' => $perms,
+        ]);
+        $this->assertFalse(\App\Models\HouseholdAccess::can($member, 'transactions', 'view'));
+
+        $this->login($member);
+        $this->assertAbort(404, fn () => $this->invoke(new TransactionController(), 'detail', $txId));
+
+        $this->login($owner);
+        $html = $this->html(new TransactionController(), 'detail', $txId);
+        $this->assertStringContainsString('Incasso', $html);
+        $this->assertStringContainsString('+10,00 €', $html);
     }
 
     public function testLayoutDialogAndRoutesAreWired(): void
@@ -169,6 +278,7 @@ final class RecordDetailTest extends DatabaseTestCase
         $this->assertStringContainsString("'/scadenze/{id}/dettaglio'", $routes);
         $this->assertStringContainsString("'/schede-contabili/{id}/dettaglio'", $routes);
         $this->assertStringContainsString("'/rapportini/{id}/dettaglio'", $routes);
+        $this->assertStringContainsString("'/movimenti/{id}/dettaglio'", $routes);
         $this->assertStringContainsString('data-record-detail-close', $dialog);
         $this->assertStringNotContainsString('<script', $dialog);
         $this->assertStringNotContainsString(' style=', $dialog);

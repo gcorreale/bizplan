@@ -128,6 +128,33 @@ $urlHref = record_url_href((string) ($record['url'] ?? ''));
         $detailRow('Autore', trim((string) ($record['owner_name'] ?? '')));
       ?>
     </dl>
+  <?php elseif ($kind === 'transaction'): ?>
+    <dl class="report-details">
+      <?php
+        $type = (string) ($record['type'] ?? '');
+        $cashOut = (int) ($record['to_cash'] ?? 0) === 1;
+        $detailRow('Data', $fmtDate((string) ($record['occurred_on'] ?? '')));
+        $detailRow('Tipo', movement_label($type));
+        $detailRow('Importo', movement_amount_prefix($type, $cashOut) . money((float) ($record['amount'] ?? 0)));
+        $detailRow('Conto', trim(movement_place($record)));
+        if ($type === 'transfer') {
+            $destBits = [];
+            $destOwner = trim((string) ($record['transfer_owner_name'] ?? ''));
+            $destAccount = trim((string) ($record['transfer_account_name'] ?? ''));
+            if ($destOwner !== '') {
+                $destBits[] = $destOwner;
+            }
+            if ($destAccount !== '') {
+                $destBits[] = $destAccount;
+            }
+            $detailRow('Destinazione', implode(' · ', $destBits));
+        }
+        $detailRow('Categoria', trim((string) ($record['category_name'] ?? '')));
+        $detailRow('Pagamento', payment_method_label((string) ($record['payment_method'] ?? '')));
+        $detailRow('Descrizione', trim((string) ($record['description'] ?? '')));
+        $detailRow('Autore', trim((string) ($record['owner_name'] ?? '')));
+      ?>
+    </dl>
   <?php elseif ($kind === 'report'): ?>
     <p class="muted">
       <?= e($fmtDate((string) ($record['report_date'] ?? ''))) ?>

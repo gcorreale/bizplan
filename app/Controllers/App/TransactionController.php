@@ -191,6 +191,26 @@ final class TransactionController
         ], 'app');
     }
 
+    public function detail(Request $request): void
+    {
+        $uid = Auth::userId();
+        $transaction = Transaction::findVisible((int) $request->param('id'), $uid);
+        $heading = trim((string) ($transaction['description'] ?? ''));
+        if ($heading === '') {
+            $heading = trim((string) ($transaction['category_name'] ?? ''));
+        }
+        if ($heading === '') {
+            $heading = movement_label((string) ($transaction['type'] ?? ''));
+        }
+        View::render('app.record-detail', [
+            'kind' => 'transaction',
+            'heading' => $heading !== '' ? $heading : 'Movimento',
+            'record' => $transaction,
+            'attachments' => Transaction::attachments((int) $transaction['id']),
+            'currentUserId' => $uid,
+        ], '');
+    }
+
     public function edit(Request $request): void
     {
         $uid = Auth::userId();

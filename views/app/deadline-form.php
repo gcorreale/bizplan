@@ -219,6 +219,13 @@ $submitLabel = $duplicating ? 'Crea duplicato' : ($editing ? 'Salva' : 'Crea');
         <textarea id="deadline-description" name="description"><?= e($current('description')) ?></textarea>
       </div>
       <?php
+        $urlFieldId = 'deadline-url';
+        $urlValue = (string) $current('url');
+        $urlReadOnly = $readOnly;
+        $urlError = (string) ((is_array($errors ?? null) ? ($errors['url'] ?? '') : ''));
+        require __DIR__ . '/../partials/record-url.php';
+      ?>
+      <?php
         $remindValue = $current('remind_before_minutes', 0);
         $remindFieldId = 'deadline-remind';
         $remindAllowRange = true;

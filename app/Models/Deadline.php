@@ -16,7 +16,7 @@ final class Deadline extends UserScopedModel
         'is_active', 'alert_muted', 'shared_with_family', 'remind_before_minutes',
         'remind_from', 'remind_to', 'remind_all_day',
         'payment_method', 'installment_number', 'installment_total', 'installment_group_id',
-        'recipient', 'recipient_type', 'cost_center', 'payer_mode', 'payer_user_id', 'payer_other',
+        'recipient', 'recipient_type', 'cost_center', 'url', 'payer_mode', 'payer_user_id', 'payer_other',
         'is_completed', 'prevent_auto_complete',
         'is_archived', 'archive_folder_id', 'archived_at',
     ];

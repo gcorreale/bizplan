@@ -88,6 +88,13 @@ $remindFieldId = $duplicating ? 'dup-remind' : 'edit-remind';
       <div class="field"><label for="<?= e($costFieldId) ?>">Centro di costo</label><input id="<?= e($costFieldId) ?>" name="cost_center" maxlength="120" value="<?= e($old['cost_center'] ?? ($event['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
       <div class="field field-span"><label>Note</label><textarea name="description"<?= $readOnly ? ' readonly' : '' ?>><?= e($old['description'] ?? ($event['description'] ?? '')) ?></textarea></div>
       <?php
+        $urlFieldId = $duplicating ? 'dup-url' : 'edit-url';
+        $urlValue = (string) ($hasOld ? ($old['url'] ?? '') : ($event['url'] ?? ''));
+        $urlReadOnly = $readOnly;
+        $urlError = (string) ((is_array($errors ?? null) ? ($errors['url'] ?? '') : ''));
+        require __DIR__ . '/../partials/record-url.php';
+      ?>
+      <?php
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : ($event['remind_before_minutes'] ?? 0);
         require __DIR__ . '/../partials/remind-before.php';
       ?>

@@ -16,7 +16,7 @@ final class Event extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'member_id', 'interested_user_id', 'shared_with_family',
         'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
-        'remind_before_minutes', 'cost_center',
+        'remind_before_minutes', 'cost_center', 'url',
     ];
 
     /**

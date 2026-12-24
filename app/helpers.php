@@ -206,6 +206,42 @@ function url(string $path = '/'): string
     return App::url($path);
 }
 
+/**
+ * URL facoltativo di eventi e scadenze.
+ * Vuoto è valido. Se compilato deve essere http(s); senza schema si aggiunge https://.
+ * Restituisce null se il valore non è un URL.
+ */
+function normalize_optional_http_url(string $raw): ?string
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return '';
+    }
+    if (mb_strlen($raw) > 500) {
+        return null;
+    }
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $raw) !== 1) {
+        $raw = 'https://' . $raw;
+    }
+    if (preg_match('#^https?://#i', $raw) !== 1) {
+        return null;
+    }
+    if (!filter_var($raw, FILTER_VALIDATE_URL)) {
+        return null;
+    }
+    $host = parse_url($raw, PHP_URL_HOST);
+
+    return is_string($host) && $host !== '' ? $raw : null;
+}
+
+/** Href sicuro per mostrare l’URL salvato; stringa vuota se assente o non valido. */
+function record_url_href(string $raw): string
+{
+    $normalized = normalize_optional_http_url($raw);
+
+    return is_string($normalized) ? $normalized : '';
+}
+
 /** Coda del messaggio delle azioni massive: voci saltate perché già aperte o senza permesso. */
 function bulk_skipped_note(int $alreadyOpen, int $noPermission): string
 {

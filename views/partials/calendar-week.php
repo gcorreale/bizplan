@@ -298,6 +298,13 @@ if ($selectedDay > 0) {
       <div class="field"><label for="week-cost-center">Centro di costo</label><input id="week-cost-center" name="cost_center" maxlength="120" value="<?= e((string) ($old['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
       <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
       <?php
+        $urlFieldId = 'week-url';
+        $urlValue = (string) ($old['url'] ?? '');
+        $urlReadOnly = false;
+        $urlError = (string) ((is_array($errors ?? null) ? ($errors['url'] ?? '') : ''));
+        require __DIR__ . '/record-url.php';
+      ?>
+      <?php
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
         $remindFieldId = 'week-remind';
         require __DIR__ . '/remind-before.php';

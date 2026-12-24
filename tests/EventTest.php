@@ -25,6 +25,7 @@ final class EventTest extends DatabaseTestCase
         $this->assertContains('interested_user_id', $names);
         $this->assertContains('shared_with_family', $names);
         $this->assertContains('cost_center', $names);
+        $this->assertContains('url', $names);
         $this->assertTrue(Database::tableExists('event_attachments'));
     }
 
@@ -49,6 +50,7 @@ final class EventTest extends DatabaseTestCase
             'shared_with_family' => 0,
             'interested_user_id' => 1,
             'cost_center' => '',
+            'url' => 'https://example.test/riunione',
             'description' => '',
             'location' => '',
             'remind_before_minutes' => 0,
@@ -70,6 +72,8 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('ordine.pdf', $edit);
         $this->assertStringContainsString('/app/avvenimenti/4/allegati/8', $edit);
         $this->assertStringContainsString('name="remove_attachments[]"', $edit);
+        $this->assertStringContainsString('name="url"', $edit);
+        $this->assertStringContainsString('href="https://example.test/riunione"', $edit);
 
         $canEditEvent = false;
         ob_start();
@@ -98,6 +102,7 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('name="color"', $dup);
         $this->assertStringContainsString('name="all_day"', $dup);
         $this->assertStringContainsString('name="cost_center"', $dup);
+        $this->assertStringContainsString('name="url"', $dup);
         $this->assertStringContainsString('name="description"', $dup);
         $this->assertStringContainsString('name="remind_before_minutes"', $dup);
         $this->assertStringContainsString('name="attachments[]"', $dup);
@@ -416,6 +421,7 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('name="al"', $html);
         $this->assertStringContainsString('Titolo, luogo, destinatario', $html);
         $this->assertStringContainsString('name="cost_center"', $html);
+        $this->assertStringContainsString('name="url"', $html);
         $this->assertStringContainsString('Centro di costo', $html);
         $this->assertStringContainsString('Filtra', $html);
         $this->assertStringContainsString('Stampa', $html);
@@ -755,8 +761,8 @@ final class EventTest extends DatabaseTestCase
         $costCenter = new ReflectionMethod(EventController::class, 'filterByCostCenter');
 
         $filteredEvents = $events->invoke($controller, [
-            ['title' => 'Riunione ufficio', 'location' => 'Milano', 'description' => '', 'cost_center' => 'Sede', 'owner_name' => 'Ada'],
-            ['title' => 'Palestra', 'location' => 'Casa', 'description' => 'sera', 'cost_center' => '', 'owner_name' => 'Bea'],
+            ['title' => 'Riunione ufficio', 'location' => 'Milano', 'description' => '', 'cost_center' => 'Sede', 'url' => 'https://example.test/ufficio', 'owner_name' => 'Ada'],
+            ['title' => 'Palestra', 'location' => 'Casa', 'description' => 'sera', 'cost_center' => '', 'url' => '', 'owner_name' => 'Bea'],
         ], 'milano');
         $this->assertSame(['Riunione ufficio'], array_column($filteredEvents, 'title'));
 
@@ -767,10 +773,16 @@ final class EventTest extends DatabaseTestCase
         $this->assertSame(['Palestra'], array_column($byCost, 'title'));
 
         $filteredDeadlines = $deadlines->invoke($controller, [
-            ['title' => 'Fattura luce', 'recipient' => 'Enel', 'description' => '', 'cost_center' => 'Sede', 'owner_name' => 'Ada'],
-            ['title' => 'Affitto', 'recipient' => 'Proprietario', 'description' => '', 'cost_center' => '', 'owner_name' => 'Ada'],
+            ['title' => 'Fattura luce', 'recipient' => 'Enel', 'description' => '', 'cost_center' => 'Sede', 'url' => 'https://example.test/luce', 'owner_name' => 'Ada'],
+            ['title' => 'Affitto', 'recipient' => 'Proprietario', 'description' => '', 'cost_center' => '', 'url' => '', 'owner_name' => 'Ada'],
         ], 'enel');
         $this->assertSame(['Fattura luce'], array_column($filteredDeadlines, 'title'));
+
+        $byUrl = $events->invoke($controller, [
+            ['title' => 'Riunione ufficio', 'location' => 'Milano', 'description' => '', 'cost_center' => 'Sede', 'url' => 'https://example.test/ufficio', 'owner_name' => 'Ada'],
+            ['title' => 'Palestra', 'location' => 'Casa', 'description' => 'sera', 'cost_center' => '', 'url' => '', 'owner_name' => 'Bea'],
+        ], 'example.test/ufficio');
+        $this->assertSame(['Riunione ufficio'], array_column($byUrl, 'title'));
 
         $cdc = $costCenter->invoke($controller, [
             ['title' => 'A', 'cost_center' => 'Sede'],

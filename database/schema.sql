@@ -227,6 +227,7 @@ CREATE TABLE IF NOT EXISTS events (
     shared_with_family INTEGER NOT NULL DEFAULT 0,
     remind_before_minutes INTEGER NOT NULL DEFAULT 0,
     cost_center TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -278,6 +279,7 @@ CREATE TABLE IF NOT EXISTS deadlines (
     is_archived INTEGER NOT NULL DEFAULT 0,
     archive_folder_id INTEGER,
     archived_at TEXT,
+    url TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

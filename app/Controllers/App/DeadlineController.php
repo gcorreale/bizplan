@@ -561,6 +561,7 @@ final class DeadlineController
             'recipient' => (string) ($source['recipient'] ?? ''),
             'recipient_type' => (string) ($source['recipient_type'] ?? ''),
             'cost_center' => (string) ($source['cost_center'] ?? ''),
+            'url' => (string) ($source['url'] ?? ''),
             'payer_mode' => (string) ($source['payer_mode'] ?? 'self'),
             'payer_user_id' => $source['payer_user_id'] ?? $uid,
             'payer_other' => (string) ($source['payer_other'] ?? ''),
@@ -658,6 +659,7 @@ final class DeadlineController
             'recipient' => (string) ($source['recipient'] ?? ''),
             'recipient_type' => (string) ($source['recipient_type'] ?? ''),
             'cost_center' => (string) ($source['cost_center'] ?? ''),
+            'url' => (string) ($source['url'] ?? ''),
             'payer_mode' => (string) ($source['payer_mode'] ?? 'self'),
             'payer_user_id' => $source['payer_user_id'] ?? null,
             'payer_other' => (string) ($source['payer_other'] ?? ''),
@@ -795,10 +797,21 @@ final class DeadlineController
             'recipient' => mb_substr($request->string('recipient'), 0, 160),
             'recipient_type' => $this->resolveRecipientType($request, $uid),
             'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
+            'url' => $this->optionalUrl($request),
             'payer_mode' => $payerMode,
             'payer_user_id' => $payerUserId,
             'payer_other' => $payerOther,
         ], $cadence, $amountMode];
+    }
+
+    private function optionalUrl(Request $request): string
+    {
+        $url = normalize_optional_http_url($request->string('url'));
+        if ($url === null) {
+            Validator::fail($request, ['url' => 'Inserisci un URL valido (es. https://esempio.it).']);
+        }
+
+        return $url;
     }
 
     /**

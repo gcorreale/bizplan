@@ -308,6 +308,7 @@ final class EventController
                 . trim((string) ($row['location'] ?? '')) . ' '
                 . trim((string) ($row['description'] ?? '')) . ' '
                 . trim((string) ($row['cost_center'] ?? '')) . ' '
+                . trim((string) ($row['url'] ?? '')) . ' '
                 . trim((string) ($row['owner_name'] ?? ''))
             );
             if ($hay !== '' && mb_strpos($hay, $needle) !== false) {
@@ -332,6 +333,7 @@ final class EventController
                 . trim((string) ($row['recipient'] ?? '')) . ' '
                 . trim((string) ($row['description'] ?? '')) . ' '
                 . trim((string) ($row['cost_center'] ?? '')) . ' '
+                . trim((string) ($row['url'] ?? '')) . ' '
                 . trim((string) ($row['owner_name'] ?? ''))
             );
             if ($hay !== '' && mb_strpos($hay, $needle) !== false) {
@@ -440,7 +442,18 @@ final class EventController
             'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', $color) ? $color : '#1F5C45',
             'remind_before_minutes' => remind_before_normalize($request->input('remind_before_minutes', 0)),
             'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
+            'url' => $this->optionalUrl($request),
         ];
+    }
+
+    private function optionalUrl(Request $request): string
+    {
+        $url = normalize_optional_http_url($request->string('url'));
+        if ($url === null) {
+            Validator::fail($request, ['url' => 'Inserisci un URL valido (es. https://esempio.it).']);
+        }
+
+        return $url;
     }
 
     private function redirectToEvent(string $startAt, string $chi = 'io', string $vista = 'griglia', string $settimana = ''): never

@@ -731,7 +731,7 @@ final class UserDataPortability
     {
         return Database::fetchAll(
             'SELECT e.id, e.title, e.description, e.location, e.start_at, e.end_at, e.all_day, e.color,
-                    e.shared_with_family, e.remind_before_minutes, e.cost_center, e.created_at, e.updated_at,
+                    e.shared_with_family, e.remind_before_minutes, e.cost_center, e.url, e.created_at, e.updated_at,
                     iu.email AS interested_email
              FROM events e
              LEFT JOIN users iu ON iu.id = e.interested_user_id
@@ -748,7 +748,7 @@ final class UserDataPortability
             'SELECT d.id, d.title, d.description, d.due_on, d.amount, d.color, d.is_active, d.alert_muted,
                     d.shared_with_family, d.remind_before_minutes, d.remind_from, d.remind_to, d.remind_all_day,
                     d.payment_method, d.installment_number,
-                    d.installment_total, d.installment_group_id, d.recipient, d.recipient_type, d.cost_center, d.payer_mode, d.payer_other,
+                    d.installment_total, d.installment_group_id, d.recipient, d.recipient_type, d.cost_center, d.url, d.payer_mode, d.payer_other,
                     d.is_completed, d.prevent_auto_complete, d.is_archived, d.archived_at, d.created_at, d.updated_at,
                     pu.email AS payer_email
              FROM deadlines d
@@ -911,6 +911,7 @@ final class UserDataPortability
                 'color' => (string) ($row['color'] ?? '#1F5C45'),
                 'remind_before_minutes' => (int) ($row['remind_before_minutes'] ?? 0),
                 'cost_center' => (string) ($row['cost_center'] ?? ''),
+                'url' => (string) ($row['url'] ?? ''),
             ];
         }, self::exportEvents($userId));
     }
@@ -957,6 +958,7 @@ final class UserDataPortability
                 'recipient' => (string) ($row['recipient'] ?? ''),
                 'recipient_type' => (string) ($row['recipient_type'] ?? ''),
                 'cost_center' => (string) ($row['cost_center'] ?? ''),
+                'url' => (string) ($row['url'] ?? ''),
                 'is_archived' => (int) ($row['is_archived'] ?? 0) === 1 ? 1 : 0,
                 'archived_at' => $row['archived_at'] !== null && $row['archived_at'] !== '' ? (string) $row['archived_at'] : null,
                 'payer_mode' => $payerMode,
@@ -1363,6 +1365,11 @@ final class UserDataPortability
                 'shared_with_family' => self::flag($row['shared_with_family'] ?? 0),
                 'remind_before_minutes' => remind_before_normalize($row['remind_before_minutes'] ?? 0),
                 'cost_center' => self::clip($row['cost_center'] ?? '', 120),
+                'url' => (static function (mixed $raw): string {
+                    $normalized = normalize_optional_http_url((string) $raw);
+
+                    return is_string($normalized) ? $normalized : '';
+                })($row['url'] ?? ''),
                 'created_at' => self::dateTime($row['created_at'] ?? null, false) ?? date('Y-m-d H:i:s'),
                 'updated_at' => self::dateTime($row['updated_at'] ?? null, false) ?? date('Y-m-d H:i:s'),
             ]);
@@ -1461,6 +1468,11 @@ final class UserDataPortability
                     ? (string) $row['recipient_type']
                     : '',
                 'cost_center' => self::clip($row['cost_center'] ?? '', 120),
+                'url' => (static function (mixed $raw): string {
+                    $normalized = normalize_optional_http_url((string) $raw);
+
+                    return is_string($normalized) ? $normalized : '';
+                })($row['url'] ?? ''),
                 'payer_mode' => $mode,
                 'payer_user_id' => $payerId,
                 'payer_other' => $payerOther,

@@ -101,7 +101,7 @@ final class EverythingSearch
                     'shared_with_family', 'remind_before_minutes', 'remind_from', 'remind_to', 'remind_all_day',
                     'payment_method',
                     'installment_number', 'installment_total', 'recipient', 'recipient_type',
-                    'cost_center', 'payer_mode', 'payer_other', 'is_completed', 'prevent_auto_complete',
+                    'cost_center', 'url', 'payer_mode', 'payer_other', 'is_completed', 'prevent_auto_complete',
                     'is_archived',
                 ],
                 'exclude' => [
@@ -119,7 +119,7 @@ final class EverythingSearch
                 'table' => 'events',
                 'include' => [
                     'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
-                    'shared_with_family', 'remind_before_minutes', 'cost_center',
+                    'shared_with_family', 'remind_before_minutes', 'cost_center', 'url',
                 ],
                 'exclude' => ['id', 'user_id', 'member_id', 'interested_user_id', 'created_at', 'updated_at'],
             ],
@@ -1038,7 +1038,7 @@ final class EverythingSearch
         $cols = [
             'd.title', 'd.description', 'd.due_on', 'CAST(d.amount AS TEXT)', 'd.color',
             'd.payment_method', 'CAST(d.installment_number AS TEXT)', 'CAST(d.installment_total AS TEXT)',
-            'd.recipient', 'd.recipient_type', 'd.cost_center', 'd.payer_mode', 'd.payer_other',
+            'd.recipient', 'd.recipient_type', 'd.cost_center', 'd.url', 'd.payer_mode', 'd.payer_other',
             $statusExpr, $payerExpr,
             "(CASE WHEN d.shared_with_family = 1 THEN 'condiviso azienda' ELSE 'privato' END)",
             "(CASE WHEN d.alert_muted = 1 THEN 'avviso silenziato' ELSE 'avviso attivo' END)",
@@ -1081,6 +1081,7 @@ final class EverythingSearch
                 ['label' => 'Destinatario', 'value' => (string) ($row['recipient'] ?? '')],
                 ['label' => 'Tipo destinatario', 'value' => (string) ($row['recipient_type'] ?? '')],
                 ['label' => 'Centro di costo', 'value' => (string) ($row['cost_center'] ?? '')],
+                ['label' => 'URL', 'value' => (string) ($row['url'] ?? '')],
                 ['label' => 'Importo', 'value' => self::amountSearchText(isset($row['amount']) && $row['amount'] !== null && $row['amount'] !== '' ? (float) $row['amount'] : null)],
                 ['label' => 'Scadenza', 'value' => self::dateSearchText((string) ($row['due_on'] ?? ''))],
                 ['label' => 'Stato', 'value' => $state],
@@ -1116,7 +1117,7 @@ final class EverythingSearch
             : '\'\'';
         $cols = [
             'e.title', 'e.description', 'e.location', 'e.start_at', 'e.end_at', 'e.color',
-            'e.cost_center',
+            'e.cost_center', 'e.url',
             "(CASE WHEN e.all_day = 1 THEN 'tutto il giorno' ELSE 'orario' END)",
             "(CASE WHEN e.shared_with_family = 1 THEN 'condiviso azienda' ELSE 'privato' END)",
             'CAST(e.remind_before_minutes AS TEXT)',
@@ -1140,6 +1141,7 @@ final class EverythingSearch
                 ['label' => 'Titolo', 'value' => $title],
                 ['label' => 'Luogo', 'value' => (string) ($row['location'] ?? '')],
                 ['label' => 'Centro di costo', 'value' => (string) ($row['cost_center'] ?? '')],
+                ['label' => 'URL', 'value' => (string) ($row['url'] ?? '')],
                 ['label' => 'Inizio', 'value' => self::dateSearchText((string) ($row['start_at'] ?? ''))],
                 ['label' => 'Fine', 'value' => self::dateSearchText((string) ($row['end_at'] ?? ''))],
                 ['label' => 'Interessato', 'value' => (string) ($row['interested_name'] ?? '')],

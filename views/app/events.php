@@ -313,7 +313,7 @@ if ($showList) {
       <div class="cal-filters-toolbar">
         <div class="field cal-filter-search" style="margin:0">
           <label for="cal-q">Cerca</label>
-          <input id="cal-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Titolo, luogo, destinatario..." autocomplete="off">
+          <input id="cal-q" type="search" name="q" value="<?= e($q) ?>" placeholder="Titolo, luogo, destinatario, URL..." autocomplete="off">
         </div>
         <div class="deadline-search-actions cal-filter-actions">
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
@@ -553,6 +553,13 @@ if ($showList) {
         <div class="field"><label for="list-cost-center">Centro di costo</label><input id="list-cost-center" name="cost_center" maxlength="120" value="<?= e((string) ($old['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
         <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
         <?php
+          $urlFieldId = 'list-url';
+          $urlValue = (string) ($old['url'] ?? '');
+          $urlReadOnly = false;
+          $urlError = (string) ((is_array($errors ?? null) ? ($errors['url'] ?? '') : ''));
+          require __DIR__ . '/../partials/record-url.php';
+        ?>
+        <?php
           $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
           $remindFieldId = 'list-remind';
           require __DIR__ . '/../partials/remind-before.php';
@@ -765,6 +772,13 @@ if ($showList) {
       <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
       <div class="field"><label for="new-cost-center">Centro di costo</label><input id="new-cost-center" name="cost_center" maxlength="120" value="<?= e((string) ($old['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
       <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
+      <?php
+        $urlFieldId = 'new-url';
+        $urlValue = (string) ($old['url'] ?? '');
+        $urlReadOnly = false;
+        $urlError = (string) ((is_array($errors ?? null) ? ($errors['url'] ?? '') : ''));
+        require __DIR__ . '/../partials/record-url.php';
+      ?>
       <?php
         $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
         $remindFieldId = 'new-remind';

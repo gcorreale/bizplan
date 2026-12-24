@@ -37,6 +37,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertContains('remind_from', $deadlineCols);
         $this->assertContains('remind_to', $deadlineCols);
         $this->assertContains('remind_all_day', $deadlineCols);
+        $this->assertContains('url', $deadlineCols);
         $tables = array_column(Database::fetchAll("SELECT name FROM sqlite_master WHERE type = 'table'"), 'name');
         $this->assertContains('deadline_archive_folders', $tables);
         $this->assertContains('deadline_attachments', $tables);
@@ -56,6 +57,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('enctype="multipart/form-data"', $create);
         $this->assertStringContainsString('name="attachments[]"', $create);
         $this->assertStringContainsString('id="deadline-attachments"', $create);
+        $this->assertStringContainsString('name="url"', $create);
 
         $deadline = [
             'id' => 9,
@@ -63,6 +65,7 @@ final class DeadlineTest extends DatabaseTestCase
             'due_on' => '2026-12-20',
             'user_id' => 1,
             'shared_with_family' => 1,
+            'url' => 'https://example.test/bolletta',
         ];
         $attachments = [[
             'id' => 3,
@@ -76,6 +79,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('fattura.pdf', $edit);
         $this->assertStringContainsString('/app/scadenze/9/allegati/3', $edit);
         $this->assertStringContainsString('name="remove_attachments[]"', $edit);
+        $this->assertStringContainsString('name="url"', $edit);
+        $this->assertStringContainsString('href="https://example.test/bolletta"', $edit);
 
         $canEditDeadline = false;
         ob_start();
@@ -799,6 +804,7 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('name="title"', $dup);
         $this->assertStringContainsString('name="amount"', $dup);
         $this->assertStringContainsString('name="recipient"', $dup);
+        $this->assertStringContainsString('name="url"', $dup);
         $this->assertStringContainsString('name="installment_total"', $dup);
         $this->assertStringContainsString('name="installment_cadence"', $dup);
         $this->assertStringContainsString('Crea duplicato', $dup);

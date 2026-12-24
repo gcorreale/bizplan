@@ -95,7 +95,13 @@ $remindFieldId = $duplicating ? 'dup-remind' : 'edit-remind';
         require __DIR__ . '/../partials/record-url.php';
       ?>
       <?php
-        $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : ($event['remind_before_minutes'] ?? 0);
+        $remindState = event_remind_form_state(is_array($old ?? null) ? $old : [], is_array($event) ? $event : null, $hasOld);
+        $remindValue = $remindState['remindValue'];
+        $remindFrom = $remindState['remindFrom'];
+        $remindTo = $remindState['remindTo'];
+        $remindAllDay = $remindState['remindAllDay'];
+        $remindAllowRange = true;
+        $showRemindAllDay = true;
         require __DIR__ . '/../partials/remind-before.php';
       ?>
       <?php

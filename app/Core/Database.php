@@ -296,6 +296,9 @@ final class Database
             59 => static function (): void {
                 self::ensureEventAndDeadlineUrlColumns();
             },
+            60 => static function (): void {
+                self::ensureEventRemindColumns();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -307,8 +310,8 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 59) {
-                    // Outlook / archive-remind / event cost center / schede / allegati / URL eventi-scadenze: sito resta su, feature degrada finché completa.
+                if ($version >= 48 && $version <= 60) {
+                    // Outlook / archive-remind / event cost center / schede / allegati / URL / reminder eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
                 throw $e;
@@ -392,6 +395,11 @@ final class Database
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureEventAndDeadlineUrlColumns fallito: ' . $e->getMessage());
         }
+        try {
+            self::ensureEventRemindColumns();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureEventRemindColumns fallito: ' . $e->getMessage());
+        }
         if (self::tableExists('deadlines')) {
             self::ensureColumn('deadlines', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureDeadlinePaymentColumns();
@@ -407,6 +415,11 @@ final class Database
             self::ensureColumn('events', 'remind_before_minutes', 'INTEGER NOT NULL DEFAULT 0');
             self::ensureEventCostCenterColumn();
             self::ensureColumn('events', 'url', "TEXT NOT NULL DEFAULT ''");
+            try {
+                self::ensureEventRemindColumns();
+            } catch (\Throwable $e) {
+                error_log('Database::migrate repair ensureEventRemindColumns fallito: ' . $e->getMessage());
+            }
             try {
                 self::ensureEventTitleLength();
             } catch (\Throwable $e) {
@@ -1662,6 +1675,22 @@ final class Database
         }
         $type = self::driver() === 'mysql' ? "VARCHAR(120) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
         self::ensureColumn('events', 'cost_center', $type);
+    }
+
+    /**
+     * Schema v60: Ricorda «Dal..al» e tutto il giorno sugli avvenimenti. Idempotente.
+     */
+    private static function ensureEventRemindColumns(): void
+    {
+        if (!self::tableExists('events')) {
+            return;
+        }
+        $flag0 = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        $flag1 = self::driver() === 'mysql' ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+        self::ensureColumn('events', 'remind_from', 'TEXT');
+        self::ensureColumn('events', 'remind_to', 'TEXT');
+        self::ensureColumn('events', 'remind_all_day', $flag1);
+        self::ensureColumn('events', 'alert_muted', $flag0);
     }
 
     /**

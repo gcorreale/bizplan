@@ -118,7 +118,7 @@ final class EventController
         if ($dateTo !== '' && $dateTo > $rangeEndDate) {
             $rangeEndDate = $dateTo;
         }
-        $events = $tipo === 'scadenze' ? [] : Event::inRange(
+        $events = $tipo === 'scadenze' ? [] : Event::inCalendarRange(
             $scopeIds,
             $rangeStartDate . ' 00:00:00',
             $rangeEndDate . ' 23:59:59',
@@ -138,6 +138,8 @@ final class EventController
         if ($dateFrom !== '' || $dateTo !== '') {
             $events = $this->filterEventsByDateRange($events, $dateFrom, $dateTo);
         }
+        // Occorrenze giornaliere per Ricorda «Dal..al» (e giorno di inizio), senza duplicati sullo stesso giorno.
+        $events = event_expand_calendar_occurrences($events, $expandFrom, $expandTo);
         // Occorrenze giornaliere per Ricorda «Dal..al» (e due_on), senza duplicati sullo stesso giorno.
         $deadlines = deadline_expand_calendar_occurrences($deadlines, $expandFrom, $expandTo);
         $costCenterOptions = $this->mergeCostCenters(
@@ -150,7 +152,7 @@ final class EventController
             $day = sprintf('%04d-%02d-%02d', $year, $month, $selectedDay);
             $printEvents = array_values(array_filter(
                 $printEvents,
-                static fn (array $row): bool => str_starts_with((string) ($row['start_at'] ?? ''), $day)
+                static fn (array $row): bool => event_occurrence_day($row) === $day
             ));
             $printDeadlines = array_values(array_filter(
                 $printDeadlines,
@@ -239,10 +241,10 @@ final class EventController
         usort($items, static function (array $a, array $b): int {
             $aKey = ($a['_kind'] ?? '') === 'deadline'
                 ? (deadline_occurrence_day($a) . ' 00:00:00')
-                : (string) ($a['start_at'] ?? '');
+                : (event_occurrence_day($a) . ' ' . substr((string) ($a['start_at'] ?? '00:00:00'), 11));
             $bKey = ($b['_kind'] ?? '') === 'deadline'
                 ? (deadline_occurrence_day($b) . ' 00:00:00')
-                : (string) ($b['start_at'] ?? '');
+                : (event_occurrence_day($b) . ' ' . substr((string) ($b['start_at'] ?? '00:00:00'), 11));
             $cmp = strcmp($aKey, $bKey);
             if ($cmp !== 0) {
                 return $cmp;
@@ -353,13 +355,21 @@ final class EventController
         $out = [];
         foreach ($rows as $row) {
             $day = substr((string) ($row['start_at'] ?? ''), 0, 10);
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) !== 1) {
-                continue;
+            $inStart = preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) === 1
+                && ($from === '' || $day >= $from)
+                && ($to === '' || $day <= $to);
+            $remindOverlap = false;
+            if (remind_before_normalize($row['remind_before_minutes'] ?? 0) === remind_before_range_minutes()) {
+                $remindFrom = substr(trim((string) ($row['remind_from'] ?? '')), 0, 10);
+                $remindTo = substr(trim((string) ($row['remind_to'] ?? '')), 0, 10);
+                if (
+                    preg_match('/^\d{4}-\d{2}-\d{2}$/', $remindFrom) === 1
+                    && preg_match('/^\d{4}-\d{2}-\d{2}$/', $remindTo) === 1
+                ) {
+                    $remindOverlap = ($from === '' || $remindTo >= $from) && ($to === '' || $remindFrom <= $to);
+                }
             }
-            if ($from !== '' && $day < $from) {
-                continue;
-            }
-            if ($to !== '' && $day > $to) {
+            if (!$inStart && !$remindOverlap) {
                 continue;
             }
             $out[] = $row;
@@ -372,7 +382,7 @@ final class EventController
     {
         $uid = Auth::userId();
         $payload = $this->payload($request, $uid);
-        $eventId = Event::create(['user_id' => $uid, ...$payload]);
+        $eventId = Event::create(['user_id' => $uid, 'alert_muted' => 0, ...$payload]);
         $this->storeAttachments($request, $eventId, $uid);
         Session::flash('success', 'Avvenimento creato.');
         $this->redirectToEvent(
@@ -430,6 +440,8 @@ final class EventController
             $interested = $uid;
         }
 
+        [$remindMinutes, $remindFrom, $remindTo, $remindAllDay] = $this->remindPayload($request);
+
         return [
             'interested_user_id' => $interested,
             'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'events', $request->bool('shared_with_family')),
@@ -440,10 +452,73 @@ final class EventController
             'end_at' => $request->string('end_at') !== '' ? str_replace('T', ' ', $request->string('end_at')) : null,
             'all_day' => $request->bool('all_day') ? 1 : 0,
             'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', $color) ? $color : '#1F5C45',
-            'remind_before_minutes' => remind_before_normalize($request->input('remind_before_minutes', 0)),
+            'remind_before_minutes' => $remindMinutes,
+            'remind_from' => $remindFrom,
+            'remind_to' => $remindTo,
+            'remind_all_day' => $remindAllDay,
             'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
             'url' => $this->optionalUrl($request),
         ];
+    }
+
+    /**
+     * @return array{0:int,1:?string,2:?string,3:int}
+     */
+    private function remindPayload(Request $request): array
+    {
+        $minutes = remind_before_normalize($request->input('remind_before_minutes', 0));
+        $allDay = $request->has('remind_all_day_present')
+            ? ($request->bool('remind_all_day') ? 1 : 0)
+            : 1;
+        $from = null;
+        $to = null;
+        if ($minutes === remind_before_range_minutes()) {
+            $fromDate = trim($request->string('remind_from_date'));
+            $toDate = trim($request->string('remind_to_date'));
+            $fromTime = trim($request->string('remind_from_time'));
+            $toTime = trim($request->string('remind_to_time'));
+            $fromRaw = $fromDate . ($allDay === 1 || $fromTime === '' ? '' : (' ' . $fromTime));
+            $toRaw = $toDate . ($allDay === 1 || $toTime === '' ? '' : (' ' . $toTime));
+            $from = remind_datetime_normalize($fromRaw, $allDay === 1, false);
+            $to = remind_datetime_normalize($toRaw, $allDay === 1, true);
+            if ($from === null) {
+                Validator::fail($request, ['remind_from' => 'Indica la data di inizio del promemoria.']);
+            }
+            if ($to === null) {
+                Validator::fail($request, ['remind_to' => 'Indica la data di fine del promemoria.']);
+            }
+            $fromTs = remind_datetime_to_ts($from, false);
+            $toTs = remind_datetime_to_ts($to, true);
+            if ($fromTs === null || $toTs === null || $toTs < $fromTs) {
+                Validator::fail($request, ['remind_to' => 'L’intervallo «Dal .. al» non è valido.']);
+            }
+        }
+
+        return [$minutes, $from, $to, $allDay];
+    }
+
+    public function mute(Request $request): void
+    {
+        $uid = Auth::userId();
+        $id = (int) $request->param('id');
+        if ($id > 0) {
+            $event = Event::findAccessible($id, $uid, HouseholdAccess::ACTION_EDIT);
+            Event::updateById((int) $event['id'], ['alert_muted' => 1]);
+            Session::flash('success', 'Allarme disattivato per questo avvenimento.');
+            $to = $request->string('to');
+            Response::redirect($to !== '' ? safe_app_path($to, '/app/avvenimenti') : '/app/avvenimenti');
+        }
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'events');
+        foreach (Event::alerting($ids, $uid, date('Y-m-d')) as $row) {
+            $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+            if (!HouseholdAccess::canEditRecord($uid, (int) ($row['user_id'] ?? 0), 'events', $shared)) {
+                continue;
+            }
+            Event::updateById((int) $row['id'], ['alert_muted' => 1]);
+        }
+        Session::flash('success', 'Allarmi silenziati.');
+        $to = $request->string('to');
+        Response::redirect($to !== '' ? safe_app_path($to, '/app') : '/app');
     }
 
     private function optionalUrl(Request $request): string
@@ -700,7 +775,7 @@ final class EventController
         $uid = Auth::userId();
         Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         $payload = $this->payload($request, $uid);
-        $newId = Event::create(['user_id' => $uid, ...$payload]);
+        $newId = Event::create(['user_id' => $uid, 'alert_muted' => 0, ...$payload]);
         $this->storeAttachments($request, $newId, $uid);
         Session::flash('success', 'Evento duplicato.');
         $this->redirectToEvent(

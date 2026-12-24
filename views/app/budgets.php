@@ -39,7 +39,7 @@
       <span class="muted"> <?= e(money($row['spent'])) ?> / <?= e(money((float) $row['budget']['amount'])) ?></span>
       <div class="progress <?= $row['pct'] > 90 ? 'warn' : '' ?>"><span style="width:<?= (int) $row['pct'] ?>%"></span></div>
       <form method="post" action="/app/budget/<?= (int) $row['budget']['id'] ?>/elimina" data-confirm="Eliminare?"><?= csrf_field() ?>
-        <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+        <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
       </form>
     </div>
   <?php endforeach; endif; ?>

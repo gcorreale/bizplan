@@ -993,6 +993,140 @@ function deadline_occurrence_day(array $row): string
 }
 
 /**
+ * Giorni in cui un avvenimento deve comparire in calendario: giorno di inizio più,
+ * se Ricorda «Dal..al», ogni giorno del range (senza duplicare il giorno di inizio).
+ *
+ * @param array<string, mixed> $row
+ * @return list<string> Y-m-d ordinati
+ */
+function event_calendar_dates(array $row): array
+{
+    $dates = [];
+    $start = substr(trim((string) ($row['start_at'] ?? '')), 0, 10);
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) === 1) {
+        $dates[$start] = $start;
+    }
+    if (remind_before_normalize($row['remind_before_minutes'] ?? 0) !== remind_before_range_minutes()) {
+        return array_values($dates);
+    }
+    $from = substr(trim((string) ($row['remind_from'] ?? '')), 0, 10);
+    $to = substr(trim((string) ($row['remind_to'] ?? '')), 0, 10);
+    if (
+        preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) !== 1
+        || preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) !== 1
+        || $from > $to
+    ) {
+        return array_values($dates);
+    }
+    try {
+        $cursor = new DateTimeImmutable($from);
+        $end = new DateTimeImmutable($to);
+    } catch (\Exception) {
+        return array_values($dates);
+    }
+    $guard = 0;
+    while ($cursor <= $end && $guard < 400) {
+        $iso = $cursor->format('Y-m-d');
+        $dates[$iso] = $iso;
+        $cursor = $cursor->modify('+1 day');
+        $guard++;
+    }
+    $list = array_values($dates);
+    sort($list);
+
+    return $list;
+}
+
+/** Giorno di visualizzazione di un'occorrenza avvenimento in calendario. */
+function event_occurrence_day(array $row): string
+{
+    $on = trim((string) ($row['_calendar_on'] ?? ''));
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $on) === 1) {
+        return $on;
+    }
+    $start = substr(trim((string) ($row['start_at'] ?? '')), 0, 10);
+
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) === 1 ? $start : '';
+}
+
+/**
+ * Espande gli avvenimenti in occorrenze giornaliere per il calendario (range Ricorda + inizio).
+ *
+ * @param list<array<string, mixed>> $rows
+ * @return list<array<string, mixed>>
+ */
+function event_expand_calendar_occurrences(array $rows, string $from = '', string $to = ''): array
+{
+    $out = [];
+    foreach ($rows as $row) {
+        foreach (event_calendar_dates($row) as $day) {
+            if ($from !== '' && $day < $from) {
+                continue;
+            }
+            if ($to !== '' && $day > $to) {
+                continue;
+            }
+            $copy = $row;
+            $copy['_calendar_on'] = $day;
+            $out[] = $copy;
+        }
+    }
+    usort($out, static function (array $a, array $b): int {
+        $cmp = strcmp(event_occurrence_day($a), event_occurrence_day($b));
+        if ($cmp !== 0) {
+            return $cmp;
+        }
+
+        return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
+    });
+
+    return $out;
+}
+
+/**
+ * Stato del campo Ricorda per i form avvenimento (crea / modifica / duplica).
+ *
+ * @param array<string, mixed> $old
+ * @param array<string, mixed>|null $event
+ * @return array{remindValue:mixed,remindFrom:string,remindTo:string,remindAllDay:bool}
+ */
+function event_remind_form_state(array $old, ?array $event, bool $hasOld): array
+{
+    $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : (($event ?? [])['remind_before_minutes'] ?? 0);
+    $remindAllDay = $hasOld
+        ? (!array_key_exists('remind_all_day_present', $old) || !empty($old['remind_all_day']))
+        : ((int) ((($event ?? [])['remind_all_day'] ?? 1)) === 1);
+    $remindFrom = '';
+    $remindTo = '';
+    if ($hasOld) {
+        $fromDate = trim((string) ($old['remind_from_date'] ?? ''));
+        $toDate = trim((string) ($old['remind_to_date'] ?? ''));
+        $fromTime = trim((string) ($old['remind_from_time'] ?? ''));
+        $toTime = trim((string) ($old['remind_to_time'] ?? ''));
+        if ($fromDate !== '') {
+            $remindFrom = $fromDate . ($fromTime !== '' && !$remindAllDay ? (' ' . $fromTime) : '');
+        } else {
+            $remindFrom = (string) ($old['remind_from'] ?? (($event ?? [])['remind_from'] ?? ''));
+        }
+        if ($toDate !== '') {
+            $remindTo = $toDate . ($toTime !== '' && !$remindAllDay ? (' ' . $toTime) : '');
+        } else {
+            $remindTo = (string) ($old['remind_to'] ?? (($event ?? [])['remind_to'] ?? ''));
+        }
+    } else {
+        $remindFrom = (string) (($event ?? [])['remind_from'] ?? '');
+        $remindTo = (string) (($event ?? [])['remind_to'] ?? '');
+    }
+
+    return [
+        'remindValue' => $remindValue,
+        'remindFrom' => $remindFrom,
+        'remindTo' => $remindTo,
+        'remindAllDay' => $remindAllDay,
+    ];
+}
+
+/**
  * Espande le scadenze in occorrenze giornaliere per il calendario (range Ricorda + due_on).
  *
  * @param list<array<string, mixed>> $rows

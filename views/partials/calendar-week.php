@@ -8,12 +8,13 @@ foreach ($weekDates as $iso) {
 }
 foreach ($events as $event) {
     $startAt = (string) ($event['start_at'] ?? '');
-    $iso = substr($startAt, 0, 10);
-    if (!isset($byIso[$iso])) {
+    $iso = event_occurrence_day($event);
+    if ($iso === '' || !isset($byIso[$iso])) {
         continue;
     }
     $event['_kind'] = 'event';
-    if ((int) ($event['all_day'] ?? 0) === 1) {
+    $startDay = substr($startAt, 0, 10);
+    if ($iso !== $startDay || (int) ($event['all_day'] ?? 0) === 1) {
         $byIso[$iso]['allday'][] = $event;
         continue;
     }
@@ -215,7 +216,7 @@ if ($selectedDay > 0) {
                   ?>
                     Scadenza
                     <span class="deadline-eta is-<?= e($tone) ?>"><?= e(deadline_days_label($daysLeft)) ?></span>
-                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0)) ?>
+                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0, $event)) ?>
                     <?php if ($event['amount'] !== null && $event['amount'] !== ''): ?> · <?= e(money((float) $event['amount'])) ?><?php endif; ?>
                     <?php if ($payLabel !== ''): ?> · <?= e($payLabel) ?><?php endif; ?>
                     <?php if ($seriesProgress !== ''): ?> · <?= e($seriesProgress) ?><?php endif; ?>
@@ -232,7 +233,8 @@ if ($selectedDay > 0) {
                       <?= e(date('H:i', strtotime((string) $event['start_at']) ?: time())) ?>
                       <?php if (!empty($event['end_at'])): ?> – <?= e(date('H:i', strtotime((string) $event['end_at']) ?: time())) ?><?php endif; ?>
                     <?php endif; ?>
-                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0)) ?>
+                    · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0, $event)) ?>
+                    <?php if ((int) ($event['remind_all_day'] ?? 1) === 1): ?> · Tutto il giorno<?php endif; ?>
                     <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
                     <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
                   <?php endif; ?>
@@ -240,20 +242,20 @@ if ($selectedDay > 0) {
                 <?php if (!empty($event['description'])): ?><p><?= e($event['description']) ?></p><?php endif; ?>
               </div>
               <?php if (!$isDeadline || (int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
-              <div class="row-actions">
+              <div class="row-actions list-row-actions">
                 <?php if ($isDeadline): ?>
-                  <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                  <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                  <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                  <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
                 <?php else: ?>
                   <?php require __DIR__ . '/event-share.php'; ?>
                   <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
-                    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/avvenimenti/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
                     <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
                       <?= csrf_field() ?>
                       <input type="hidden" name="vista" value="settimanale">
                       <input type="hidden" name="settimana" value="<?= e($weekStart) ?>">
-                      <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                      <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
                     </form>
                   <?php endif; ?>
                 <?php endif; ?>
@@ -305,7 +307,13 @@ if ($selectedDay > 0) {
         require __DIR__ . '/record-url.php';
       ?>
       <?php
-        $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
+        $remindState = event_remind_form_state(is_array($old ?? null) ? $old : [], null, $hasOld);
+        $remindValue = $remindState['remindValue'];
+        $remindFrom = $remindState['remindFrom'];
+        $remindTo = $remindState['remindTo'];
+        $remindAllDay = $remindState['remindAllDay'];
+        $remindAllowRange = true;
+        $showRemindAllDay = true;
         $remindFieldId = 'week-remind';
         require __DIR__ . '/remind-before.php';
       ?>

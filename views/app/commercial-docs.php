@@ -184,38 +184,39 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
               <span class="muted">ivato</span>
             </div>
           </div>
-          <div class="row-actions doc-card-actions">
-            <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id']) ?>" title="Visualizza"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
-            <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '?stampa=1') ?>" data-print-sheet title="Stampa"><?= icon('print', 'btn-icon') ?> Stampa</a>
+          <div class="row-actions doc-card-actions list-row-actions">
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id']) ?>" title="Visualizza" aria-label="Visualizza"><?= icon('eye', 'btn-icon') ?></a>
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '?stampa=1') ?>" data-print-sheet title="Stampa" aria-label="Stampa"><?= icon('print', 'btn-icon') ?></a>
             <button
-              class="btn btn-ghost btn-sm"
+              class="btn btn-ghost btn-sm btn-icon-only"
               type="button"
               data-email-doc
               data-email-action="<?= e($basePath . '/' . (int) $row['id'] . '/email') ?>"
               title="Invia via email"
-            ><?= icon('mail', 'btn-icon') ?> Email</button>
+              aria-label="Invia via email"
+            ><?= icon('mail', 'btn-icon') ?></button>
             <?php if ($canEdit): ?>
-              <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '/modifica') ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+              <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '/modifica') ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
             <?php endif; ?>
             <?php if ($canEdit && $rowIsProforma): ?>
               <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/converti') ?>">
                 <?= csrf_field() ?>
-                <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Creare una fattura fiscale con gli stessi dati e la nota di saldo della pro forma?"><?= icon('invoice', 'btn-icon') ?> Converti</button>
+                <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" data-confirm="Creare una fattura fiscale con gli stessi dati e la nota di saldo della pro forma?" title="Converti" aria-label="Converti"><?= icon('invoice', 'btn-icon') ?></button>
               </form>
             <?php endif; ?>
             <?php if ($canEdit && $isQuote): ?>
               <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/converti') ?>">
                 <?= csrf_field() ?>
-                <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Creare una fattura con i dati di questo preventivo?"><?= icon('invoice', 'btn-icon') ?> → Fattura</button>
+                <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" data-confirm="Creare una fattura con i dati di questo preventivo?" title="Crea fattura" aria-label="Crea fattura"><?= icon('invoice', 'btn-icon') ?></button>
               </form>
             <?php endif; ?>
             <?php if ($rowIsFiscal): ?>
-              <a class="btn btn-ghost btn-sm" href="<?= e($basePath . '/' . (int) $row['id'] . '/xml') ?>"><?= icon('download', 'btn-icon') ?> XML</a>
+              <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '/xml') ?>" title="XML" aria-label="XML"><?= icon('download', 'btn-icon') ?></a>
             <?php endif; ?>
             <?php if ($isOwner && $canEdit): ?>
               <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/elimina') ?>">
                 <?= csrf_field() ?>
-                <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Eliminare questo documento?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" data-confirm="Eliminare questo documento?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
               </form>
             <?php endif; ?>
           </div>

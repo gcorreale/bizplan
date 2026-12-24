@@ -522,43 +522,43 @@ $fmtHours = static function (float $hours): string {
                   <?php endif; ?>
                 </p>
               </div>
-              <div class="family-actions">
-                <a class="btn btn-ghost btn-sm" href="/app/azienda/componenti/<?= (int) $person['id'] ?>/modifica"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+              <div class="family-actions list-row-actions">
+                <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/azienda/componenti/<?= (int) $person['id'] ?>/modifica" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
                 <?php if ($isOwner): ?>
                   <?php if ($hasAccess): ?>
-                    <a class="btn btn-ghost btn-sm" href="/app/azienda/componenti/<?= (int) $person['id'] ?>/password"><?= icon('shield', 'btn-icon') ?> Reset password</a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/azienda/componenti/<?= (int) $person['id'] ?>/password" title="Reset password" aria-label="Reset password"><?= icon('shield', 'btn-icon') ?></a>
                   <?php endif; ?>
                   <?php if ($active): ?>
                     <form class="family-action" method="post" action="/app/azienda/componenti/<?= (int) $person['id'] ?>/disattiva" data-confirm="Disattivare questo componente?">
-                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Disattiva</button>
+                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Disattiva" aria-label="Disattiva"><?= icon('close', 'btn-icon') ?></button>
                     </form>
                   <?php else: ?>
                     <form class="family-action" method="post" action="/app/azienda/componenti/<?= (int) $person['id'] ?>/attiva">
-                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Attiva</button>
+                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Attiva" aria-label="Attiva"><?= icon('check', 'btn-icon') ?></button>
                     </form>
                   <?php endif; ?>
                 <?php endif; ?>
                 <?php if ((int) ($person['contact_id'] ?? 0) > 0): ?>
-                  <a class="btn btn-ghost btn-sm" href="/app/rubrica/<?= (int) $person['contact_id'] ?>"><?= icon('book', 'btn-icon') ?> Rubrica</a>
+                  <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/rubrica/<?= (int) $person['contact_id'] ?>" title="Rubrica" aria-label="Rubrica"><?= icon('book', 'btn-icon') ?></a>
                 <?php endif; ?>
                 <?php if ($hasAccess): ?>
                   <?php if ($isMe): ?>
                     <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['user_id'] ?>/elimina" data-confirm="Uscire dall'azienda condivisa?">
-                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('logout', 'btn-icon') ?> Esci</button>
+                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Esci" aria-label="Esci"><?= icon('logout', 'btn-icon') ?></button>
                     </form>
                   <?php elseif ($isOwner): ?>
                     <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['user_id'] ?>/elimina" data-confirm="Interrompere la condivisione con questo utente?">
-                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Rimuovi accesso</button>
+                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Rimuovi accesso" aria-label="Rimuovi accesso"><?= icon('trash', 'btn-icon') ?></button>
                     </form>
                   <?php endif; ?>
                 <?php elseif ($isOwner && (int) ($person['user_id'] ?? 0) > 0): ?>
                     <form class="family-action" method="post" action="/app/azienda/<?= (int) $person['user_id'] ?>/elimina" data-confirm="Scollegare l'account da questa scheda?">
-                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Scollega accesso</button>
+                      <?= csrf_field() ?><button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Scollega accesso" aria-label="Scollega accesso"><?= icon('trash', 'btn-icon') ?></button>
                     </form>
                 <?php endif; ?>
                 <?php if ($isOwner && !$isMe && !$isReferente): ?>
                   <form class="family-action" method="post" action="/app/azienda/componenti/<?= (int) $person['id'] ?>/elimina" data-confirm="Rimuovere questo componente dall'azienda? La scheda verrà eliminata; un eventuale account resta autonomo.">
-                    <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                    <?= csrf_field() ?><button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
                   </form>
                 <?php endif; ?>
               </div>
@@ -634,12 +634,12 @@ $fmtHours = static function (float $hours): string {
                   <td><code><?= e((string) $role['code']) ?></code></td>
                   <td><?= (int) ($role['is_active'] ?? 0) === 1 ? 'Attivo' : 'Disattivo' ?></td>
                   <td class="muted"><?= e((string) ($role['description'] ?? '')) ?></td>
-                  <td class="row-actions">
-                    <a class="btn btn-ghost btn-sm" href="/app/azienda/ruoli/<?= (int) $role['id'] ?>/modifica"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+                  <td class="row-actions list-row-actions">
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/azienda/ruoli/<?= (int) $role['id'] ?>/modifica" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
                     <?php if ($isOwner): ?>
                       <form method="post" action="/app/azienda/ruoli/<?= (int) $role['id'] ?>/elimina" data-confirm="Eliminare questo ruolo?">
                         <?= csrf_field() ?>
-                        <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                        <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
                       </form>
                     <?php endif; ?>
                   </td>

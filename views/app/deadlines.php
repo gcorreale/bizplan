@@ -457,31 +457,31 @@ $hasFilters = $showMonthTotal
             <?php elseif ($canManage && (int) ($row['alert_muted'] ?? 0) === 1 && $active && !$completed): ?>
               <span class="alert-bell is-muted" title="Allarme disattivato" aria-hidden="true"><?= icon('bell-off', 'nav-icon') ?></span>
             <?php endif; ?>
-            <div class="row-actions">
+            <div class="row-actions list-row-actions">
               <?php if ($canManage): ?>
                 <?php if ($status === 'archived'): ?>
-                  <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/ripristina" formmethod="post" data-confirm="Ripristinare questa scadenza dall'archivio?">
-                    <?= icon('check', 'btn-icon') ?> Ripristina
+                  <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/ripristina" formmethod="post" data-confirm="Ripristinare questa scadenza dall'archivio?" title="Ripristina" aria-label="Ripristina">
+                    <?= icon('undo', 'btn-icon') ?>
                   </button>
-                  <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                  <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                  <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                  <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
                 <?php else: ?>
-                  <button class="btn btn-ghost btn-sm<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri scadenza' : 'Segna come completata' ?>">
-                    <?= icon('check', 'btn-icon') ?> <?= $completed ? 'Riapri' : 'Completata' ?>
+                  <button class="btn btn-ghost btn-sm btn-icon-only<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri' : 'Completata' ?>" aria-label="<?= $completed ? 'Riapri' : 'Completata' ?>">
+                    <?= icon('check', 'btn-icon') ?>
                   </button>
-                  <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                  <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                  <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                  <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
                   <label class="switch switch-sm" title="<?= $active ? 'Disattiva' : 'Riattiva' ?>">
                     <input type="checkbox" <?= $active ? 'checked' : '' ?> data-deadline-active-toggle formaction="/app/scadenze/<?= (int) $row['id'] ?>/attiva" aria-label="<?= $active ? 'Disattiva scadenza' : 'Riattiva scadenza' ?>">
                     <span class="switch-ui" aria-hidden="true"></span>
                     <span class="switch-label"><?= $active ? 'Attiva' : 'Off' ?></span>
                   </label>
-                  <button class="btn btn-ghost btn-sm" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                  <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/scadenze/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa scadenza?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
                 <?php endif; ?>
               <?php else: ?>
-                <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
+                <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'])) ?>" title="Visualizza" aria-label="Visualizza"><?= icon('eye', 'btn-icon') ?></a>
                 <?php if ($status !== 'archived'): ?>
-                  <a class="btn btn-ghost btn-sm" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                  <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/scadenze/' . (int) $row['id'] . '/duplica')) ?>" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
                 <?php endif; ?>
               <?php endif; ?>
             </div>

@@ -99,12 +99,13 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=159">
+    <link rel="stylesheet" href="/assets/css/app.css?v=160">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
 <?php
 $deadlineAlerts = [];
+$eventAlerts = [];
 if (!empty($authUser['id']) && company_can('deadlines', 'view')) {
     try {
         $deadlineAlerts = \App\Models\Deadline::alerting(
@@ -116,14 +117,36 @@ if (!empty($authUser['id']) && company_can('deadlines', 'view')) {
         $deadlineAlerts = [];
     }
 }
-$alertCount = count($deadlineAlerts);
-$alertPayload = array_map(static function (array $row): array {
-    return [
-        'id' => (int) ($row['id'] ?? 0),
-        'title' => (string) ($row['title'] ?? ''),
-        'due_on' => (string) ($row['due_on'] ?? ''),
-    ];
-}, $deadlineAlerts);
+if (!empty($authUser['id']) && company_can('events', 'view')) {
+    try {
+        $eventAlerts = \App\Models\Event::alerting(
+            \App\Models\HouseholdAccess::visibleMemberIds((int) $authUser['id'], 'events'),
+            (int) $authUser['id'],
+            date('Y-m-d')
+        );
+    } catch (Throwable) {
+        $eventAlerts = [];
+    }
+}
+$alertCount = count($deadlineAlerts) + count($eventAlerts);
+$alertPayload = array_merge(
+    array_map(static function (array $row): array {
+        return [
+            'id' => (int) ($row['id'] ?? 0),
+            'title' => (string) ($row['title'] ?? ''),
+            'due_on' => (string) ($row['due_on'] ?? ''),
+            'kind' => 'deadline',
+        ];
+    }, $deadlineAlerts),
+    array_map(static function (array $row): array {
+        return [
+            'id' => (int) ($row['id'] ?? 0),
+            'title' => (string) ($row['title'] ?? ''),
+            'due_on' => substr((string) ($row['start_at'] ?? ''), 0, 10),
+            'kind' => 'event',
+        ];
+    }, $eventAlerts)
+);
 ?>
 <div class="app-shell">
   <header class="mobile-bar">
@@ -134,7 +157,7 @@ $alertPayload = array_map(static function (array $row): array {
         <form method="post" action="/app/scadenze/silenzia" class="alert-bell-form">
           <?= csrf_field() ?>
           <input type="hidden" name="to" value="<?= e($_SERVER['REQUEST_URI'] ?? '/app') ?>">
-          <button class="icon-btn alert-bell is-ringing" type="submit" title="Disattiva allarmi scadenze" aria-label="Disattiva allarmi scadenze (<?= (int) $alertCount ?>)">
+          <button class="icon-btn alert-bell is-ringing" type="submit" title="Disattiva allarmi" aria-label="Disattiva allarmi (<?= (int) $alertCount ?>)">
             <?= icon('bell') ?>
             <span class="alert-count"><?= (int) $alertCount ?></span>
           </button>
@@ -262,7 +285,7 @@ $alertPayload = array_map(static function (array $row): array {
           <form method="post" action="/app/scadenze/silenzia" class="alert-bell-form">
             <?= csrf_field() ?>
             <input type="hidden" name="to" value="<?= e($_SERVER['REQUEST_URI'] ?? '/app') ?>">
-            <button class="alert-bell is-ringing" type="submit" title="Disattiva allarmi scadenze" aria-label="Disattiva allarmi scadenze (<?= (int) $alertCount ?>)">
+            <button class="alert-bell is-ringing" type="submit" title="Disattiva allarmi" aria-label="Disattiva allarmi (<?= (int) $alertCount ?>)">
               <?= icon('bell', 'nav-icon') ?>
               <span class="alert-count"><?= (int) $alertCount ?></span>
             </button>
@@ -322,7 +345,7 @@ $alertPayload = array_map(static function (array $row): array {
     <?php if ($alertCount > 0): ?>
       <div class="alert-notify-bar" data-deadline-notify hidden>
         <div>
-          <strong>Allarmi scadenze</strong>
+          <strong>Allarmi</strong>
           <p class="muted">Attiva le notifiche del browser e il campanellino (ogni 5 minuti finché non silenzi).</p>
         </div>
         <div class="alert-notify-actions">
@@ -381,7 +404,7 @@ $alertPayload = array_map(static function (array $row): array {
 </div>
 <?php require __DIR__ . '/../partials/ai-assistant.php'; ?>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=96"></script>
+<script src="/assets/js/app.js?v=97"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

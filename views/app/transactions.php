@@ -226,10 +226,10 @@ $hasTxFilters = ($filters['type'] ?? '') !== ''
         <?php endif; ?>
         <td>
           <?php if (company_can_manage($tx, 'transactions', (int) ($authUser['id'] ?? 0))): ?>
-          <div class="row-actions">
-            <a class="btn btn-ghost btn-sm" href="/app/movimenti/<?= (int) $tx['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+          <div class="row-actions list-row-actions">
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/movimenti/<?= (int) $tx['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
             <form method="post" action="/app/movimenti/<?= (int) $tx['id'] ?>/elimina" data-confirm="Eliminare il movimento?">
-              <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+              <?= csrf_field() ?><button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
             </form>
           </div>
           <?php endif; ?>

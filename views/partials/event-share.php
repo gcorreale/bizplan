@@ -29,8 +29,8 @@ $mailBody = rawurlencode($body);
 $waText = rawurlencode($body);
 ?>
 <details class="share-menu">
-  <summary class="btn btn-ghost btn-sm" title="Condividi" aria-label="Condividi avvenimento">
-    <?= icon('share', 'btn-icon') ?> Condividi
+  <summary class="btn btn-ghost btn-sm btn-icon-only" title="Condividi" aria-label="Condividi">
+    <?= icon('share', 'btn-icon') ?>
   </summary>
   <div class="share-menu-panel" role="menu">
     <a class="share-menu-item" role="menuitem" href="mailto:?subject=<?= e($mailSubject) ?>&body=<?= e($mailBody) ?>">

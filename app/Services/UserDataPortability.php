@@ -731,7 +731,8 @@ final class UserDataPortability
     {
         return Database::fetchAll(
             'SELECT e.id, e.title, e.description, e.location, e.start_at, e.end_at, e.all_day, e.color,
-                    e.shared_with_family, e.remind_before_minutes, e.cost_center, e.url, e.created_at, e.updated_at,
+                    e.shared_with_family, e.remind_before_minutes, e.remind_from, e.remind_to, e.remind_all_day,
+                    e.cost_center, e.url, e.created_at, e.updated_at,
                     iu.email AS interested_email
              FROM events e
              LEFT JOIN users iu ON iu.id = e.interested_user_id
@@ -910,6 +911,9 @@ final class UserDataPortability
                 'all_day' => (int) ($row['all_day'] ?? 0) === 1 ? 1 : 0,
                 'color' => (string) ($row['color'] ?? '#1F5C45'),
                 'remind_before_minutes' => (int) ($row['remind_before_minutes'] ?? 0),
+                'remind_from' => $row['remind_from'] !== null && $row['remind_from'] !== '' ? (string) $row['remind_from'] : null,
+                'remind_to' => $row['remind_to'] !== null && $row['remind_to'] !== '' ? (string) $row['remind_to'] : null,
+                'remind_all_day' => (int) ($row['remind_all_day'] ?? 1) === 1 ? 1 : 0,
                 'cost_center' => (string) ($row['cost_center'] ?? ''),
                 'url' => (string) ($row['url'] ?? ''),
             ];
@@ -1351,6 +1355,19 @@ final class UserDataPortability
                 continue;
             }
             $interested = self::resolvePerson(self::clip($row['interested_email'] ?? '', 160), $userId, $emailMap, $ownerEmail);
+            $remindMinutes = remind_before_normalize($row['remind_before_minutes'] ?? 0);
+            $remindAllDay = self::flag($row['remind_all_day'] ?? 1);
+            $remindFrom = null;
+            $remindTo = null;
+            if ($remindMinutes === remind_before_range_minutes()) {
+                $remindFrom = remind_datetime_normalize($row['remind_from'] ?? '', $remindAllDay === 1, false);
+                $remindTo = remind_datetime_normalize($row['remind_to'] ?? '', $remindAllDay === 1, true);
+                if ($remindFrom === null || $remindTo === null) {
+                    $remindMinutes = 0;
+                    $remindFrom = null;
+                    $remindTo = null;
+                }
+            }
             self::insertRow('events', [
                 'user_id' => $userId,
                 'member_id' => null,
@@ -1363,7 +1380,10 @@ final class UserDataPortability
                 'color' => self::color($row['color'] ?? null, '#1F5C45'),
                 'interested_user_id' => $interested,
                 'shared_with_family' => self::flag($row['shared_with_family'] ?? 0),
-                'remind_before_minutes' => remind_before_normalize($row['remind_before_minutes'] ?? 0),
+                'remind_before_minutes' => $remindMinutes,
+                'remind_from' => $remindFrom,
+                'remind_to' => $remindTo,
+                'remind_all_day' => $remindAllDay,
                 'cost_center' => self::clip($row['cost_center'] ?? '', 120),
                 'url' => (static function (mixed $raw): string {
                     $normalized = normalize_optional_http_url((string) $raw);

@@ -68,9 +68,15 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
               $amountVal = ($row['amount'] !== null && $row['amount'] !== '') ? (float) $row['amount'] : null;
           } else {
               $start = (string) ($row['start_at'] ?? '');
-              $when = (int) ($row['all_day'] ?? 0) === 1
-                  ? date('d/m/Y', strtotime($start) ?: time()) . ' (tutto il giorno)'
-                  : date('d/m/Y H:i', strtotime($start) ?: time());
+              $occ = event_occurrence_day($row);
+              $startDay = substr($start, 0, 10);
+              if ($occ !== '' && $occ !== $startDay) {
+                  $when = date('d/m/Y', strtotime($occ) ?: time()) . ' (ricorda)';
+              } else {
+                  $when = (int) ($row['all_day'] ?? 0) === 1
+                      ? date('d/m/Y', strtotime($start) ?: time()) . ' (tutto il giorno)'
+                      : date('d/m/Y H:i', strtotime($start) ?: time());
+              }
               $detailBits = array_filter([
                   trim((string) ($row['location'] ?? '')),
                   trim((string) ($row['cost_center'] ?? '')),

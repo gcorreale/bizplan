@@ -380,6 +380,14 @@ final class DeadlineController
             }
             Deadline::updateById((int) $row['id'], ['alert_muted' => 1]);
         }
+        $eventIds = HouseholdAccess::visibleMemberIds($uid, 'events');
+        foreach (\App\Models\Event::alerting($eventIds, $uid, $today) as $row) {
+            $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+            if (!HouseholdAccess::canEditRecord($uid, (int) ($row['user_id'] ?? 0), 'events', $shared)) {
+                continue;
+            }
+            \App\Models\Event::updateById((int) $row['id'], ['alert_muted' => 1]);
+        }
         Session::flash('success', 'Allarmi silenziati.');
         Response::redirect($this->backTo($request, '/app'));
     }

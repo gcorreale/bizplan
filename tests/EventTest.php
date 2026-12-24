@@ -26,6 +26,10 @@ final class EventTest extends DatabaseTestCase
         $this->assertContains('shared_with_family', $names);
         $this->assertContains('cost_center', $names);
         $this->assertContains('url', $names);
+        $this->assertContains('remind_from', $names);
+        $this->assertContains('remind_to', $names);
+        $this->assertContains('remind_all_day', $names);
+        $this->assertContains('alert_muted', $names);
         $this->assertTrue(Database::tableExists('event_attachments'));
     }
 
@@ -38,6 +42,8 @@ final class EventTest extends DatabaseTestCase
         foreach ($createViews as $html) {
             $this->assertStringContainsString('enctype="multipart/form-data"', $html);
             $this->assertStringContainsString('record-attachments.php', $html);
+            $this->assertStringContainsString('$remindAllowRange = true', $html);
+            $this->assertStringContainsString('$showRemindAllDay = true', $html);
         }
 
         $event = [
@@ -74,6 +80,9 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('name="remove_attachments[]"', $edit);
         $this->assertStringContainsString('name="url"', $edit);
         $this->assertStringContainsString('href="https://example.test/riunione"', $edit);
+        $this->assertStringContainsString('Dal..al', $edit);
+        $this->assertStringContainsString('name="remind_from_date"', $edit);
+        $this->assertStringContainsString('Ricorda tutto il giorno', $edit);
 
         $canEditEvent = false;
         ob_start();
@@ -105,6 +114,10 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('name="url"', $dup);
         $this->assertStringContainsString('name="description"', $dup);
         $this->assertStringContainsString('name="remind_before_minutes"', $dup);
+        $this->assertStringContainsString('Dal..al', $dup);
+        $this->assertStringContainsString('name="remind_from_date"', $dup);
+        $this->assertStringContainsString('name="remind_to_date"', $dup);
+        $this->assertStringContainsString('Ricorda tutto il giorno', $dup);
         $this->assertStringContainsString('name="attachments[]"', $dup);
         $this->assertStringContainsString('Crea duplicato', $dup);
         $this->assertStringNotContainsString('readonly', $dup);
@@ -176,6 +189,79 @@ final class EventTest extends DatabaseTestCase
         }
         $this->assertSame('Flotta', (string) ($byTitle['Riunione flotta']['cost_center'] ?? ''));
         $this->assertSame(['Flotta'], Event::costCenters([$uid], $uid));
+    }
+
+    public function testEventRemindRangeExpandsAndFiresLikeDeadlines(): void
+    {
+        $row = [
+            'id' => 9,
+            'title' => 'Sopralluogo',
+            'start_at' => '2026-12-20 09:00:00',
+            'remind_before_minutes' => remind_before_range_minutes(),
+            'remind_from' => '2026-12-10',
+            'remind_to' => '2026-12-12',
+        ];
+        $this->assertSame(
+            ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-20'],
+            event_calendar_dates($row)
+        );
+        $expanded = event_expand_calendar_occurrences([$row], '2026-12-10', '2026-12-12');
+        $this->assertSame(['2026-12-10', '2026-12-11', '2026-12-12'], array_column($expanded, '_calendar_on'));
+
+        $uid = $this->user('AdaRange', 'ada-event-range@example.test');
+        Household::ensure($uid);
+        $id = Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Intervallo evento',
+            'start_at' => '2026-12-20 09:00:00',
+            'remind_before_minutes' => remind_before_range_minutes(),
+            'remind_from' => '2026-12-10',
+            'remind_to' => '2026-12-12',
+            'remind_all_day' => 1,
+            'alert_muted' => 0,
+            'shared_with_family' => 0,
+        ]);
+        $saved = Event::find($id) ?? [];
+        $this->assertTrue(Event::isRemindingNow($saved, strtotime('2026-12-11 15:00:00')));
+        $this->assertFalse(Event::isRemindingNow($saved, strtotime('2026-12-09 12:00:00')));
+        $this->assertFalse(Event::isRemindingNow($saved, strtotime('2026-12-13 00:00:01')));
+        $this->assertContains('Intervallo evento', array_column(Event::alerting([$uid], $uid, '2026-12-11'), 'title'));
+        $this->assertNotContains('Intervallo evento', array_column(Event::alerting([$uid], $uid, '2026-12-20'), 'title'));
+
+        $found = Event::inCalendarRange([$uid], '2026-12-10 00:00:00', '2026-12-12 23:59:59', $uid);
+        $this->assertSame(['Intervallo evento'], array_column($found, 'title'));
+        $this->assertSame([], Event::inRange([$uid], '2026-12-10 00:00:00', '2026-12-12 23:59:59', $uid));
+
+        $event = $saved;
+        $old = [];
+        $people = [];
+        $authUser = ['id' => $uid];
+        $canEditEvent = true;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/event-form.php';
+        $editHtml = (string) ob_get_clean();
+        $this->assertStringContainsString('Dal..al', $editHtml);
+        $this->assertStringContainsString('value="2026-12-10"', $editHtml);
+        $this->assertStringContainsString('value="2026-12-12"', $editHtml);
+        $this->assertStringContainsString('Ricorda tutto il giorno', $editHtml);
+    }
+
+    public function testMigrationAddsEventRemindColumnsWithoutBlockingBoot(): void
+    {
+        Database::execute('ALTER TABLE events DROP COLUMN remind_from');
+        Database::execute('ALTER TABLE events DROP COLUMN remind_to');
+        Database::execute('ALTER TABLE events DROP COLUMN remind_all_day');
+        Database::execute('ALTER TABLE events DROP COLUMN alert_muted');
+        Database::execute('DELETE FROM schema_migrations WHERE version >= 60');
+        Database::migrate();
+        $names = array_column(Database::fetchAll('PRAGMA table_info(events)'), 'name');
+        $this->assertContains('remind_from', $names);
+        $this->assertContains('remind_to', $names);
+        $this->assertContains('remind_all_day', $names);
+        $this->assertContains('alert_muted', $names);
+        $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
+        $this->assertSame(60, (int) ($version['v'] ?? 0));
     }
 
     public function testDeadlineRemindRangeExpandsOnCalendarDaysWithoutDuplicates(): void
@@ -495,8 +581,10 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('Elimina</button>', $listHtml);
         $this->assertStringContainsString('Seleziona tutti', $listHtml);
         $this->assertStringContainsString('/app/scadenze/11/duplica?to=', $listHtml);
-        $this->assertStringContainsString('Duplica</a>', $listHtml);
-        $this->assertStringContainsString('Modifica</a>', $listHtml);
+        $this->assertStringContainsString('title="Duplica"', $listHtml);
+        $this->assertStringContainsString('title="Modifica"', $listHtml);
+        $this->assertStringContainsString('btn-icon-only', $listHtml);
+        $this->assertStringNotContainsString('Duplica</a>', $listHtml);
 
         $q = 'leasing';
         ob_start();
@@ -884,6 +972,24 @@ final class EventTest extends DatabaseTestCase
         $this->assertNotNull($fresh);
         $this->assertSame($edited, (string) $fresh['title']);
 
+        $range = $this->invokeEvent('store', new Request('POST', '/app/avvenimenti', [], [
+            'title' => 'Cantiere intervallo',
+            'start_at' => '2026-12-20T09:00',
+            'remind_before_minutes' => (string) remind_before_range_minutes(),
+            'remind_from_date' => '2026-12-10',
+            'remind_to_date' => '2026-12-12',
+            'remind_all_day_present' => '1',
+            'remind_all_day' => '1',
+            'chi' => 'io',
+        ], []));
+        $this->assertSame('redirect', $range->kind);
+        $saved = Database::fetch('SELECT * FROM events WHERE user_id = ? AND title = ?', [$uid, 'Cantiere intervallo']);
+        $this->assertNotNull($saved);
+        $this->assertSame(-1, (int) $saved['remind_before_minutes']);
+        $this->assertSame('2026-12-10', (string) $saved['remind_from']);
+        $this->assertSame('2026-12-12', (string) $saved['remind_to']);
+        $this->assertSame(1, (int) $saved['remind_all_day']);
+
         $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/event-form.php');
         $eventsView = (string) file_get_contents(dirname(__DIR__) . '/views/app/events.php');
         $weekView = (string) file_get_contents(dirname(__DIR__) . '/views/partials/calendar-week.php');
@@ -1054,7 +1160,8 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('periodo=tutti', $html);
         $this->assertStringContainsString('q=fuori', $html);
         $this->assertStringContainsString('/duplica?vista=elenco', $html);
-        $this->assertStringContainsString('Duplica</a>', $html);
+        $this->assertStringContainsString('title="Duplica"', $html);
+        $this->assertStringNotContainsString('Duplica</a>', $html);
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $this->assertStringContainsString('.card:has(.cal-list)', $css);
         $this->assertStringContainsString('#cal-bulk .cal-list', $css);

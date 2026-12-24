@@ -323,9 +323,9 @@ $hint = $isBrand
           <div class="field"><label class="sr-only">Nome</label><input type="text" name="name" value="<?= e($row['name']) ?>" maxlength="120" required></div>
           <div class="field"><label class="sr-only">Note</label><input type="text" name="notes" value="<?= e((string) $row['notes']) ?>" maxlength="500" placeholder="Note"></div>
         </div>
-        <div class="wh-named-actions">
-          <button class="btn btn-ghost btn-sm" type="submit"><?= icon('check', 'btn-icon') ?> Salva</button>
-          <button class="btn btn-ghost btn-sm" type="submit" formaction="<?= e($store) ?>/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa voce?"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+        <div class="wh-named-actions list-row-actions">
+          <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Salva" aria-label="Salva"><?= icon('check', 'btn-icon') ?></button>
+          <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="<?= e($store) ?>/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questa voce?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
         </div>
       </form>
     <?php endforeach; ?>

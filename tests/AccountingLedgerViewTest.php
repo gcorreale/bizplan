@@ -392,6 +392,12 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('aria-label="Completata"', $open);
         $this->assertStringContainsString('title="Modifica"', $open);
         $this->assertStringContainsString('title="Duplica"', $open);
+        $this->assertStringContainsString('aria-label="Duplica"', $open);
+        $dupPos = strpos($open, 'title="Duplica"');
+        $this->assertNotFalse($dupPos);
+        $dupHtml = substr($open, (int) $dupPos, 500);
+        $this->assertStringContainsString('<rect x="9" y="9" width="10" height="10" rx="1.5"/>', $dupHtml);
+        $this->assertStringNotContainsString('M12 5v14M5 12h14', $dupHtml);
         $this->assertStringContainsString('title="Elimina"', $open);
         $this->assertStringContainsString('ledger-row-actions', $open);
         $this->assertStringNotContainsString('> Completata</button>', $open);

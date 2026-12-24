@@ -287,7 +287,7 @@ $fmtDate = static function (string $raw): string {
             <button class="btn btn-ghost btn-sm btn-icon-only<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri' : 'Completata' ?>" aria-label="<?= $completed ? 'Riapri' : 'Completata' ?>"><?= icon('check', 'btn-icon') ?></button>
             <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'])) ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
             <?php endif; ?>
-            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'] . '/duplica')) ?>" title="Duplica" aria-label="Duplica"><?= icon('plus', 'btn-icon') ?></a>
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'] . '/duplica')) ?>" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
             <?php if ($canManage): ?>
             <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare la scheda contabile?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
             <?php endif; ?>

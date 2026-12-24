@@ -2,11 +2,11 @@
 $monthPrefix = sprintf('%04d-%02d-', (int) $year, (int) $month);
 $byDay = [];
 foreach ($events as $event) {
-    $startAt = (string) ($event['start_at'] ?? '');
-    if (!str_starts_with($startAt, $monthPrefix)) {
+    $calOn = event_occurrence_day($event);
+    if ($calOn === '' || !str_starts_with($calOn, $monthPrefix)) {
         continue;
     }
-    $day = (int) date('j', strtotime($startAt) ?: time());
+    $day = (int) date('j', strtotime($calOn) ?: time());
     $event['_kind'] = 'event';
     $byDay[$day][] = $event;
 }
@@ -190,10 +190,10 @@ foreach ($deadlines as $deadline) {
 usort($listItems, static function (array $a, array $b): int {
     $aKey = ($a['_kind'] ?? '') === 'deadline'
         ? (deadline_occurrence_day($a) . ' 00:00:00')
-        : (string) ($a['start_at'] ?? '');
+        : (event_occurrence_day($a) . ' ' . substr((string) ($a['start_at'] ?? '00:00:00'), 11));
     $bKey = ($b['_kind'] ?? '') === 'deadline'
         ? (deadline_occurrence_day($b) . ' 00:00:00')
-        : (string) ($b['start_at'] ?? '');
+        : (event_occurrence_day($b) . ' ' . substr((string) ($b['start_at'] ?? '00:00:00'), 11));
     $cmp = strcmp($aKey, $bKey);
     if ($cmp !== 0) {
         return $cmp;
@@ -429,7 +429,7 @@ if ($showList) {
         $tone = $isDeadline ? $deadlineTone((string) $event['due_on']) : '';
         $listDayIso = $isDeadline
           ? deadline_occurrence_day($event)
-          : substr((string) ($event['start_at'] ?? ''), 0, 10);
+          : event_occurrence_day($event);
         $dayNum = (int) date('j', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
         $listMonth = (int) date('n', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
         $listYear = (int) date('Y', strtotime($listDayIso !== '' ? $listDayIso : 'now') ?: time());
@@ -478,6 +478,8 @@ if ($showList) {
                 <?php else: ?>
                   <?= e(date('d/m/Y H:i', strtotime((string) $event['start_at']) ?: time())) ?>
                 <?php endif; ?>
+                · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0, $event)) ?>
+                <?php if ((int) ($event['remind_all_day'] ?? 1) === 1): ?> · Tutto il giorno<?php endif; ?>
                 <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
                 <?php if ($eventCostCenter !== ''): ?> · CdC: <?= e($eventCostCenter) ?><?php endif; ?>
                 <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
@@ -485,13 +487,13 @@ if ($showList) {
             </p>
           </div>
           <?php if ($eventManage): ?>
-            <div class="row-actions">
+            <div class="row-actions list-row-actions">
               <?php if ($isDeadline): ?>
-                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=<?= e(rawurlencode($listUrl)) ?>"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=<?= e(rawurlencode($listUrl)) ?>" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
               <?php else: ?>
-                <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica?vista=elenco"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/avvenimenti/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica?vista=elenco" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
               <?php endif; ?>
             </div>
           <?php endif; ?>
@@ -562,7 +564,13 @@ if ($showList) {
           require __DIR__ . '/../partials/record-url.php';
         ?>
         <?php
-          $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
+          $remindState = event_remind_form_state(is_array($old ?? null) ? $old : [], null, $hasOld);
+          $remindValue = $remindState['remindValue'];
+          $remindFrom = $remindState['remindFrom'];
+          $remindTo = $remindState['remindTo'];
+          $remindAllDay = $remindState['remindAllDay'];
+          $remindAllowRange = true;
+          $showRemindAllDay = true;
           $remindFieldId = 'list-remind';
           require __DIR__ . '/../partials/remind-before.php';
         ?>
@@ -677,6 +685,7 @@ if ($showList) {
                       <?php if (!empty($event['end_at'])): ?> – <?= e(date('H:i', strtotime((string) $event['end_at']) ?: time())) ?><?php endif; ?>
                     <?php endif; ?>
                     · Ricorda <?= e(remind_before_label($event['remind_before_minutes'] ?? 0, $event)) ?>
+                    <?php if ((int) ($event['remind_all_day'] ?? 1) === 1): ?> · Tutto il giorno<?php endif; ?>
                     <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
                     <?php if (trim((string) ($event['cost_center'] ?? '')) !== ''): ?> · CdC: <?= e((string) $event['cost_center']) ?><?php endif; ?>
                     <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
@@ -701,7 +710,7 @@ if ($showList) {
                   : company_can_manage($event, 'events', (int) ($authUser['id'] ?? 0));
                 if (!$isDeadline || $dayManage):
               ?>
-              <div class="row-actions">
+              <div class="row-actions list-row-actions">
                 <?php if ($isDeadline): ?>
                   <?php if ($dayManage && \App\Models\Deadline::isRemindingNow($event)): ?>
                     <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/silenzia">
@@ -711,8 +720,8 @@ if ($showList) {
                     </form>
                   <?php endif; ?>
                   <?php if ($dayManage): ?>
-                    <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                    <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
                     <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/attiva" class="switch-form">
                       <?= csrf_field() ?>
                       <input type="hidden" name="to" value="calendario">
@@ -723,17 +732,24 @@ if ($showList) {
                       </label>
                     </form>
                   <?php else: ?>
-                    <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
-                    <a class="btn btn-ghost btn-sm" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>" title="Visualizza" aria-label="Visualizza"><?= icon('eye', 'btn-icon') ?></a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
                   <?php endif; ?>
                 <?php else: ?>
+                  <?php if ($dayManage && \App\Models\Event::isRemindingNow($event)): ?>
+                    <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/silenzia">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="to" value="calendario">
+                      <button class="alert-bell is-ringing" type="submit" title="Disattiva allarme" aria-label="Disattiva allarme"><?= icon('bell', 'nav-icon') ?></button>
+                    </form>
+                  <?php endif; ?>
                   <?php require __DIR__ . '/../partials/event-share.php'; ?>
                   <?php if ($dayManage): ?>
-                    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
-                    <a class="btn btn-ghost btn-sm" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica"><?= icon('copy', 'btn-icon') ?> Duplica</a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/avvenimenti/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
                     <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
                       <?= csrf_field() ?>
-                      <button class="btn btn-ghost btn-sm" type="submit"><?= icon('trash', 'btn-icon') ?> Elimina</button>
+                      <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
                     </form>
                   <?php endif; ?>
                 <?php endif; ?>
@@ -782,7 +798,13 @@ if ($showList) {
         require __DIR__ . '/../partials/record-url.php';
       ?>
       <?php
-        $remindValue = $hasOld ? ($old['remind_before_minutes'] ?? 0) : 0;
+        $remindState = event_remind_form_state(is_array($old ?? null) ? $old : [], null, $hasOld);
+        $remindValue = $remindState['remindValue'];
+        $remindFrom = $remindState['remindFrom'];
+        $remindTo = $remindState['remindTo'];
+        $remindAllDay = $remindState['remindAllDay'];
+        $remindAllowRange = true;
+        $showRemindAllDay = true;
         $remindFieldId = 'new-remind';
         require __DIR__ . '/../partials/remind-before.php';
       ?>

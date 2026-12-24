@@ -133,10 +133,10 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
               <?php if ((int) ($row['shared_with_family'] ?? 0) === 1 && $mine): ?> · Condiviso<?php endif; ?>
             </span>
           </div>
-          <div class="row-actions report-card-actions">
-            <a class="btn btn-ghost btn-sm" href="/app/rapportini/<?= (int) $row['id'] ?>" title="Visualizza"><?= icon('eye', 'btn-icon') ?> Visualizza</a>
+          <div class="row-actions report-card-actions list-row-actions">
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/rapportini/<?= (int) $row['id'] ?>" title="Visualizza" aria-label="Visualizza"><?= icon('eye', 'btn-icon') ?></a>
             <?php if ($canManageRow): ?>
-              <a class="btn btn-ghost btn-sm" href="/app/rapportini/<?= (int) $row['id'] ?>/modifica" title="Modifica"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+              <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/rapportini/<?= (int) $row['id'] ?>/modifica" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
             <?php endif; ?>
           </div>
         </article>

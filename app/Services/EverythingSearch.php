@@ -119,7 +119,8 @@ final class EverythingSearch
                 'table' => 'events',
                 'include' => [
                     'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
-                    'shared_with_family', 'remind_before_minutes', 'cost_center', 'url',
+                    'shared_with_family', 'remind_before_minutes', 'remind_from', 'remind_to', 'remind_all_day',
+                    'alert_muted', 'cost_center', 'url',
                 ],
                 'exclude' => ['id', 'user_id', 'member_id', 'interested_user_id', 'created_at', 'updated_at'],
             ],
@@ -1121,6 +1122,10 @@ final class EverythingSearch
             "(CASE WHEN e.all_day = 1 THEN 'tutto il giorno' ELSE 'orario' END)",
             "(CASE WHEN e.shared_with_family = 1 THEN 'condiviso azienda' ELSE 'privato' END)",
             'CAST(e.remind_before_minutes AS TEXT)',
+            'COALESCE(e.remind_from, \'\')',
+            'COALESCE(e.remind_to, \'\')',
+            "(CASE WHEN COALESCE(e.remind_all_day, 1) = 1 THEN 'ricorda tutto il giorno' ELSE '' END)",
+            "(CASE WHEN COALESCE(e.alert_muted, 0) = 1 THEN 'avviso silenziato' ELSE 'avviso attivo' END)",
             'iu.name',
             $attAgg,
         ];

@@ -16,7 +16,8 @@ final class Event extends UserScopedModel
     protected static array $fillable = [
         'user_id', 'member_id', 'interested_user_id', 'shared_with_family',
         'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
-        'remind_before_minutes', 'cost_center', 'url',
+        'remind_before_minutes', 'remind_from', 'remind_to', 'remind_all_day', 'alert_muted',
+        'cost_center', 'url',
     ];
 
     /**
@@ -67,6 +68,108 @@ final class Event extends UserScopedModel
              ORDER BY e.start_at ASC',
             [...$userIds, ...$visParams, $from, $to]
         );
+    }
+
+    /**
+     * Avvenimenti con inizio nel periodo, oppure con Ricorda «Dal..al» che si sovrappone al periodo.
+     *
+     * @param list<int> $userIds
+     * @return list<array<string, mixed>>
+     */
+    public static function inCalendarRange(array $userIds, string $from, string $to, int $viewerId): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('e.user_id', 'e.shared_with_family', $viewerId);
+        $fromDay = substr($from, 0, 10);
+        $toDay = substr($to, 0, 10);
+        $rangeMinutes = remind_before_range_minutes();
+
+        return Database::fetchAll(
+            'SELECT e.*, u.name AS owner_name, iu.name AS interested_name
+             FROM events e
+             LEFT JOIN users u ON u.id = e.user_id
+             LEFT JOIN users iu ON iu.id = e.interested_user_id
+             WHERE e.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
+               AND (
+                 (e.start_at >= ? AND e.start_at <= ?)
+                 OR (
+                   e.remind_before_minutes = ?
+                   AND e.remind_from IS NOT NULL AND TRIM(e.remind_from) <> \'\'
+                   AND e.remind_to IS NOT NULL AND TRIM(e.remind_to) <> \'\'
+                   AND SUBSTR(e.remind_from, 1, 10) <= ?
+                   AND SUBSTR(e.remind_to, 1, 10) >= ?
+                 )
+               )
+             ORDER BY e.start_at ASC',
+            [...$userIds, ...$visParams, $from, $to, $rangeMinutes, $toDay, $fromDay]
+        );
+    }
+
+    /**
+     * True se il promemoria a intervallo dell'avvenimento è attivo in questo momento.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function isRemindingNow(array $row, ?int $nowTs = null): bool
+    {
+        if ((int) ($row['alert_muted'] ?? 0) === 1) {
+            return false;
+        }
+        $minutes = remind_before_normalize($row['remind_before_minutes'] ?? 0);
+        if ($minutes !== remind_before_range_minutes()) {
+            return false;
+        }
+        $now = $nowTs ?? time();
+        $fromTs = remind_datetime_to_ts(
+            isset($row['remind_from']) ? (string) $row['remind_from'] : null,
+            false
+        );
+        $toTs = remind_datetime_to_ts(
+            isset($row['remind_to']) ? (string) $row['remind_to'] : null,
+            true
+        );
+        if ($fromTs === null || $toTs === null) {
+            return false;
+        }
+
+        return $now >= $fromTs && $now <= $toTs;
+    }
+
+    /**
+     * Avvenimenti il cui Ricorda «Dal..al» è attivo adesso, non silenziati.
+     *
+     * @param list<int> $userIds
+     * @return list<array<string, mixed>>
+     */
+    public static function alerting(array $userIds, int $viewerId, string $today): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('e.user_id', 'e.shared_with_family', $viewerId);
+        $rows = Database::fetchAll(
+            'SELECT e.*, u.name AS owner_name
+             FROM events e
+             LEFT JOIN users u ON u.id = e.user_id
+             WHERE e.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
+               AND e.remind_before_minutes = ?
+               AND COALESCE(e.alert_muted, 0) = 0
+             ORDER BY e.start_at ASC, e.id ASC',
+            [...$userIds, ...$visParams, remind_before_range_minutes()]
+        );
+        $now = ($today === date('Y-m-d'))
+            ? time()
+            : (strtotime($today . ' 12:00:00') ?: time());
+        $out = [];
+        foreach ($rows as $row) {
+            if (self::isRemindingNow($row, $now)) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
     }
 
     /** @return array<string, mixed> */

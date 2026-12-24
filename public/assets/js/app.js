@@ -2127,12 +2127,14 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
   const pushNotification = () => {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const first = alerts[0];
+    const firstKind = first && first.kind === 'event' ? 'event' : 'deadline';
     const title = alerts.length === 1
-      ? 'Scadenza: ' + (first.title || 'In scadenza')
-      : alerts.length + ' scadenze da controllare';
+      ? (firstKind === 'event' ? 'Avvenimento: ' : 'Scadenza: ') + (first.title || 'Promemoria')
+      : alerts.length + ' promemoria da controllare';
     const body = alerts.slice(0, 3).map((row) => {
       const when = dueLabel(row.due_on);
-      return (row.title || 'Scadenza') + (when ? ' · ' + when : '');
+      const fallback = row.kind === 'event' ? 'Avvenimento' : 'Scadenza';
+      return (row.title || fallback) + (when ? ' · ' + when : '');
     }).join('\n');
     try {
       const note = new Notification(title, {
@@ -2145,8 +2147,9 @@ document.querySelectorAll('form.shop-share input[type="checkbox"]').forEach((inp
       note.onclick = () => {
         window.focus();
         note.close();
-        if (window.location.pathname !== '/app/scadenze') {
-          window.location.href = '/app/scadenze';
+        const dest = firstKind === 'event' ? '/app/avvenimenti' : '/app/scadenze';
+        if (window.location.pathname !== dest) {
+          window.location.href = dest;
         }
       };
     } catch {

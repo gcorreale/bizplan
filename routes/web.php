@@ -108,6 +108,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/schede-contabili', [AccountingLedgerController::class, 'store']);
     $router->post('/schede-contabili/massive', [AccountingLedgerController::class, 'bulk']);
     $router->get('/schede-contabili/{id}/duplica', [AccountingLedgerController::class, 'duplicate']);
+    $router->get('/schede-contabili/{id}/dettaglio', [AccountingLedgerController::class, 'detail']);
     $router->get('/schede-contabili/{id}', [AccountingLedgerController::class, 'edit']);
     $router->post('/schede-contabili/{id}', [AccountingLedgerController::class, 'update']);
     $router->post('/schede-contabili/{id}/elimina', [AccountingLedgerController::class, 'destroy']);
@@ -126,6 +127,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/rapportini', [WorkReportController::class, 'index']);
     $router->get('/rapportini/nuovo', [WorkReportController::class, 'create']);
     $router->post('/rapportini', [WorkReportController::class, 'store']);
+    $router->get('/rapportini/{id}/dettaglio', [WorkReportController::class, 'detail']);
     $router->get('/rapportini/{id}', [WorkReportController::class, 'show']);
     $router->get('/rapportini/{id}/modifica', [WorkReportController::class, 'edit']);
     $router->post('/rapportini/{id}', [WorkReportController::class, 'update']);
@@ -147,6 +149,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/avvenimenti/{id}/attiva', [EventController::class, 'toggle']);
     $router->get('/avvenimenti/{id}/duplica', [EventController::class, 'duplicateForm']);
     $router->post('/avvenimenti/{id}/duplica', [EventController::class, 'duplicate']);
+    $router->get('/avvenimenti/{id}/dettaglio', [EventController::class, 'detail']);
     $router->get('/avvenimenti/{id}', [EventController::class, 'edit']);
     $router->post('/avvenimenti/{id}', [EventController::class, 'update']);
     $router->post('/avvenimenti/{id}/elimina', [EventController::class, 'destroy']);
@@ -161,6 +164,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/scadenze/massive', [DeadlineController::class, 'bulk']);
     $router->get('/scadenze/{id}/duplica', [DeadlineController::class, 'duplicateForm']);
     $router->post('/scadenze/{id}/duplica', [DeadlineController::class, 'duplicate']);
+    $router->get('/scadenze/{id}/dettaglio', [DeadlineController::class, 'detail']);
     $router->get('/scadenze/{id}', [DeadlineController::class, 'edit']);
     $router->get('/scadenze/{id}/allegati/{attId}', [DeadlineController::class, 'downloadAttachment']);
     $router->post('/scadenze/{id}', [DeadlineController::class, 'update']);

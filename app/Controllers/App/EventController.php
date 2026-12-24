@@ -592,6 +592,26 @@ final class EventController
         Response::redirect('/app/avvenimenti?' . http_build_query($query));
     }
 
+    public function detail(Request $request): void
+    {
+        $uid = Auth::userId();
+        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
+        $event['owner_name'] = record_user_name((int) ($event['user_id'] ?? 0));
+        $event['interested_name'] = record_user_name((int) ($event['interested_user_id'] ?? 0));
+        $attachments = [];
+        foreach (Event::attachments((int) $event['id']) as $file) {
+            $file['href'] = '/app/avvenimenti/' . (int) $event['id'] . '/allegati/' . (int) ($file['id'] ?? 0);
+            $attachments[] = $file;
+        }
+        View::render('app.record-detail', [
+            'kind' => 'event',
+            'heading' => (string) ($event['title'] ?? 'Avvenimento'),
+            'record' => $event,
+            'attachments' => $attachments,
+            'currentUserId' => $uid,
+        ], '');
+    }
+
     public function edit(Request $request): void
     {
         $uid = Auth::userId();

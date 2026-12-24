@@ -134,9 +134,17 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
             </span>
           </div>
           <div class="row-actions report-card-actions list-row-actions">
-            <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/rapportini/<?= (int) $row['id'] ?>" title="Visualizza" aria-label="Visualizza"><?= icon('eye', 'btn-icon') ?></a>
+            <?php
+              $recordViewKind = 'report';
+              $recordViewId = (int) $row['id'];
+              require __DIR__ . '/../partials/record-view.php';
+            ?>
             <?php if ($canManageRow): ?>
               <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/rapportini/<?= (int) $row['id'] ?>/modifica" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+              <form method="post" action="/app/rapportini/<?= (int) $row['id'] ?>/elimina" data-confirm="Eliminare questo rapportino?">
+                <?= csrf_field() ?>
+                <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
+              </form>
             <?php endif; ?>
           </div>
         </article>

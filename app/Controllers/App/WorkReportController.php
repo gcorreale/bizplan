@@ -88,6 +88,25 @@ final class WorkReportController
         Response::redirect('/app/rapportini/' . (int) $id);
     }
 
+    public function detail(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'work_reports');
+        $report = WorkReport::findVisible((int) $request->param('id'), $uid, $ids);
+        $heading = trim((string) ($report['work_description'] ?? ''));
+        if ($heading === '') {
+            $heading = 'Rapportino';
+        }
+        View::render('app.record-detail', [
+            'kind' => 'report',
+            'heading' => $heading,
+            'record' => $report,
+            'lines' => WorkReport::decodeLines($report),
+            'attachments' => WorkReport::attachments((int) $report['id']),
+            'currentUserId' => $uid,
+        ], '');
+    }
+
     public function show(Request $request): void
     {
         $uid = Auth::userId();

@@ -123,6 +123,30 @@ final class AccountingLedgerController
         Response::redirect($this->backTo($request));
     }
 
+    public function detail(Request $request): void
+    {
+        $uid = Auth::userId();
+        $ledger = AccountingLedger::find((int) $request->param('id'));
+        if ($ledger === null || !HouseholdAccess::canViewRecord(
+            $uid,
+            (int) ($ledger['user_id'] ?? 0),
+            'ledgers',
+            HouseholdAccess::rowIsShared($ledger)
+        )) {
+            Response::abort(404, 'Scheda contabile non trovata.');
+        }
+        $ledger['owner_name'] = record_user_name((int) ($ledger['user_id'] ?? 0));
+        View::render('app.record-detail', [
+            'kind' => 'ledger',
+            'heading' => trim((string) ($ledger['subject'] ?? '')) !== ''
+                ? (string) $ledger['subject']
+                : 'Scheda contabile',
+            'record' => $ledger,
+            'attachments' => AccountingLedger::attachments((int) $ledger['id']),
+            'currentUserId' => $uid,
+        ], '');
+    }
+
     public function edit(Request $request): void
     {
         $uid = Auth::userId();

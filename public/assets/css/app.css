@@ -360,7 +360,7 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .deadline-amount-col strong { font-size: 0.98rem; white-space: nowrap; }
 .deadline-main .row-actions, .deadline-row .row-actions { flex-wrap: wrap; }
 .list-row-actions {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .deadline-date { font-weight: 700; color: var(--ink); }
@@ -4145,6 +4145,40 @@ button.biz-hero-cta {
 }
 .shifts-colleague-desc { color: var(--ink); }
 .shifts-colleague-actions-col { width: 1%; white-space: nowrap; }
+.record-detail-dialog {
+  width: min(720px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.record-detail-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.record-detail-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 0;
+}
+.record-detail-dialog-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.record-detail-dialog-body {
+  padding: 12px 18px 18px;
+  overflow: auto;
+  max-height: calc(100vh - 8rem);
+}
+.record-detail-heading {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+.record-detail .report-section { margin-top: 16px; }
 .shift-colleague-dialog {
   width: min(520px, calc(100vw - 2rem));
   padding: 0;

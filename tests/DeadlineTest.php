@@ -776,9 +776,16 @@ final class DeadlineTest extends DatabaseTestCase
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('/completa', $html);
         $this->assertStringContainsString('Modifica', $html);
+        $this->assertStringContainsString('title="Visualizza"', $html);
+        $this->assertStringContainsString('data-record-view', $html);
         $this->assertStringContainsString('title="Duplica"', $html);
         $this->assertStringContainsString('aria-label="Duplica"', $html);
         $this->assertStringContainsString('btn-icon-only', $html);
+        $this->assertStringContainsString('title="Disattiva"', $html);
+        $this->assertStringContainsString('aria-label="Disattiva"', $html);
+        $this->assertStringContainsString('/app/scadenze/' . $id . '/attiva', $html);
+        $this->assertStringNotContainsString('data-deadline-active-toggle', $html);
+        $this->assertStringNotContainsString('switch-sm', $html);
         $this->assertStringContainsString('Completata', $html);
 
         $deadline = null;
@@ -1229,8 +1236,12 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringContainsString('aria-label="Duplica"', $html);
         $this->assertStringContainsString('btn-icon-only', $html);
         $this->assertStringContainsString('is-ringing', $html);
-        $this->assertStringContainsString('data-deadline-active-toggle', $html);
-        $this->assertStringContainsString('class="switch', $html);
+        $this->assertStringContainsString('title="Disattiva"', $html);
+        $this->assertStringContainsString('aria-label="Disattiva"', $html);
+        $this->assertStringContainsString('/attiva', $html);
+        $this->assertStringNotContainsString('data-deadline-active-toggle', $html);
+        $this->assertStringNotContainsString('switch-sm', $html);
+        $this->assertStringNotContainsString('class="switch', $html);
         $this->assertStringContainsString('recipient', (string) file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
         $this->assertStringContainsString('is_completed', (string) file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
         $this->assertSame('Io', deadline_payer_label(['payer_mode' => 'self'], 7, []));
@@ -1364,7 +1375,7 @@ final class DeadlineTest extends DatabaseTestCase
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
 
-        $this->assertStringContainsString('/assets/css/app.css?v=161', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=162', $layout);
         $this->assertStringContainsString('html { font-size: var(--fs-base); overflow-x: hidden; max-width: 100%; }', $css);
         $this->assertStringContainsString('overflow-x: hidden; overflow-x: clip;', $css);
         $this->assertStringContainsString('minmax(min(160px, 100%), 1fr)', $css);

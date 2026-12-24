@@ -241,11 +241,17 @@ if ($selectedDay > 0) {
                 </p>
                 <?php if (!empty($event['description'])): ?><p><?= e($event['description']) ?></p><?php endif; ?>
               </div>
-              <?php if (!$isDeadline || (int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
               <div class="row-actions list-row-actions">
+                <?php
+                  $recordViewKind = $isDeadline ? 'deadline' : 'event';
+                  $recordViewId = (int) $event['id'];
+                  require __DIR__ . '/record-view.php';
+                ?>
                 <?php if ($isDeadline): ?>
-                  <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
-                  <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
+                  <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
+                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
+                  <?php endif; ?>
                 <?php else: ?>
                   <?php require __DIR__ . '/event-share.php'; ?>
                   <?php if ((int) $event['user_id'] === (int) ($authUser['id'] ?? 0)): ?>
@@ -260,7 +266,6 @@ if ($selectedDay > 0) {
                   <?php endif; ?>
                 <?php endif; ?>
               </div>
-              <?php endif; ?>
             </li>
           <?php endforeach; ?>
         </ul>

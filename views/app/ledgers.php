@@ -283,6 +283,11 @@ $fmtDate = static function (string $raw): string {
         <td><?= e((string) ($row['payment_description'] ?? '')) ?></td>
         <td class="ledger-actions-col">
           <div class="row-actions ledger-row-actions">
+            <?php
+              $recordViewKind = 'ledger';
+              $recordViewId = (int) $row['id'];
+              require __DIR__ . '/../partials/record-view.php';
+            ?>
             <?php if ($canManage): ?>
             <button class="btn btn-ghost btn-sm btn-icon-only<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri' : 'Completata' ?>" aria-label="<?= $completed ? 'Riapri' : 'Completata' ?>"><?= icon('check', 'btn-icon') ?></button>
             <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($withReturn('/app/schede-contabili/' . (int) $row['id'])) ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>

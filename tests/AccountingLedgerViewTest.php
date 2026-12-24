@@ -390,6 +390,9 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('<tr class="ledger-row">', $open);
         $this->assertStringContainsString('title="Completata"', $open);
         $this->assertStringContainsString('aria-label="Completata"', $open);
+        $this->assertStringContainsString('title="Visualizza"', $open);
+        $this->assertStringContainsString('aria-label="Visualizza"', $open);
+        $this->assertStringContainsString('data-record-url="/app/schede-contabili/9/dettaglio"', $open);
         $this->assertStringContainsString('title="Modifica"', $open);
         $this->assertStringContainsString('title="Duplica"', $open);
         $this->assertStringContainsString('aria-label="Duplica"', $open);

@@ -1521,21 +1521,6 @@ document.querySelectorAll('[data-deadline-recipient-type]').forEach((select) => 
   sync();
 });
 
-document.querySelectorAll('[data-deadline-active-toggle]').forEach((input) => {
-  input.addEventListener('change', () => {
-    if (!(input instanceof HTMLInputElement) || !input.form) return;
-    const action = input.getAttribute('formaction');
-    if (!action) return;
-    const btn = document.createElement('button');
-    btn.type = 'submit';
-    btn.hidden = true;
-    btn.setAttribute('formaction', action);
-    btn.setAttribute('formmethod', 'post');
-    input.form.appendChild(btn);
-    input.form.requestSubmit(btn);
-  });
-});
-
 document.querySelectorAll('[data-auto-submit-toggle]').forEach((input) => {
   input.addEventListener('change', () => {
     if (!(input instanceof HTMLInputElement) || !input.form) return;
@@ -4595,6 +4580,88 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
       openFromRow(row);
+    });
+  });
+})();
+
+(function initRecordDetailDialog() {
+  const dialog = document.getElementById('record-detail-dialog');
+  if (!(dialog instanceof HTMLDialogElement)) return;
+  const titleEl = document.getElementById('record-detail-dialog-title');
+  const bodyEl = dialog.querySelector('[data-record-detail-body]');
+  if (!(bodyEl instanceof HTMLElement)) return;
+  let loadToken = 0;
+  let abortCtrl = null;
+
+  const setBodyMessage = (text) => {
+    bodyEl.replaceChildren();
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = text;
+    bodyEl.appendChild(p);
+  };
+
+  const closeDialog = () => {
+    if (abortCtrl) abortCtrl.abort();
+    abortCtrl = null;
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  };
+
+  const openDialog = () => {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    const closeBtn = dialog.querySelector('[data-record-detail-close]');
+    if (closeBtn instanceof HTMLElement) closeBtn.focus();
+  };
+
+  dialog.querySelectorAll('[data-record-detail-close]').forEach((btn) => {
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      closeDialog();
+    });
+  });
+
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeDialog();
+  });
+
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const btn = target.closest('[data-record-view]');
+    if (!(btn instanceof HTMLElement)) return;
+    const url = btn.getAttribute('data-record-url') || '';
+    if (url === '') return;
+    event.preventDefault();
+    const token = ++loadToken;
+    if (abortCtrl) abortCtrl.abort();
+    abortCtrl = new AbortController();
+    if (titleEl) titleEl.textContent = 'Dettaglio';
+    setBodyMessage('Caricamento…');
+    openDialog();
+    fetch(url, {
+      credentials: 'same-origin',
+      headers: { Accept: 'text/html' },
+      signal: abortCtrl.signal,
+    }).then((response) => {
+      if (token !== loadToken) return null;
+      if (!response.ok) {
+        throw new Error('detail-failed');
+      }
+      return response.text();
+    }).then((html) => {
+      if (html === null || token !== loadToken) return;
+      bodyEl.innerHTML = html;
+      const heading = bodyEl.querySelector('[data-record-detail-heading]');
+      if (titleEl && heading && heading.textContent) {
+        titleEl.textContent = heading.textContent.trim();
+      }
+    }).catch((error) => {
+      if (error && error.name === 'AbortError') return;
+      if (token !== loadToken) return;
+      setBodyMessage('Impossibile caricare i dettagli.');
     });
   });
 })();

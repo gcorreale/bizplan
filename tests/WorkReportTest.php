@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Core\Session;
 use App\Models\Household;
 use App\Models\User;
 use App\Models\WorkReport;
@@ -86,14 +87,26 @@ final class WorkReportTest extends DatabaseTestCase
         $page = 1;
         $totalRows = 1;
         $totalPages = 1;
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            Session::start();
+        }
+        $_SESSION = [];
         ob_start();
         require dirname(__DIR__) . '/views/app/work-reports.php';
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('name="chi"', $html);
         $this->assertStringContainsString('name="per_page"', $html);
         $this->assertStringContainsString('Visualizza', $html);
+        $this->assertStringContainsString('title="Visualizza"', $html);
+        $this->assertStringContainsString('aria-label="Visualizza"', $html);
+        $this->assertStringContainsString('data-record-url="/app/rapportini/9/dettaglio"', $html);
+        $this->assertStringContainsString('btn-icon-only', $html);
         $this->assertStringContainsString('Modifica', $html);
+        $this->assertStringContainsString('title="Elimina"', $html);
         $this->assertStringContainsString('/app/rapportini/9/modifica', $html);
+        $this->assertStringContainsString('/app/rapportini/9/elimina', $html);
+        $this->assertStringNotContainsString('> Visualizza</a>', $html);
+        $this->assertStringNotContainsString('> Modifica</a>', $html);
     }
 
     public function testShowViewHasPrintButton(): void

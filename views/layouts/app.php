@@ -99,7 +99,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=161">
+    <link rel="stylesheet" href="/assets/css/app.css?v=162">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -358,6 +358,8 @@ $alertPayload = array_merge(
     <?= $content ?>
   </div>
 
+  <?php require __DIR__ . '/../partials/record-detail-dialog.php'; ?>
+
   <nav class="bottom-nav" aria-label="Navigazione principale">
     <?php foreach ($bottom as $key):
       [$href, $label, $iconName] = $links[$key];
@@ -404,7 +406,7 @@ $alertPayload = array_merge(
 </div>
 <?php require __DIR__ . '/../partials/ai-assistant.php'; ?>
 <script type="application/json" id="fp-deadline-alerts"><?= json_encode($alertPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="/assets/js/app.js?v=98"></script>
+<script src="/assets/js/app.js?v=99"></script>
 <?php require __DIR__ . '/../partials/cookie-bar.php'; ?>
 </body>
 </html>

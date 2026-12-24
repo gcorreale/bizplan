@@ -605,6 +605,8 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('/app/scadenze/11/duplica?to=', $listHtml);
         $this->assertStringContainsString('title="Duplica"', $listHtml);
         $this->assertStringContainsString('title="Modifica"', $listHtml);
+        $this->assertStringContainsString('title="Visualizza"', $listHtml);
+        $this->assertStringContainsString('data-record-url="/app/scadenze/11/dettaglio"', $listHtml);
         $this->assertStringContainsString('btn-icon-only', $listHtml);
         $this->assertStringNotContainsString('Duplica</a>', $listHtml);
         $this->assertStringContainsString('id="cal-stato"', $listHtml);
@@ -1234,6 +1236,8 @@ final class EventTest extends DatabaseTestCase
             'q' => 'riunione',
         ]);
         $this->assertStringContainsString('Riunione da nascondere', $list);
+        $this->assertStringContainsString('title="Visualizza"', $list);
+        $this->assertStringContainsString('data-record-url="/app/avvenimenti/' . $eventId . '/dettaglio"', $list);
         $this->assertStringContainsString('title="Disattiva"', $list);
         $this->assertStringContainsString('aria-label="Disattiva"', $list);
         $this->assertStringContainsString('title="Elimina"', $list);

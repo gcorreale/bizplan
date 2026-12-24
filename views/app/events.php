@@ -507,8 +507,13 @@ if ($showList) {
               <?php endif; ?>
             </p>
           </div>
-          <?php if ($eventManage): ?>
-            <div class="row-actions list-row-actions">
+          <div class="row-actions list-row-actions">
+            <?php
+              $recordViewKind = $isDeadline ? 'deadline' : 'event';
+              $recordViewId = (int) $event['id'];
+              require __DIR__ . '/../partials/record-view.php';
+            ?>
+            <?php if ($eventManage): ?>
               <?php if ($isDeadline): ?>
                 <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
                 <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=<?= e(rawurlencode($listUrl)) ?>" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
@@ -531,8 +536,8 @@ if ($showList) {
                   </form>
                 <?php endif; ?>
               <?php endif; ?>
-            </div>
-          <?php endif; ?>
+            <?php endif; ?>
+          </div>
         </li>
       <?php endforeach; ?>
     </ul>
@@ -744,9 +749,13 @@ if ($showList) {
                 $dayManage = $isDeadline
                   ? company_can_manage($event, 'deadlines', (int) ($authUser['id'] ?? 0))
                   : company_can_manage($event, 'events', (int) ($authUser['id'] ?? 0));
-                if (!$isDeadline || $dayManage):
               ?>
               <div class="row-actions list-row-actions">
+                <?php
+                  $recordViewKind = $isDeadline ? 'deadline' : 'event';
+                  $recordViewId = (int) $event['id'];
+                  require __DIR__ . '/../partials/record-view.php';
+                ?>
                 <?php if ($isDeadline): ?>
                   <?php if ($dayManage && \App\Models\Deadline::isRemindingNow($event)): ?>
                     <form method="post" action="/app/scadenze/<?= (int) $event['id'] ?>/silenzia">
@@ -768,7 +777,6 @@ if ($showList) {
                       </label>
                     </form>
                   <?php else: ?>
-                    <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>" title="Visualizza" aria-label="Visualizza"><?= icon('eye', 'btn-icon') ?></a>
                     <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/scadenze/<?= (int) $event['id'] ?>/duplica?to=calendario" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
                   <?php endif; ?>
                 <?php else: ?>
@@ -790,7 +798,6 @@ if ($showList) {
                   <?php endif; ?>
                 <?php endif; ?>
               </div>
-              <?php endif; ?>
             </li>
           <?php endforeach; ?>
         </ul>

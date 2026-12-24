@@ -257,6 +257,26 @@ final class DeadlineController
         Response::redirect($this->backTo($request, '/app/scadenze'));
     }
 
+    public function detail(Request $request): void
+    {
+        $uid = Auth::userId();
+        $deadline = Deadline::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_VIEW);
+        $deadline['owner_name'] = record_user_name((int) ($deadline['user_id'] ?? 0));
+        $attachments = [];
+        foreach (Deadline::attachments((int) $deadline['id']) as $file) {
+            $file['href'] = '/app/scadenze/' . (int) $deadline['id'] . '/allegati/' . (int) ($file['id'] ?? 0);
+            $attachments[] = $file;
+        }
+        View::render('app.record-detail', [
+            'kind' => 'deadline',
+            'heading' => (string) ($deadline['title'] ?? 'Scadenza'),
+            'record' => $deadline,
+            'attachments' => $attachments,
+            'people' => Household::members($uid),
+            'currentUserId' => $uid,
+        ], '');
+    }
+
     public function edit(Request $request): void
     {
         $uid = Auth::userId();

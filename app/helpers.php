@@ -242,6 +242,17 @@ function record_url_href(string $raw): string
     return is_string($normalized) ? $normalized : '';
 }
 
+/** Nome visualizzato di un utente, per i popup di dettaglio. */
+function record_user_name(int $userId): string
+{
+    if ($userId < 1) {
+        return '';
+    }
+    $user = \App\Models\User::find($userId);
+
+    return trim((string) ($user['name'] ?? ''));
+}
+
 /** Coda del messaggio delle azioni massive: voci saltate perché già aperte o senza permesso. */
 function bulk_skipped_note(int $alreadyOpen, int $noPermission): string
 {

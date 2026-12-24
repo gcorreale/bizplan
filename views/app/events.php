@@ -45,6 +45,10 @@ $todayDay = $isCurrentMonth ? (int) date('j') : 0;
 $selectedDay = (int) ($selectedDay ?? 0);
 $chi = $chi ?? 'famiglia';
 $tipo = (string) ($tipo ?? 'tutti');
+$stato = (string) ($stato ?? 'attivi');
+if (!in_array($stato, ['attivi', 'disattivati', 'tutti'], true)) {
+    $stato = 'attivi';
+}
 $vista = (string) ($vista ?? 'griglia');
 if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
     $vista = 'griglia';
@@ -83,9 +87,10 @@ if ($vista === 'settimanale') {
         $weekEnd = $weekDates[6] ?? $weekEnd;
     }
 }
-$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $vista, $perPage, $q, $dateFrom, $dateTo, $weekStart, $costCenterFilter, $periodo): string {
+$monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) use ($chi, $tipo, $stato, $vista, $perPage, $q, $dateFrom, $dateTo, $weekStart, $costCenterFilter, $periodo): string {
     $effectiveChi = array_key_exists('chi', $extra) ? (string) $extra['chi'] : (string) $chi;
     $effectiveTipo = array_key_exists('tipo', $extra) ? (string) $extra['tipo'] : $tipo;
+    $effectiveStato = array_key_exists('stato', $extra) ? (string) $extra['stato'] : $stato;
     $effectiveVista = array_key_exists('vista', $extra) ? (string) $extra['vista'] : $vista;
     $effectiveQ = array_key_exists('q', $extra) ? trim((string) $extra['q']) : $q;
     $effectiveFrom = array_key_exists('dal', $extra) ? trim((string) $extra['dal']) : $dateFrom;
@@ -98,6 +103,9 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
     $query = ['year' => $y, 'month' => $m, 'chi' => $effectiveChi !== '' ? $effectiveChi : 'io'];
     if ($effectiveTipo !== '' && $effectiveTipo !== 'tutti') {
         $query['tipo'] = $effectiveTipo;
+    }
+    if ($effectiveStato !== '' && $effectiveStato !== 'attivi') {
+        $query['stato'] = $effectiveStato;
     }
     if ($effectiveVista !== '' && $effectiveVista !== 'griglia') {
         $query['vista'] = $effectiveVista;
@@ -130,7 +138,7 @@ $monthQuery = static function (int $y, int $m, int $day = 0, array $extra = []) 
         $query['day'] = $day;
     }
     foreach ($extra as $key => $value) {
-        if (in_array($key, ['chi', 'tipo', 'vista', 'q', 'dal', 'al', 'centro_costo', 'per_page', 'settimana', 'periodo'], true)) {
+        if (in_array($key, ['chi', 'tipo', 'stato', 'vista', 'q', 'dal', 'al', 'centro_costo', 'per_page', 'settimana', 'periodo'], true)) {
             continue;
         }
         if ($value !== null && $value !== '') {
@@ -213,6 +221,7 @@ $listQueryBase = array_filter([
     'month' => (string) (int) $month,
     'chi' => (string) $chi,
     'tipo' => $tipo !== 'tutti' ? $tipo : null,
+    'stato' => $stato !== 'attivi' ? $stato : null,
     'centro_costo' => $costCenterFilter !== '' ? $costCenterFilter : null,
     'q' => $q !== '' ? $q : null,
     'dal' => $dateFrom !== '' ? $dateFrom : null,
@@ -229,7 +238,7 @@ $listPageHref = static function (int $target) use ($listQueryBase): string {
 
     return '/app/avvenimenti?' . http_build_query($query);
 };
-$hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $costCenterFilter !== '' || $q !== '' || $dateFrom !== '' || $dateTo !== '';
+$hasSearchFilters = $chi !== 'famiglia' || $tipo !== 'tutti' || $stato !== 'attivi' || $costCenterFilter !== '' || $q !== '' || $dateFrom !== '' || $dateTo !== '';
 $printUrl = (string) ($printUrl ?? '/app/avvenimenti?stampa=1');
 $listUrl = $listPageHref($page);
 $actorId = (int) ($authUser['id'] ?? $currentUserId);
@@ -293,6 +302,14 @@ if ($showList) {
           </select>
         </div>
         <div class="field" style="margin:0">
+          <label for="cal-stato">Stato eventi</label>
+          <select id="cal-stato" name="stato">
+            <option value="attivi" <?= $stato === 'attivi' ? 'selected' : '' ?>>Attivi</option>
+            <option value="disattivati" <?= $stato === 'disattivati' ? 'selected' : '' ?>>Disattivati</option>
+            <option value="tutti" <?= $stato === 'tutti' ? 'selected' : '' ?>>Attivi e disattivati</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0">
           <label for="cal-centro-costo">Centro di costo</label>
           <select id="cal-centro-costo" name="centro_costo">
             <option value="">Tutti</option>
@@ -319,7 +336,7 @@ if ($showList) {
           <button class="btn btn-primary btn-sm" type="submit"><?= icon('search', 'btn-icon') ?> Filtra</button>
           <a class="btn btn-ghost btn-sm" href="<?= e($printUrl) ?>" data-print-sheet data-print-form="#cal-filters"><?= icon('print', 'btn-icon') ?> Stampa</a>
           <?php if ($hasSearchFilters): ?>
-            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'centro_costo' => '', 'q' => '', 'dal' => '', 'al' => '', 'periodo' => $allPeriods ? 'tutti' : ''])) ?>">Azzera</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e($monthQuery((int) $year, (int) $month, 0, ['chi' => 'famiglia', 'tipo' => 'tutti', 'stato' => 'attivi', 'centro_costo' => '', 'q' => '', 'dal' => '', 'al' => '', 'periodo' => $allPeriods ? 'tutti' : ''])) ?>">Azzera</a>
           <?php endif; ?>
         </div>
       </div>
@@ -345,6 +362,7 @@ if ($showList) {
           <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
           <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
           <input type="hidden" name="vista" value="<?= e($vista) ?>">
+          <?php if ($stato !== 'attivi'): ?><input type="hidden" name="stato" value="<?= e($stato) ?>"><?php endif; ?>
           <?php if ($costCenterFilter !== ''): ?><input type="hidden" name="centro_costo" value="<?= e($costCenterFilter) ?>"><?php endif; ?>
           <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
           <?php if ($dateFrom !== ''): ?><input type="hidden" name="dal" value="<?= e($dateFrom) ?>"><?php endif; ?>
@@ -382,6 +400,7 @@ if ($showList) {
         <input type="hidden" name="chi" value="<?= e((string) $chi) ?>">
         <input type="hidden" name="tipo" value="<?= e($tipo) ?>">
         <input type="hidden" name="vista" value="<?= e($vista) ?>">
+        <?php if ($stato !== 'attivi'): ?><input type="hidden" name="stato" value="<?= e($stato) ?>"><?php endif; ?>
         <?php if ($costCenterFilter !== ''): ?><input type="hidden" name="centro_costo" value="<?= e($costCenterFilter) ?>"><?php endif; ?>
         <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
         <?php if ($dateFrom !== ''): ?><input type="hidden" name="dal" value="<?= e($dateFrom) ?>"><?php endif; ?>
@@ -418,10 +437,10 @@ if ($showList) {
           <input type="checkbox" data-cal-select-all>
           Seleziona tutti
         </label>
-        <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="disattiva" data-confirm="Disattivare le scadenze selezionate? Gli avvenimenti non si disattivano." data-cal-bulk-deactivate><?= icon('close', 'btn-icon') ?> Disattiva</button>
+        <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="disattiva" data-confirm="Disattivare le voci selezionate?" data-cal-bulk-deactivate><?= icon('close', 'btn-icon') ?> Disattiva</button>
         <button class="btn btn-ghost btn-sm" type="submit" name="azione" value="elimina" data-confirm="Spostare nel cestino le voci selezionate?" data-cal-bulk-delete><?= icon('trash', 'btn-icon') ?> Elimina</button>
         <span class="muted" data-cal-bulk-count>Nessuna voce selezionata</span>
-        <p class="muted cal-bulk-note">Disattiva vale per le scadenze. Gli avvenimenti si possono eliminare.</p>
+        <p class="muted cal-bulk-note">Disattiva nasconde eventi e scadenze dal calendario. Per riattivare un evento usa Stato eventi: Disattivati.<?php if ($stato === 'disattivati'): ?> Qui vedi gli avvenimenti disattivati.<?php endif; ?></p>
     <?php endif; ?>
     <ul class="cal-list">
       <?php foreach ($pagedListItems as $event):
@@ -437,8 +456,9 @@ if ($showList) {
         $eventManage = $isDeadline
           ? company_can_manage($event, 'deadlines', $actorId)
           : company_can_manage($event, 'events', $actorId);
+        $eventActive = $isDeadline || \App\Models\Event::isActive($event);
       ?>
-        <li class="cal-list-item">
+        <li class="cal-list-item<?= $eventActive ? '' : ' is-off' ?>">
           <?php if ($listManageCount > 0): ?>
             <?php if ($eventManage): ?>
               <label class="cal-pick check">
@@ -483,6 +503,7 @@ if ($showList) {
                 <?php if (!empty($event['location'])): ?> · <?= e($event['location']) ?><?php endif; ?>
                 <?php if ($eventCostCenter !== ''): ?> · CdC: <?= e($eventCostCenter) ?><?php endif; ?>
                 <?php if (!empty($event['owner_name'])): ?> · <?= e($event['owner_name']) ?><?php endif; ?>
+                <?php if (!$eventActive): ?> · Disattivato<?php endif; ?>
               <?php endif; ?>
             </p>
           </div>
@@ -494,6 +515,21 @@ if ($showList) {
               <?php else: ?>
                 <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/avvenimenti/<?= (int) $event['id'] ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
                 <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/avvenimenti/<?= (int) $event['id'] ?>/duplica?vista=elenco" title="Duplica" aria-label="Duplica"><?= icon('copy', 'btn-icon') ?></a>
+                <?php if ($listManageCount > 0): ?>
+                  <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/avvenimenti/<?= (int) $event['id'] ?>/attiva" formmethod="post" title="<?= $eventActive ? 'Disattiva' : 'Riattiva' ?>" aria-label="<?= $eventActive ? 'Disattiva' : 'Riattiva' ?>"><?= icon($eventActive ? 'close' : 'check', 'btn-icon') ?></button>
+                  <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" formaction="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" formmethod="post" data-confirm="Eliminare questo avvenimento?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
+                <?php else: ?>
+                  <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/attiva">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="to" value="<?= e($listUrl) ?>">
+                    <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="<?= $eventActive ? 'Disattiva' : 'Riattiva' ?>" aria-label="<?= $eventActive ? 'Disattiva' : 'Riattiva' ?>"><?= icon($eventActive ? 'close' : 'check', 'btn-icon') ?></button>
+                  </form>
+                  <form method="post" action="/app/avvenimenti/<?= (int) $event['id'] ?>/elimina" data-confirm="Eliminare questo avvenimento?">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="to" value="<?= e($listUrl) ?>">
+                    <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>
+                  </form>
+                <?php endif; ?>
               <?php endif; ?>
             </div>
           <?php endif; ?>

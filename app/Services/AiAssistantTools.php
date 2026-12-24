@@ -2072,7 +2072,8 @@ final class AiAssistantTools
              LEFT JOIN users u ON u.id = e.user_id
              WHERE e.user_id IN (' . implode(',', array_fill(0, count($userIds), '?')) . ')
                AND (e.user_id = ? OR e.shared_with_family = 1)
-               AND e.start_at >= ? AND e.start_at <= ?';
+               AND e.start_at >= ? AND e.start_at <= ?'
+            . \App\Models\Event::activeSql('active');
         $params = [...$userIds, $viewerId, $from, $to];
         $needle = trim($query);
         if ($needle !== '') {

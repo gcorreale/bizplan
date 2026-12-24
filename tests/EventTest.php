@@ -30,6 +30,7 @@ final class EventTest extends DatabaseTestCase
         $this->assertContains('remind_to', $names);
         $this->assertContains('remind_all_day', $names);
         $this->assertContains('alert_muted', $names);
+        $this->assertContains('is_active', $names);
         $this->assertTrue(Database::tableExists('event_attachments'));
     }
 
@@ -261,7 +262,28 @@ final class EventTest extends DatabaseTestCase
         $this->assertContains('remind_all_day', $names);
         $this->assertContains('alert_muted', $names);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(60, (int) ($version['v'] ?? 0));
+        $this->assertSame(61, (int) ($version['v'] ?? 0));
+    }
+
+    public function testMigrationAddsEventActiveColumnWithoutBlockingBoot(): void
+    {
+        Database::execute('ALTER TABLE events DROP COLUMN is_active');
+        Database::execute('DELETE FROM schema_migrations WHERE version >= 61');
+        Database::migrate();
+        $names = array_column(Database::fetchAll('PRAGMA table_info(events)'), 'name');
+        $this->assertContains('is_active', $names);
+        $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
+        $this->assertSame(61, (int) ($version['v'] ?? 0));
+        $uid = $this->user('Ada Attivo', 'ada-event-active@example.test');
+        Household::ensure($uid);
+        $id = Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Dopo migrazione',
+            'start_at' => '2026-12-08 09:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $this->assertSame(1, (int) Event::find($id)['is_active']);
     }
 
     public function testDeadlineRemindRangeExpandsOnCalendarDaysWithoutDuplicates(): void
@@ -585,6 +607,8 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('title="Modifica"', $listHtml);
         $this->assertStringContainsString('btn-icon-only', $listHtml);
         $this->assertStringNotContainsString('Duplica</a>', $listHtml);
+        $this->assertStringContainsString('id="cal-stato"', $listHtml);
+        $this->assertStringContainsString('Stato eventi', $listHtml);
 
         $q = 'leasing';
         ob_start();
@@ -1079,11 +1103,14 @@ final class EventTest extends DatabaseTestCase
         $this->assertSame($back, $deactivated->target);
         $this->assertSame(0, (int) Deadline::find($ownDeadline)['is_active']);
         $this->assertSame(1, (int) Deadline::find($keepDeadline)['is_active']);
-        $this->assertNotNull(Event::find($ownEvent));
+        $this->assertSame(0, (int) Event::find($ownEvent)['is_active']);
+        $this->assertSame(1, (int) Event::find($keepEvent)['is_active']);
         $this->assertSame(
-            '1 scadenza disattivata. Gli avvenimenti non si disattivano.',
+            '1 avvenimento disattivato. 1 scadenza disattivata.',
             $_SESSION['_flash']['success'] ?? ''
         );
+
+        Event::updateById($ownEvent, ['is_active' => 1, 'alert_muted' => 0]);
 
         $deleted = $this->invokeEvent('bulk', new Request('POST', '/app/avvenimenti/massive', [], [
             'azione' => 'elimina',
@@ -1162,10 +1189,134 @@ final class EventTest extends DatabaseTestCase
         $this->assertStringContainsString('/duplica?vista=elenco', $html);
         $this->assertStringContainsString('title="Duplica"', $html);
         $this->assertStringNotContainsString('Duplica</a>', $html);
+        $this->assertStringContainsString('title="Disattiva"', $html);
+        $this->assertStringContainsString('aria-label="Disattiva"', $html);
+        $this->assertStringContainsString('title="Elimina"', $html);
+        $this->assertStringContainsString('aria-label="Elimina"', $html);
+        $this->assertStringContainsString('data-confirm="Eliminare questo avvenimento?"', $html);
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $this->assertStringContainsString('.card:has(.cal-list)', $css);
         $this->assertStringContainsString('#cal-bulk .cal-list', $css);
         $this->assertStringContainsString('.cal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: 100%; max-width: 100%; }', $css);
+    }
+
+    public function testCalendarEventRowDeactivateHidesAndAllowsReactivate(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            Session::start();
+        }
+        $_SESSION = [];
+        $uid = $this->user('Ada Disattiva', 'ada-event-off@example.test');
+        Household::ensure($uid);
+        $eventId = Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Riunione da nascondere',
+            'start_at' => '2026-12-09 10:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $keepId = Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Riunione da tenere',
+            'start_at' => '2026-12-10 10:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $user = User::find($uid);
+        $this->assertNotNull($user);
+        Auth::loginUser($user);
+
+        $list = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'io',
+            'vista' => 'elenco',
+            'q' => 'riunione',
+        ]);
+        $this->assertStringContainsString('Riunione da nascondere', $list);
+        $this->assertStringContainsString('title="Disattiva"', $list);
+        $this->assertStringContainsString('aria-label="Disattiva"', $list);
+        $this->assertStringContainsString('title="Elimina"', $list);
+        $this->assertStringContainsString('aria-label="Elimina"', $list);
+        $this->assertStringContainsString('data-confirm="Eliminare questo avvenimento?"', $list);
+        $this->assertStringContainsString('/app/avvenimenti/' . $eventId . '/attiva', $list);
+        $this->assertStringContainsString('/app/avvenimenti/' . $eventId . '/elimina', $list);
+        $this->assertStringContainsString('q=riunione', $list);
+
+        $back = '/app/avvenimenti?year=2026&month=12&chi=io&vista=elenco&q=riunione';
+        $offReq = new Request('POST', '/app/avvenimenti/' . $eventId . '/attiva', [], [
+            'to' => $back,
+        ], []);
+        $offReq->setParams(['id' => (string) $eventId]);
+        $off = $this->invokeEvent('toggle', $offReq);
+        $this->assertSame('redirect', $off->kind);
+        $this->assertSame($back, $off->target);
+        $this->assertSame(0, (int) Event::find($eventId)['is_active']);
+        $this->assertSame('Avvenimento disattivato.', $_SESSION['_flash']['success'] ?? '');
+
+        $hidden = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'io',
+            'vista' => 'elenco',
+            'q' => 'riunione',
+        ]);
+        $this->assertStringNotContainsString('Riunione da nascondere', $hidden);
+        $this->assertStringContainsString('Riunione da tenere', $hidden);
+        $this->assertSame([], Event::inRange([$uid], '2026-12-09 00:00:00', '2026-12-09 23:59:59', $uid));
+        $this->assertSame(['Riunione da tenere'], array_column(
+            Event::inRange([$uid], '2026-12-10 00:00:00', '2026-12-10 23:59:59', $uid),
+            'title'
+        ));
+
+        $inactiveList = $this->calendarHtml([
+            'year' => '2026',
+            'month' => '12',
+            'chi' => 'io',
+            'vista' => 'elenco',
+            'q' => 'riunione',
+            'stato' => 'disattivati',
+        ]);
+        $this->assertStringContainsString('Riunione da nascondere', $inactiveList);
+        $this->assertStringNotContainsString('Riunione da tenere', $inactiveList);
+        $this->assertStringContainsString('title="Riattiva"', $inactiveList);
+        $this->assertStringContainsString('aria-label="Riattiva"', $inactiveList);
+        $this->assertStringContainsString('Disattivato', $inactiveList);
+        $this->assertStringContainsString('stato=disattivati', $inactiveList);
+
+        $onReq = new Request('POST', '/app/avvenimenti/' . $eventId . '/attiva', [], [
+            'to' => $back . '&stato=disattivati',
+        ], []);
+        $onReq->setParams(['id' => (string) $eventId]);
+        $on = $this->invokeEvent('toggle', $onReq);
+        $this->assertSame($back . '&stato=disattivati', $on->target);
+        $this->assertSame(1, (int) Event::find($eventId)['is_active']);
+        $this->assertSame('Avvenimento riattivato.', $_SESSION['_flash']['success'] ?? '');
+
+        $deleteId = Event::create([
+            'user_id' => $uid,
+            'interested_user_id' => $uid,
+            'title' => 'Riunione da eliminare',
+            'start_at' => '2026-12-11 10:00:00',
+            'shared_with_family' => 0,
+        ]);
+        $deleteReq = new Request('POST', '/app/avvenimenti/' . $deleteId . '/elimina', [], [
+            'to' => $back,
+        ], []);
+        $deleteReq->setParams(['id' => (string) $deleteId]);
+        $deleted = $this->invokeEvent('destroy', $deleteReq);
+        $this->assertSame($back, $deleted->target);
+        $this->assertNull(Event::find($deleteId));
+        $this->assertNotNull(Event::find($keepId));
+        $this->assertSame('Avvenimento spostato nel cestino.', $_SESSION['_flash']['success'] ?? '');
+
+        $evilReq = new Request('POST', '/app/avvenimenti/' . $keepId . '/elimina', [], [
+            'to' => 'https://evil.example/app',
+        ], []);
+        $evilReq->setParams(['id' => (string) $keepId]);
+        $evil = $this->invokeEvent('destroy', $evilReq);
+        $this->assertSame('/app/avvenimenti', $evil->target);
+        $this->assertNull(Event::find($keepId));
     }
 
     /** @return array{0:int,1:int} */

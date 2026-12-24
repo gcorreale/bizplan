@@ -17,8 +17,36 @@ final class Event extends UserScopedModel
         'user_id', 'member_id', 'interested_user_id', 'shared_with_family',
         'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
         'remind_before_minutes', 'remind_from', 'remind_to', 'remind_all_day', 'alert_muted',
-        'cost_center', 'url',
+        'cost_center', 'url', 'is_active',
     ];
+
+    /**
+     * True se l'avvenimento è attivo. Colonna assente o NULL = attivo (migrazione non ancora applicata).
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function isActive(array $row): bool
+    {
+        return (int) ($row['is_active'] ?? 1) === 1;
+    }
+
+    /**
+     * Filtro SQL: active (default calendario), inactive (riattivazione), all.
+     * Se la colonna non c'è ancora, active/all non filtrano e inactive non restituisce nulla.
+     */
+    public static function activeSql(string $mode = 'active', string $alias = 'e'): string
+    {
+        if (!Database::columnExists('events', 'is_active')) {
+            return $mode === 'inactive' ? ' AND 0 = 1' : '';
+        }
+        $col = $alias !== '' ? $alias . '.is_active' : 'is_active';
+
+        return match ($mode) {
+            'inactive' => ' AND COALESCE(' . $col . ', 1) = 0',
+            'all' => '',
+            default => ' AND COALESCE(' . $col . ', 1) = 1',
+        };
+    }
 
     /**
      * I propri avvenimenti si vedono sempre. Quelli degli altri solo se condivisi.
@@ -40,7 +68,7 @@ final class Event extends UserScopedModel
              LEFT JOIN users u ON u.id = e.user_id
              LEFT JOIN users iu ON iu.id = e.interested_user_id
              WHERE e.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
-               AND e.start_at >= ?
+               AND e.start_at >= ?' . self::activeSql('active') . '
              ORDER BY e.start_at ASC
              LIMIT ' . (int) $limit,
             [...$userIds, ...$visParams, date('Y-m-d H:i:s')]
@@ -64,7 +92,7 @@ final class Event extends UserScopedModel
              LEFT JOIN users u ON u.id = e.user_id
              LEFT JOIN users iu ON iu.id = e.interested_user_id
              WHERE e.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
-               AND e.start_at >= ? AND e.start_at <= ?
+               AND e.start_at >= ? AND e.start_at <= ?' . self::activeSql('active') . '
              ORDER BY e.start_at ASC',
             [...$userIds, ...$visParams, $from, $to]
         );
@@ -76,10 +104,13 @@ final class Event extends UserScopedModel
      * @param list<int> $userIds
      * @return list<array<string, mixed>>
      */
-    public static function inCalendarRange(array $userIds, string $from, string $to, int $viewerId): array
+    public static function inCalendarRange(array $userIds, string $from, string $to, int $viewerId, string $status = 'active'): array
     {
         if ($userIds === []) {
             return [];
+        }
+        if (!in_array($status, ['active', 'inactive', 'all'], true)) {
+            $status = 'active';
         }
         [$visSql, $visParams] = HouseholdAccess::ownOrSharedSql('e.user_id', 'e.shared_with_family', $viewerId);
         $fromDay = substr($from, 0, 10);
@@ -101,7 +132,7 @@ final class Event extends UserScopedModel
                    AND SUBSTR(e.remind_from, 1, 10) <= ?
                    AND SUBSTR(e.remind_to, 1, 10) >= ?
                  )
-               )
+               )' . self::activeSql($status) . '
              ORDER BY e.start_at ASC',
             [...$userIds, ...$visParams, $from, $to, $rangeMinutes, $toDay, $fromDay]
         );
@@ -114,7 +145,7 @@ final class Event extends UserScopedModel
      */
     public static function isRemindingNow(array $row, ?int $nowTs = null): bool
     {
-        if ((int) ($row['alert_muted'] ?? 0) === 1) {
+        if (!self::isActive($row) || (int) ($row['alert_muted'] ?? 0) === 1) {
             return false;
         }
         $minutes = remind_before_normalize($row['remind_before_minutes'] ?? 0);
@@ -155,7 +186,7 @@ final class Event extends UserScopedModel
              LEFT JOIN users u ON u.id = e.user_id
              WHERE e.user_id IN (' . self::inClause($userIds) . ')' . $visSql . '
                AND e.remind_before_minutes = ?
-               AND COALESCE(e.alert_muted, 0) = 0
+               AND COALESCE(e.alert_muted, 0) = 0' . self::activeSql('active') . '
              ORDER BY e.start_at ASC, e.id ASC',
             [...$userIds, ...$visParams, remind_before_range_minutes()]
         );

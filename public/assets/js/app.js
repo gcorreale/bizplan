@@ -1847,19 +1847,9 @@ document.querySelectorAll('[data-cal-bulk]').forEach((form) => {
     }
     const none = 'Seleziona almeno una voce.';
     if (deactivateBtn instanceof HTMLElement) {
-      if (count === 0) {
-        deactivateBtn.setAttribute('data-confirm', none);
-      } else if (deadlines === 0) {
-        deactivateBtn.setAttribute('data-confirm', 'Gli avvenimenti non si disattivano. Continuare senza disattivare nulla?');
-      } else if (events > 0) {
-        deactivateBtn.setAttribute('data-confirm', deadlines === 1
-          ? 'Disattivare 1 scadenza selezionata? Gli avvenimenti selezionati restano attivi.'
-          : 'Disattivare ' + deadlines + ' scadenze selezionate? Gli avvenimenti selezionati restano attivi.');
-      } else {
-        deactivateBtn.setAttribute('data-confirm', deadlines === 1
-          ? 'Disattivare 1 scadenza selezionata?'
-          : 'Disattivare ' + deadlines + ' scadenze selezionate?');
-      }
+      deactivateBtn.setAttribute('data-confirm', count === 0
+        ? none
+        : (count === 1 ? 'Disattivare 1 voce selezionata?' : 'Disattivare ' + count + ' voci selezionate?'));
     }
     if (deleteBtn instanceof HTMLElement) {
       deleteBtn.setAttribute('data-confirm', count === 0

@@ -54,6 +54,15 @@ final class EventController
         if (!in_array($tipo, ['tutti', 'eventi', 'scadenze'], true)) {
             $tipo = 'tutti';
         }
+        $stato = $request->string('stato', 'attivi');
+        if (!in_array($stato, ['attivi', 'disattivati', 'tutti'], true)) {
+            $stato = 'attivi';
+        }
+        $eventStatus = match ($stato) {
+            'disattivati' => 'inactive',
+            'tutti' => 'all',
+            default => 'active',
+        };
         $vista = $request->string('vista', 'griglia');
         if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {
             $vista = 'griglia';
@@ -122,9 +131,14 @@ final class EventController
             $scopeIds,
             $rangeStartDate . ' 00:00:00',
             $rangeEndDate . ' 23:59:59',
-            $uid
+            $uid,
+            $eventStatus
         );
-        $deadlines = $tipo === 'eventi' ? [] : Deadline::inRange($scopeIds, $rangeStartDate, $rangeEndDate, $uid);
+        // Le scadenze disattivate restano fuori dal calendario, come prima.
+        // Con Stato eventi = Disattivati si elencano solo gli avvenimenti da riattivare.
+        $deadlines = ($tipo === 'eventi' || $stato === 'disattivati')
+            ? []
+            : Deadline::inRange($scopeIds, $rangeStartDate, $rangeEndDate, $uid);
         if ($costCenter !== '') {
             $events = $this->filterByCostCenter($events, $costCenter);
             $deadlines = $this->filterByCostCenter($deadlines, $costCenter);
@@ -165,6 +179,7 @@ final class EventController
             'day' => $selectedDay > 0 ? (string) $selectedDay : null,
             'chi' => (string) $chi,
             'tipo' => $tipo,
+            'stato' => $stato !== 'attivi' ? $stato : null,
             'centro_costo' => $costCenter !== '' ? $costCenter : null,
             'q' => $q !== '' ? $q : null,
             'dal' => $dateFrom !== '' ? $dateFrom : null,
@@ -199,6 +214,7 @@ final class EventController
             'shared' => $shared,
             'chi' => $chi,
             'tipo' => $tipo,
+            'stato' => $stato,
             'vista' => $vista,
             'costCenterFilter' => $costCenter,
             'costCenterOptions' => $costCenterOptions,
@@ -497,6 +513,28 @@ final class EventController
         return [$minutes, $from, $to, $allDay];
     }
 
+    public function toggle(Request $request): void
+    {
+        $uid = Auth::userId();
+        $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
+        $active = Event::isActive($event) ? 0 : 1;
+        Event::updateById((int) $event['id'], [
+            'is_active' => $active,
+            'alert_muted' => $active === 1 ? 0 : 1,
+        ]);
+        Session::flash('success', $active === 1 ? 'Avvenimento riattivato.' : 'Avvenimento disattivato.');
+        $to = $request->string('to');
+        if ($to !== '') {
+            Response::redirect(safe_app_path($to, '/app/avvenimenti'));
+        }
+        $when = strtotime((string) $event['start_at']) ?: time();
+        Response::redirect('/app/avvenimenti?' . http_build_query([
+            'year' => (int) date('Y', $when),
+            'month' => (int) date('n', $when),
+            'chi' => 'io',
+        ]));
+    }
+
     public function mute(Request $request): void
     {
         $uid = Auth::userId();
@@ -594,8 +632,8 @@ final class EventController
     }
 
     /**
-     * Operazioni massive sull’elenco calendario: Elimina (eventi e scadenze) e Disattiva (solo scadenze).
-     * Gli avvenimenti non hanno un flag attivo. Si agisce solo sulle voci inviate, con i permessi del singolo record.
+     * Operazioni massive sull’elenco calendario: Elimina e Disattiva su eventi e scadenze.
+     * Si agisce solo sulle voci inviate, con i permessi del singolo record.
      */
     public function bulk(Request $request): void
     {
@@ -610,8 +648,27 @@ final class EventController
         }
 
         if ($azione === 'disattiva') {
-            $done = 0;
+            $eventsDone = 0;
+            $deadlinesDone = 0;
             $noPermission = 0;
+            foreach ($eventIds as $id) {
+                $row = Database::fetch('SELECT * FROM events WHERE id = ? LIMIT 1', [$id]);
+                if (!is_array($row)) {
+                    $noPermission++;
+                    continue;
+                }
+                $owner = (int) ($row['user_id'] ?? 0);
+                $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
+                if (!HouseholdAccess::canEditRecord($uid, $owner, 'events', $shared)) {
+                    $noPermission++;
+                    continue;
+                }
+                Event::updateById($id, [
+                    'is_active' => 0,
+                    'alert_muted' => 1,
+                ]);
+                $eventsDone++;
+            }
             foreach ($deadlineIds as $id) {
                 $row = Database::fetch('SELECT * FROM deadlines WHERE id = ? LIMIT 1', [$id]);
                 if (!is_array($row)) {
@@ -628,14 +685,21 @@ final class EventController
                     'is_active' => 0,
                     'alert_muted' => 1,
                 ]);
-                $done++;
+                $deadlinesDone++;
             }
-            $msg = $done === 0
-                ? 'Nessuna scadenza disattivata.'
-                : ($done === 1 ? '1 scadenza disattivata.' : $done . ' scadenze disattivate.');
-            if ($eventIds !== []) {
-                $msg .= ' Gli avvenimenti non si disattivano.';
+            $done = $eventsDone + $deadlinesDone;
+            $parts = [];
+            if ($eventsDone === 1) {
+                $parts[] = '1 avvenimento disattivato';
+            } elseif ($eventsDone > 1) {
+                $parts[] = $eventsDone . ' avvenimenti disattivati';
             }
+            if ($deadlinesDone === 1) {
+                $parts[] = '1 scadenza disattivata';
+            } elseif ($deadlinesDone > 1) {
+                $parts[] = $deadlinesDone . ' scadenze disattivate';
+            }
+            $msg = $parts === [] ? 'Nessuna voce disattivata.' : implode('. ', $parts) . '.';
             if ($noPermission > 0) {
                 $msg .= ' ' . ($noPermission === 1 ? '1 saltata (senza permesso).' : $noPermission . ' saltate (senza permesso).');
             }
@@ -732,6 +796,10 @@ final class EventController
         $event = Event::findAccessible((int) $request->param('id'), $uid, HouseholdAccess::ACTION_EDIT);
         \App\Services\Trash::discardEvent($event, $uid);
         Session::flash('success', 'Avvenimento spostato nel cestino.');
+        $to = $request->string('to');
+        if ($to !== '') {
+            Response::redirect(safe_app_path($to, '/app/avvenimenti'));
+        }
         $when = strtotime((string) $event['start_at']) ?: time();
         $vista = $request->string('vista', 'griglia');
         if (!in_array($vista, ['griglia', 'elenco', 'settimanale'], true)) {

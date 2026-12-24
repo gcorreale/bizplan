@@ -43,7 +43,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(60, (int) ($version['v'] ?? 0));
+        $this->assertSame(61, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsVatPercentKeepingStoredAmounts(): void
@@ -80,7 +80,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertSame(130.0, (float) $kept['total_amount']);
         $this->assertSame(21.5, (float) $kept['vat_percent']);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(60, (int) ($version['v'] ?? 0));
+        $this->assertSame(61, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsPensionFundKeepingStoredAmounts(): void
@@ -115,7 +115,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
             AccountingLedger::manualFlags($saved)
         );
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(60, (int) ($version['v'] ?? 0));
+        $this->assertSame(61, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsCompletedFlagKeepingAmounts(): void
@@ -142,7 +142,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertSame(1220.0, (float) $saved['total_amount']);
         $this->assertSame(1220.0, (float) $saved['debit_amount']);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(60, (int) ($version['v'] ?? 0));
+        $this->assertSame(61, (int) ($version['v'] ?? 0));
     }
 
     public function testSearchFindsItalianAmountsAndKeepsTextSearch(): void
@@ -544,8 +544,8 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString('/assets/js/app.js?v=97', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=160', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=98', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=161', $layout);
     }
 
     /**

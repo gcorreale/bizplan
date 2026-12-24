@@ -144,6 +144,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/avvenimenti/massive', [EventController::class, 'bulk']);
     $router->post('/avvenimenti/silenzia', [EventController::class, 'mute']);
     $router->post('/avvenimenti/{id}/silenzia', [EventController::class, 'mute']);
+    $router->post('/avvenimenti/{id}/attiva', [EventController::class, 'toggle']);
     $router->get('/avvenimenti/{id}/duplica', [EventController::class, 'duplicateForm']);
     $router->post('/avvenimenti/{id}/duplica', [EventController::class, 'duplicate']);
     $router->get('/avvenimenti/{id}', [EventController::class, 'edit']);

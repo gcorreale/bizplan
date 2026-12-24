@@ -120,7 +120,7 @@ final class EverythingSearch
                 'include' => [
                     'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
                     'shared_with_family', 'remind_before_minutes', 'remind_from', 'remind_to', 'remind_all_day',
-                    'alert_muted', 'cost_center', 'url',
+                    'alert_muted', 'cost_center', 'url', 'is_active',
                 ],
                 'exclude' => ['id', 'user_id', 'member_id', 'interested_user_id', 'created_at', 'updated_at'],
             ],
@@ -1126,6 +1126,9 @@ final class EverythingSearch
             'COALESCE(e.remind_to, \'\')',
             "(CASE WHEN COALESCE(e.remind_all_day, 1) = 1 THEN 'ricorda tutto il giorno' ELSE '' END)",
             "(CASE WHEN COALESCE(e.alert_muted, 0) = 1 THEN 'avviso silenziato' ELSE 'avviso attivo' END)",
+            Database::columnExists('events', 'is_active')
+                ? "(CASE WHEN COALESCE(e.is_active, 1) = 0 THEN 'disattivato off' ELSE 'attivo' END)"
+                : "'attivo'",
             'iu.name',
             $attAgg,
         ];
@@ -1151,6 +1154,7 @@ final class EverythingSearch
                 ['label' => 'Fine', 'value' => self::dateSearchText((string) ($row['end_at'] ?? ''))],
                 ['label' => 'Interessato', 'value' => (string) ($row['interested_name'] ?? '')],
                 ['label' => 'Tutto il giorno', 'value' => self::boolLabel((int) ($row['all_day'] ?? 0) === 1, 'Tutto il giorno', 'Orario')],
+                ['label' => 'Stato', 'value' => self::boolLabel((int) ($row['is_active'] ?? 1) === 1, 'Attivo', 'Disattivato')],
                 ['label' => 'Allegati', 'value' => (string) ($row['att_agg'] ?? '')],
             ];
             $match = self::matchExcerpt($fields, $tokenGroups, $title);

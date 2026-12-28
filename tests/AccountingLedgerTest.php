@@ -545,7 +545,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertStringContainsString('/assets/js/app.js?v=100', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=163', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=164', $layout);
     }
 
     /**

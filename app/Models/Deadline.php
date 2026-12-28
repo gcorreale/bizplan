@@ -48,7 +48,7 @@ final class Deadline extends UserScopedModel
 
     /**
      * @param list<int> $userIds
-     * @param array{recipient?:string,recipient_type?:string,cost_center?:string,payer?:string,amount?:float|null,amount_raw?:string,month?:string,date_from?:string,date_to?:string,include_inactive?:bool,status?:string,title?:string,archive_folder_id?:int|null,include_archived?:bool} $filters
+     * @param array{recipient?:string,recipient_type?:string,cost_center?:string,cost_centers?:list<string>,payer?:string,amount?:float|null,amount_raw?:string,month?:string,date_from?:string,date_to?:string,include_inactive?:bool,status?:string,title?:string,archive_folder_id?:int|null,include_archived?:bool} $filters
      * @return list<array<string, mixed>>
      */
     public static function listed(array $userIds, int $viewerId, bool $includeInactive = true, array $filters = []): array
@@ -102,10 +102,15 @@ final class Deadline extends UserScopedModel
             $sql .= ' AND LOWER(COALESCE(d.recipient_type, \'\')) = ?';
             $params[] = mb_strtolower($recipientType);
         }
-        $costCenter = trim((string) ($filters['cost_center'] ?? ''));
-        if ($costCenter !== '') {
-            $sql .= ' AND LOWER(TRIM(COALESCE(d.cost_center, \'\'))) = ?';
-            $params[] = mb_strtolower($costCenter);
+        $costCenters = is_array($filters['cost_centers'] ?? null) ? $filters['cost_centers'] : [];
+        $costCenters[] = $filters['cost_center'] ?? '';
+        $costCenters = array_values(array_filter(
+            array_map(static fn ($name): string => mb_strtolower(trim((string) $name)), $costCenters),
+            static fn (string $name): bool => $name !== ''
+        ));
+        if ($costCenters !== []) {
+            $sql .= ' AND LOWER(TRIM(COALESCE(d.cost_center, \'\'))) IN (' . self::inClause($costCenters) . ')';
+            array_push($params, ...$costCenters);
         }
         $payer = trim((string) ($filters['payer'] ?? ''));
         if ($payer !== '') {

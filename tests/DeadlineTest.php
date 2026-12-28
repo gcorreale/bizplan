@@ -965,8 +965,8 @@ final class DeadlineTest extends DatabaseTestCase
         ob_start();
         require dirname(__DIR__) . '/views/app/deadlines.php';
         $html = (string) ob_get_clean();
-        $this->assertStringContainsString('name="centro_costo"', $html);
-        $this->assertStringContainsString('value="Bar" selected', $html);
+        $this->assertStringContainsString('name="centro_costo[]"', $html);
+        $this->assertStringContainsString('<input type="hidden" name="centro_costo[]" value="Bar">', $html);
         $this->assertStringContainsString('Bar luce', $html);
         $this->assertStringNotContainsString('Sede affitto', $html);
         $this->assertMatchesRegularExpression('/name="to" value="[^"]*centro_costo=Bar/', $html);
@@ -988,6 +988,98 @@ final class DeadlineTest extends DatabaseTestCase
         ], []);
         $this->assertSame(
             '/app/scadenze?centro_costo=Bar&stato=tutte',
+            $method->invoke($controller, $req)
+        );
+    }
+
+    public function testMultipleCostCenterFilter(): void
+    {
+        [$ada] = $this->family();
+        $due = date('Y-m-d', strtotime('+20 days'));
+        foreach (['Bar luce' => 'Bar', 'Sede affitto' => 'Sede', 'Flotta bollo' => 'Flotta'] as $title => $center) {
+            Deadline::create([
+                'user_id' => $ada,
+                'title' => $title,
+                'due_on' => $due,
+                'cost_center' => $center,
+                'is_active' => 1,
+                'is_completed' => 0,
+                'shared_with_family' => 0,
+            ]);
+        }
+        for ($i = 0; $i < 10; $i++) {
+            Deadline::create([
+                'user_id' => $ada,
+                'title' => 'Rata ' . $i,
+                'due_on' => $due,
+                'cost_center' => 'Bar',
+                'is_active' => 1,
+                'is_completed' => 0,
+                'shared_with_family' => 0,
+            ]);
+        }
+        $ids = Household::memberIds($ada);
+        $this->assertCount(12, Deadline::listed($ids, $ada, true, ['cost_centers' => ['Bar', 'sede']]));
+        $this->assertCount(13, Deadline::listed($ids, $ada, true, ['cost_centers' => []]));
+
+        $controller = new \App\Controllers\App\DeadlineController();
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            \App\Core\Session::start();
+        }
+        $_SESSION = [];
+        \App\Core\Auth::loginUser(User::find($ada));
+        $render = static function (array $query) use ($controller): string {
+            try {
+                $controller->index(new \App\Core\Request('GET', '/app/scadenze', $query, [], []));
+            } catch (\App\Core\HttpFlowException $e) {
+                return $e->body;
+            }
+            self::fail('index doveva terminare con html');
+        };
+
+        $query = ['centro_costo' => ['', 'Bar', 'sede', 'bar', 'Ignoto']];
+        $html = $render($query);
+        $this->assertStringContainsString('Bar luce', $html);
+        $this->assertStringContainsString('Sede affitto', $html);
+        $this->assertStringNotContainsString('Flotta bollo', $html);
+        $this->assertSame(1, substr_count($html, '<input type="hidden" name="centro_costo[]" value="Bar">'));
+        $this->assertSame(1, substr_count($html, '<input type="hidden" name="centro_costo[]" value="Sede">'));
+        $this->assertStringNotContainsString('Ignoto', $html);
+        $this->assertStringContainsString('<option value="Bar" hidden disabled>Bar</option>', $html);
+        $this->assertStringContainsString('name="to" value="/app/scadenze?centro_costo%5B0%5D=Bar&amp;centro_costo%5B1%5D=Sede"', $html);
+        $this->assertStringContainsString('href="/app/scadenze">Azzera</a>', $html);
+
+        $combined = $render($query + ['titolo' => 'affitto']);
+        $this->assertStringContainsString('Sede affitto', $combined);
+        $this->assertStringNotContainsString('Bar luce', $combined);
+
+        $paged = $render($query + ['per_page' => '10']);
+        $this->assertStringContainsString('centro_costo%5B0%5D=Bar&amp;centro_costo%5B1%5D=Sede&amp;per_page=10&amp;page=2', $paged);
+        $this->assertSame(2, substr_count($paged, '<input type="hidden" name="centro_costo[]" value="Sede">'));
+
+        $print = $render($query + ['stampa' => '1']);
+        $this->assertStringContainsString('Centri di costo: Bar, Sede', $print);
+        $this->assertStringContainsString('Sede affitto', $print);
+        $this->assertStringNotContainsString('Flotta bollo', $print);
+
+        $single = $render(['centro_costo' => 'Flotta']);
+        $this->assertStringContainsString('Flotta bollo', $single);
+        $this->assertStringNotContainsString('Bar luce', $single);
+        $this->assertStringContainsString('<input type="hidden" name="centro_costo[]" value="Flotta">', $single);
+
+        $all = $render(['centro_costo' => ['']]);
+        $this->assertStringContainsString('Flotta bollo', $all);
+        $this->assertStringContainsString('Bar luce', $all);
+        $this->assertStringNotContainsString('name="centro_costo[]" value=', $all);
+
+        $method = new \ReflectionMethod($controller, 'listUrlFromFilters');
+        $method->setAccessible(true);
+        $req = new \App\Core\Request('POST', '/app/scadenze/massive', [], [
+            'centro_costo' => ['', 'Bar', 'Sede'],
+            'stato' => 'tutte',
+        ], []);
+        $this->assertSame(
+            '/app/scadenze?centro_costo%5B0%5D=Bar&centro_costo%5B1%5D=Sede&stato=tutte',
             $method->invoke($controller, $req)
         );
     }
@@ -1167,8 +1259,8 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertStringNotContainsString('>Passata<', $html);
         $this->assertStringNotContainsString("'past' => 'Passata'", $html);
         $this->assertStringContainsString('scaduta da 6 giorni', $html);
-        $this->assertStringContainsString('Centro di costo', $html);
-        $this->assertStringContainsString('name="centro_costo"', $html);
+        $this->assertStringContainsString('Centri di costo', $html);
+        $this->assertStringContainsString('name="centro_costo[]"', $html);
         $this->assertStringContainsString('for="deadline-centro-costo"', $html);
         $this->assertStringContainsString('Rata 3/12', $html);
         $this->assertStringContainsString('Dealer Auto', $html);
@@ -1375,7 +1467,7 @@ final class DeadlineTest extends DatabaseTestCase
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
 
-        $this->assertStringContainsString('/assets/css/app.css?v=163', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=164', $layout);
         $this->assertStringContainsString('html { font-size: var(--fs-base); overflow-x: hidden; max-width: 100%; }', $css);
         $this->assertStringContainsString('overflow-x: hidden; overflow-x: clip;', $css);
         $this->assertStringContainsString('minmax(min(160px, 100%), 1fr)', $css);

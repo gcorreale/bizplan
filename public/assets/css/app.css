@@ -414,6 +414,10 @@ label:has(> input[type="checkbox"]) { color: var(--ink); font-size: 0.92rem; fon
 .deadline-search-row-main {
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
 }
+.deadline-search-row:has(> .deadline-search-centers) { align-items: start; }
+.deadline-search-centers { margin: 0; }
+.deadline-search-centers .cat-pills { margin-top: 0; gap: 6px; }
+.deadline-search-centers .cat-pill { padding: 5px 12px; font-size: 0.85rem; }
 .deadline-search .field {
   min-width: 0;
   max-width: 100%;

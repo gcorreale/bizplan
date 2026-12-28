@@ -49,7 +49,6 @@ final class DeadlineController
         if (!array_key_exists($recipientType, deadline_recipient_types())) {
             $recipientType = '';
         }
-        $costCenter = mb_substr(trim($request->string('centro_costo')), 0, 120);
         $payer = mb_substr($request->string('chi_paga'), 0, 120);
         $amountRaw = mb_substr(trim($request->string('importo')), 0, 40);
         $amount = $amountRaw !== '' ? parse_amount_it($amountRaw) : null;
@@ -62,16 +61,19 @@ final class DeadlineController
         $page = max(1, $request->int('page', 1));
         $archiveFolders = DeadlineArchiveFolder::listedForUsers($ids);
         $costCenterOptions = Deadline::costCenters($scopeIds, $uid);
-        if ($costCenter !== '' && !in_array($costCenter, $costCenterOptions, true)) {
+        $costCenters = [];
+        foreach ($this->costCenterFilter($request->input('centro_costo')) as $costCenter) {
+            if (in_array($costCenter, $costCenterOptions, true)) {
+                $costCenters[] = $costCenter;
+                continue;
+            }
             // Accetta anche valore digitato/case diverso già presente (match case-insensitive).
-            $matched = '';
             foreach ($costCenterOptions as $option) {
                 if (mb_strtolower($option) === mb_strtolower($costCenter)) {
-                    $matched = $option;
+                    $costCenters[] = $option;
                     break;
                 }
             }
-            $costCenter = $matched;
         }
         $listFilters = [
             'title' => $titleFilter,
@@ -79,7 +81,7 @@ final class DeadlineController
             'date_to' => $dateTo,
             'recipient' => $recipient,
             'recipient_type' => $recipientType,
-            'cost_center' => $costCenter,
+            'cost_centers' => $costCenters,
             'payer' => $payer,
             'amount_raw' => $amountRaw,
             'amount' => $amount,
@@ -111,7 +113,7 @@ final class DeadlineController
             'al' => $dateTo !== '' ? $dateTo : null,
             'destinatario' => $recipient !== '' ? $recipient : null,
             'tipo_destinatario' => $recipientType !== '' ? $recipientType : null,
-            'centro_costo' => $costCenter !== '' ? $costCenter : null,
+            'centro_costo' => count($costCenters) === 1 ? $costCenters[0] : ($costCenters ?: null),
             'chi_paga' => $payer !== '' ? $payer : null,
             'importo' => $amountRaw !== '' ? $amountRaw : null,
             'stato' => $status,
@@ -139,7 +141,7 @@ final class DeadlineController
                 'dateTo' => $dateTo,
                 'recipientFilter' => $recipient,
                 'recipientTypeFilter' => $recipientType,
-                'costCenterFilter' => $costCenter,
+                'costCenterFilter' => $costCenters,
                 'payerFilter' => $payer,
                 'amountFilter' => $amountRaw,
             ], '');
@@ -159,7 +161,7 @@ final class DeadlineController
             'dateTo' => $dateTo,
             'recipientFilter' => $recipient,
             'recipientTypeFilter' => $recipientType,
-            'costCenterFilter' => $costCenter,
+            'costCenterFilter' => $costCenters,
             'costCenterOptions' => $costCenterOptions,
             'payerFilter' => $payer,
             'amountFilter' => $amountRaw,
@@ -1080,6 +1082,31 @@ final class DeadlineController
     }
 
     /**
+     * Centri di costo scelti nel filtro: `centro_costo[]` (pillole) o il vecchio `centro_costo` singolo.
+     *
+     * @return list<string>
+     */
+    private function costCenterFilter(mixed $raw): array
+    {
+        $chosen = [];
+        foreach (is_array($raw) ? $raw : [$raw] as $value) {
+            if (!is_string($value)) {
+                continue;
+            }
+            $name = mb_substr(trim($value), 0, 120);
+            if ($name === '') {
+                continue;
+            }
+            $chosen[mb_strtolower($name)] ??= $name;
+            if (count($chosen) >= 50) {
+                break;
+            }
+        }
+
+        return array_values($chosen);
+    }
+
+    /**
      * Ricostruisce l’URL elenco dai campi filtro postati (fallback se manca `to`).
      */
     private function listUrlFromFilters(Request $request): ?string
@@ -1095,6 +1122,14 @@ final class DeadlineController
                 continue;
             }
             $raw = $request->input($key);
+            if ($key === 'centro_costo' && is_array($raw)) {
+                $centers = $this->costCenterFilter($raw);
+                if ($centers !== []) {
+                    $query[$key] = count($centers) === 1 ? $centers[0] : $centers;
+                    $found = true;
+                }
+                continue;
+            }
             if (!is_scalar($raw)) {
                 continue;
             }

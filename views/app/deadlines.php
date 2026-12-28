@@ -12,7 +12,11 @@ $dateFrom = (string) ($dateFrom ?? '');
 $dateTo = (string) ($dateTo ?? '');
 $recipientFilter = (string) ($recipientFilter ?? '');
 $recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
-$costCenterFilter = (string) ($costCenterFilter ?? '');
+$costCenterFilter = $costCenterFilter ?? [];
+$costCenterFilter = array_values(array_filter(
+    array_map(static fn ($name): string => trim((string) $name), is_array($costCenterFilter) ? $costCenterFilter : [$costCenterFilter]),
+    static fn (string $name): bool => $name !== ''
+));
 $costCenterOptions = is_array($costCenterOptions ?? null) ? $costCenterOptions : [];
 $payerFilter = (string) ($payerFilter ?? '');
 $amountFilter = (string) ($amountFilter ?? '');
@@ -84,7 +88,7 @@ $queryBase = array_filter([
     'al' => $dateTo !== '' ? $dateTo : null,
     'destinatario' => $recipientFilter !== '' ? $recipientFilter : null,
     'tipo_destinatario' => $recipientTypeFilter !== '' ? $recipientTypeFilter : null,
-    'centro_costo' => $costCenterFilter !== '' ? $costCenterFilter : null,
+    'centro_costo' => count($costCenterFilter) === 1 ? $costCenterFilter[0] : ($costCenterFilter ?: null),
     'chi_paga' => $payerFilter !== '' ? $payerFilter : null,
     'importo' => $amountFilter !== '' ? $amountFilter : null,
     'stato' => $statusFilter !== 'aperte' ? $statusFilter : null,
@@ -114,7 +118,7 @@ $hasFilters = $showMonthTotal
     || $dateTo !== ''
     || $recipientFilter !== ''
     || $recipientTypeFilter !== ''
-    || $costCenterFilter !== ''
+    || $costCenterFilter !== []
     || $payerFilter !== ''
     || $amountFilter !== ''
     || $statusFilter !== 'aperte'
@@ -159,14 +163,24 @@ $hasFilters = $showMonthTotal
             <?php endforeach; ?>
           </select>
         </div>
-        <div class="field" style="margin:0">
-          <label for="deadline-centro-costo">Centro di costo</label>
-          <select id="deadline-centro-costo" name="centro_costo">
-            <option value="">Tutti</option>
+        <div class="field deadline-search-centers" data-cat-picker>
+          <label for="deadline-centro-costo">Centri di costo</label>
+          <select id="deadline-centro-costo" name="centro_costo[]" data-cat-add>
+            <option value="">Aggiungi centro</option>
             <?php foreach ($costCenterOptions as $option): ?>
-              <option value="<?= e((string) $option) ?>" <?= $costCenterFilter === (string) $option ? 'selected' : '' ?>><?= e((string) $option) ?></option>
+              <option value="<?= e((string) $option) ?>" <?= in_array((string) $option, $costCenterFilter, true) ? 'hidden disabled' : '' ?>><?= e((string) $option) ?></option>
             <?php endforeach; ?>
           </select>
+          <div class="pills cat-pills" data-cat-pills>
+            <span class="cat-pills-all muted">Tutti i centri</span>
+            <?php foreach ($costCenterFilter as $name): ?>
+              <span class="pill is-on cat-pill">
+                <?= e($name) ?>
+                <button type="button" data-cat-remove aria-label="Rimuovi <?= e($name) ?>">×</button>
+                <input type="hidden" name="centro_costo[]" value="<?= e($name) ?>">
+              </span>
+            <?php endforeach; ?>
+          </div>
         </div>
         <div class="field" style="margin:0">
           <label for="deadline-chi-paga">Chi paga</label>
@@ -494,7 +508,9 @@ $hasFilters = $showMonthTotal
         <?php endif; ?>
         <form class="deadline-pager-goto" method="get" action="/app/scadenze">
           <?php foreach ($queryBase as $key => $value): ?>
-            <input type="hidden" name="<?= e((string) $key) ?>" value="<?= e((string) $value) ?>">
+            <?php foreach (is_array($value) ? $value : [$value] as $one): ?>
+              <input type="hidden" name="<?= e((string) $key) . (is_array($value) ? '[]' : '') ?>" value="<?= e((string) $one) ?>">
+            <?php endforeach; ?>
           <?php endforeach; ?>
           <label class="deadline-pager-label" for="deadline-page-goto">Pagina</label>
           <input id="deadline-page-goto" class="deadline-pager-input" type="number" name="page" min="1" max="<?= $totalPages ?>" step="1" value="<?= $page ?>" inputmode="numeric" aria-label="Vai alla pagina">

@@ -12,7 +12,11 @@ $dateFrom = (string) ($dateFrom ?? '');
 $dateTo = (string) ($dateTo ?? '');
 $recipientFilter = (string) ($recipientFilter ?? '');
 $recipientTypeFilter = (string) ($recipientTypeFilter ?? '');
-$costCenterFilter = (string) ($costCenterFilter ?? '');
+$costCenterFilter = $costCenterFilter ?? [];
+$costCenterFilter = array_values(array_filter(
+    array_map(static fn ($name): string => trim((string) $name), is_array($costCenterFilter) ? $costCenterFilter : [$costCenterFilter]),
+    static fn (string $name): bool => $name !== ''
+));
 $payerFilter = (string) ($payerFilter ?? '');
 $amountFilter = (string) ($amountFilter ?? '');
 $statusLabels = [
@@ -55,8 +59,8 @@ $recipientTypeLabel = deadline_recipient_type_label($recipientTypeFilter);
 if ($recipientTypeLabel !== '') {
     $metaBits[] = 'Tipo destinatario: ' . e($recipientTypeLabel);
 }
-if ($costCenterFilter !== '') {
-    $metaBits[] = 'Centro di costo: ' . e($costCenterFilter);
+if ($costCenterFilter !== []) {
+    $metaBits[] = (count($costCenterFilter) === 1 ? 'Centro di costo: ' : 'Centri di costo: ') . e(implode(', ', $costCenterFilter));
 }
 if ($payerFilter !== '') {
     $metaBits[] = 'Chi paga: ' . e($payerFilter);

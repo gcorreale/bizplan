@@ -308,6 +308,9 @@ final class Database
             63 => static function (): void {
                 self::ensureOperationalModules();
             },
+            64 => static function (): void {
+                self::ensurePrevisioniTables();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -319,7 +322,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 63) {
+                if ($version >= 48 && $version <= 64) {
                     // Outlook / archive-remind / event cost center / schede / allegati / URL / reminder eventi / is_active eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -483,6 +486,11 @@ final class Database
             self::ensureOperationalModules();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureOperationalModules fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensurePrevisioniTables();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensurePrevisioniTables fallito: ' . $e->getMessage());
         }
         Seeder::run();
     }
@@ -2935,6 +2943,189 @@ final class Database
             . '<li><strong>Calendario, scadenze e prima nota</strong> per impegni, incassi e spese dell’azienda.</li>'
             . '<li><strong>Documenti e files</strong> con anteprima, più isolamento dei dati e 2FA.</li>'
             . '</ul>';
+    }
+
+    /**
+     * Schema v64: tabelle del modulo Previsioni. Solo aggiunte, nessun dato reale riscritto.
+     */
+    private static function ensurePrevisioniTables(): void
+    {
+        $mysql = self::driver() === 'mysql';
+        $statements = $mysql ? [
+            'CREATE TABLE IF NOT EXISTS forecast_settings (
+                household_id INT NOT NULL,
+                user_id INT NOT NULL,
+                account_ids_json TEXT NOT NULL,
+                alert_threshold DECIMAL(14,2) NOT NULL DEFAULT 0,
+                collection_view VARCHAR(16) NOT NULL DEFAULT \'due\',
+                horizon_days INT NOT NULL DEFAULT 30,
+                include_open_quotes TINYINT NOT NULL DEFAULT 0,
+                vat_period VARCHAR(16) NOT NULL DEFAULT \'monthly\',
+                tax_profit_coeff DECIMAL(8,4) NOT NULL DEFAULT 0,
+                tax_rate DECIMAL(8,4) NOT NULL DEFAULT 0,
+                tax_contrib_rate DECIMAL(8,4) NOT NULL DEFAULT 0,
+                margin_threshold DECIMAL(14,2) NOT NULL DEFAULT 0,
+                default_hourly_cost DECIMAL(14,2) NOT NULL DEFAULT 0,
+                weekly_email TINYINT NOT NULL DEFAULT 0,
+                weekly_token VARCHAR(64) NOT NULL DEFAULT \'\',
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (household_id, user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            'CREATE TABLE IF NOT EXISTS forecast_recurring (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                household_id INT NOT NULL,
+                user_id INT NOT NULL,
+                title VARCHAR(180) NOT NULL,
+                amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                direction VARCHAR(8) NOT NULL DEFAULT \'out\',
+                cadence VARCHAR(16) NOT NULL DEFAULT \'monthly\',
+                next_on DATE NOT NULL,
+                source_key VARCHAR(180) NOT NULL DEFAULT \'\',
+                confirmed TINYINT NOT NULL DEFAULT 0,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_forecast_recurring_user (household_id, user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            'CREATE TABLE IF NOT EXISTS forecast_invoice_overrides (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                household_id INT NOT NULL,
+                commercial_doc_id INT NOT NULL,
+                expected_on VARCHAR(10) NOT NULL DEFAULT \'\',
+                excluded TINYINT NOT NULL DEFAULT 0,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_forecast_invoice_override (household_id, commercial_doc_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            'CREATE TABLE IF NOT EXISTS forecast_scenarios (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                household_id INT NOT NULL,
+                user_id INT NOT NULL,
+                name VARCHAR(120) NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_forecast_scenarios_user (household_id, user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            'CREATE TABLE IF NOT EXISTS forecast_scenario_items (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                scenario_id INT NOT NULL,
+                kind VARCHAR(16) NOT NULL,
+                source_key VARCHAR(180) NOT NULL DEFAULT \'\',
+                title VARCHAR(180) NOT NULL DEFAULT \'\',
+                amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                on_date VARCHAR(10) NOT NULL DEFAULT \'\',
+                cadence VARCHAR(16) NOT NULL DEFAULT \'once\',
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_forecast_scenario_items (scenario_id, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            'CREATE TABLE IF NOT EXISTS forecast_vat_credits (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                household_id INT NOT NULL,
+                period_key VARCHAR(16) NOT NULL,
+                amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_forecast_vat_credit (household_id, period_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            'CREATE TABLE IF NOT EXISTS forecast_hourly_rates (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                household_id INT NOT NULL,
+                person_key VARCHAR(120) NOT NULL,
+                hourly_cost DECIMAL(14,2) NOT NULL DEFAULT 0,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_forecast_hourly (household_id, person_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            'CREATE TABLE IF NOT EXISTS forecast_material_costs (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                household_id INT NOT NULL,
+                description VARCHAR(180) NOT NULL,
+                unit_cost DECIMAL(14,2) NOT NULL DEFAULT 0,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_forecast_material (household_id, description)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+        ] : [
+            'CREATE TABLE IF NOT EXISTS forecast_settings (
+                household_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                account_ids_json TEXT NOT NULL DEFAULT \'[]\',
+                alert_threshold REAL NOT NULL DEFAULT 0,
+                collection_view TEXT NOT NULL DEFAULT \'due\',
+                horizon_days INTEGER NOT NULL DEFAULT 30,
+                include_open_quotes INTEGER NOT NULL DEFAULT 0,
+                vat_period TEXT NOT NULL DEFAULT \'monthly\',
+                tax_profit_coeff REAL NOT NULL DEFAULT 0,
+                tax_rate REAL NOT NULL DEFAULT 0,
+                tax_contrib_rate REAL NOT NULL DEFAULT 0,
+                margin_threshold REAL NOT NULL DEFAULT 0,
+                default_hourly_cost REAL NOT NULL DEFAULT 0,
+                weekly_email INTEGER NOT NULL DEFAULT 0,
+                weekly_token TEXT NOT NULL DEFAULT \'\',
+                updated_at TEXT,
+                PRIMARY KEY (household_id, user_id)
+            )',
+            'CREATE TABLE IF NOT EXISTS forecast_recurring (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                household_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                amount REAL NOT NULL DEFAULT 0,
+                direction TEXT NOT NULL DEFAULT \'out\',
+                cadence TEXT NOT NULL DEFAULT \'monthly\',
+                next_on TEXT NOT NULL,
+                source_key TEXT NOT NULL DEFAULT \'\',
+                confirmed INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT
+            )',
+            'CREATE TABLE IF NOT EXISTS forecast_invoice_overrides (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                household_id INTEGER NOT NULL,
+                commercial_doc_id INTEGER NOT NULL,
+                expected_on TEXT NOT NULL DEFAULT \'\',
+                excluded INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT,
+                UNIQUE (household_id, commercial_doc_id)
+            )',
+            'CREATE TABLE IF NOT EXISTS forecast_scenarios (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                household_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                created_at TEXT
+            )',
+            'CREATE TABLE IF NOT EXISTS forecast_scenario_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scenario_id INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                source_key TEXT NOT NULL DEFAULT \'\',
+                title TEXT NOT NULL DEFAULT \'\',
+                amount REAL NOT NULL DEFAULT 0,
+                on_date TEXT NOT NULL DEFAULT \'\',
+                cadence TEXT NOT NULL DEFAULT \'once\',
+                created_at TEXT
+            )',
+            'CREATE TABLE IF NOT EXISTS forecast_vat_credits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                household_id INTEGER NOT NULL,
+                period_key TEXT NOT NULL,
+                amount REAL NOT NULL DEFAULT 0,
+                updated_at TEXT,
+                UNIQUE (household_id, period_key)
+            )',
+            'CREATE TABLE IF NOT EXISTS forecast_hourly_rates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                household_id INTEGER NOT NULL,
+                person_key TEXT NOT NULL,
+                hourly_cost REAL NOT NULL DEFAULT 0,
+                updated_at TEXT,
+                UNIQUE (household_id, person_key)
+            )',
+            'CREATE TABLE IF NOT EXISTS forecast_material_costs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                household_id INTEGER NOT NULL,
+                description TEXT NOT NULL,
+                unit_cost REAL NOT NULL DEFAULT 0,
+                updated_at TEXT,
+                UNIQUE (household_id, description)
+            )',
+        ];
+        foreach ($statements as $sql) {
+            self::pdo()->exec($sql);
+        }
     }
 
     private static function ensureColumn(string $table, string $column, string $definition): void

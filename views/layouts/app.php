@@ -21,6 +21,7 @@ $links = [
     'app.transaction-form' => ['/app/movimenti', 'Prima nota', 'wallet'],
     'app.ledgers' => ['/app/schede-contabili', 'Schede contabili', 'book'],
     'app.ledger-form' => ['/app/schede-contabili', 'Schede contabili', 'book'],
+    'app.previsioni' => ['/app/previsioni', 'Previsioni', 'budget'],
 ];
 if ((int) ($authUser['piggy_enabled'] ?? 0) === 1) {
     $withPiggy = [];
@@ -77,6 +78,7 @@ $navHints = [
     '/app/scadenze' => 'Promemoria e rate',
     '/app/movimenti' => 'Prima nota: entrate e uscite',
     '/app/schede-contabili' => 'Partitario per soggetto',
+    '/app/previsioni' => 'Cassa, incassi e margini',
     '/app/salvadanaio' => 'Versamenti e prelievi',
     '/app/magazzino' => 'Prodotti, carichi e giacenze',
     '/app/preventivi' => 'Offerte ai clienti',
@@ -103,7 +105,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=168">
+    <link rel="stylesheet" href="/assets/css/app.css?v=169">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">
@@ -197,6 +199,11 @@ $alertPayload = array_merge(
         }
         $moduleKey = module_for_path($pathOnly);
         if ($moduleKey !== null && !module_enabled($authUser ?? null, $moduleKey)) {
+            continue;
+        }
+        if ($pathOnly === '/app/previsioni' && !empty($authUser['id'])
+            && !\App\Services\CashForecast::canSeeFinances((int) $authUser['id'], $authUser)
+        ) {
             continue;
         }
         $sameMappedHref = isset($links[$current]) && $links[$current][0] === $href

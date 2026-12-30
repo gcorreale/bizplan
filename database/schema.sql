@@ -822,3 +822,94 @@ CREATE TABLE IF NOT EXISTS board_post_reads (
 );
 
 CREATE INDEX IF NOT EXISTS idx_board_reads_author ON board_post_reads (post_id, author_notified);
+
+CREATE TABLE IF NOT EXISTS forecast_settings (
+    household_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    account_ids_json TEXT NOT NULL DEFAULT '[]',
+    alert_threshold REAL NOT NULL DEFAULT 0,
+    collection_view TEXT NOT NULL DEFAULT 'due',
+    horizon_days INTEGER NOT NULL DEFAULT 30,
+    include_open_quotes INTEGER NOT NULL DEFAULT 0,
+    vat_period TEXT NOT NULL DEFAULT 'monthly',
+    tax_profit_coeff REAL NOT NULL DEFAULT 0,
+    tax_rate REAL NOT NULL DEFAULT 0,
+    tax_contrib_rate REAL NOT NULL DEFAULT 0,
+    margin_threshold REAL NOT NULL DEFAULT 0,
+    default_hourly_cost REAL NOT NULL DEFAULT 0,
+    weekly_email INTEGER NOT NULL DEFAULT 0,
+    weekly_token TEXT NOT NULL DEFAULT '',
+    updated_at TEXT,
+    PRIMARY KEY (household_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS forecast_recurring (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    direction TEXT NOT NULL DEFAULT 'out',
+    cadence TEXT NOT NULL DEFAULT 'monthly',
+    next_on TEXT NOT NULL,
+    source_key TEXT NOT NULL DEFAULT '',
+    confirmed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS forecast_invoice_overrides (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    commercial_doc_id INTEGER NOT NULL,
+    expected_on TEXT NOT NULL DEFAULT '',
+    excluded INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT,
+    UNIQUE (household_id, commercial_doc_id)
+);
+
+CREATE TABLE IF NOT EXISTS forecast_scenarios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS forecast_scenario_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    source_key TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    amount REAL NOT NULL DEFAULT 0,
+    on_date TEXT NOT NULL DEFAULT '',
+    cadence TEXT NOT NULL DEFAULT 'once',
+    created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS forecast_vat_credits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    period_key TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    updated_at TEXT,
+    UNIQUE (household_id, period_key)
+);
+
+CREATE TABLE IF NOT EXISTS forecast_hourly_rates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    person_key TEXT NOT NULL,
+    hourly_cost REAL NOT NULL DEFAULT 0,
+    updated_at TEXT,
+    UNIQUE (household_id, person_key)
+);
+
+CREATE TABLE IF NOT EXISTS forecast_material_costs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    updated_at TEXT,
+    UNIQUE (household_id, description)
+);

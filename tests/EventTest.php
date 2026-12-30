@@ -262,7 +262,7 @@ final class EventTest extends DatabaseTestCase
         $this->assertContains('remind_all_day', $names);
         $this->assertContains('alert_muted', $names);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(63, (int) ($version['v'] ?? 0));
+        $this->assertSame(64, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsEventActiveColumnWithoutBlockingBoot(): void
@@ -273,7 +273,7 @@ final class EventTest extends DatabaseTestCase
         $names = array_column(Database::fetchAll('PRAGMA table_info(events)'), 'name');
         $this->assertContains('is_active', $names);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(63, (int) ($version['v'] ?? 0));
+        $this->assertSame(64, (int) ($version['v'] ?? 0));
         $uid = $this->user('Ada Attivo', 'ada-event-active@example.test');
         Household::ensure($uid);
         $id = Event::create([

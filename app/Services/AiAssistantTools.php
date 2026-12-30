@@ -702,6 +702,30 @@ final class AiAssistantTools
             ];
         }
 
+        if ($uid > 0 && \App\Services\CashForecast::canSeeFinances($uid, $user)) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'forecast_summary',
+                    'description' => 'Legge la previsione di cassa già calcolata da BizPlan: saldo a 30/60/90 giorni, saldo minimo, incassi, accantonamento tasse e margini. Non inventare cifre: usa solo questi risultati. I calcoli sono deterministici e non modificano i dati.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'giorni' => [
+                                'type' => 'integer',
+                                'description' => 'Orizzonte 30, 60 o 90. Default 30.',
+                            ],
+                            'vista' => [
+                                'type' => 'string',
+                                'enum' => ['due', 'realistic'],
+                                'description' => 'due = da scadenza, realistic = con ritardo medio di incasso.',
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+        }
+
         $tools[] = [
             'type' => 'function',
             'function' => [
@@ -767,6 +791,7 @@ final class AiAssistantTools
             'search_documents' => self::searchDocuments($arguments, $userId, $user),
             'search_warehouse' => self::searchWarehouseTool($arguments, $userId, $user),
             'search_app' => self::searchApp($arguments, $userId, $user),
+            'forecast_summary' => self::forecastSummary($arguments, $userId, $user),
             default => ['ok' => false, 'message' => 'Strumento sconosciuto: ' . $name],
         };
     }
@@ -2286,5 +2311,55 @@ final class AiAssistantTools
         }
 
         return date('Y-m-d H:i:s', $ts);
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array{ok:bool,message:string,data?:mixed}
+     */
+    private static function forecastSummary(array $arguments, int $userId, ?array $user): array
+    {
+        if (!\App\Services\CashForecast::canSeeFinances($userId, $user)) {
+            return ['ok' => false, 'message' => 'Le previsioni sono visibili solo a chi vede le finanze.'];
+        }
+        $horizon = (int) ($arguments['giorni'] ?? 30);
+        if (!in_array($horizon, [30, 60, 90], true)) {
+            $horizon = 30;
+        }
+        $view = ((string) ($arguments['vista'] ?? '')) === 'realistic' ? 'realistic' : 'due';
+        $snap = \App\Services\CashForecast::snapshot($userId, [
+            'horizon' => $horizon,
+            'collection_view' => $view,
+        ]);
+        $jobs = [];
+        foreach ($snap['jobs'] as $job) {
+            $jobs[] = [
+                'label' => $job['label'],
+                'expected_margin' => $job['expected_margin'],
+                'actual_margin' => $job['actual_margin'],
+                'warn' => $job['warn'],
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'message' => 'Previsione calcolata. Usa solo queste cifre.',
+            'data' => [
+                'opening' => $snap['opening'],
+                'balance_30' => $snap['horizon_balances'][30],
+                'balance_60' => $snap['horizon_balances'][60],
+                'balance_90' => $snap['horizon_balances'][90],
+                'min_balance' => $snap['min_balance'],
+                'min_date' => $snap['min_date'],
+                'alert' => $snap['alert'],
+                'tax_accrual' => $snap['tax']['accrual'] ?? '0.00',
+                'free_liquidity' => $snap['free_liquidity'],
+                'quote_rate' => $snap['quotes']['rate'] ?? 0,
+                'history' => $snap['history'],
+                'jobs_source' => $snap['jobs_source'],
+                'jobs' => $jobs,
+                'url' => '/app/previsioni',
+            ],
+        ];
     }
 }

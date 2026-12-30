@@ -1,0 +1,15 @@
+Schemi e specifiche FatturaPA scaricati da https://www.fatturapa.gov.it
+il 30 dicembre 2026.
+
+Documentazione vigente al 30 dicembre 2026 (valida dal 1 aprile 2025,
+fino al 10 gennaio 2027):
+- Schema_VFPR12_v1.2.3.xsd  (copia ufficiale, formato FPR12/FPA12)
+- Specifiche tecniche del formato FatturaPA versione 1.4
+
+Documentazione pubblicata, in vigore dal 11 gennaio 2027:
+- Schema_VFPR12_v1.2.4.xsd
+
+xmldsig-core-schema.xsd: schema W3C XML Signature richiamato dall'XSD
+ufficiale (import). Schema_VFPR12_v1.2.3.local.xsd è la stessa XSD
+ufficiale 1.2.3 con l'import xmldsig puntato al file locale, per la
+validazione senza rete. Lo schema ufficiale non è stato modificato.

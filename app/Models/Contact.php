@@ -19,6 +19,9 @@ final class Contact extends UserScopedModel
         'phone_row1_type', 'phone_row2_type', 'phone_row3_type', 'phone_row4_type',
         'email', 'email2', 'email3', 'email_display', 'pec', 'website', 'im_address',
         'notes', 'birth_date', 'latitude', 'longitude', 'shared_with_family',
+        'subject_type', 'vat_number', 'tax_code',
+        'address_street', 'address_number', 'postal_code', 'city', 'province', 'country',
+        'sdi_code',
     ];
 
     /** @return array<string, string> */

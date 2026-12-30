@@ -57,7 +57,17 @@ foreach ($lines as $row) {
         'price' => $row['price'] ?? '',
         'vat' => $row['vat'] ?? '22',
         'product_id' => (int) ($row['product_id'] ?? 0),
+        'natura' => (string) ($row['natura'] ?? ''),
+        'riferimento_normativo' => (string) ($row['riferimento_normativo'] ?? ''),
+        'discount_percent' => $row['discount_percent'] ?? '',
+        'discount_amount' => $row['discount_amount'] ?? '',
     ];
+}
+$contacts = is_array($contacts ?? null) ? $contacts : [];
+$contactId = (int) $current('contact_id', 0);
+$installments = \App\Models\CommercialDoc::decodeInstallments($current('payment_installments_json', '[]'));
+if ($installments === []) {
+    $installments = [['due_on' => (string) $current('payment_due_on'), 'amount' => '']];
 }
 $lines = $normalizedLines;
 $totals = \App\Models\CommercialDoc::totals(array_map(static function (array $row): array {
@@ -98,8 +108,8 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
           </div>
           <div class="field">
             <label>Numero</label>
-            <input name="number" maxlength="80" value="<?= e($numberValue) ?>" placeholder="<?= e($invoiceType === 'proforma' ? 'PF/2026/001' : 'FT/2026/001') ?>" data-invoice-number>
-            <p class="muted commercial-hint">Numerazione separata: fiscali <code>FT/…</code>, pro forma <code>PF/…</code>.</p>
+            <input name="number" maxlength="80" value="<?= e($isFiscal && !$editing ? '' : $numberValue) ?>" placeholder="<?= e($invoiceType === 'proforma' ? 'PF/2026/001' : 'Assegnato all’emissione') ?>" data-invoice-number <?= $isFiscal ? 'readonly' : '' ?>>
+            <p class="muted commercial-hint"><?= $isFiscal ? 'La bozza non ha numero definitivo. Il progressivo si assegna all’emissione.' : 'Numerazione pro forma PF/…' ?></p>
           </div>
         </div>
         <div class="commercial-pair">
@@ -114,14 +124,75 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
         </div>
         <div class="commercial-pair">
           <div class="field">
-            <label>P. IVA / CF</label>
+            <label>P. IVA</label>
             <input name="customer_vat" maxlength="40" value="<?= e((string) $current('customer_vat')) ?>">
           </div>
           <div class="field">
-            <label>Indirizzo</label>
-            <input name="customer_address" maxlength="2000" value="<?= e((string) $current('customer_address')) ?>">
+            <label>Codice fiscale</label>
+            <input name="customer_tax_code" maxlength="16" value="<?= e((string) $current('customer_tax_code')) ?>">
           </div>
         </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Contatto in rubrica</label>
+            <select name="contact_id">
+              <option value="0">Nessuno</option>
+              <?php foreach ($contacts as $contactRow): ?>
+                <?php $cid = (int) ($contactRow['id'] ?? 0); ?>
+                <option value="<?= $cid ?>" <?= $contactId === $cid ? 'selected' : '' ?>><?= e((string) ($contactRow['display_as'] ?? $contactRow['company'] ?? '')) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tipo soggetto</label>
+            <select name="customer_subject_type">
+              <?php foreach (['company' => 'Azienda', 'private' => 'Privato', 'pa' => 'PA'] as $value => $label): ?>
+                <option value="<?= e($value) ?>" <?= (string) $current('customer_subject_type', 'company') === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Nome</label>
+            <input name="customer_first_name" maxlength="60" value="<?= e((string) $current('customer_first_name')) ?>">
+          </div>
+          <div class="field">
+            <label>Cognome</label>
+            <input name="customer_last_name" maxlength="60" value="<?= e((string) $current('customer_last_name')) ?>">
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Indirizzo</label>
+            <input name="customer_street" maxlength="60" value="<?= e((string) $current('customer_street')) ?>">
+          </div>
+          <div class="field">
+            <label>Civico</label>
+            <input name="customer_street_number" maxlength="8" value="<?= e((string) $current('customer_street_number')) ?>">
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>CAP</label>
+            <input name="customer_cap" maxlength="10" value="<?= e((string) $current('customer_cap')) ?>">
+          </div>
+          <div class="field">
+            <label>Comune</label>
+            <input name="customer_city" maxlength="60" value="<?= e((string) $current('customer_city')) ?>">
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Provincia</label>
+            <input name="customer_province" maxlength="2" value="<?= e((string) $current('customer_province')) ?>">
+          </div>
+          <div class="field">
+            <label>Nazione</label>
+            <input name="customer_country" maxlength="2" value="<?= e((string) $current('customer_country', 'IT')) ?>">
+          </div>
+        </div>
+        <input type="hidden" name="customer_address" value="<?= e((string) $current('customer_address')) ?>">
       <?php else: ?>
         <div class="commercial-pair">
           <div class="field">
@@ -212,6 +283,16 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
           <div class="field commercial-line-total"><label>Totale riga</label><input value="<?= e(format_amount_it($lineNet)) ?>" readonly tabindex="-1" data-line-total></div>
           <button class="btn btn-ghost btn-sm commercial-line-remove" type="button" data-remove-row aria-label="Rimuovi riga"><?= icon('trash', 'btn-icon') ?></button>
         </div>
+        <?php if ($isFiscal): ?>
+        <div class="commercial-pair">
+          <div class="field"><label>Natura</label><input name="line_natura[]" maxlength="4" value="<?= e((string) $row['natura']) ?>" placeholder="N2.2"></div>
+          <div class="field"><label>Riferimento normativo</label><input name="line_norma[]" maxlength="100" value="<?= e((string) $row['riferimento_normativo']) ?>"></div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field"><label>Sconto %</label><input name="line_discount_percent[]" inputmode="decimal" value="<?= e((string) $row['discount_percent']) ?>"></div>
+          <div class="field"><label>Sconto importo</label><input name="line_discount_amount[]" inputmode="decimal" value="<?= e((string) $row['discount_amount']) ?>"></div>
+        </div>
+        <?php endif; ?>
       <?php endforeach; ?>
     </div>
     <p><button class="btn btn-ghost btn-sm" type="button" data-add-row="commercial-lines"><?= icon('plus', 'btn-icon') ?> Aggiungi riga libera</button></p>
@@ -264,6 +345,41 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
         </div>
         <div class="commercial-pair">
           <div class="field">
+            <label>Scadenza pagamento</label>
+            <input type="date" name="payment_due_on" value="<?= e((string) $current('payment_due_on')) ?>">
+          </div>
+          <div class="field">
+            <label class="check">
+              <input type="checkbox" name="stamp_duty" value="1" <?= (string) $current('stamp_duty', '0') === '1' ? 'checked' : '' ?>>
+              Bollo virtuale
+            </label>
+          </div>
+        </div>
+        <div class="commercial-pair">
+          <div class="field">
+            <label>Numero fattura collegata</label>
+            <input name="related_invoice_number" maxlength="20" value="<?= e((string) $current('related_invoice_number')) ?>">
+          </div>
+          <div class="field">
+            <label>Data fattura collegata</label>
+            <input type="date" name="related_invoice_date" value="<?= e((string) $current('related_invoice_date')) ?>">
+          </div>
+        </div>
+        <input type="hidden" name="related_invoice_id" value="<?= (int) $current('related_invoice_id', 0) ?>">
+        <?php foreach ($installments as $rata): ?>
+          <div class="commercial-pair">
+            <div class="field">
+              <label>Rata scadenza</label>
+              <input type="date" name="installment_due[]" value="<?= e((string) ($rata['due_on'] ?? '')) ?>">
+            </div>
+            <div class="field">
+              <label>Rata importo</label>
+              <input name="installment_amount[]" inputmode="decimal" value="<?= e((string) ($rata['amount'] ?? '')) ?>">
+            </div>
+          </div>
+        <?php endforeach; ?>
+        <div class="commercial-pair">
+          <div class="field">
             <label>Metodo di pagamento</label>
             <select name="payment_method">
               <?php foreach (\App\Models\CommercialDoc::PAYMENT_METHODS as $value => $label): ?>
@@ -306,7 +422,7 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
             </div>
           </details>
         </div>
-        <p class="muted commercial-hint">I campi si salvano sulla fattura. L’invio allo SDI non è incluso.</p>
+        <p class="muted commercial-hint">Dopo l’emissione scarichi l’XML e lo carichi sul portale Fatture e Corrispettivi. BizPlan non invia allo SDI e non sostituisce la conservazione a norma.</p>
       </div>
     </details>
     <details class="commercial-fold commercial-fold-toggle">
@@ -318,6 +434,14 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
             <input name="pension_fund_percent" inputmode="decimal" data-amount-it data-invoice-fund value="<?= e(format_amount_it($fundPercent)) ?>" placeholder="Es. 4">
           </div>
           <div class="field">
+            <label>Tipo cassa</label>
+            <input name="pension_fund_type" maxlength="4" value="<?= e((string) $current('pension_fund_type')) ?>" placeholder="TC22">
+          </div>
+          <div class="field">
+            <label>IVA cassa %</label>
+            <input name="pension_fund_vat" inputmode="decimal" value="<?= e((string) $current('pension_fund_vat', '22')) ?>">
+          </div>
+          <div class="field">
             <label>Importo cassa</label>
             <input value="<?= e(format_amount_it($contributions['pension_fund_amount'])) ?>" readonly tabindex="-1" data-invoice-fund-amount>
           </div>
@@ -326,6 +450,14 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
           <div class="field">
             <label>Ritenuta d'acconto %</label>
             <input name="withholding_percent" inputmode="decimal" data-amount-it data-invoice-withholding value="<?= e(format_amount_it($withholdingPercent)) ?>" placeholder="Es. 20">
+          </div>
+          <div class="field">
+            <label>Tipo ritenuta</label>
+            <input name="withholding_type" maxlength="4" value="<?= e((string) $current('withholding_type', 'RT01')) ?>">
+          </div>
+          <div class="field">
+            <label>Causale ritenuta</label>
+            <input name="withholding_reason" maxlength="2" value="<?= e((string) $current('withholding_reason')) ?>" placeholder="A">
           </div>
           <div class="field">
             <label>Importo ritenuta</label>
@@ -365,7 +497,7 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
       <?php if ($editing && $isQuote): ?>
         <button class="btn btn-accent" type="submit" formaction="<?= e($basePath . '/' . (int) $doc['id'] . '/converti') ?>" formmethod="post" data-confirm="Creare una fattura con i dati di questo preventivo?"><?= icon('invoice', 'btn-icon') ?> Converti in fattura</button>
       <?php endif; ?>
-      <?php if ($editing && $isFiscal): ?>
+      <?php if ($editing && $isFiscal && \App\Models\CommercialDoc::isIssued($doc)): ?>
         <a class="btn btn-ghost" href="<?= e($basePath . '/' . (int) $doc['id'] . '/xml') ?>"><?= icon('download', 'btn-icon') ?> Scarica XML</a>
       <?php endif; ?>
       <a class="btn btn-ghost" href="<?= e($basePath) ?>">Annulla</a>
@@ -390,6 +522,12 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
     <div class="field commercial-line-total"><label>Totale riga</label><input value="0,00" readonly tabindex="-1" data-line-total></div>
     <button class="btn btn-ghost btn-sm commercial-line-remove" type="button" data-remove-row aria-label="Rimuovi riga"><?= icon('trash', 'btn-icon') ?></button>
   </div>
+  <?php if (!empty($isFiscal)): ?>
+    <input type="hidden" name="line_natura[]" value="">
+    <input type="hidden" name="line_norma[]" value="">
+    <input type="hidden" name="line_discount_percent[]" value="">
+    <input type="hidden" name="line_discount_amount[]" value="">
+  <?php endif; ?>
 </template>
 <?php if ($warehouseEnabled): ?>
 <script type="application/json" id="fp-warehouse-products"><?= json_encode($warehouseProducts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>

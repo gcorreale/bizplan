@@ -366,6 +366,90 @@ final class Household
         return (int) (self::branding($userId)['show_birthdays'] ?? 0) === 1;
     }
 
+    /** @var array<string, string> */
+    public const TAX_REGIMES = [
+        'RF01' => 'RF01 Ordinario',
+        'RF02' => 'RF02 Contribuenti minimi',
+        'RF04' => 'RF04 Agricoltura e pesca',
+        'RF05' => 'RF05 Vendita sali e tabacchi',
+        'RF06' => 'RF06 Commercio fiammiferi',
+        'RF07' => 'RF07 Editoria',
+        'RF08' => 'RF08 Telefonia',
+        'RF09' => 'RF09 Rivendita documenti di trasporto',
+        'RF10' => 'RF10 Intrattenimenti',
+        'RF11' => 'RF11 Agenzie viaggi e turismo',
+        'RF12' => 'RF12 Agriturismo',
+        'RF13' => 'RF13 Vendite a domicilio',
+        'RF14' => 'RF14 Rivendita beni usati / art. 36 DL 41/1995',
+        'RF15' => 'RF15 Agenzie vendite all’asta',
+        'RF16' => 'RF16 IVA per cassa P.A.',
+        'RF17' => 'RF17 IVA per cassa',
+        'RF18' => 'RF18 Altro',
+        'RF19' => 'RF19 Forfettario',
+    ];
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function fiscalProfile(int $userId): array
+    {
+        $branding = self::branding($userId);
+        $hid = (int) $branding['id'];
+        $row = Database::fetch('SELECT * FROM households WHERE id = ? LIMIT 1', [$hid]) ?? [];
+
+        return [
+            ...$branding,
+            'fiscal_name' => (string) ($row['fiscal_name'] ?? ''),
+            'fiscal_first_name' => (string) ($row['fiscal_first_name'] ?? ''),
+            'fiscal_last_name' => (string) ($row['fiscal_last_name'] ?? ''),
+            'vat_number' => (string) ($row['vat_number'] ?? ''),
+            'tax_code' => (string) ($row['tax_code'] ?? ''),
+            'tax_regime' => (string) ($row['tax_regime'] ?? ''),
+            'fiscal_address' => (string) ($row['fiscal_address'] ?? ''),
+            'fiscal_cap' => (string) ($row['fiscal_cap'] ?? ''),
+            'fiscal_city' => (string) ($row['fiscal_city'] ?? ''),
+            'fiscal_province' => (string) ($row['fiscal_province'] ?? ''),
+            'fiscal_country' => (string) (($row['fiscal_country'] ?? '') !== '' ? $row['fiscal_country'] : 'IT'),
+            'fiscal_pec' => (string) ($row['fiscal_pec'] ?? ''),
+            'fiscal_iban' => (string) ($row['fiscal_iban'] ?? ''),
+            'invoice_seq_start' => max(1, (int) ($row['invoice_seq_start'] ?? 1)),
+            'pension_fund_type' => (string) ($row['pension_fund_type'] ?? ''),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    public static function updateFiscalProfile(int $userId, array $payload): void
+    {
+        $hid = self::ensure($userId);
+        $keys = [
+            'fiscal_name', 'fiscal_first_name', 'fiscal_last_name', 'vat_number', 'tax_code',
+            'tax_regime', 'fiscal_address', 'fiscal_cap', 'fiscal_city', 'fiscal_province',
+            'fiscal_country', 'fiscal_pec', 'fiscal_iban', 'pension_fund_type',
+        ];
+        $fields = [];
+        $params = [];
+        foreach ($keys as $key) {
+            if (!array_key_exists($key, $payload)) {
+                continue;
+            }
+            $fields[] = $key . ' = ?';
+            $params[] = (string) $payload[$key];
+        }
+        if (array_key_exists('invoice_seq_start', $payload)) {
+            $fields[] = 'invoice_seq_start = ?';
+            $params[] = max(1, (int) $payload['invoice_seq_start']);
+        }
+        if ($fields === []) {
+            return;
+        }
+        $fields[] = 'updated_at = ?';
+        $params[] = date('Y-m-d H:i:s');
+        $params[] = $hid;
+        Database::execute('UPDATE households SET ' . implode(', ', $fields) . ' WHERE id = ?', $params);
+    }
+
     /** @return array{0:?string,1:?string} */
     public static function mailFrom(int $userId): array
     {

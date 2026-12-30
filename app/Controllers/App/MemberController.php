@@ -46,7 +46,7 @@ final class MemberController
                 'tab' => 'configurazione',
                 'isOwner' => Household::isOwner($uid),
                 'canEditConfig' => Household::isOwner($uid),
-                'config' => Household::branding($uid),
+                'config' => Household::fiscalProfile($uid),
                 'incoming' => [],
                 'outgoing' => [],
                 'people' => [],
@@ -969,6 +969,59 @@ final class MemberController
         }
         Household::updateBranding($uid, $payload);
         Session::flash('success', 'Configurazione salvata.');
+        Response::redirect('/app/azienda?tab=configurazione');
+    }
+
+    public function updateFiscal(Request $request): void
+    {
+        $uid = Auth::userId();
+        if (!Household::isOwner($uid)) {
+            Session::flash('error', 'Solo il referente può modificare l’anagrafica fiscale.');
+            Response::redirect('/app/azienda?tab=configurazione');
+        }
+        $vat = \App\Services\ItalianFiscalId::normalizeVat($request->string('vat_number'));
+        $cf = \App\Services\ItalianFiscalId::normalizeTaxCode($request->string('tax_code'));
+        $errors = [];
+        if ($vat !== '' && !\App\Services\ItalianFiscalId::isValidVat($vat)) {
+            $errors['vat_number'] = 'Partita IVA italiana non valida.';
+        }
+        if ($cf !== '' && !\App\Services\ItalianFiscalId::isValidTaxCode($cf)) {
+            $errors['tax_code'] = 'Codice fiscale non valido.';
+        }
+        $regime = strtoupper(trim($request->string('tax_regime')));
+        if ($regime !== '' && !isset(Household::TAX_REGIMES[$regime])) {
+            $errors['tax_regime'] = 'Regime fiscale non valido.';
+        }
+        $cap = preg_replace('/\D+/', '', $request->string('fiscal_cap')) ?? '';
+        $country = strtoupper(mb_substr(trim($request->string('fiscal_country', 'IT')), 0, 2)) ?: 'IT';
+        if ($cap !== '' && $country === 'IT' && preg_match('/^\d{5}$/', $cap) !== 1) {
+            $errors['fiscal_cap'] = 'Il CAP deve avere 5 cifre.';
+        }
+        $pec = trim($request->string('fiscal_pec'));
+        if ($pec !== '' && !filter_var($pec, FILTER_VALIDATE_EMAIL)) {
+            $errors['fiscal_pec'] = 'PEC non valida.';
+        }
+        if ($errors !== []) {
+            Validator::fail($request, $errors);
+        }
+        Household::updateFiscalProfile($uid, [
+            'fiscal_name' => mb_substr(trim($request->string('fiscal_name')), 0, 80),
+            'fiscal_first_name' => mb_substr(trim($request->string('fiscal_first_name')), 0, 60),
+            'fiscal_last_name' => mb_substr(trim($request->string('fiscal_last_name')), 0, 60),
+            'vat_number' => $vat,
+            'tax_code' => $cf,
+            'tax_regime' => $regime,
+            'fiscal_address' => mb_substr(trim($request->string('fiscal_address')), 0, 60),
+            'fiscal_cap' => $cap,
+            'fiscal_city' => mb_substr(trim($request->string('fiscal_city')), 0, 60),
+            'fiscal_province' => mb_substr(strtoupper(trim($request->string('fiscal_province'))), 0, 2),
+            'fiscal_country' => $country,
+            'fiscal_pec' => mb_substr($pec, 0, 200),
+            'fiscal_iban' => mb_substr(strtoupper(preg_replace('/\s+/', '', $request->string('fiscal_iban')) ?? ''), 0, 34),
+            'pension_fund_type' => mb_substr(strtoupper(trim($request->string('pension_fund_type'))), 0, 4),
+            'invoice_seq_start' => max(1, $request->int('invoice_seq_start', 1)),
+        ]);
+        Session::flash('success', 'Anagrafica fiscale salvata.');
         Response::redirect('/app/azienda?tab=configurazione');
     }
 

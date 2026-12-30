@@ -237,6 +237,39 @@ $nameTitles = ['', 'Sig.', 'Sig.ra', 'Dott.', 'Dott.ssa', 'Ing.', 'Avv.', 'Prof.
     </div>
 
     <fieldset class="contact-outlook-panel contact-outlook-section">
+      <legend>Dati fiscali</legend>
+      <div class="contact-outlook-row">
+        <label class="contact-outlook-label" for="contact-subject">Tipo soggetto</label>
+        <select id="contact-subject" name="subject_type">
+          <?php
+            $subjectType = (string) $current('subject_type', 'company');
+            foreach (['company' => 'Azienda', 'private' => 'Privato', 'pa' => 'Pubblica amministrazione'] as $value => $label):
+          ?>
+            <option value="<?= e($value) ?>" <?= $subjectType === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="contact-outlook-row">
+        <label class="contact-outlook-label" for="contact-vat">Partita IVA</label>
+        <input id="contact-vat" name="vat_number" maxlength="28" value="<?= e((string) $current('vat_number')) ?>">
+        <?php if (!empty($errors['vat_number'])): ?><span class="field-error"><?= e($errors['vat_number']) ?></span><?php endif; ?>
+      </div>
+      <div class="contact-outlook-row">
+        <label class="contact-outlook-label" for="contact-cf">Codice fiscale</label>
+        <input id="contact-cf" name="tax_code" maxlength="16" value="<?= e((string) $current('tax_code')) ?>">
+        <?php if (!empty($errors['tax_code'])): ?><span class="field-error"><?= e($errors['tax_code']) ?></span><?php endif; ?>
+      </div>
+      <div class="contact-outlook-row">
+        <label class="contact-outlook-label" for="contact-sdi">Codice destinatario SDI</label>
+        <input id="contact-sdi" name="sdi_code" maxlength="7" value="<?= e((string) $current('sdi_code')) ?>" placeholder="0000000">
+      </div>
+      <div class="contact-outlook-row">
+        <label class="contact-outlook-label" for="contact-country">Nazione</label>
+        <input id="contact-country" name="country" maxlength="2" value="<?= e((string) $current('country', 'IT')) ?>">
+      </div>
+    </fieldset>
+
+    <fieldset class="contact-outlook-panel contact-outlook-section">
       <legend>Indirizzi</legend>
       <div class="contact-outlook-row">
         <label class="contact-outlook-label" for="contact-address-type">Tipo</label>

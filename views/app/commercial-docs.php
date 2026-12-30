@@ -32,7 +32,7 @@ $pageHref = static function (int $target) use ($basePath, $queryBase): string {
 
     return $basePath . ($query !== [] ? '?' . http_build_query($query) : '');
 };
-$statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato'];
+$statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato', 'emessa' => 'Emessa', 'sdi_scartata' => 'Scartata SDI'];
 $hasFilters = $q !== '' || $statusFilter !== '' || ($isInvoice && $invoiceTypeFilter !== '') || $from !== '' || $to !== '' || $perPage !== 25;
 $chartSeries = is_array($chartSeries ?? null) ? $chartSeries : [];
 $chartStatus = is_array($chartStatus ?? null) ? $chartStatus : [];
@@ -47,6 +47,9 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
 <div class="page-action page-action-mobile-sticky">
   <?php if ($canEdit): ?>
     <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo</a>
+  <?php endif; ?>
+  <?php if ($isInvoice): ?>
+    <a class="btn btn-ghost" href="/app/fatture/scadenzario">Scadenzario clienti</a>
   <?php endif; ?>
 </div>
 <?php if ($showCharts): ?>
@@ -195,7 +198,7 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
               title="Invia via email"
               aria-label="Invia via email"
             ><?= icon('mail', 'btn-icon') ?></button>
-            <?php if ($canEdit): ?>
+            <?php if ($canEdit && !\App\Models\CommercialDoc::isLocked($row + ['kind' => $kind])): ?>
               <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '/modifica') ?>" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
             <?php endif; ?>
             <?php if ($canEdit && $rowIsProforma): ?>
@@ -210,10 +213,10 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
                 <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" data-confirm="Creare una fattura con i dati di questo preventivo?" title="Crea fattura" aria-label="Crea fattura"><?= icon('invoice', 'btn-icon') ?></button>
               </form>
             <?php endif; ?>
-            <?php if ($rowIsFiscal): ?>
+            <?php if ($rowIsFiscal && \App\Models\CommercialDoc::isIssued($row + ['kind' => 'invoice'])): ?>
               <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '/xml') ?>" title="XML" aria-label="XML"><?= icon('download', 'btn-icon') ?></a>
             <?php endif; ?>
-            <?php if ($isOwner && $canEdit): ?>
+            <?php if ($isOwner && $canEdit && !\App\Models\CommercialDoc::isLocked($row + ['kind' => $kind])): ?>
               <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/elimina') ?>">
                 <?= csrf_field() ?>
                 <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" data-confirm="Eliminare questo documento?" title="Elimina" aria-label="Elimina"><?= icon('trash', 'btn-icon') ?></button>

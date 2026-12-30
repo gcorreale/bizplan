@@ -16,8 +16,11 @@ use App\Models\Contact;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
 use App\Services\AddressLookup;
+use App\Services\ContactCsvImport;
 use App\Services\ContactVcardImport;
+use App\Services\ItalianFiscalId;
 use App\Services\StorageQuota;
+use App\Services\ViesLookup;
 
 final class ContactController
 {
@@ -475,6 +478,28 @@ final class ContactController
         if ($website !== '' && !preg_match('#^(https?://)?[\w.-]+\.[a-z]{2,}(/.*)?$#i', $website)) {
             $errors['website'] = 'Indirizzo web non valido.';
         }
+        $country = strtoupper(mb_substr(trim($request->string('country', 'IT')), 0, 2)) ?: 'IT';
+        $vatNumber = ItalianFiscalId::normalizeVat($request->string('vat_number'));
+        $taxCode = ItalianFiscalId::normalizeTaxCode($request->string('tax_code'));
+        if ($country === 'IT' && $vatNumber !== '') {
+            $vatErr = ItalianFiscalId::vatError($vatNumber);
+            if ($vatErr !== '') {
+                $errors['vat_number'] = $vatErr;
+            }
+        }
+        if ($taxCode !== '') {
+            $cfErr = ItalianFiscalId::taxCodeError($taxCode);
+            if ($cfErr !== '') {
+                $errors['tax_code'] = $cfErr;
+            }
+        }
+        $subjectType = trim($request->string('subject_type', 'company'));
+        if (!in_array($subjectType, ['company', 'private', 'pa'], true)) {
+            $subjectType = 'company';
+        }
+        $sdiCode = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $request->string('sdi_code')) ?? '');
+        $sdiCode = mb_substr($sdiCode, 0, 7);
+
         $birthRaw = trim($request->string('birth_date'));
         $birthDate = null;
         if ($birthRaw !== '') {
@@ -568,7 +593,56 @@ final class ContactController
             'latitude' => $latitude,
             'longitude' => $longitude,
             'shared_with_family' => HouseholdAccess::sharedFlag(Auth::userId(), 'contacts', $request->bool('shared_with_family')),
+            'subject_type' => $subjectType,
+            'vat_number' => mb_substr($vatNumber !== '' ? $vatNumber : trim($request->string('vat_number')), 0, 28),
+            'tax_code' => mb_substr($taxCode, 0, 16),
+            'address_street' => mb_substr(trim($request->string('address_street')), 0, 200),
+            'address_number' => mb_substr(trim($request->string('address_number')), 0, 40),
+            'postal_code' => mb_substr(trim($request->string('postal_code')), 0, 20),
+            'city' => mb_substr(trim($request->string('city')), 0, 120),
+            'province' => mb_substr(strtoupper(trim($request->string('province'))), 0, 10),
+            'country' => $country,
+            'sdi_code' => $sdiCode,
         ];
+    }
+
+    public function csvForm(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'contacts', HouseholdAccess::ACTION_EDIT, '/app/rubrica');
+        View::render('app.contact-csv', [
+            'title' => 'Importa CSV',
+            'result' => Session::get('csv_import_result'),
+        ], 'app');
+    }
+
+    public function csvImport(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'contacts', HouseholdAccess::ACTION_EDIT, '/app/rubrica');
+        $file = $request->file('csv');
+        if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            Session::flash('error', 'Carica un file CSV.');
+            Response::redirect('/app/rubrica/csv');
+        }
+        $csv = (string) file_get_contents((string) ($file['tmp_name'] ?? ''));
+        $result = ContactCsvImport::import($uid, $csv, $request->bool('shared_with_family'));
+        Session::set('csv_import_result', $result);
+        Session::flash('success', 'Importati ' . (int) $result['imported'] . ' contatti.');
+        Response::redirect('/app/rubrica/csv');
+    }
+
+    public function vies(Request $request): void
+    {
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'contacts', HouseholdAccess::ACTION_VIEW, '/app/rubrica');
+        $result = ViesLookup::check($request->string('country', 'IT'), $request->string('vat_number'));
+        Session::flash($result['ok'] ? 'success' : 'error', $result['message']);
+        $back = $request->string('back', '/app/rubrica');
+        if (!str_starts_with($back, '/app/')) {
+            $back = '/app/rubrica';
+        }
+        Response::redirect($back);
     }
 
     /**

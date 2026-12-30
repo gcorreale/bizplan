@@ -62,6 +62,8 @@ final class EverythingSearch
                     'address', 'phone', 'phone_other', 'phone_business', 'phone_home', 'phone_business_fax', 'phone_mobile',
                     'email', 'email2', 'email3', 'email_display', 'pec', 'website', 'im_address',
                     'notes', 'birth_date', 'shared_with_family', 'is_mailing_address', 'address_type',
+                    'subject_type', 'vat_number', 'tax_code', 'address_street', 'address_number',
+                    'postal_code', 'city', 'province', 'country', 'sdi_code',
                 ],
                 'exclude' => [
                     'id', 'user_id', 'linked_user_id', 'latitude', 'longitude', 'created_at', 'updated_at',
@@ -91,8 +93,14 @@ final class EverythingSearch
                     'vat_collectability', 'issued_following', 'payment_method', 'bank_name',
                     'iban', 'beneficiary_name', 'document_type', 'extra_attributes',
                     'pension_fund_percent', 'withholding_percent',
+                    'customer_tax_code', 'customer_subject_type', 'customer_first_name', 'customer_last_name',
+                    'customer_street', 'customer_street_number', 'customer_cap', 'customer_city',
+                    'customer_province', 'customer_country', 'issued_at', 'xml_progressivo', 'sdi_status',
+                    'collection_status', 'related_invoice_number', 'related_invoice_date', 'payment_due_on',
+                    'pension_fund_type', 'withholding_type', 'withholding_reason', 'stamp_duty',
+                    'payment_installments_json', 'fiscal_snapshot_json', 'pension_fund_vat',
                 ],
-                'exclude' => ['id', 'user_id', 'household_id', 'created_at', 'updated_at'],
+                'exclude' => ['id', 'user_id', 'household_id', 'created_at', 'updated_at', 'contact_id', 'issued_by', 'related_invoice_id'],
             ],
             'deadlines' => [
                 'table' => 'deadlines',
@@ -106,7 +114,7 @@ final class EverythingSearch
                 ],
                 'exclude' => [
                     'id', 'user_id', 'installment_group_id', 'payer_user_id', 'archive_folder_id',
-                    'archived_at', 'created_at', 'updated_at',
+                    'archived_at', 'created_at', 'updated_at', 'commercial_doc_id', 'invoice_installment',
                 ],
             ],
             'deadline_attachments' => [
@@ -157,6 +165,7 @@ final class EverythingSearch
                 'exclude' => [
                     'id', 'user_id', 'account_id', 'category_id', 'member_id',
                     'transfer_to_user_id', 'transfer_to_account_id', 'created_at', 'updated_at',
+                    'commercial_doc_id', 'invoice_collection_id',
                 ],
             ],
             'transaction_attachments' => [

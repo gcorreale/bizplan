@@ -210,11 +210,40 @@ final class CommercialDocTest extends DatabaseTestCase
         $this->assertStringContainsString('Nota storica', $printLegacy);
         $this->assertStringContainsString('<h2>Note</h2>', $printLegacy);
 
+        Household::updateFiscalProfile($userId, [
+            'fiscal_name' => 'Extras Srl',
+            'vat_number' => '01234567897',
+            'tax_code' => '01234567897',
+            'tax_regime' => 'RF01',
+            'fiscal_address' => 'Via Milano 2',
+            'fiscal_cap' => '20100',
+            'fiscal_city' => 'Milano',
+            'fiscal_province' => 'MI',
+            'fiscal_country' => 'IT',
+        ]);
+        CommercialDoc::updateById($id, [
+            'customer_vat' => '09876543217',
+            'customer_street' => 'Via Roma 1',
+            'customer_cap' => '00100',
+            'customer_city' => 'Roma',
+            'customer_province' => 'RM',
+            'customer_country' => 'IT',
+            'customer_subject_type' => 'pa',
+            'recipient_code' => 'ABC123',
+            'withholding_type' => 'RT01',
+            'withholding_reason' => 'A',
+            'pension_fund_type' => 'TC22',
+            'payment_method' => 'Contanti',
+        ]);
+        $saved = CommercialDoc::findOwned($id, $userId);
         $xml = InvoiceXmlExporter::build($saved, $userId);
         $this->assertStringContainsString('<CodiceDestinatario>ABC123</CodiceDestinatario>', $xml);
         $this->assertStringContainsString('<TipoDocumento>TD01</TipoDocumento>', $xml);
         $this->assertStringContainsString('<EsigibilitaIVA>S</EsigibilitaIVA>', $xml);
         $this->assertStringContainsString('<IBAN>IT60X0542811101000000123456</IBAN>', $xml);
+        $this->assertStringNotContainsString('00000000000', $xml);
+        $valid = \App\Services\FatturaPaValidator::validate($xml);
+        $this->assertTrue($valid['ok'], implode(' ', $valid['errors']));
     }
 
     public function testMigrationAddsInvoiceColumnsWithoutRewritingTotals(): void

@@ -19,6 +19,15 @@ final class CommercialDoc extends UserScopedModel
         'vat_collectability', 'issued_following', 'payment_method', 'bank_name',
         'iban', 'beneficiary_name', 'document_type', 'extra_attributes',
         'pension_fund_percent', 'withholding_percent',
+        'contact_id', 'customer_tax_code', 'customer_subject_type',
+        'customer_first_name', 'customer_last_name',
+        'customer_street', 'customer_street_number', 'customer_cap', 'customer_city',
+        'customer_province', 'customer_country',
+        'issued_at', 'issued_by', 'xml_progressivo', 'sdi_status', 'collection_status',
+        'related_invoice_id', 'related_invoice_number', 'related_invoice_date',
+        'stamp_duty', 'payment_due_on', 'payment_installments_json',
+        'pension_fund_type', 'pension_fund_vat', 'withholding_type', 'withholding_reason',
+        'fiscal_snapshot_json',
     ];
 
     public const KINDS = [
@@ -187,6 +196,78 @@ final class CommercialDoc extends UserScopedModel
             && self::normalizeInvoiceType('invoice', (string) ($doc['invoice_type'] ?? 'fiscale')) === 'fiscale';
     }
 
+    public static function isIssued(array $doc): bool
+    {
+        if (!self::isFiscal($doc)) {
+            return false;
+        }
+        if (trim((string) ($doc['issued_at'] ?? '')) !== '') {
+            return true;
+        }
+        $status = (string) ($doc['status'] ?? '');
+
+        return $status !== '' && $status !== 'bozza' && trim((string) ($doc['number'] ?? '')) !== '';
+    }
+
+    public static function isLocked(array $doc): bool
+    {
+        if (!self::isIssued($doc)) {
+            return false;
+        }
+
+        return (string) ($doc['sdi_status'] ?? '') !== 'scartata'
+            && (string) ($doc['status'] ?? '') !== 'sdi_scartata';
+    }
+
+    public static function assertMutable(array $doc): void
+    {
+        if (self::isLocked($doc)) {
+            throw new \RuntimeException('La fattura emessa non si modifica né si elimina. Usa una nota di credito, oppure segnala lo scarto SDI per correggere numero e data invariati.');
+        }
+    }
+
+    /** @param array<string, mixed> $data */
+    public static function updateById(int $id, array $data): void
+    {
+        $row = \App\Core\Database::fetch('SELECT * FROM commercial_docs WHERE id = ? LIMIT 1', [$id]);
+        if ($row !== null) {
+            self::assertMutable($row);
+        }
+        parent::updateById($id, $data);
+    }
+
+    public static function deleteById(int $id): void
+    {
+        $row = \App\Core\Database::fetch('SELECT * FROM commercial_docs WHERE id = ? LIMIT 1', [$id]);
+        if ($row !== null) {
+            self::assertMutable($row);
+        }
+        parent::deleteById($id);
+    }
+
+    /** @return list<array{due_on:string,amount:string}> */
+    public static function decodeInstallments(mixed $json): array
+    {
+        $rows = is_array($json) ? $json : json_decode((string) $json, true);
+        if (!is_array($rows)) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $due = (string) ($row['due_on'] ?? '');
+            $amount = (string) ($row['amount'] ?? '');
+            if ($due === '' && $amount === '') {
+                continue;
+            }
+            $out[] = ['due_on' => $due, 'amount' => $amount];
+        }
+
+        return $out;
+    }
+
     /** Le fatture già salvate, senza il flag, restano con le note in stampa. */
     public static function notesVisibleInPrint(array $doc): bool
     {
@@ -278,6 +359,36 @@ final class CommercialDoc extends UserScopedModel
             'extra_attributes' => mb_substr((string) ($src['extra_attributes'] ?? ''), 0, 4000),
             'pension_fund_percent' => self::normalizePercent($src['pension_fund_percent'] ?? 0),
             'withholding_percent' => self::normalizePercent($src['withholding_percent'] ?? 0),
+            'contact_id' => (int) ($src['contact_id'] ?? 0) ?: null,
+            'customer_tax_code' => mb_substr(strtoupper(trim((string) ($src['customer_tax_code'] ?? ''))), 0, 16),
+            'customer_subject_type' => in_array((string) ($src['customer_subject_type'] ?? ''), ['company', 'private', 'pa'], true)
+                ? (string) $src['customer_subject_type']
+                : 'company',
+            'customer_first_name' => mb_substr(trim((string) ($src['customer_first_name'] ?? '')), 0, 60),
+            'customer_last_name' => mb_substr(trim((string) ($src['customer_last_name'] ?? '')), 0, 60),
+            'customer_street' => mb_substr(trim((string) ($src['customer_street'] ?? '')), 0, 60),
+            'customer_street_number' => mb_substr(trim((string) ($src['customer_street_number'] ?? '')), 0, 8),
+            'customer_cap' => mb_substr(trim((string) ($src['customer_cap'] ?? '')), 0, 10),
+            'customer_city' => mb_substr(trim((string) ($src['customer_city'] ?? '')), 0, 60),
+            'customer_province' => mb_substr(strtoupper(trim((string) ($src['customer_province'] ?? ''))), 0, 2),
+            'customer_country' => mb_substr(strtoupper(trim((string) ($src['customer_country'] ?? 'IT'))) ?: 'IT', 0, 2),
+            'related_invoice_id' => (int) ($src['related_invoice_id'] ?? 0) ?: null,
+            'related_invoice_number' => mb_substr(trim((string) ($src['related_invoice_number'] ?? '')), 0, 20),
+            'related_invoice_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($src['related_invoice_date'] ?? '')) === 1
+                ? (string) $src['related_invoice_date']
+                : '',
+            'stamp_duty' => self::flagOn($src['stamp_duty'] ?? 0),
+            'payment_due_on' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($src['payment_due_on'] ?? '')) === 1
+                ? (string) $src['payment_due_on']
+                : '',
+            'payment_installments_json' => is_string($src['payment_installments_json'] ?? null)
+                ? (string) $src['payment_installments_json']
+                : json_encode(self::decodeInstallments($src['payment_installments_json'] ?? []), JSON_UNESCAPED_UNICODE),
+            'pension_fund_type' => mb_substr(strtoupper(trim((string) ($src['pension_fund_type'] ?? ''))), 0, 4),
+            'pension_fund_vat' => self::normalizePercent($src['pension_fund_vat'] ?? 22),
+            'withholding_type' => mb_substr(strtoupper(trim((string) ($src['withholding_type'] ?? 'RT01'))) ?: 'RT01', 0, 4),
+            'withholding_reason' => mb_substr(strtoupper(trim((string) ($src['withholding_reason'] ?? ''))), 0, 2),
+            'fiscal_snapshot_json' => (string) ($src['fiscal_snapshot_json'] ?? ''),
         ];
     }
 
@@ -339,6 +450,9 @@ final class CommercialDoc extends UserScopedModel
         if ($row === null) {
             Response::abort(404, 'Documento non trovato.');
         }
+        if ((int) ($row['household_id'] ?? 0) !== Household::ensure($userId)) {
+            Response::abort(404, 'Documento non trovato.');
+        }
         $ownerId = (int) ($row['user_id'] ?? 0);
         $shared = (int) ($row['shared_with_family'] ?? 0) === 1;
         $ok = $action === HouseholdAccess::ACTION_EDIT
@@ -378,7 +492,7 @@ final class CommercialDoc extends UserScopedModel
             'household_id' => $hid,
             'kind' => 'invoice',
             'invoice_type' => 'fiscale',
-            'number' => self::nextNumber($hid, 'invoice', 'fiscale'),
+            'number' => '',
             'doc_date' => date('Y-m-d'),
             'customer_name' => (string) ($proforma['customer_name'] ?? ''),
             'customer_vat' => (string) ($proforma['customer_vat'] ?? ''),
@@ -420,7 +534,7 @@ final class CommercialDoc extends UserScopedModel
             'household_id' => $hid,
             'kind' => 'invoice',
             'invoice_type' => 'fiscale',
-            'number' => self::nextNumber($hid, 'invoice', 'fiscale'),
+            'number' => '',
             'doc_date' => date('Y-m-d'),
             'customer_name' => (string) ($quote['customer_name'] ?? ''),
             'customer_vat' => (string) ($quote['customer_vat'] ?? ''),

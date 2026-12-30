@@ -75,3 +75,8 @@ $enc = (string) ($config['smtp_encryption'] ?? 'tls');
     </form>
   <?php endif; ?>
 </section>
+<?php
+$fiscal = $config;
+$canEditFiscal = $canEdit;
+require __DIR__ . '/azienda-anagrafica-fiscale.php';
+?>

@@ -178,6 +178,9 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/scadenze/{id}/elimina', [DeadlineController::class, 'destroy']);
     $router->get('/rubrica', [ContactController::class, 'index']);
     $router->get('/rubrica/nuovo', [ContactController::class, 'create']);
+    $router->get('/rubrica/csv', [ContactController::class, 'csvForm']);
+    $router->post('/rubrica/csv', [ContactController::class, 'csvImport']);
+    $router->post('/rubrica/vies', [ContactController::class, 'vies']);
     $router->get('/rubrica/importa', [ContactController::class, 'importForm']);
     $router->post('/rubrica/importa', [ContactController::class, 'importPreview']);
     $router->post('/rubrica/importa/conferma', [ContactController::class, 'importConfirm']);
@@ -206,6 +209,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/documenti/{id}/sposta', [AssetController::class, 'moveDocument']);
     $router->post('/documenti/{id}/condividi', [AssetController::class, 'updateDocument']);
     $router->post('/documenti/{id}/elimina', [AssetController::class, 'destroyDocument']);
+    $router->get('/fatture/scadenzario', [CommercialDocController::class, 'ledger']);
     foreach (['/preventivi', '/ordini', '/fatture', '/ddt'] as $commercialBase) {
         $router->get($commercialBase, [CommercialDocController::class, 'index']);
         $router->get($commercialBase . '/nuovo', [CommercialDocController::class, 'create']);
@@ -213,6 +217,12 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
         $router->get($commercialBase . '/{id}', [CommercialDocController::class, 'show']);
         $router->get($commercialBase . '/{id}/modifica', [CommercialDocController::class, 'edit']);
         $router->get($commercialBase . '/{id}/xml', [CommercialDocController::class, 'xml']);
+        $router->get($commercialBase . '/{id}/sollecito', [CommercialDocController::class, 'reminderForm']);
+        $router->post($commercialBase . '/{id}/emetti', [CommercialDocController::class, 'issue']);
+        $router->post($commercialBase . '/{id}/scarto-sdi', [CommercialDocController::class, 'markRejected']);
+        $router->post($commercialBase . '/{id}/nota-credito', [CommercialDocController::class, 'creditNote']);
+        $router->post($commercialBase . '/{id}/incasso', [CommercialDocController::class, 'collect']);
+        $router->post($commercialBase . '/{id}/sollecito', [CommercialDocController::class, 'reminderSend']);
         $router->post($commercialBase . '/{id}', [CommercialDocController::class, 'update']);
         $router->post($commercialBase . '/{id}/converti', [CommercialDocController::class, 'convert']);
         $router->post($commercialBase . '/{id}/email', [CommercialDocController::class, 'email']);
@@ -224,6 +234,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/azienda/turni/settimana', [MemberController::class, 'saveWeekShifts']);
     $router->post('/azienda/turni/{id}/elimina', [MemberController::class, 'destroyShift']);
     $router->post('/azienda/configurazione', [MemberController::class, 'updateConfig']);
+    $router->post('/azienda/anagrafica-fiscale', [MemberController::class, 'updateFiscal']);
     $router->post('/azienda/parametri', [MemberController::class, 'storeParam']);
     $router->post('/azienda/parametri/{id}', [MemberController::class, 'updateParam']);
     $router->post('/azienda/parametri/{id}/elimina', [MemberController::class, 'destroyParam']);

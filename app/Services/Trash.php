@@ -196,6 +196,7 @@ final class Trash
     public static function discardCommercialDoc(array $row, int $userId): int
     {
         $id = (int) $row['id'];
+        CommercialDoc::assertMutable($row);
         $kind = (string) ($row['kind'] ?? 'invoice');
         $label = CommercialDoc::KINDS[$kind] ?? 'Documento';
         $trashId = self::discard(

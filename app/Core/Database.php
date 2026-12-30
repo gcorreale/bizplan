@@ -302,6 +302,9 @@ final class Database
             61 => static function (): void {
                 self::ensureEventActiveColumn();
             },
+            62 => static function (): void {
+                self::ensureGestionaleFatturazione();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -313,7 +316,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 61) {
+                if ($version >= 48 && $version <= 62) {
                     // Outlook / archive-remind / event cost center / schede / allegati / URL / reminder eventi / is_active eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -468,7 +471,42 @@ final class Database
         }
         self::ensureWorkShiftsTable();
         self::ensureHouseholdPrivacyColumn();
+        try {
+            self::ensureGestionaleFatturazione();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureGestionaleFatturazione fallito: ' . $e->getMessage());
+        }
         Seeder::run();
+    }
+
+    public static function transaction(callable $fn): mixed
+    {
+        $pdo = self::pdo();
+        if ($pdo->inTransaction()) {
+            return $fn();
+        }
+        if (self::driver() === 'sqlite') {
+            $pdo->exec('BEGIN IMMEDIATE');
+        } else {
+            $pdo->beginTransaction();
+        }
+        try {
+            $result = $fn();
+            if (self::driver() === 'sqlite') {
+                $pdo->exec('COMMIT');
+            } else {
+                $pdo->commit();
+            }
+
+            return $result;
+        } catch (\Throwable $e) {
+            if (self::driver() === 'sqlite') {
+                $pdo->exec('ROLLBACK');
+            } elseif ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     private static function ensureCommercialDocInvoiceTypeColumn(): void
@@ -2549,6 +2587,167 @@ final class Database
         }
 
         return false;
+    }
+
+    /**
+     * Schema v62: anagrafiche fiscali, emissione fatture, log, numerazione e incassi.
+     * Idempotente e non distruttiva: aggiunge colonne e tabelle, non riscrive documenti esistenti.
+     */
+    private static function ensureGestionaleFatturazione(): void
+    {
+        $mysql = self::driver() === 'mysql';
+        $text = "TEXT NOT NULL DEFAULT ''";
+        $flag = $mysql ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        $intNull = $mysql ? 'INT NULL' : 'INTEGER';
+        if (self::tableExists('households')) {
+            foreach ([
+                'fiscal_name', 'fiscal_first_name', 'fiscal_last_name', 'vat_number', 'tax_code',
+                'tax_regime', 'fiscal_address', 'fiscal_cap', 'fiscal_city', 'fiscal_province',
+                'fiscal_pec', 'fiscal_iban', 'pension_fund_type',
+            ] as $col) {
+                self::ensureColumn('households', $col, $text);
+            }
+            self::ensureColumn('households', 'fiscal_country', $mysql ? "VARCHAR(2) NOT NULL DEFAULT 'IT'" : "TEXT NOT NULL DEFAULT 'IT'");
+            self::ensureColumn('households', 'invoice_seq_start', $mysql ? 'INT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1');
+        }
+        if (self::tableExists('contacts')) {
+            self::ensureColumn('contacts', 'subject_type', $mysql ? "VARCHAR(16) NOT NULL DEFAULT 'company'" : "TEXT NOT NULL DEFAULT 'company'");
+            foreach (['vat_number', 'tax_code', 'address_street', 'address_number', 'postal_code', 'city', 'province', 'sdi_code'] as $col) {
+                self::ensureColumn('contacts', $col, $text);
+            }
+            self::ensureColumn('contacts', 'country', $mysql ? "VARCHAR(2) NOT NULL DEFAULT 'IT'" : "TEXT NOT NULL DEFAULT 'IT'");
+        }
+        if (!self::tableExists('commercial_docs')) {
+            self::ensureCommercialDocsTable();
+        }
+        if (self::tableExists('commercial_docs')) {
+            self::ensureColumn('commercial_docs', 'contact_id', $intNull);
+            foreach ([
+                'customer_tax_code', 'customer_first_name', 'customer_last_name',
+                'customer_street', 'customer_street_number', 'customer_cap', 'customer_city',
+                'customer_province', 'issued_at', 'xml_progressivo', 'sdi_status', 'collection_status',
+                'related_invoice_number', 'related_invoice_date', 'payment_due_on',
+                'pension_fund_type', 'withholding_type', 'withholding_reason',
+            ] as $col) {
+                self::ensureColumn('commercial_docs', $col, $text);
+            }
+            self::ensureColumn('commercial_docs', 'customer_subject_type', $mysql ? "VARCHAR(16) NOT NULL DEFAULT 'company'" : "TEXT NOT NULL DEFAULT 'company'");
+            self::ensureColumn('commercial_docs', 'customer_country', $mysql ? "VARCHAR(2) NOT NULL DEFAULT 'IT'" : "TEXT NOT NULL DEFAULT 'IT'");
+            self::ensureColumn('commercial_docs', 'issued_by', $intNull);
+            self::ensureColumn('commercial_docs', 'related_invoice_id', $intNull);
+            self::ensureColumn('commercial_docs', 'stamp_duty', $flag);
+            self::ensureColumn('commercial_docs', 'payment_installments_json', $mysql ? "TEXT NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT '[]'");
+            self::ensureColumn('commercial_docs', 'fiscal_snapshot_json', $mysql ? "TEXT NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''");
+            self::ensureColumn('commercial_docs', 'pension_fund_vat', $mysql ? 'DECIMAL(6,2) NOT NULL DEFAULT 22' : 'REAL NOT NULL DEFAULT 22');
+        }
+        if (self::tableExists('deadlines')) {
+            self::ensureColumn('deadlines', 'commercial_doc_id', $intNull);
+            self::ensureColumn('deadlines', 'invoice_installment', $mysql ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0');
+        }
+        if (self::tableExists('transactions')) {
+            self::ensureColumn('transactions', 'commercial_doc_id', $intNull);
+            self::ensureColumn('transactions', 'invoice_collection_id', $intNull);
+        }
+        self::ensureInvoiceAuxTables();
+        if (self::tableExists('invoice_collections')) {
+            self::ensureColumn('invoice_collections', 'reversed_amount', $mysql ? 'DECIMAL(14,2) NOT NULL DEFAULT 0' : 'REAL NOT NULL DEFAULT 0');
+        }
+    }
+
+    private static function ensureInvoiceAuxTables(): void
+    {
+        $mysql = self::driver() === 'mysql';
+        if (!self::tableExists('invoice_sequences')) {
+            if ($mysql) {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS invoice_sequences (
+                        household_id INT NOT NULL,
+                        year INT NOT NULL,
+                        last_number INT NOT NULL DEFAULT 0,
+                        PRIMARY KEY (household_id, year)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS invoice_sequences (
+                        household_id INTEGER NOT NULL,
+                        year INTEGER NOT NULL,
+                        last_number INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY (household_id, year)
+                    )'
+                );
+            }
+        }
+        if (!self::tableExists('invoice_events')) {
+            if ($mysql) {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS invoice_events (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        household_id INT NOT NULL,
+                        commercial_doc_id INT NOT NULL,
+                        user_id INT NOT NULL,
+                        event_type VARCHAR(40) NOT NULL,
+                        detail TEXT NOT NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX idx_invoice_events_doc (commercial_doc_id, id),
+                        INDEX idx_invoice_events_house (household_id, id)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS invoice_events (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        household_id INTEGER NOT NULL,
+                        commercial_doc_id INTEGER NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        event_type TEXT NOT NULL,
+                        detail TEXT NOT NULL DEFAULT \'\',
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+            }
+        }
+        if (!self::tableExists('invoice_collections')) {
+            if ($mysql) {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS invoice_collections (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        household_id INT NOT NULL,
+                        commercial_doc_id INT NOT NULL,
+                        user_id INT NOT NULL,
+                        account_id INT NOT NULL,
+                        transaction_id INT NULL,
+                        deadline_id INT NULL,
+                        amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                        collected_on DATE NOT NULL,
+                        notes TEXT NOT NULL,
+                        reversed INTEGER NOT NULL DEFAULT 0,
+                        reversed_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX idx_invoice_collections_doc (commercial_doc_id, id),
+                        INDEX idx_invoice_collections_house (household_id, id)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS invoice_collections (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        household_id INTEGER NOT NULL,
+                        commercial_doc_id INTEGER NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        account_id INTEGER NOT NULL,
+                        transaction_id INTEGER,
+                        deadline_id INTEGER,
+                        amount REAL NOT NULL DEFAULT 0,
+                        collected_on TEXT NOT NULL,
+                        notes TEXT NOT NULL DEFAULT \'\',
+                        reversed INTEGER NOT NULL DEFAULT 0,
+                        reversed_amount REAL NOT NULL DEFAULT 0,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+            }
+        }
     }
 
     private static function ensureColumn(string $table, string $column, string $definition): void

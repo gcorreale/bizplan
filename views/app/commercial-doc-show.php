@@ -9,8 +9,16 @@ $totals = \App\Models\CommercialDoc::totals($lines);
 $currency = (string) ($doc['currency'] ?? 'EUR');
 $number = trim((string) ($doc['number'] ?? '')) !== '' ? (string) $doc['number'] : ('#' . (int) ($doc['id'] ?? 0));
 $typeLabel = \App\Models\CommercialDoc::invoiceTypeLabel($doc + ['kind' => $kind]);
-$statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato'];
+$statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato', 'emessa' => 'Emessa', 'sdi_scartata' => 'Scartata SDI'];
 $status = $statuses[(string) ($doc['status'] ?? '')] ?? (string) ($doc['status'] ?? '');
+$locked = !empty($locked);
+$missingXml = is_array($missingXml ?? null) ? $missingXml : [];
+$events = is_array($events ?? null) ? $events : [];
+$collections = is_array($collections ?? null) ? $collections : [];
+$accounts = is_array($accounts ?? null) ? $accounts : [];
+$collected = (string) ($collected ?? '0.00');
+$isFiscalDoc = $kind === 'invoice' && \App\Models\CommercialDoc::isFiscal($doc + ['kind' => $kind]);
+$isIssuedDoc = $isFiscalDoc && \App\Models\CommercialDoc::isIssued($doc);
 ?>
 <section class="card">
   <p><a href="<?= e($basePath) ?>">← Torna all’elenco</a></p>
@@ -29,6 +37,15 @@ $status = $statuses[(string) ($doc['status'] ?? '')] ?? (string) ($doc['status']
       <button class="btn btn-ghost" type="button" data-email-doc data-email-action="<?= e($basePath . '/' . (int) $doc['id'] . '/email') ?>"><?= icon('mail', 'btn-icon') ?> Email</button>
       <?php if ($canEdit): ?>
         <a class="btn btn-primary" href="<?= e($basePath . '/' . (int) $doc['id'] . '/modifica') ?>"><?= icon('pencil', 'btn-icon') ?> Modifica</a>
+      <?php endif; ?>
+      <?php if ($isFiscalDoc && !$isIssuedDoc && $isOwner): ?>
+        <form method="post" action="<?= e($basePath . '/' . (int) $doc['id'] . '/emetti') ?>">
+          <?= csrf_field() ?>
+          <button class="btn btn-accent" type="submit">Emetti fattura</button>
+        </form>
+      <?php endif; ?>
+      <?php if ($isIssuedDoc): ?>
+        <a class="btn btn-ghost" href="<?= e($basePath . '/' . (int) $doc['id'] . '/xml') ?>"><?= icon('download', 'btn-icon') ?> Scarica XML</a>
       <?php endif; ?>
     </div>
   </div>
@@ -77,6 +94,80 @@ $status = $statuses[(string) ($doc['status'] ?? '')] ?? (string) ($doc['status']
       </tbody>
     </table>
   </div>
+
+  <?php if ($isFiscalDoc && $missingXml !== []): ?>
+    <div class="alert-banner">
+      <p><strong>Dati mancanti per l’emissione</strong></p>
+      <ul>
+        <?php foreach ($missingXml as $miss): ?>
+          <li><?= e((string) $miss) ?></li>
+        <?php endforeach; ?>
+      </ul>
+      <p class="muted">Completa anagrafica azienda in Azienda → Configurazione e i dati cliente sulla bozza.</p>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($isIssuedDoc): ?>
+    <p class="muted">Scarica l’XML e caricalo sul portale Fatture e Corrispettivi dell’Agenzia delle Entrate. BizPlan non sostituisce la conservazione a norma e non invia allo SDI.</p>
+    <?php if ($locked && $isOwner): ?>
+      <form method="post" action="<?= e($basePath . '/' . (int) $doc['id'] . '/scarto-sdi') ?>">
+        <?= csrf_field() ?>
+        <button class="btn btn-ghost" type="submit" data-confirm="Segnare la fattura come scartata dallo SDI? Potrai correggerla mantenendo numero e data.">Segna scarto SDI</button>
+      </form>
+    <?php endif; ?>
+    <?php if (\App\Models\CommercialDoc::normalizeDocumentType((string) ($doc['document_type'] ?? '')) !== 'TD04' && $isOwner): ?>
+      <form method="post" action="<?= e($basePath . '/' . (int) $doc['id'] . '/nota-credito') ?>">
+        <?= csrf_field() ?>
+        <button class="btn btn-ghost" type="submit">Crea nota di credito</button>
+      </form>
+    <?php endif; ?>
+    <?php if (\App\Models\CommercialDoc::normalizeDocumentType((string) ($doc['document_type'] ?? '')) !== 'TD04'): ?>
+      <h3>Incassi</h3>
+      <p>Incassato <?= e($collected) ?> · stato <?= e((string) ($doc['collection_status'] ?? 'da_incassare')) ?></p>
+      <?php if ($accounts !== [] && $isOwner): ?>
+        <form class="form" method="post" action="<?= e($basePath . '/' . (int) $doc['id'] . '/incasso') ?>">
+          <?= csrf_field() ?>
+          <div class="commercial-pair">
+            <div class="field">
+              <label>Conto</label>
+              <select name="account_id" required>
+                <?php foreach ($accounts as $account): ?>
+                  <option value="<?= (int) $account['id'] ?>"><?= e((string) $account['name']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="field">
+              <label>Importo</label>
+              <input name="amount" inputmode="decimal" required>
+            </div>
+          </div>
+          <div class="commercial-pair">
+            <div class="field">
+              <label>Data</label>
+              <input type="date" name="collected_on" value="<?= e(date('Y-m-d')) ?>">
+            </div>
+            <div class="field">
+              <label>Note</label>
+              <input name="notes" maxlength="500">
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit">Registra incasso</button>
+        </form>
+      <?php elseif ($accounts === []): ?>
+        <p class="muted">Crea un conto in Prima nota per registrare gli incassi.</p>
+      <?php endif; ?>
+      <p><a href="/app/fatture/scadenzario">Scadenzario clienti</a> · <a href="<?= e($basePath . '/' . (int) $doc['id'] . '/sollecito') ?>">Sollecito email</a></p>
+    <?php endif; ?>
+  <?php endif; ?>
+
+  <?php if ($events !== []): ?>
+    <h3>Registro</h3>
+    <ul>
+      <?php foreach ($events as $event): ?>
+        <li><?= e((string) ($event['created_at'] ?? '')) ?> · <?= e((string) ($event['event_type'] ?? '')) ?> · <?= e((string) ($event['detail'] ?? '')) ?></li>
+      <?php endforeach; ?>
+    </ul>
+  <?php endif; ?>
 
   <?php if (trim((string) ($doc['notes'] ?? '')) !== ''): ?>
     <div style="margin-top:16px">

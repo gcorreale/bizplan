@@ -66,6 +66,7 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertSame(1, substr_count($html, 'Soggetto: Alfa Srl'));
         $this->assertStringContainsString('Subtotale Alfa Srl', $html);
         $this->assertStringContainsString('class="ledger-subject ledger-subtotal"', $html);
+        $this->assertStringContainsString('class="table-wrap ledger-table-wrap"', $html);
         $this->assertStringContainsString('Imponibile 100,00 € · Cassa 0,00 € · IVA 22,00 € · Totale 122,00 €', $html);
     }
 

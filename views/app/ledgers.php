@@ -196,7 +196,7 @@ $fmtDate = static function (string $raw): string {
     <span class="muted" data-ledger-sum-hint>Seleziona più righe per sommarne gli importi.</span>
     <span class="deadline-bulk-sum" data-ledger-sum-out hidden></span>
   </div>
-  <div class="table-wrap">
+  <div class="table-wrap ledger-table-wrap">
   <table class="table table-ledgers">
     <thead>
       <tr>

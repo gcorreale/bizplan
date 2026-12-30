@@ -1450,6 +1450,75 @@ final class DeadlineTest extends DatabaseTestCase
         $this->assertSame('/app/avvenimenti', $method->invoke($controller, $cal, '/app/scadenze'));
     }
 
+    public function testDeadlinesListOffersShareViaEmailAndWhatsApp(): void
+    {
+        $items = [[
+            'id' => 42,
+            'user_id' => 7,
+            'title' => 'Bolletta luce',
+            'description' => '',
+            'due_on' => '2026-12-20',
+            'amount' => 120.5,
+            'color' => '#C45C26',
+            'is_active' => 1,
+            'alert_muted' => 0,
+            'shared_with_family' => 0,
+            'is_completed' => 0,
+            'remind_before_minutes' => 0,
+            'remind_all_day' => 1,
+            'recipient' => 'Enel Energia',
+            'owner_name' => 'Ada',
+        ]];
+        $alerts = [];
+        $today = '2026-12-01';
+        $currentUserId = 7;
+        $authUser = ['id' => 7];
+        $showMonthTotal = false;
+        $month = '2026-12';
+        $monthTotal = ['total' => 0.0, 'count' => 0, 'with_amount' => 0];
+        $monthOptions = [];
+        $titleFilter = '';
+        $recipientFilter = '';
+        $recipientTypeFilter = '';
+        $payerFilter = '';
+        $amountFilter = '';
+        $statusFilter = 'aperte';
+        $perPage = 25;
+        $page = 1;
+        $totalRows = 1;
+        $totalPages = 1;
+        $chi = 'famiglia';
+        $scopeLabel = 'Tutta l\'azienda';
+        $shared = [['id' => 7, 'name' => 'Ada']];
+        $canEditDeadlines = true;
+        $printUrl = '/app/scadenze?stampa=1';
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadlines.php';
+        $html = (string) ob_get_clean();
+
+        $body = "Bolletta luce\nData: 20/12/2026\nImporto: 120,50 €\nDestinatario: Enel Energia";
+        $this->assertStringContainsString('title="Condividi"', $html);
+        $this->assertStringContainsString('aria-label="Condividi"', $html);
+        $this->assertStringContainsString('class="share-menu"', $html);
+        $this->assertStringContainsString('mailto:?subject=' . e(rawurlencode('Scadenza: Bolletta luce')) . '&body=' . e(rawurlencode($body)), $html);
+        $this->assertStringContainsString('https://wa.me/?text=' . e(rawurlencode($body)), $html);
+        $this->assertStringContainsString('Email', $html);
+        $this->assertStringContainsString('WhatsApp', $html);
+        $this->assertStringContainsString('title="Visualizza"', $html);
+        $this->assertStringContainsString('title="Modifica"', $html);
+        $this->assertStringContainsString('title="Duplica"', $html);
+        $this->assertStringContainsString("Condividi con l'azienda", $html);
+
+        $items[0]['user_id'] = 8;
+        $currentUserId = 7;
+        ob_start();
+        require dirname(__DIR__) . '/views/app/deadlines.php';
+        $viewOnly = (string) ob_get_clean();
+        $this->assertStringContainsString('title="Condividi"', $viewOnly);
+        $this->assertStringContainsString('https://wa.me/?text=' . e(rawurlencode($body)), $viewOnly);
+        $this->assertStringNotContainsString('title="Modifica"', $viewOnly);
+    }
+
     /** @return array{0:int,1:int} */
     private function family(): array
     {
@@ -1467,7 +1536,7 @@ final class DeadlineTest extends DatabaseTestCase
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
 
-        $this->assertStringContainsString('/assets/css/app.css?v=165', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=166', $layout);
         $this->assertStringContainsString('html { font-size: var(--fs-base); overflow-x: hidden; max-width: 100%; }', $css);
         $this->assertStringContainsString('overflow-x: hidden; overflow-x: clip;', $css);
         $this->assertStringContainsString('minmax(min(160px, 100%), 1fr)', $css);

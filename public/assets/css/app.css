@@ -4245,6 +4245,14 @@ button.biz-hero-cta {
 .share-menu { position: relative; display: inline-block; }
 .share-menu > summary { list-style: none; cursor: pointer; }
 .share-menu > summary::-webkit-details-marker { display: none; }
+.share-menu[open] { z-index: 24; }
+.card:has(.share-menu[open]),
+.table-wrap:has(.share-menu[open]),
+.deadline-row:has(.share-menu[open]),
+.table-ledgers tr:has(.share-menu[open]),
+.table-ledgers td.ledger-actions-col {
+  overflow: visible;
+}
 .share-menu-panel {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
   min-width: 160px; padding: 6px; border: 1px solid var(--line); border-radius: 12px;

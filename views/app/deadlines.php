@@ -476,6 +476,9 @@ $hasFilters = $showMonthTotal
                 $recordViewKind = 'deadline';
                 $recordViewId = (int) $row['id'];
                 require __DIR__ . '/../partials/record-view.php';
+                $shareKind = 'deadline';
+                $shareRow = $row;
+                require __DIR__ . '/../partials/record-share.php';
               ?>
               <?php if ($canManage): ?>
                 <?php if ($status === 'archived'): ?>

@@ -507,6 +507,42 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('<option value="" selected>Tutte (anche completate)</option>', $open);
     }
 
+    public function testListOffersShareViaEmailAndWhatsApp(): void
+    {
+        $row = [
+            'id' => 9,
+            'user_id' => 7,
+            'subject' => 'Alfa Srl',
+            'invoice_on' => '2026-01-10',
+            'description' => 'Fattura 10',
+            'taxable_amount' => 100,
+            'vat_amount' => 22,
+            'total_amount' => 122,
+            'debit_amount' => 122,
+            'credit_amount' => 0,
+            'balance' => 122,
+            'collection_days' => 30,
+            'payment_description' => 'Bonifico 30 gg',
+            'cost_center' => 'Sede',
+            'hide_from_family' => 0,
+            'owner_name' => 'Ada',
+        ];
+        $html = $this->render([$row]);
+        $body = "Fattura 10\nData: 10/01/2026\nImporto: 122,00 €\nSoggetto: Alfa Srl";
+        $this->assertStringContainsString('title="Condividi"', $html);
+        $this->assertStringContainsString('aria-label="Condividi"', $html);
+        $this->assertStringContainsString('class="share-menu"', $html);
+        $this->assertStringContainsString('mailto:?subject=' . e(rawurlencode('Scheda contabile: Fattura 10')) . '&body=' . e(rawurlencode($body)), $html);
+        $this->assertStringContainsString('https://wa.me/?text=' . e(rawurlencode($body)), $html);
+        $this->assertStringContainsString('Email', $html);
+        $this->assertStringContainsString('WhatsApp', $html);
+        $this->assertStringContainsString('title="Visualizza"', $html);
+        $this->assertStringContainsString('title="Modifica"', $html);
+        $this->assertStringContainsString('title="Duplica"', $html);
+        $this->assertStringContainsString('title="Elimina"', $html);
+        $this->assertStringContainsString('Subtotale Alfa Srl', $html);
+    }
+
     /**
      * @param list<array<string, mixed>> $items
      * @param array<string, mixed> $filterOverrides

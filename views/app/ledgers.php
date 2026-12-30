@@ -291,6 +291,9 @@ $fmtDate = static function (string $raw): string {
               $recordViewKind = 'ledger';
               $recordViewId = (int) $row['id'];
               require __DIR__ . '/../partials/record-view.php';
+              $shareKind = 'ledger';
+              $shareRow = $row;
+              require __DIR__ . '/../partials/record-share.php';
             ?>
             <?php if ($canManage): ?>
             <button class="btn btn-ghost btn-sm btn-icon-only<?= $completed ? '' : ' is-complete-btn' ?>" type="submit" formaction="/app/schede-contabili/<?= (int) $row['id'] ?>/completa" formmethod="post" title="<?= $completed ? 'Riapri' : 'Completata' ?>" aria-label="<?= $completed ? 'Riapri' : 'Completata' ?>"><?= icon('check', 'btn-icon') ?></button>

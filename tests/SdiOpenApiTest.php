@@ -43,7 +43,7 @@ final class SdiOpenApiTest extends DatabaseTestCase
         $this->assertTrue(Database::tableExists('sdi_received_invoices'));
         $this->assertTrue(Database::tableExists('commercial_docs'));
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(65, (int) ($version['v'] ?? 0));
+        $this->assertSame(66, (int) ($version['v'] ?? 0));
         Database::migrate();
         $this->assertTrue(Database::tableExists('sdi_usage'));
     }

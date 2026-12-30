@@ -33,6 +33,9 @@ final class Seeder
         if (Settings::get('auth_login_title') === 'Bentornato nella tua casa digitale.') {
             Settings::put('auth_login_title', Settings::defaults()['auth_login_title']);
         }
+        if (Settings::get('cookie_analytics_text') === 'Conteggio anonimo delle pagine pubbliche, senza nome e senza IP in chiaro.') {
+            Settings::put('cookie_analytics_text', Settings::defaults()['cookie_analytics_text']);
+        }
         if (Settings::get('theme_version', '') !== '3') {
             if (in_array(Settings::get('font_heading', ''), ['', 'Literata'], true)) {
                 Settings::put('font_heading', 'Plus Jakarta Sans');

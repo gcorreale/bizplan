@@ -42,7 +42,7 @@ final class ListFilterEnterTest extends TestCase
             $root . '/app/budgets.php' => ['class="inline"', 'type="submit"'],
             $root . '/app/dashboard.php' => ['class="filters"', 'Applica filtri'],
             $root . '/admin/users.php' => ['class="form admin-users-filters"', 'type="submit"'],
-            $root . '/admin/visits.php' => ['class="visit-filters"', 'type="submit"'],
+            $root . '/admin/visits.php' => ['class="visit-filters"', 'type="submit"', '<th>IP</th>'],
             $root . '/admin/stats.php' => ['class="filters"', 'Applica filtri'],
         ];
 

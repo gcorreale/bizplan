@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS visits (
     path TEXT NOT NULL,
     method TEXT NOT NULL,
     ip_hash TEXT NOT NULL,
+    ip TEXT DEFAULT '',
     user_agent TEXT DEFAULT '',
     referer TEXT DEFAULT '',
     user_id INTEGER,

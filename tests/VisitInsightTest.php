@@ -43,6 +43,7 @@ final class VisitInsightTest extends DatabaseTestCase
             'path' => '/',
             'method' => 'GET',
             'ip_hash' => 'hash-it',
+            'ip' => '79.32.10.20',
             'user_agent' => 'test',
             'referer' => 'https://www.google.com/search',
             'visited_at' => date('Y-m-d H:i:s'),
@@ -68,6 +69,7 @@ final class VisitInsightTest extends DatabaseTestCase
         $report = Visit::report($filters);
         $this->assertSame(1, $report['visits']);
         $this->assertSame('/', $report['latest'][0]['path']);
+        $this->assertSame('79.32.10.20', $report['latest'][0]['ip']);
         $this->assertSame('it', $report['countries'][0]['key']);
         $this->assertSame(2, array_sum(array_map(static fn (array $row): int => (int) $row['total'], $report['countries'])));
 
@@ -75,5 +77,46 @@ final class VisitInsightTest extends DatabaseTestCase
         $this->assertStringContainsString('paese=us', $svg);
         $this->assertStringContainsString('class="map-country is-on"', $svg);
         $this->assertStringNotContainsString('paese=it', $svg);
+    }
+
+    public function testVisitIpColumnIsAddedWithoutInventingOldAddresses(): void
+    {
+        $this->assertTrue(\App\Core\Database::columnExists('visits', 'ip'));
+        \App\Core\Database::execute(
+            'INSERT INTO visits (path, method, ip_hash, user_agent, referer, visited_at, country, browser, os, device)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            ['/vecchia', 'GET', 'hash-old', 'test', '', date('Y-m-d H:i:s'), 'it', 'chrome', 'windows', 'computer']
+        );
+        Visit::record([
+            'path' => '/nuova',
+            'method' => 'GET',
+            'ip_hash' => 'hash-new',
+            'ip' => '203.0.113.10',
+            'user_agent' => 'test',
+            'referer' => '',
+            'visited_at' => date('Y-m-d H:i:s'),
+            'country' => 'us',
+            'browser' => 'firefox',
+            'os' => 'linux',
+            'device' => 'computer',
+        ]);
+
+        $old = \App\Core\Database::fetch('SELECT ip FROM visits WHERE path = ?', ['/vecchia']);
+        $this->assertSame('', (string) ($old['ip'] ?? ''));
+        $filters = Visit::filtersFrom(new Request('GET', '/admin/visite', ['periodo' => 'tutto'], [], []));
+        $report = Visit::report($filters);
+        $byPath = [];
+        foreach ($report['latest'] as $row) {
+            $byPath[(string) $row['path']] = (string) ($row['ip'] ?? '');
+        }
+        $this->assertSame('', $byPath['/vecchia']);
+        $this->assertSame('203.0.113.10', $byPath['/nuova']);
+
+        $view = (string) file_get_contents(dirname(__DIR__) . '/views/admin/visits.php');
+        $this->assertStringContainsString('<th>IP</th>', $view);
+        $this->assertStringContainsString("\$ip !== '' ? \$ip : '—'", $view);
+        $public = (string) file_get_contents(dirname(__DIR__) . '/views/public/home.php');
+        $this->assertStringNotContainsString('$row[\'ip\']', $public);
+        $this->assertStringNotContainsString('<th>IP</th>', $public);
     }
 }

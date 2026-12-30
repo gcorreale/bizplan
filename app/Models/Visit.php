@@ -12,7 +12,7 @@ final class Visit extends Model
 {
     protected static string $table = 'visits';
     protected static array $fillable = [
-        'path', 'method', 'ip_hash', 'user_agent', 'referer', 'user_id', 'visited_at',
+        'path', 'method', 'ip_hash', 'ip', 'user_agent', 'referer', 'user_id', 'visited_at',
         'country', 'browser', 'os', 'device',
     ];
 

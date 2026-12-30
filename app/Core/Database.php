@@ -314,6 +314,9 @@ final class Database
             65 => static function (): void {
                 self::ensureSdiOpenApi();
             },
+            66 => static function (): void {
+                self::ensureVisitIpColumn();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -325,7 +328,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 65) {
+                if ($version >= 48 && $version <= 66) {
                     // Outlook / archive-remind / event cost center / schede / allegati / URL / reminder eventi / is_active eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -499,6 +502,11 @@ final class Database
             self::ensureSdiOpenApi();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureSdiOpenApi fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureVisitIpColumn();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureVisitIpColumn fallito: ' . $e->getMessage());
         }
         Seeder::run();
     }
@@ -3346,6 +3354,16 @@ final class Database
                     UNIQUE (household_id, environment, month)
                 )');
         }
+    }
+
+    /** Schema v66: IP in chiaro delle visite, visibile solo in amministrazione. */
+    private static function ensureVisitIpColumn(): void
+    {
+        if (!self::tableExists('visits')) {
+            return;
+        }
+        $definition = self::driver() === 'mysql' ? "VARCHAR(45) NOT NULL DEFAULT ''" : "TEXT DEFAULT ''";
+        self::ensureColumn('visits', 'ip', $definition);
     }
 
     private static function ensureColumn(string $table, string $column, string $definition): void

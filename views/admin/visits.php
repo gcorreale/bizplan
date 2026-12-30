@@ -141,7 +141,7 @@ $topBrowserLabel = is_array($topBrowser) ? UserAgent::browser((string) $topBrows
       $code = (string) $row['key'];
       return $query(['paese' => $selected === $code ? '' : $code]);
   }); ?>
-  <p class="visit-note">L’indirizzo IP resta solo in forma hashata. Il paese si ricava al momento della visita dai dati GeoIP locali. Dietro nginx/Cloudflare serve l’IP reale del visitatore (l’app usa già <code>X-Forwarded-For</code> / <code>CF-Connecting-IP</code> quando il proxy è locale). Le visite già registrate senza paese non si possono ricostruire.</p>
+  <p class="visit-note">L’indirizzo IP è visibile in questa pagina solo all’amministrazione, per le visite nuove. Le visite già registrate senza IP mostrano un trattino e non si possono ricostruire. L’hash dell’IP resta per il conteggio dei visitatori. Il paese si ricava al momento della visita dai dati GeoIP locali. Dietro nginx/Cloudflare serve l’IP reale del visitatore (l’app usa già <code>X-Forwarded-For</code> / <code>CF-Connecting-IP</code> quando il proxy è locale). Le visite già registrate senza paese non si possono ricostruire.</p>
 </section>
 
 <div class="grid-2" style="margin-top:18px">
@@ -225,13 +225,14 @@ $topBrowserLabel = is_array($topBrowser) ? UserAgent::browser((string) $topBrows
     <p class="muted">Nessuna visita con questi filtri.</p>
   <?php else: ?>
     <table class="table">
-      <thead><tr><th>Quando</th><th>Pagina</th><th>Paese</th><th>Browser</th><th>Dispositivo</th><th>Sorgente</th></tr></thead>
+      <thead><tr><th>Quando</th><th>Pagina</th><th>Paese</th><th>Browser</th><th>Dispositivo</th><th>Sorgente</th><th>IP</th></tr></thead>
       <tbody>
       <?php foreach ($report['latest'] as $row):
         $stamp = strtotime((string) $row['visited_at']);
         $when = $stamp ? date('d/m/Y H:i', $stamp) : (string) $row['visited_at'];
         $ref = trim((string) ($row['referer'] ?? ''));
         $host = $ref !== '' ? (parse_url($ref, PHP_URL_HOST) ?: $ref) : 'Diretto';
+        $ip = trim((string) ($row['ip'] ?? ''));
       ?>
         <tr>
           <td><?= e($when) ?></td>
@@ -240,6 +241,7 @@ $topBrowserLabel = is_array($topBrowser) ? UserAgent::browser((string) $topBrows
           <td><?= e(UserAgent::browser((string) ($row['browser'] ?? ''))) ?> · <?= e(UserAgent::system((string) ($row['os'] ?? ''))) ?></td>
           <td><?= e(UserAgent::device((string) ($row['device'] ?? ''))) ?></td>
           <td><?= e((string) $host) ?></td>
+          <td><?= e($ip !== '' ? $ip : '—') ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

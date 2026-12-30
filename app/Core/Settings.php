@@ -91,7 +91,7 @@ final class Settings
             'analytics_enabled' => '1',
             'cookie_title' => 'Cookie di BizPlan',
             'cookie_text' => 'Usiamo cookie tecnici per l\'accesso. Statistiche e profilazione partono solo se li accetti.',
-            'cookie_analytics_text' => 'Conteggio anonimo delle pagine pubbliche, senza nome e senza IP in chiaro.',
+            'cookie_analytics_text' => 'Conteggio delle pagine pubbliche. L’indirizzo IP è visibile solo in amministrazione.',
             'cookie_profiling_text' => 'Permette i sondaggi brevi nell\'area personale, per capire come usi BizPlan.',
             'app_version' => 'V. 1.0',
             'about_text' => '<p>BizPlan riunisce clienti, appuntamenti, rapportini, spese e budget dell\'azienda in un unico spazio.</p><p>Ogni persona ha il proprio account. Il referente invita gli altri: calendario, spese e budget si condividono solo dopo che l\'invito viene accettato. I conti restano di chi li ha creati.</p>',

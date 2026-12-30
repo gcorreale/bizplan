@@ -31,10 +31,12 @@ final class VisitLogger
         }
         $user = Auth::user();
         $agent = UserAgent::parse($request->userAgent());
+        $ip = substr($request->ip(), 0, 45);
         Visit::record([
             'path' => substr($path, 0, 255),
             'method' => $request->method(),
             'ip_hash' => hash('sha256', $request->ip() . ($_ENV['APP_KEY'] ?? 'fp')),
+            'ip' => $ip,
             'user_agent' => $request->userAgent(),
             'referer' => $request->referer(),
             'user_id' => $user['id'] ?? null,

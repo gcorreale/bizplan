@@ -208,6 +208,7 @@ final class HouseholdAccess
             '/app/preventivi' => 'quotes',
             '/app/ordini' => 'orders',
             '/app/fatture' => 'invoices',
+            '/app/fatture-fornitori' => 'invoices',
             '/app/ddt' => 'ddt',
             '/app/commesse' => 'jobs',
             '/app/bacheca' => 'board',

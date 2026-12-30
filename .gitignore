@@ -5,6 +5,7 @@
 /storage/cache/*
 /storage/mail/*
 /storage/imports/*
+/storage/supplier-invoices/*
 /public/uploads/logo/*
 /public/uploads/pages/*
 /public/uploads/files/*
@@ -32,6 +33,7 @@ Thumbs.db
 !/storage/cache/icons/.gitkeep
 !/storage/mail/.gitkeep
 !/storage/imports/.gitkeep
+!/storage/supplier-invoices/.gitkeep
 !/public/uploads/logo/.gitkeep
 !/public/uploads/pages/.gitkeep
 !/public/uploads/files/.gitkeep

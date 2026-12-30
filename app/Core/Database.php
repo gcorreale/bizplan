@@ -317,6 +317,9 @@ final class Database
             66 => static function (): void {
                 self::ensureVisitIpColumn();
             },
+            67 => static function (): void {
+                self::ensureSupplierInvoices();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -328,7 +331,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 66) {
+                if ($version >= 48 && $version <= 67) {
                     // Outlook / archive-remind / event cost center / schede / allegati / URL / reminder eventi / is_active eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -507,6 +510,11 @@ final class Database
             self::ensureVisitIpColumn();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureVisitIpColumn fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureSupplierInvoices();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureSupplierInvoices fallito: ' . $e->getMessage());
         }
         Seeder::run();
     }
@@ -3364,6 +3372,91 @@ final class Database
         }
         $definition = self::driver() === 'mysql' ? "VARCHAR(45) NOT NULL DEFAULT ''" : "TEXT DEFAULT ''";
         self::ensureColumn('visits', 'ip', $definition);
+    }
+
+    /**
+     * Schema v67: fatture fornitori nello stesso archivio delle passive SDI.
+     * Solo colonne e tabelle nuove: le fatture già ricevute restano.
+     */
+    public static function ensureSupplierInvoices(): void
+    {
+        self::ensureSdiOpenApi();
+        $mysql = self::driver() === 'mysql';
+        $text = "TEXT NOT NULL DEFAULT ''";
+        $flag = $mysql ? 'TINYINT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0';
+        $intNull = $mysql ? 'INT NULL' : 'INTEGER';
+        if (self::tableExists('sdi_received_invoices')) {
+            foreach ([
+                'origin' => $mysql ? "VARCHAR(16) NOT NULL DEFAULT 'sdi'" : "TEXT NOT NULL DEFAULT 'sdi'",
+                'document_type' => $mysql ? "VARCHAR(8) NOT NULL DEFAULT 'TD01'" : "TEXT NOT NULL DEFAULT 'TD01'",
+                'payment_status' => $mysql ? "VARCHAR(20) NOT NULL DEFAULT 'da_pagare'" : "TEXT NOT NULL DEFAULT 'da_pagare'",
+                'taxable_amount' => $text,
+                'vat_amount' => $text,
+                'lines_json' => $mysql ? "TEXT NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT '[]'",
+                'summaries_json' => $mysql ? "TEXT NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT '[]'",
+                'installments_json' => $mysql ? "TEXT NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT '[]'",
+                'payment_method' => $text,
+                'notes' => $text,
+                'attachment_path' => $text,
+                'attachment_name' => $text,
+                'attachment_mime' => $text,
+                'original_filename' => $text,
+                'original_path' => $text,
+                'recipient_vat' => $text,
+                'recipient_tax_code' => $text,
+            ] as $col => $definition) {
+                self::ensureColumn('sdi_received_invoices', $col, $definition);
+            }
+            self::ensureColumn('sdi_received_invoices', 'category_id', $intNull);
+            self::ensureColumn('sdi_received_invoices', 'job_id', $intNull);
+            self::ensureColumn('sdi_received_invoices', 'duplicate_of_id', $intNull);
+            self::ensureColumn('sdi_received_invoices', 'user_id', $intNull);
+            self::ensureColumn('sdi_received_invoices', 'linked_transaction_id', $intNull);
+            self::ensureColumn('sdi_received_invoices', 'recipient_mismatch', $flag);
+            self::ensureColumn('sdi_received_invoices', 'warehouse_loaded', $flag);
+            self::ensureColumn('sdi_received_invoices', 'updated_at', $mysql ? 'DATETIME NULL' : 'TEXT');
+            self::execute("UPDATE sdi_received_invoices SET origin = 'sdi' WHERE origin IS NULL OR origin = ''");
+            self::execute("UPDATE sdi_received_invoices SET document_type = 'TD01' WHERE document_type IS NULL OR document_type = ''");
+            self::execute("UPDATE sdi_received_invoices SET payment_status = 'da_pagare' WHERE payment_status IS NULL OR payment_status = ''");
+        }
+        if (self::tableExists('deadlines')) {
+            self::ensureColumn('deadlines', 'supplier_invoice_id', $intNull);
+        }
+        if (self::tableExists('transactions')) {
+            self::ensureColumn('transactions', 'supplier_invoice_id', $intNull);
+            self::ensureColumn('transactions', 'supplier_payment_id', $intNull);
+        }
+        if (!self::tableExists('supplier_invoice_payments')) {
+            self::pdo()->exec($mysql
+                ? 'CREATE TABLE IF NOT EXISTS supplier_invoice_payments (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    invoice_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    account_id INT NOT NULL DEFAULT 0,
+                    transaction_id INT NULL,
+                    deadline_id INT NULL,
+                    amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+                    paid_on VARCHAR(16) NOT NULL DEFAULT \'\',
+                    notes TEXT NOT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_sup_pay_inv (invoice_id, id),
+                    INDEX idx_sup_pay_house (household_id, id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS supplier_invoice_payments (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    household_id INTEGER NOT NULL,
+                    invoice_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    account_id INTEGER NOT NULL DEFAULT 0,
+                    transaction_id INTEGER,
+                    deadline_id INTEGER,
+                    amount REAL NOT NULL DEFAULT 0,
+                    paid_on TEXT NOT NULL DEFAULT \'\',
+                    notes TEXT NOT NULL DEFAULT \'\',
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )');
+        }
     }
 
     private static function ensureColumn(string $table, string $column, string $definition): void

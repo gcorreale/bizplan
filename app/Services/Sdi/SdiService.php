@@ -12,11 +12,13 @@ use App\Models\Contact;
 use App\Models\Deadline;
 use App\Models\Household;
 use App\Models\User;
+use App\Services\FatturaPaReader;
 use App\Services\FatturaPaValidator;
 use App\Services\InvoiceIssuer;
 use App\Services\InvoiceXmlExporter;
 use App\Services\ItalianFiscalId;
 use App\Services\SecretBox;
+use App\Services\SupplierInvoiceArchive;
 
 final class SdiService
 {
@@ -830,41 +832,46 @@ final class SdiService
         if ($download['ok']) {
             $xml = $download['body'];
         }
-        $parsed = self::parseInvoiceXml($xml, is_array($payload) ? $payload : []);
-        $dupBiz = Database::fetch(
-            'SELECT id FROM sdi_received_invoices WHERE household_id = ? AND supplier_vat = ? AND invoice_number = ? AND invoice_date = ? LIMIT 1',
-            [$hid, $parsed['supplier_vat'], $parsed['number'], $parsed['date']]
-        );
-        if ($dupBiz !== null) {
-            return;
-        }
         $owner = Database::fetch(
             'SELECT user_id FROM household_users WHERE household_id = ? AND role = ? LIMIT 1',
             [$hid, 'owner']
         );
         $ownerId = (int) ($owner['user_id'] ?? 0);
-        $contactId = self::matchOrCreateSupplier($ownerId, $parsed);
-        $deadlineId = self::createPaymentDeadline($ownerId, $parsed, $contactId);
-        Database::insert(
-            'INSERT INTO sdi_received_invoices (household_id, environment, uuid, supplier_name, supplier_vat, invoice_number, invoice_date, total_amount, xml_body, payload_json, contact_id, deadline_id, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [
-                $hid,
-                $environment,
-                $uuid,
-                $parsed['supplier_name'],
-                $parsed['supplier_vat'],
-                $parsed['number'],
-                $parsed['date'],
-                $parsed['total'],
-                $xml,
-                json_encode($invoice, JSON_UNESCAPED_UNICODE) ?: '',
-                $contactId,
-                $deadlineId,
-                date('Y-m-d H:i:s'),
-            ]
-        );
-        self::incrementUsage($hid, $environment, 'receive');
+        $parsedFull = null;
+        if ($xml !== '') {
+            try {
+                $parsedFull = FatturaPaReader::parseFirst($xml);
+            } catch (\Throwable) {
+                $parsedFull = null;
+            }
+        }
+        $parsed = self::parseInvoiceXml($xml, is_array($payload) ? $payload : []);
+        $saved = SupplierInvoiceArchive::save($hid, $ownerId, [
+            'origin' => 'sdi',
+            'environment' => $environment,
+            'uuid' => $uuid,
+            'document_type' => (string) ($parsedFull['document_type'] ?? 'TD01'),
+            'invoice_number' => (string) (($parsedFull['number'] ?? '') !== '' ? $parsedFull['number'] : ($parsed['number'] !== '' ? $parsed['number'] : $uuid)),
+            'invoice_date' => (string) ($parsedFull['date'] ?? $parsed['date']),
+            'supplier_name' => (string) ($parsedFull['supplier_name'] ?? $parsed['supplier_name']),
+            'supplier_vat' => (string) ($parsedFull['supplier_vat'] ?? $parsed['supplier_vat']),
+            'recipient_vat' => (string) ($parsedFull['recipient_vat'] ?? $fiscal),
+            'recipient_tax_code' => (string) ($parsedFull['recipient_tax_code'] ?? ''),
+            'lines' => $parsedFull['lines'] ?? [],
+            'summaries' => $parsedFull['summaries'] ?? [],
+            'installments' => $parsedFull['installments'] ?? [['due_on' => $parsed['due'], 'amount' => $parsed['total']]],
+            'payment_method' => (string) ($parsedFull['payment_method'] ?? ''),
+            'taxable' => (string) ($parsedFull['taxable'] ?? '0'),
+            'vat' => (string) ($parsedFull['vat'] ?? '0'),
+            'total' => (string) ($parsedFull['total'] ?? $parsed['total']),
+            'xml_body' => $xml,
+            'payload_json' => json_encode($invoice, JSON_UNESCAPED_UNICODE) ?: '',
+            'create_supplier' => true,
+            'attachments' => $parsedFull['attachments'] ?? [],
+        ]);
+        if (!empty($saved['created'])) {
+            self::incrementUsage($hid, $environment, 'receive');
+        }
     }
 
     /**
@@ -882,28 +889,17 @@ final class SdiService
             'due' => '',
         ];
         if ($xml !== '') {
-            $prev = libxml_use_internal_errors(true);
-            $sx = simplexml_load_string($xml);
-            libxml_use_internal_errors($prev);
-            if ($sx !== false) {
-                $sx->registerXPathNamespace('p', 'http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2');
-                $denom = $sx->xpath('//*[local-name()="CedentePrestatore"]/*[local-name()="DatiAnagrafici"]/*[local-name()="Anagrafica"]/*[local-name()="Denominazione"]');
-                $nome = $sx->xpath('//*[local-name()="CedentePrestatore"]/*[local-name()="DatiAnagrafici"]/*[local-name()="Anagrafica"]/*[local-name()="Nome"]');
-                $cognome = $sx->xpath('//*[local-name()="CedentePrestatore"]/*[local-name()="DatiAnagrafici"]/*[local-name()="Anagrafica"]/*[local-name()="Cognome"]');
-                $vat = $sx->xpath('//*[local-name()="CedentePrestatore"]/*[local-name()="DatiAnagrafici"]/*[local-name()="IdFiscaleIVA"]/*[local-name()="IdCodice"]');
-                $num = $sx->xpath('//*[local-name()="DatiGeneraliDocumento"]/*[local-name()="Numero"]');
-                $date = $sx->xpath('//*[local-name()="DatiGeneraliDocumento"]/*[local-name()="Data"]');
-                $tot = $sx->xpath('//*[local-name()="DatiGeneraliDocumento"]/*[local-name()="ImportoTotaleDocumento"]');
-                $due = $sx->xpath('//*[local-name()="DataScadenzaPagamento"]');
-                $out['supplier_name'] = trim((string) ($denom[0] ?? ''));
-                if ($out['supplier_name'] === '') {
-                    $out['supplier_name'] = trim((string) ($cognome[0] ?? '') . ' ' . (string) ($nome[0] ?? ''));
-                }
-                $out['supplier_vat'] = ItalianFiscalId::normalizeVat((string) ($vat[0] ?? ''));
-                $out['number'] = trim((string) ($num[0] ?? ''));
-                $out['date'] = trim((string) ($date[0] ?? $out['date']));
-                $out['total'] = trim((string) ($tot[0] ?? '0.00'));
-                $out['due'] = trim((string) ($due[0] ?? ''));
+            try {
+                $parsed = FatturaPaReader::parseFirst($xml);
+                $out['supplier_name'] = (string) ($parsed['supplier_name'] ?? '');
+                $out['supplier_vat'] = (string) ($parsed['supplier_vat'] ?? '');
+                $out['number'] = (string) ($parsed['number'] ?? '');
+                $out['date'] = (string) ($parsed['date'] ?? $out['date']);
+                $out['total'] = (string) ($parsed['total'] ?? '0.00');
+                $due = (string) (($parsed['installments'][0]['due_on'] ?? '') ?: '');
+                $out['due'] = $due;
+            } catch (\Throwable) {
+                // XML non leggibile: si usa il payload OpenAPI.
             }
         }
         if ($out['supplier_name'] === '' && $payload !== []) {

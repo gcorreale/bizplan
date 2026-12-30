@@ -15,6 +15,7 @@ final class Transaction extends UserScopedModel
         'user_id', 'account_id', 'category_id', 'member_id', 'type', 'amount', 'description', 'payment_method',
         'occurred_on', 'transfer_to_user_id', 'transfer_to_account_id', 'hide_from_family', 'to_cash',
         'commercial_doc_id', 'invoice_collection_id', 'job_id',
+        'supplier_invoice_id', 'supplier_payment_id',
     ];
 
     /** @return list<array<string, mixed>> */

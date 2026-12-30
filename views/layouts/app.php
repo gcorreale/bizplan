@@ -41,6 +41,10 @@ $links += [
     'app.commercial-doc-form' => ['/app/preventivi', 'Preventivi', 'invoice'],
     'app.orders' => ['/app/ordini', 'Ordini clienti', 'cart'],
     'app.invoices' => ['/app/fatture', 'Fatture', 'invoice'],
+    'app.supplier-invoices' => ['/app/fatture-fornitori', 'Fatture fornitori', 'invoice'],
+    'app.supplier-invoice-form' => ['/app/fatture-fornitori', 'Fatture fornitori', 'invoice'],
+    'app.supplier-invoice-show' => ['/app/fatture-fornitori', 'Fatture fornitori', 'invoice'],
+    'app.supplier-invoice-import' => ['/app/fatture-fornitori', 'Fatture fornitori', 'invoice'],
     'app.ddt' => ['/app/ddt', 'DDT', 'page'],
     'app.jobs' => ['/app/commesse', 'Commesse', 'clipboard'],
     'app.job-form' => ['/app/commesse', 'Commesse', 'clipboard'],
@@ -84,6 +88,7 @@ $navHints = [
     '/app/preventivi' => 'Offerte ai clienti',
     '/app/ordini' => 'Ordini ricevuti',
     '/app/fatture' => 'Fatture emesse',
+    '/app/fatture-fornitori' => 'Fatture ricevute dai fornitori',
     '/app/ddt' => 'Documenti di trasporto',
     '/app/commesse' => 'Cantieri, costi e documenti',
     '/app/budget' => 'Limiti di spesa',
@@ -105,7 +110,7 @@ $navHints = [
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($title ?? 'Area personale') ?> — <?= e(Settings::get('site_name', 'BizPlan')) ?></title>
     <?php head_icons(); ?>
-    <link rel="stylesheet" href="/assets/css/app.css?v=169">
+    <link rel="stylesheet" href="/assets/css/app.css?v=170">
     <?php require __DIR__ . '/../partials/theme.php'; ?>
 </head>
 <body class="has-app-nav">

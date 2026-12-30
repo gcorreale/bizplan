@@ -290,6 +290,12 @@ final class ContactController
             'showBirthdays' => Household::showBirthdays($uid),
             'storageUsed' => StorageQuota::usedBytes($uid),
             'storageQuota' => StorageQuota::quotaBytes($uid),
+            'supplierInvoices' => HouseholdAccess::can($uid, 'invoices', HouseholdAccess::ACTION_VIEW)
+                ? \App\Services\SupplierInvoiceArchive::forContact(Household::ensure($uid), (int) $contact['id'])
+                : [],
+            'supplierBalance' => HouseholdAccess::can($uid, 'invoices', HouseholdAccess::ACTION_VIEW)
+                ? \App\Services\SupplierInvoiceArchive::supplierBalance(Household::ensure($uid), (int) $contact['id'])
+                : '0.00',
         ], 'app');
     }
 

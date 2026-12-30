@@ -100,43 +100,16 @@ final class SdiController
 
     public function received(Request $request): void
     {
-        $uid = Auth::userId();
-        if (!SdiService::userFeaturesVisible($uid)) {
-            Response::redirect('/app/fatture');
-        }
-        HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_VIEW, '/app/fatture');
-        View::render('app.sdi-received', [
-            'title' => 'Fatture passive SDI',
-            'items' => SdiService::receivedForHousehold(Household::ensure($uid)),
-        ], 'app');
+        Response::redirect('/app/fatture-fornitori');
     }
 
     public function receivedShow(Request $request): void
     {
-        $uid = Auth::userId();
-        if (!SdiService::userFeaturesVisible($uid)) {
-            Response::abort(404);
-        }
-        HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_VIEW, '/app/fatture');
-        $row = SdiService::receivedOwned((int) $request->param('id'), Household::ensure($uid));
-        if ($row === null) {
-            Response::abort(404);
-        }
-        View::render('app.sdi-received-show', [
-            'title' => 'Fattura passiva',
-            'item' => $row,
-        ], 'app');
+        Response::redirect('/app/fatture-fornitori/' . (int) $request->param('id'));
     }
 
     public function receivedXml(Request $request): void
     {
-        $uid = Auth::userId();
-        HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_VIEW, '/app/fatture');
-        $row = SdiService::receivedOwned((int) $request->param('id'), Household::ensure($uid));
-        if ($row === null) {
-            Response::abort(404);
-        }
-        $name = 'fattura-passiva-' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row['invoice_number'] ?: $row['uuid'])) . '.xml';
-        Response::download((string) ($row['xml_body'] ?? ''), $name, 'application/xml; charset=UTF-8');
+        Response::redirect('/app/fatture-fornitori/' . (int) $request->param('id') . '/xml');
     }
 }

@@ -5725,3 +5725,5 @@ html[data-theme="dark"] {
 .forecast-overdue { margin: 12px 0; padding-top: 8px; border-top: 1px solid var(--line); }
 .forecast-warn-row td { background: color-mix(in srgb, var(--clay) 12%, transparent); }
 .check-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.supplier-line-row, .supplier-preview-item { margin: 12px 0; padding: 12px 0; border-top: 1px solid var(--line); }
+.supplier-preview-item:first-of-type { border-top: 0; }

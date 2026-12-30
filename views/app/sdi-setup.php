@@ -30,5 +30,5 @@ $recipient = (string) ($recipient ?? 'JKKZDGR');
     <?php endif; ?>
   <?php endif; ?>
   <p>Quota mese: <?= (int) ($quota['used'] ?? 0) ?> / <?= (int) ($quota['quota'] ?? 0) ?></p>
-  <p><a href="/app/fatture/passive">Fatture passive ricevute</a></p>
+  <p><a href="/app/fatture-fornitori">Fatture fornitori</a></p>
 </section>

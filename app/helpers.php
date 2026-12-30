@@ -192,6 +192,7 @@ function module_for_path(string $path): ?string
         '/app/preventivi' => 'quotes',
         '/app/ordini' => 'orders',
         '/app/fatture' => 'invoices',
+        '/app/fatture-fornitori' => 'invoices',
         '/app/ddt' => 'ddt',
         '/app/commesse' => 'jobs',
         default => null,

@@ -19,7 +19,7 @@ final class Deadline extends UserScopedModel
         'recipient', 'recipient_type', 'cost_center', 'url', 'payer_mode', 'payer_user_id', 'payer_other',
         'is_completed', 'prevent_auto_complete',
         'is_archived', 'archive_folder_id', 'archived_at',
-        'commercial_doc_id', 'invoice_installment',
+        'commercial_doc_id', 'invoice_installment', 'supplier_invoice_id',
     ];
 
     /**

@@ -337,6 +337,28 @@ $websiteHref = $website !== '' ? (preg_match('#^https?://#i', $website) ? $websi
     <?php endif; ?>
   </div>
 
+  <?php
+    $supplierInvoices = is_array($supplierInvoices ?? null) ? $supplierInvoices : [];
+    $supplierBalance = (string) ($supplierBalance ?? '0.00');
+  ?>
+  <?php if ($supplierInvoices !== []): ?>
+    <div class="contact-supplier-invoices">
+      <h3>Fatture fornitore</h3>
+      <p>Saldo da pagare: <strong><?= e($supplierBalance) ?></strong></p>
+      <ul>
+        <?php foreach ($supplierInvoices as $inv): ?>
+          <?php if ((int) ($inv['duplicate_of_id'] ?? 0) > 0) { continue; } ?>
+          <li>
+            <a href="/app/fatture-fornitori/<?= (int) $inv['id'] ?>"><?= e((string) ($inv['invoice_number'] ?? '')) ?></a>
+            · <?= e((string) ($inv['invoice_date'] ?? '')) ?>
+            · <?= e((string) ($inv['total_amount'] ?? '')) ?>
+            · residuo <?= e((string) ($inv['remaining_amount'] ?? '')) ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    </div>
+  <?php endif; ?>
+
   <?php if ($hasPos): ?>
     <div class="contact-map-block">
       <div class="section-head">

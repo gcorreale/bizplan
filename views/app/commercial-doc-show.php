@@ -123,7 +123,7 @@ $sdiLatest = $sdiTransmissions[0] ?? null;
   <?php endif; ?>
 
   <?php if ($sdiVisible): ?>
-    <p><a href="/app/fatture/sdi">Configura SDI</a> · <a href="/app/fatture/passive">Fatture passive</a> · codice destinatario <?= e($sdiRecipient) ?></p>
+    <p><a href="/app/fatture/sdi">Configura SDI</a> · codice destinatario <?= e($sdiRecipient) ?></p>
   <?php endif; ?>
 
   <?php if ($isIssuedDoc): ?>

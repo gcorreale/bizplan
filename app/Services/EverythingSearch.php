@@ -115,6 +115,7 @@ final class EverythingSearch
                 'exclude' => [
                     'id', 'user_id', 'installment_group_id', 'payer_user_id', 'archive_folder_id',
                     'archived_at', 'created_at', 'updated_at', 'commercial_doc_id', 'invoice_installment',
+                    'supplier_invoice_id',
                 ],
             ],
             'deadline_attachments' => [
@@ -166,6 +167,7 @@ final class EverythingSearch
                     'id', 'user_id', 'account_id', 'category_id', 'member_id',
                     'transfer_to_user_id', 'transfer_to_account_id', 'created_at', 'updated_at',
                     'commercial_doc_id', 'invoice_collection_id', 'job_id',
+                    'supplier_invoice_id', 'supplier_payment_id',
                 ],
             ],
             'transaction_attachments' => [

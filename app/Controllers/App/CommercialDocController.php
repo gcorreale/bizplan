@@ -561,9 +561,15 @@ final class CommercialDocController
         HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_VIEW, '/app/fatture');
         $hid = Household::ensure($uid);
         $ids = HouseholdAccess::visibleMemberIds($uid, 'invoices');
+        $tipo = $request->string('tipo');
+        if (!in_array($tipo, ['incassi', 'pagamenti', ''], true)) {
+            $tipo = '';
+        }
         View::render('app.invoice-ledger', [
-            'title' => 'Scadenzario clienti',
+            'title' => 'Scadenzario',
             'items' => InvoiceCollections::ledger($ids, $hid),
+            'payments' => \App\Services\SupplierInvoicePayments::ledger($hid),
+            'tipo' => $tipo,
             'canEdit' => HouseholdAccess::can($uid, 'invoices', HouseholdAccess::ACTION_EDIT),
         ], 'app');
     }

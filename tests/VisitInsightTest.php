@@ -115,8 +115,83 @@ final class VisitInsightTest extends DatabaseTestCase
         $view = (string) file_get_contents(dirname(__DIR__) . '/views/admin/visits.php');
         $this->assertStringContainsString('<th>IP</th>', $view);
         $this->assertStringContainsString("\$ip !== '' ? \$ip : '—'", $view);
+        $this->assertStringContainsString('role="tablist"', $view);
+        $this->assertStringContainsString('Risultati per pagina', $view);
+        $this->assertStringContainsString('name="pagina"', $view);
+        $this->assertStringContainsString('name="sorgente"', $view);
+        $this->assertStringContainsString('name="ip"', $view);
         $public = (string) file_get_contents(dirname(__DIR__) . '/views/public/home.php');
         $this->assertStringNotContainsString('$row[\'ip\']', $public);
         $this->assertStringNotContainsString('<th>IP</th>', $public);
+    }
+
+    public function testVisitorListFiltersAndPaginates(): void
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            Visit::record([
+                'path' => $i <= 12 ? '/privacy' : '/',
+                'method' => 'GET',
+                'ip_hash' => 'hash-' . $i,
+                'ip' => $i <= 12 ? '203.0.113.' . $i : '198.51.100.10',
+                'user_agent' => 'test',
+                'referer' => $i <= 5 ? 'https://www.google.com/search' : '',
+                'visited_at' => date('Y-m-d H:i:s', time() - $i),
+                'country' => $i <= 12 ? 'it' : 'us',
+                'browser' => $i <= 12 ? 'chrome' : 'safari',
+                'os' => 'windows',
+                'device' => $i <= 12 ? 'computer' : 'phone',
+            ]);
+        }
+
+        $filters = Visit::filtersFrom(new Request('GET', '/admin/visite', [
+            'periodo' => 'tutto',
+            'tab' => 'visitatori',
+            'pagina' => 'privacy',
+            'paese' => 'it',
+            'browser' => 'chrome',
+            'dispositivo' => 'computer',
+            'sorgente' => 'google',
+            'ip' => '203.0.113',
+            'per_page' => '10',
+            'page' => '1',
+        ], [], []));
+        $this->assertSame('visitatori', $filters['tab']);
+        $this->assertSame('privacy', $filters['path']);
+        $this->assertSame(10, $filters['per_page']);
+        $defaults = Visit::filtersFrom(new Request('GET', '/admin/visite', ['periodo' => 'tutto'], [], []));
+        $this->assertSame(25, $defaults['per_page']);
+        $this->assertSame('riepilogo', $defaults['tab']);
+        $report = Visit::report($filters);
+        $this->assertSame(5, $report['latest_total']);
+        $this->assertCount(5, $report['latest']);
+        $this->assertSame('/privacy', $report['latest'][0]['path']);
+        $this->assertSame(12, $report['visits']);
+
+        $pageOne = Visit::report(Visit::filtersFrom(new Request('GET', '/admin/visite', [
+            'periodo' => 'tutto',
+            'tab' => 'visitatori',
+            'per_page' => '10',
+            'page' => '1',
+        ], [], [])));
+        $pageTwo = Visit::report(Visit::filtersFrom(new Request('GET', '/admin/visite', [
+            'periodo' => 'tutto',
+            'tab' => 'visitatori',
+            'per_page' => '10',
+            'page' => '2',
+            'paese' => 'it',
+        ], [], [])));
+        $this->assertSame(30, $pageOne['latest_total']);
+        $this->assertCount(10, $pageOne['latest']);
+        $this->assertSame(3, $pageOne['total_pages']);
+        $this->assertSame(12, $pageTwo['latest_total']);
+        $this->assertCount(2, $pageTwo['latest']);
+        $this->assertSame(2, $pageTwo['page']);
+
+        $direct = Visit::report(Visit::filtersFrom(new Request('GET', '/admin/visite', [
+            'periodo' => 'tutto',
+            'sorgente' => 'Diretto',
+            'per_page' => '50',
+        ], [], [])));
+        $this->assertSame(25, $direct['latest_total']);
     }
 }

@@ -52,6 +52,17 @@ final class Visit extends Model
         return (int) ($row['c'] ?? 0);
     }
 
+    /** @var array<string, string> */
+    public const TABS = [
+        'riepilogo' => 'Riepilogo',
+        'provenienza' => 'Provenienza',
+        'browser' => 'Browser',
+        'dispositivi' => 'Sistemi e dispositivi',
+        'giorni' => 'Per giorno',
+        'pagine' => 'Pagine',
+        'visitatori' => 'Visitatori',
+    ];
+
     /** @return array<string, mixed> */
     public static function filtersFrom(Request $request): array
     {
@@ -78,6 +89,14 @@ final class Visit extends Model
         if (!isset(UserAgent::DEVICES[$device])) {
             $device = '';
         }
+        $tab = $request->string('tab');
+        if (!isset(self::TABS[$tab])) {
+            $tab = 'riepilogo';
+        }
+        $ip = $request->string('ip');
+        if ($ip !== '' && !preg_match('/^[0-9a-fA-F:.]{1,45}$/', $ip)) {
+            $ip = '';
+        }
 
         return [
             'periodo' => $period,
@@ -88,18 +107,45 @@ final class Visit extends Model
             'country' => $country,
             'browser' => $browser,
             'device' => $device,
+            'tab' => $tab,
+            'path' => self::textFilter($request->string('pagina')),
+            'source' => self::textFilter($request->string('sorgente')),
+            'ip' => $ip,
+            'per_page' => $request->has('per_page') ? normalize_per_page($request->input('per_page'), 25) : 25,
+            'page' => max(1, $request->int('page', 1)),
         ];
     }
 
     /** @param array<string, mixed> $filters
-     *  @return array{visits:int,unique:int,days:list<array<string,mixed>>,countries:list<array<string,mixed>>,browsers:list<array<string,mixed>>,systems:list<array<string,mixed>>,devices:list<array<string,mixed>>,pages:list<array<string,mixed>>,latest:list<array<string,mixed>>}
+     *  @return array{visits:int,unique:int,days:list<array<string,mixed>>,countries:list<array<string,mixed>>,browsers:list<array<string,mixed>>,systems:list<array<string,mixed>>,devices:list<array<string,mixed>>,pages:list<array<string,mixed>>,latest:list<array<string,mixed>>,latest_total:int,page:int,total_pages:int,per_page:int}
      */
     public static function report(array $filters): array
     {
         [$where, $params] = self::constraints($filters, false);
         [$whereMap, $paramsMap] = self::constraints($filters, true);
+        [$listWhere, $listParams] = self::listConstraints($filters);
         $visits = Database::fetch('SELECT COUNT(*) AS c FROM visits ' . $where, $params);
         $unique = Database::fetch('SELECT COUNT(DISTINCT ip_hash) AS c FROM visits ' . $where, $params);
+        $listTotal = Database::fetch('SELECT COUNT(*) AS c FROM visits ' . $listWhere, $listParams);
+        $latestTotal = (int) ($listTotal['c'] ?? 0);
+        $perPage = normalize_per_page($filters['per_page'] ?? 25, 25);
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        if ($perPage <= 0) {
+            $totalPages = 1;
+            $page = 1;
+            $latest = Database::fetchAll(
+                'SELECT * FROM visits ' . $listWhere . ' ORDER BY visited_at DESC, id DESC',
+                $listParams
+            );
+        } else {
+            $totalPages = max(1, (int) ceil($latestTotal / $perPage));
+            $page = min($page, $totalPages);
+            $offset = ($page - 1) * $perPage;
+            $latest = Database::fetchAll(
+                'SELECT * FROM visits ' . $listWhere . ' ORDER BY visited_at DESC, id DESC LIMIT ' . $perPage . ' OFFSET ' . $offset,
+                $listParams
+            );
+        }
 
         return [
             'visits' => (int) ($visits['c'] ?? 0),
@@ -113,10 +159,11 @@ final class Visit extends Model
                 'SELECT path, COUNT(*) AS total FROM visits ' . $where . ' GROUP BY path ORDER BY total DESC LIMIT 12',
                 $params
             ),
-            'latest' => Database::fetchAll(
-                'SELECT * FROM visits ' . $where . ' ORDER BY visited_at DESC, id DESC LIMIT 80',
-                $params
-            ),
+            'latest' => $latest,
+            'latest_total' => $latestTotal,
+            'page' => $page,
+            'total_pages' => $totalPages,
+            'per_page' => $perPage,
         ];
     }
 
@@ -154,6 +201,56 @@ final class Visit extends Model
         $where = $sql === [] ? '' : 'WHERE ' . implode(' AND ', $sql);
 
         return [$where, $params];
+    }
+
+    /** @param array<string, mixed> $filters
+     *  @return array{0:string,1:list<mixed>}
+     */
+    private static function listConstraints(array $filters): array
+    {
+        [$where, $params] = self::constraints($filters, false);
+        $sql = [];
+        if ($where !== '') {
+            $sql[] = substr($where, 6);
+        }
+        $path = (string) ($filters['path'] ?? '');
+        if ($path !== '') {
+            $sql[] = "LOWER(path) LIKE ? ESCAPE '\\'";
+            $params[] = self::likePattern($path);
+        }
+        $source = (string) ($filters['source'] ?? '');
+        if ($source !== '') {
+            if (mb_strtolower($source) === 'diretto') {
+                $sql[] = "(referer IS NULL OR referer = '')";
+            } else {
+                $sql[] = "LOWER(COALESCE(referer, '')) LIKE ? ESCAPE '\\'";
+                $params[] = self::likePattern($source);
+            }
+        }
+        $ip = (string) ($filters['ip'] ?? '');
+        if ($ip !== '') {
+            $sql[] = "LOWER(COALESCE(ip, '')) LIKE ? ESCAPE '\\'";
+            $params[] = self::likePattern($ip);
+        }
+
+        return [$sql === [] ? '' : 'WHERE ' . implode(' AND ', $sql), $params];
+    }
+
+    private static function textFilter(string $value, int $max = 180): string
+    {
+        $value = trim(preg_replace('/[\x00-\x1F\x7F]/', '', $value) ?? '');
+        if (mb_strlen($value) > $max) {
+            $value = mb_substr($value, 0, $max);
+        }
+
+        return $value;
+    }
+
+    private static function likePattern(string $value): string
+    {
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($value));
+
+        return '%' . $escaped . '%';
     }
 
     /** @param list<mixed> $params

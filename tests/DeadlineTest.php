@@ -1210,7 +1210,9 @@ final class DeadlineTest extends DatabaseTestCase
     public function testDeadlinesPageAndSidebarLabel(): void
     {
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString("'/app/scadenze', 'Scadenze', 'bell'", $layout);
+        $this->assertStringContainsString('AppMenu::visibleItems', $layout);
+        $catalog = (string) file_get_contents(dirname(__DIR__) . '/app/Services/AppMenu.php');
+        $this->assertStringContainsString("'deadlines', '/app/scadenze', 'Scadenze', 'bell'", $catalog);
 
         $items = [[
             'id' => 1,
@@ -1536,7 +1538,7 @@ final class DeadlineTest extends DatabaseTestCase
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/app.css');
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
 
-        $this->assertStringContainsString('/assets/css/app.css?v=170', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=171', $layout);
         $this->assertStringContainsString('html { font-size: var(--fs-base); overflow-x: hidden; max-width: 100%; }', $css);
         $this->assertStringContainsString('overflow-x: hidden; overflow-x: clip;', $css);
         $this->assertStringContainsString('minmax(min(160px, 100%), 1fr)', $css);

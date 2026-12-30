@@ -97,6 +97,7 @@ final class User extends Model
         if (Database::tableExists('household_person_documents')) {
             Database::execute('DELETE FROM household_person_documents WHERE user_id = ?', [$userId]);
         }
+        \App\Services\AppMenu::deleteForUser($userId);
 
         $photo = trim((string) ($user['photo_path'] ?? ''));
         if ($photo !== '' && str_starts_with($photo, '/uploads/')) {

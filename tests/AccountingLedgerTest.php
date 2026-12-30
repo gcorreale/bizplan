@@ -43,7 +43,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
             $this->assertContains($col, $cols);
         }
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(67, (int) ($version['v'] ?? 0));
+        $this->assertSame(68, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsVatPercentKeepingStoredAmounts(): void
@@ -80,7 +80,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertSame(130.0, (float) $kept['total_amount']);
         $this->assertSame(21.5, (float) $kept['vat_percent']);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(67, (int) ($version['v'] ?? 0));
+        $this->assertSame(68, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsPensionFundKeepingStoredAmounts(): void
@@ -115,7 +115,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
             AccountingLedger::manualFlags($saved)
         );
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(67, (int) ($version['v'] ?? 0));
+        $this->assertSame(68, (int) ($version['v'] ?? 0));
     }
 
     public function testMigrationAddsCompletedFlagKeepingAmounts(): void
@@ -142,7 +142,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertSame(1220.0, (float) $saved['total_amount']);
         $this->assertSame(1220.0, (float) $saved['debit_amount']);
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(67, (int) ($version['v'] ?? 0));
+        $this->assertSame(68, (int) ($version['v'] ?? 0));
     }
 
     public function testSearchFindsItalianAmountsAndKeepsTextSearch(): void
@@ -485,9 +485,9 @@ final class AccountingLedgerTest extends DatabaseTestCase
 
     public function testMenuAndModuleSitAfterPrimaNota(): void
     {
-        $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $prima = strpos($layout, "'app.transactions'");
-        $schede = strpos($layout, "'app.ledgers'");
+        $catalog = (string) file_get_contents(dirname(__DIR__) . '/app/Services/AppMenu.php');
+        $prima = strpos($catalog, "'transactions', '/app/movimenti'");
+        $schede = strpos($catalog, "'ledgers', '/app/schede-contabili'");
         $this->assertNotFalse($prima);
         $this->assertNotFalse($schede);
         $this->assertGreaterThan($prima, $schede);
@@ -549,8 +549,8 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString('/assets/js/app.js?v=101', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=170', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=102', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=171', $layout);
     }
 
     /**

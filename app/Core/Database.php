@@ -320,6 +320,9 @@ final class Database
             67 => static function (): void {
                 self::ensureSupplierInvoices();
             },
+            68 => static function (): void {
+                self::ensureUserMenuPrefsTable();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -331,7 +334,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 67) {
+                if ($version >= 48 && $version <= 68) {
                     // Outlook / archive-remind / event cost center / schede / allegati / URL / reminder eventi / is_active eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -515,6 +518,11 @@ final class Database
             self::ensureSupplierInvoices();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureSupplierInvoices fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureUserMenuPrefsTable();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureUserMenuPrefsTable fallito: ' . $e->getMessage());
         }
         Seeder::run();
     }
@@ -3457,6 +3465,33 @@ final class Database
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
                 )');
         }
+    }
+
+    /** Schema v68: ordine e visibilità del menu per utente e azienda. Non distruttiva. */
+    private static function ensureUserMenuPrefsTable(): void
+    {
+        if (self::tableExists('user_menu_prefs')) {
+            return;
+        }
+        $mysql = self::driver() === 'mysql';
+        self::pdo()->exec($mysql
+            ? 'CREATE TABLE IF NOT EXISTS user_menu_prefs (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                household_id INT NOT NULL,
+                prefs_json TEXT NOT NULL,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_user_menu_prefs (user_id, household_id),
+                INDEX idx_user_menu_prefs_house (household_id, user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+            : 'CREATE TABLE IF NOT EXISTS user_menu_prefs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                household_id INTEGER NOT NULL,
+                prefs_json TEXT NOT NULL DEFAULT \'{}\',
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (user_id, household_id)
+            )');
     }
 
     private static function ensureColumn(string $table, string $column, string $definition): void

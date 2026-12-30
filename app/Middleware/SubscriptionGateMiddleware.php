@@ -56,6 +56,9 @@ final class SubscriptionGateMiddleware
         if ($path === '/app/sicurezza' || str_starts_with($path, '/app/sicurezza/')) {
             return true;
         }
+        if ($path === '/app/menu' || str_starts_with($path, '/app/menu/')) {
+            return true;
+        }
         if ($path === '/prezzi' || str_starts_with($path, '/prezzi/')) {
             return true;
         }

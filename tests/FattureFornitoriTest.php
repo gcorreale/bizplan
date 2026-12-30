@@ -36,7 +36,7 @@ final class FattureFornitoriTest extends DatabaseTestCase
         $this->assertTrue(Database::columnExists('sdi_received_invoices', 'origin'));
         $this->assertTrue(Database::tableExists('supplier_invoice_payments'));
         $version = Database::fetch('SELECT MAX(version) AS v FROM schema_migrations');
-        $this->assertSame(67, (int) ($version['v'] ?? 0));
+        $this->assertSame(68, (int) ($version['v'] ?? 0));
     }
 
     public function testXmlImportReadsLinesAndRejectsExternalEntities(): void
@@ -260,8 +260,14 @@ final class FattureFornitoriTest extends DatabaseTestCase
         $this->assertTrue($saved['created']);
         $this->assertCount(1, SupplierInvoiceArchive::listed($hid));
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString("'app.supplier-invoices' => ['/app/fatture-fornitori', 'Fatture fornitori'", $layout);
-        $this->assertStringContainsString('/app/fatture-fornitori', $layout);
+        $catalog = (string) file_get_contents(dirname(__DIR__) . '/app/Services/AppMenu.php');
+        $invoices = strpos($catalog, "'invoices', '/app/fatture'");
+        $supplier = strpos($catalog, "'supplier_invoices', '/app/fatture-fornitori', 'Fatture fornitori'");
+        $this->assertNotFalse($invoices);
+        $this->assertNotFalse($supplier);
+        $this->assertGreaterThan($invoices, $supplier);
+        $this->assertStringContainsString('AppMenu::visibleItems', $layout);
+        $this->assertStringContainsString('/app/fatture-fornitori', $catalog);
     }
 
     public function testCompanyIsolation(): void

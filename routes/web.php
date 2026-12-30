@@ -40,6 +40,7 @@ use App\Controllers\App\TrashController;
 use App\Controllers\App\WarehouseController;
 use App\Controllers\App\ForecastController;
 use App\Controllers\App\SupplierInvoiceController;
+use App\Controllers\App\MenuPrefController;
 use App\Controllers\App\WorkReportController;
 use App\Controllers\BannerController;
 use App\Controllers\AuthController;
@@ -371,6 +372,8 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->post('/famiglia/ruoli/{id}/elimina', [MemberController::class, 'destroyRole']);
     $router->post('/famiglia/{id}/ruolo', [MemberController::class, 'setRole']);
     $router->post('/famiglia/{id}/elimina', [MemberController::class, 'destroy']);
+    $router->post('/menu', [MenuPrefController::class, 'save']);
+    $router->post('/menu/ripristina', [MenuPrefController::class, 'reset']);
     $router->get('/about', [ProfileController::class, 'about']);
     $router->get('/profilo', [ProfileController::class, 'show']);
     $router->post('/profilo', [ProfileController::class, 'update']);

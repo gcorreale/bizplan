@@ -4756,3 +4756,136 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     hidden.value = canvas.toDataURL('image/png');
   });
 })();
+
+(function initMenuCustomize() {
+  const dialog = document.getElementById('menu-customize-dialog');
+  if (!(dialog instanceof HTMLDialogElement)) return;
+  const form = dialog.querySelector('[data-menu-customize-form]');
+  if (!(form instanceof HTMLFormElement)) return;
+  let snapshot = form.innerHTML;
+
+  const open = () => {
+    snapshot = form.innerHTML;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  };
+  const close = (restore) => {
+    if (restore) form.innerHTML = snapshot;
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  };
+
+  document.querySelectorAll('[data-menu-customize-open]').forEach((btn) => {
+    btn.addEventListener('click', open);
+  });
+  dialog.querySelectorAll('[data-menu-customize-cancel]').forEach((btn) => {
+    btn.addEventListener('click', () => close(true));
+  });
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    close(true);
+  });
+
+  const moveNode = (node, dir) => {
+    const parent = node.parentElement;
+    if (!parent) return;
+    if (dir === 'up' && node.previousElementSibling) {
+      parent.insertBefore(node, node.previousElementSibling);
+    } else if (dir === 'down' && node.nextElementSibling) {
+      parent.insertBefore(node.nextElementSibling, node);
+    }
+    const focusBtn = node.querySelector('[data-menu-move="' + dir + '"]');
+    if (focusBtn instanceof HTMLElement) focusBtn.focus();
+  };
+
+  dialog.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest('[data-menu-move]') : null;
+    if (!(btn instanceof HTMLElement) || !dialog.contains(btn)) return;
+    const item = btn.closest('.menu-customize-item, .menu-customize-group');
+    if (!(item instanceof HTMLElement)) return;
+    moveNode(item, btn.getAttribute('data-menu-move') || '');
+  });
+
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const item = event.target instanceof Element
+      ? event.target.closest('.menu-customize-item, .menu-customize-group')
+      : null;
+    if (!(item instanceof HTMLElement) || !dialog.contains(item)) return;
+    if (event.target instanceof HTMLInputElement) return;
+    event.preventDefault();
+    moveNode(item, event.key === 'ArrowUp' ? 'up' : 'down');
+  });
+
+  let dragEl = null;
+  const clearDrop = () => {
+    dialog.querySelectorAll('.is-drop-target, .is-dragging').forEach((el) => {
+      el.classList.remove('is-drop-target', 'is-dragging');
+    });
+  };
+  const sortableFrom = (el) => el.closest('.menu-customize-item, .menu-customize-group');
+
+  dialog.addEventListener('dragstart', (event) => {
+    const item = event.target instanceof Element ? sortableFrom(event.target) : null;
+    if (!(item instanceof HTMLElement) || !dialog.contains(item)) return;
+    if (event.target instanceof Element && event.target.closest('button, input, label')) {
+      event.preventDefault();
+      return;
+    }
+    dragEl = item;
+    item.classList.add('is-dragging');
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', item.getAttribute('data-menu-key') || item.getAttribute('data-menu-group') || '');
+    }
+  });
+  dialog.addEventListener('dragend', () => {
+    dragEl = null;
+    clearDrop();
+  });
+  dialog.addEventListener('dragover', (event) => {
+    const over = event.target instanceof Element ? sortableFrom(event.target) : null;
+    if (!(over instanceof HTMLElement) || !(dragEl instanceof HTMLElement) || over === dragEl) return;
+    if (over.parentElement !== dragEl.parentElement) return;
+    event.preventDefault();
+    over.classList.add('is-drop-target');
+    const rect = over.getBoundingClientRect();
+    const before = event.clientY < rect.top + rect.height / 2;
+    over.parentElement.insertBefore(dragEl, before ? over : over.nextElementSibling);
+  });
+  dialog.addEventListener('drop', (event) => {
+    event.preventDefault();
+    clearDrop();
+  });
+
+  let pointerId = null;
+  dialog.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const handle = event.target instanceof Element ? event.target.closest('.menu-customize-handle') : null;
+    if (!(handle instanceof HTMLElement)) return;
+    const item = sortableFrom(handle);
+    if (!(item instanceof HTMLElement)) return;
+    dragEl = item;
+    pointerId = event.pointerId;
+    item.classList.add('is-dragging');
+    handle.setPointerCapture(event.pointerId);
+  });
+  dialog.addEventListener('pointermove', (event) => {
+    if (pointerId === null || event.pointerId !== pointerId || !(dragEl instanceof HTMLElement)) return;
+    const overEl = document.elementFromPoint(event.clientX, event.clientY);
+    const over = overEl instanceof Element ? sortableFrom(overEl) : null;
+    if (!(over instanceof HTMLElement) || over === dragEl) return;
+    if (over.parentElement !== dragEl.parentElement) return;
+    const rect = over.getBoundingClientRect();
+    const before = event.clientY < rect.top + rect.height / 2;
+    over.parentElement.insertBefore(dragEl, before ? over : over.nextElementSibling);
+  });
+  const endPointer = (event) => {
+    if (pointerId === null || event.pointerId !== pointerId) return;
+    pointerId = null;
+    dragEl = null;
+    clearDrop();
+  };
+  dialog.addEventListener('pointerup', endPointer);
+  dialog.addEventListener('pointercancel', endPointer);
+})();

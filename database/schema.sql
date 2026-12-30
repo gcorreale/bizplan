@@ -914,3 +914,12 @@ CREATE TABLE IF NOT EXISTS forecast_material_costs (
     updated_at TEXT,
     UNIQUE (household_id, description)
 );
+
+CREATE TABLE IF NOT EXISTS user_menu_prefs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    household_id INTEGER NOT NULL,
+    prefs_json TEXT NOT NULL DEFAULT '{}',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, household_id)
+);

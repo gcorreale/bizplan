@@ -89,8 +89,11 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
         <?php
           $currentSubject = null;
           $stripe = false;
-          foreach ($items as $row):
+          $subjectTotals = \App\Models\AccountingLedger::totalsBySubject($items);
+          $printCount = count($items);
+          foreach ($items as $rowIndex => $row):
             $rowSubject = trim((string) ($row['subject'] ?? ''));
+            $subjectKey = \App\Models\AccountingLedger::subjectKey($rowSubject);
             if ($rowSubject !== $currentSubject):
               $currentSubject = $rowSubject;
         ?>
@@ -122,6 +125,28 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
             <td class="num"><?= ($row['collection_days'] ?? null) === null || $row['collection_days'] === '' ? '—' : e((string) (int) $row['collection_days']) ?></td>
             <td><?= e((string) ($row['payment_description'] ?? '')) ?></td>
           </tr>
+        <?php
+            $next = $items[$rowIndex + 1] ?? null;
+            $groupEnds = $rowIndex === $printCount - 1
+                || trim((string) (($next['subject'] ?? ''))) !== $rowSubject;
+            if ($groupEnds):
+              $sub = $subjectTotals[$subjectKey] ?? \App\Models\AccountingLedger::totals([]);
+        ?>
+          <tr class="ledger-print-subtotal">
+            <td colspan="2">Subtotale <?= e($rowSubject !== '' ? $rowSubject : 'Senza soggetto') ?></td>
+            <td class="num"><?= e(money((float) ($sub['taxable_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($sub['pension_fund_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($sub['vat_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($sub['total_amount'] ?? 0))) ?></td>
+            <td class="num"></td>
+            <td class="num"><?= e(money((float) ($sub['withholding_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($sub['net_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($sub['debit_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($sub['credit_amount'] ?? 0))) ?></td>
+            <td class="num"><?= e(money((float) ($sub['balance'] ?? 0))) ?></td>
+            <td colspan="2"></td>
+          </tr>
+        <?php endif; ?>
         <?php $stripe = !$stripe; endforeach; ?>
       </tbody>
       <tbody class="ledger-print-totals">

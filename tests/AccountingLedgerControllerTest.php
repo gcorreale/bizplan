@@ -289,6 +289,104 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['q' => 'Soggetto 0'], [], []));
         $this->assertStringContainsString('1 risultato', $flow->body);
         $this->assertStringContainsString('/app/schede-contabili/' . $id . '?to=', $flow->body);
+        $this->assertStringContainsString('Subtotale Soggetto 0', $flow->body);
+    }
+
+    public function testIndexShowsSubjectSubtotalsThatFollowSupplierAndSubjectFilters(): void
+    {
+        $uid = $this->user('Ada', 'ada-subtotale@example.test');
+        Household::ensure($uid);
+        $this->login($uid);
+        AccountingLedger::create([
+            'user_id' => $uid,
+            'subject' => 'Alfa Srl',
+            'invoice_on' => '2026-01-10',
+            'description' => 'Fattura Alfa',
+            'taxable_amount' => 100,
+            'vat_percent' => 22,
+            'vat_amount' => 22,
+            'total_amount' => 122,
+            'debit_amount' => 122,
+            'credit_amount' => 0,
+            'withholding_percent' => 0,
+            'withholding_amount' => 0,
+            'net_amount' => 122,
+            'collection_days' => null,
+            'paid_on' => '',
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Sede',
+            'notes' => '',
+            'hide_from_family' => 0,
+        ]);
+        AccountingLedger::create([
+            'user_id' => $uid,
+            'subject' => 'Alfa Srl',
+            'invoice_on' => '2026-02-01',
+            'description' => 'Incasso Alfa',
+            'taxable_amount' => 0,
+            'vat_percent' => 0,
+            'vat_amount' => 0,
+            'total_amount' => 0,
+            'debit_amount' => 0,
+            'credit_amount' => 50,
+            'withholding_percent' => 0,
+            'withholding_amount' => 0,
+            'net_amount' => 0,
+            'collection_days' => null,
+            'paid_on' => '',
+            'payment_description' => 'Bonifico ricevuto',
+            'cost_center' => 'Sede',
+            'notes' => '',
+            'hide_from_family' => 0,
+        ]);
+        AccountingLedger::create([
+            'user_id' => $uid,
+            'subject' => 'Beta Spa',
+            'invoice_on' => '2026-03-01',
+            'description' => 'Fattura Beta',
+            'taxable_amount' => 200,
+            'vat_percent' => 22,
+            'vat_amount' => 44,
+            'total_amount' => 244,
+            'debit_amount' => 244,
+            'credit_amount' => 0,
+            'withholding_percent' => 0,
+            'withholding_amount' => 0,
+            'net_amount' => 244,
+            'collection_days' => null,
+            'paid_on' => '',
+            'payment_description' => 'Bonifico',
+            'cost_center' => 'Bar',
+            'notes' => '',
+            'hide_from_family' => 0,
+        ]);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', [], [], []));
+        $html = $flow->body;
+        $this->assertStringContainsString('Subtotale Alfa Srl', $html);
+        $this->assertStringContainsString('Subtotale Beta Spa', $html);
+        $this->assertStringContainsString('name="fornitore"', $html);
+        $this->assertStringContainsString('Imponibile 300,00 €', $html);
+        $alfa = substr($html, (int) strpos($html, 'Subtotale Alfa Srl'), 800);
+        $this->assertStringContainsString('100,00 €', $alfa);
+        $this->assertStringContainsString('50,00 €', $alfa);
+        $this->assertStringContainsString('72,00 €', $alfa);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['fornitore' => 'Alfa Srl'], [], []));
+        $this->assertStringContainsString('Subtotale Alfa Srl', $flow->body);
+        $this->assertStringNotContainsString('Subtotale Beta Spa', $flow->body);
+        $this->assertStringContainsString('Imponibile 100,00 €', $flow->body);
+        $this->assertStringContainsString('72,00 €', $flow->body);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['soggetto' => 'Beta Spa'], [], []));
+        $this->assertStringContainsString('Subtotale Beta Spa', $flow->body);
+        $this->assertStringNotContainsString('Subtotale Alfa Srl', $flow->body);
+        $this->assertStringContainsString('Imponibile 200,00 €', $flow->body);
+
+        $flow = $this->invoke('index', new Request('GET', '/app/schede-contabili', ['stampa' => '1'], [], []));
+        $this->assertStringContainsString('Subtotale Alfa Srl', $flow->body);
+        $this->assertStringContainsString('Subtotale Beta Spa', $flow->body);
+        $this->assertStringContainsString('Totali · 3 schede stampate', $flow->body);
     }
 
     public function testOtherRequiredFieldsStillBlockSave(): void
@@ -351,6 +449,9 @@ final class AccountingLedgerControllerTest extends DatabaseTestCase
         $this->assertStringContainsString('Soggetto: Cliente Bar', $html);
         $this->assertStringNotContainsString('Soggetto: Cliente Flotta', $html);
         $this->assertStringContainsString('Imponibile 300,00 €', $html);
+        $this->assertStringContainsString('Subtotale Cliente Sede', $html);
+        $this->assertStringContainsString('Subtotale Cliente Bar', $html);
+        $this->assertStringNotContainsString('Subtotale Cliente Flotta', $html);
         $this->assertSame(1, substr_count($html, '<input type="hidden" name="centro_costo[]" value="Sede">'));
         $this->assertSame(1, substr_count($html, '<input type="hidden" name="centro_costo[]" value="bar">'));
         $this->assertStringContainsString('<option value="Bar" hidden disabled>Bar</option>', $html);

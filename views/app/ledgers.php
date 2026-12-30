@@ -221,8 +221,12 @@ $fmtDate = static function (string $raw): string {
     <tbody>
     <?php
       $currentSubject = null;
-      foreach ($items as $row):
+      $subjectTotals = \App\Models\AccountingLedger::totalsBySubject($filtered);
+      $subjectLastId = \App\Models\AccountingLedger::lastIdsBySubject($filtered);
+      $pageCount = count($items);
+      foreach ($items as $rowIndex => $row):
         $subject = trim((string) ($row['subject'] ?? ''));
+        $subjectKey = \App\Models\AccountingLedger::subjectKey($subject);
         if ($subject !== $currentSubject):
           $currentSubject = $subject;
     ?>
@@ -299,6 +303,32 @@ $fmtDate = static function (string $raw): string {
           </div>
         </td>
       </tr>
+    <?php
+        $next = $items[$rowIndex + 1] ?? null;
+        $groupEnds = $rowIndex === $pageCount - 1
+            || trim((string) (($next['subject'] ?? ''))) !== $subject;
+        $filteredEnds = (int) ($row['id'] ?? 0) === (int) ($subjectLastId[$subjectKey] ?? 0);
+        if ($groupEnds && $filteredEnds):
+          $sub = $subjectTotals[$subjectKey] ?? \App\Models\AccountingLedger::totals([]);
+    ?>
+      <tr class="ledger-subject ledger-subtotal">
+        <th></th>
+        <th colspan="2">Subtotale <?= e($subject !== '' ? $subject : 'Senza soggetto') ?></th>
+        <th class="num"><?= e(money((float) ($sub['taxable_amount'] ?? 0))) ?></th>
+        <th class="num"><?= e(money((float) ($sub['pension_fund_amount'] ?? 0))) ?></th>
+        <th class="num"><?= e(money((float) ($sub['vat_amount'] ?? 0))) ?></th>
+        <th class="num"><?= e(money((float) ($sub['total_amount'] ?? 0))) ?></th>
+        <th class="num"></th>
+        <th class="num"><?= e(money((float) ($sub['withholding_amount'] ?? 0))) ?></th>
+        <th class="num"><?= e(money((float) ($sub['net_amount'] ?? 0))) ?></th>
+        <th class="num"><?= e(money((float) ($sub['debit_amount'] ?? 0))) ?></th>
+        <th class="num"><?= e(money((float) ($sub['credit_amount'] ?? 0))) ?></th>
+        <th class="num"><?= e(money((float) ($sub['balance'] ?? 0))) ?></th>
+        <th class="num"></th>
+        <th></th>
+        <th></th>
+      </tr>
+    <?php endif; ?>
     <?php endforeach; ?>
     </tbody>
   </table>

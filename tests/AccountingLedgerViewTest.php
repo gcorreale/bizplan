@@ -64,6 +64,102 @@ final class AccountingLedgerViewTest extends TestCase
         $this->assertStringContainsString('>Fornitore</label>', $html);
         $this->assertStringNotContainsString('name="ritenuta"', $html);
         $this->assertSame(1, substr_count($html, 'Soggetto: Alfa Srl'));
+        $this->assertStringContainsString('Subtotale Alfa Srl', $html);
+        $this->assertStringContainsString('class="ledger-subject ledger-subtotal"', $html);
+        $this->assertStringContainsString('Imponibile 100,00 € · Cassa 0,00 € · IVA 22,00 € · Totale 122,00 €', $html);
+    }
+
+    public function testListShowsSubtotalPerSubjectOnFilteredRows(): void
+    {
+        $html = $this->render([
+            [
+                'id' => 1,
+                'user_id' => 7,
+                'subject' => 'Alfa Srl',
+                'invoice_on' => '2026-01-10',
+                'description' => 'Fattura Alfa',
+                'taxable_amount' => 100,
+                'vat_amount' => 22,
+                'total_amount' => 122,
+                'net_amount' => 122,
+                'debit_amount' => 122,
+                'credit_amount' => 0,
+                'balance' => 122,
+                'payment_description' => 'Bonifico',
+                'hide_from_family' => 0,
+                'owner_name' => 'Ada',
+            ],
+            [
+                'id' => 2,
+                'user_id' => 7,
+                'subject' => 'Alfa Srl',
+                'invoice_on' => '2026-02-01',
+                'description' => 'Incasso Alfa',
+                'taxable_amount' => 0,
+                'vat_amount' => 0,
+                'total_amount' => 0,
+                'net_amount' => 0,
+                'debit_amount' => 0,
+                'credit_amount' => 50,
+                'balance' => 72,
+                'payment_description' => 'Bonifico ricevuto',
+                'hide_from_family' => 0,
+                'owner_name' => 'Ada',
+            ],
+            [
+                'id' => 3,
+                'user_id' => 7,
+                'subject' => 'Beta Spa',
+                'invoice_on' => '2026-03-01',
+                'description' => 'Fattura Beta',
+                'taxable_amount' => 200,
+                'vat_amount' => 44,
+                'total_amount' => 244,
+                'net_amount' => 244,
+                'debit_amount' => 244,
+                'credit_amount' => 0,
+                'balance' => 244,
+                'payment_description' => 'Bonifico',
+                'hide_from_family' => 0,
+                'owner_name' => 'Ada',
+            ],
+        ]);
+        $this->assertSame(1, substr_count($html, 'Subtotale Alfa Srl'));
+        $this->assertSame(1, substr_count($html, 'Subtotale Beta Spa'));
+        $alfa = substr($html, (int) strpos($html, 'Subtotale Alfa Srl'), 700);
+        $this->assertStringContainsString('100,00 €', $alfa);
+        $this->assertStringContainsString('22,00 €', $alfa);
+        $this->assertStringContainsString('122,00 €', $alfa);
+        $this->assertStringContainsString('50,00 €', $alfa);
+        $this->assertStringContainsString('72,00 €', $alfa);
+        $beta = substr($html, (int) strpos($html, 'Subtotale Beta Spa'), 700);
+        $this->assertStringContainsString('200,00 €', $beta);
+        $this->assertStringContainsString('244,00 €', $beta);
+        $this->assertStringContainsString('Imponibile 300,00 € · Cassa 0,00 € · IVA 66,00 € · Totale 366,00 €', $html);
+        $this->assertStringContainsString('name="fornitore"', $html);
+
+        $filtered = $this->render([
+            [
+                'id' => 3,
+                'user_id' => 7,
+                'subject' => 'Beta Spa',
+                'invoice_on' => '2026-03-01',
+                'description' => 'Fattura Beta',
+                'taxable_amount' => 200,
+                'vat_amount' => 44,
+                'total_amount' => 244,
+                'net_amount' => 244,
+                'debit_amount' => 244,
+                'credit_amount' => 0,
+                'balance' => 244,
+                'payment_description' => 'Bonifico',
+                'hide_from_family' => 0,
+                'owner_name' => 'Ada',
+            ],
+        ], ['subject' => 'Beta Spa']);
+        $this->assertStringContainsString('Subtotale Beta Spa', $filtered);
+        $this->assertStringNotContainsString('Subtotale Alfa Srl', $filtered);
+        $this->assertStringContainsString('Imponibile 200,00 €', $filtered);
     }
 
     public function testFormShowsNotesBoxAndLiveWithholdingTotals(): void

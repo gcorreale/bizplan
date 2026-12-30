@@ -302,6 +302,11 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertSame(-1268.8, (float) $rows[0]['total_amount']);
         $this->assertSame(-1068.8, (float) $rows[0]['net_amount']);
         $this->assertSame(1268.8, (float) $rows[0]['balance']);
+        $bySubject = AccountingLedger::totalsBySubject($rows);
+        $this->assertSame(-500.0, $bySubject['nota credito']['taxable_amount']);
+        $this->assertSame(1768.8, $bySubject['nota credito']['balance']);
+        $this->assertSame((int) $rows[1]['id'], AccountingLedger::lastIdsBySubject($rows)['nota credito']);
+
         $totals = AccountingLedger::totals($rows);
         $this->assertSame(-500.0, $totals['taxable_amount']);
         $this->assertSame(-40.0, $totals['pension_fund_amount']);
@@ -505,7 +510,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertStringContainsString('.table-ledgers-print .ledger-print-row td:nth-child(2)', $printCss);
         $this->assertStringContainsString('.table-ledgers-print .ledger-print-row.is-alt td', $printCss);
         $printStart = (string) file_get_contents(dirname(__DIR__) . '/views/partials/print-document-start.php');
-        $this->assertStringContainsString('/assets/css/print-sheet.css?v=5', $printStart);
+        $this->assertStringContainsString('/assets/css/print-sheet.css?v=6', $printStart);
         $this->assertStringContainsString('name="per_page"', $list);
         $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/ledger-form.php');
         $this->assertStringContainsString('name="attachments[]"', $form);
@@ -545,7 +550,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
         $this->assertStringContainsString('/assets/js/app.js?v=100', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=164', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=165', $layout);
     }
 
     /**

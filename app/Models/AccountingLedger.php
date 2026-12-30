@@ -274,7 +274,7 @@ final class AccountingLedger extends UserScopedModel
         $running = [];
         foreach ($rows as &$row) {
             $row = self::withWithholding($row);
-            $key = mb_strtolower(trim((string) ($row['subject'] ?? '')));
+            $key = self::subjectKey((string) ($row['subject'] ?? ''));
             $running[$key] = ($running[$key] ?? 0.0)
                 + (float) ($row['debit_amount'] ?? 0)
                 - (float) ($row['credit_amount'] ?? 0);
@@ -331,6 +331,49 @@ final class AccountingLedger extends UserScopedModel
         $sum['balance'] = round($sum['debit_amount'] - $sum['credit_amount'], 2);
 
         return $sum;
+    }
+
+    /** Chiave di raggruppamento del soggetto, uguale al saldo progressivo. */
+    public static function subjectKey(string $subject): string
+    {
+        return mb_strtolower(trim($subject));
+    }
+
+    /**
+     * Subtotali delle righe filtrate, un gruppo per soggetto.
+     * Il saldo è dare − avere di quel soggetto.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return array<string, array<string, float>>
+     */
+    public static function totalsBySubject(array $rows): array
+    {
+        $groups = [];
+        foreach ($rows as $row) {
+            $groups[self::subjectKey((string) ($row['subject'] ?? ''))][] = $row;
+        }
+        $out = [];
+        foreach ($groups as $key => $group) {
+            $out[$key] = self::totals($group);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ultimo id di ogni soggetto nell'elenco filtrato, per chiudere il subtotale anche se la pagina spezza il gruppo.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return array<string, int>
+     */
+    public static function lastIdsBySubject(array $rows): array
+    {
+        $last = [];
+        foreach ($rows as $row) {
+            $last[self::subjectKey((string) ($row['subject'] ?? ''))] = (int) ($row['id'] ?? 0);
+        }
+
+        return $last;
     }
 
     /**

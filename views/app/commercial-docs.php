@@ -50,7 +50,7 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
     <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo</a>
   <?php endif; ?>
   <?php if ($isInvoice): ?>
-    <a class="btn btn-ghost" href="/app/fatture/scadenzario">Scadenzario</a>
+    <a class="btn btn-ghost" href="/app/fatture/scadenzario">Scadenzario clienti</a>
   <?php endif; ?>
   <?php if ($isDdt && $canEdit): ?>
     <a class="btn btn-ghost" href="/app/ddt/accorpa">Accorpa in fattura</a>

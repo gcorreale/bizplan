@@ -11,7 +11,7 @@ $initialsOf = static function (string $name): string {
     return $initials !== '' ? $initials : '?';
 };
 $tabRaw = (string) ($tab ?? 'componenti');
-$tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'configurazione', 'dati'], true) ? $tabRaw : 'componenti';
+$tab = in_array($tabRaw, ['dati-fiscali', 'componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'configurazione', 'dati'], true) ? $tabRaw : 'componenti';
 $filters = is_array($filters ?? null) ? $filters : [];
 $q = (string) ($filters['q'] ?? '');
 $stato = (string) ($filters['stato'] ?? '');
@@ -76,6 +76,7 @@ $fmtHours = static function (float $hours): string {
 ?>
 <div class="stack">
   <nav class="data-io-tabs" role="tablist" aria-label="Sezioni azienda">
+    <a class="data-io-tab<?= $tab === 'dati-fiscali' ? ' is-active' : '' ?>" href="/app/azienda?tab=dati-fiscali" role="tab" aria-selected="<?= $tab === 'dati-fiscali' ? 'true' : 'false' ?>">Dati fiscali</a>
     <a class="data-io-tab<?= $tab === 'componenti' ? ' is-active' : '' ?>" href="/app/azienda?tab=componenti" role="tab" aria-selected="<?= $tab === 'componenti' ? 'true' : 'false' ?>">Componenti</a>
     <a class="data-io-tab<?= $tab === 'ruoli' ? ' is-active' : '' ?>" href="/app/azienda?tab=ruoli" role="tab" aria-selected="<?= $tab === 'ruoli' ? 'true' : 'false' ?>">Ruoli</a>
     <?php if (company_can('documents', 'view')): ?>
@@ -89,7 +90,13 @@ $fmtHours = static function (float $hours): string {
     <a class="data-io-tab<?= $tab === 'dati' ? ' is-active' : '' ?>" href="/app/azienda?tab=dati" role="tab" aria-selected="<?= $tab === 'dati' ? 'true' : 'false' ?>">I miei dati</a>
   </nav>
 
-  <?php if ($tab === 'configurazione'): ?>
+  <?php if ($tab === 'dati-fiscali'): ?>
+    <?php
+      $fiscal = is_array($fiscal ?? null) ? $fiscal : [];
+      $canEditFiscal = !empty($canEditFiscal);
+      require __DIR__ . '/azienda-anagrafica-fiscale.php';
+    ?>
+  <?php elseif ($tab === 'configurazione'): ?>
     <?php require __DIR__ . '/azienda-configurazione.php'; ?>
   <?php elseif ($tab === 'parametri'): ?>
     <?php require __DIR__ . '/azienda-parametri.php'; ?>

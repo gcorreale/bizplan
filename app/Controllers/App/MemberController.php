@@ -30,7 +30,7 @@ final class MemberController
         HouseholdRole::ensureDefaults($hid);
 
         $tabRaw = $request->string('tab', 'componenti');
-        $tab = in_array($tabRaw, ['componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'configurazione', 'dati'], true) ? $tabRaw : 'componenti';
+        $tab = in_array($tabRaw, ['dati-fiscali', 'componenti', 'ruoli', 'documenti', 'turni', 'parametri', 'configurazione', 'dati'], true) ? $tabRaw : 'componenti';
         $q = trim($request->string('q'));
         $stato = $request->string('stato');
         if (!in_array($stato, ['', 'attivi', 'disattivi'], true)) {
@@ -40,13 +40,33 @@ final class MemberController
         $perPage = normalize_per_page($request->input('per_page', 25));
         $page = max(1, $request->int('page', 1));
 
+        if ($tab === 'dati-fiscali') {
+            View::render('app.members', [
+                'title' => 'Dati fiscali',
+                'tab' => 'dati-fiscali',
+                'isOwner' => Household::isOwner($uid),
+                'canEditFiscal' => Household::isOwner($uid),
+                'fiscal' => Household::fiscalProfile($uid),
+                'incoming' => [],
+                'outgoing' => [],
+                'people' => [],
+                'roles' => [],
+                'roleOptions' => [],
+                'filters' => ['q' => '', 'stato' => '', 'ruolo' => 0, 'per_page' => 25, 'page' => 1],
+                'totalRows' => 0,
+                'totalPages' => 1,
+                'printUrl' => '/app/azienda?tab=dati-fiscali',
+                'jobRoles' => [],
+            ], 'app');
+        }
+
         if ($tab === 'configurazione') {
             View::render('app.members', [
                 'title' => 'Configurazione',
                 'tab' => 'configurazione',
                 'isOwner' => Household::isOwner($uid),
                 'canEditConfig' => Household::isOwner($uid),
-                'config' => Household::fiscalProfile($uid),
+                'config' => Household::branding($uid),
                 'incoming' => [],
                 'outgoing' => [],
                 'people' => [],
@@ -977,7 +997,7 @@ final class MemberController
         $uid = Auth::userId();
         if (!Household::isOwner($uid)) {
             Session::flash('error', 'Solo il referente può modificare l’anagrafica fiscale.');
-            Response::redirect('/app/azienda?tab=configurazione');
+            Response::redirect('/app/azienda?tab=dati-fiscali');
         }
         $vat = \App\Services\ItalianFiscalId::normalizeVat($request->string('vat_number'));
         $cf = \App\Services\ItalianFiscalId::normalizeTaxCode($request->string('tax_code'));
@@ -1022,7 +1042,7 @@ final class MemberController
             'invoice_seq_start' => max(1, $request->int('invoice_seq_start', 1)),
         ]);
         Session::flash('success', 'Anagrafica fiscale salvata.');
-        Response::redirect('/app/azienda?tab=configurazione');
+        Response::redirect('/app/azienda?tab=dati-fiscali');
     }
 
     public function storeParam(Request $request): void

@@ -146,7 +146,12 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
               $recordViewKind = 'report';
               $recordViewId = (int) $row['id'];
               require __DIR__ . '/../partials/record-view.php';
+              $sharePdfUrl = '/app/rapportini/' . (int) $row['id'] . '?stampa=1';
+              $sharePdfFilename = 'rapportino-' . preg_replace('/[^0-9-]+/', '', (string) ($row['report_date'] ?? '')) . '-' . (int) $row['id'] . '.pdf';
+              $sharePdfTitle = 'Rapportino ' . $dateLabel;
+              require __DIR__ . '/../partials/sheet-share.php';
             ?>
+            <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/rapportini/<?= (int) $row['id'] ?>?stampa=1" data-print-sheet title="Stampa" aria-label="Stampa"><?= icon('print', 'btn-icon') ?></a>
             <?php if ($canManageRow && !\App\Models\WorkReport::isSigned($row)): ?>
               <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/rapportini/<?= (int) $row['id'] ?>/modifica" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
               <form method="post" action="/app/rapportini/<?= (int) $row['id'] ?>/elimina" data-confirm="Eliminare questo rapportino?">

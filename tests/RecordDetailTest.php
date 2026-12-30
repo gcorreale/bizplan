@@ -278,6 +278,7 @@ final class RecordDetailTest extends DatabaseTestCase
         $this->assertStringContainsString("'/scadenze/{id}/dettaglio'", $routes);
         $this->assertStringContainsString("'/schede-contabili/{id}/dettaglio'", $routes);
         $this->assertStringContainsString("'/rapportini/{id}/dettaglio'", $routes);
+        $this->assertStringContainsString("\$commercialBase . '/{id}/dettaglio'", $routes);
         $this->assertStringContainsString("'/movimenti/{id}/dettaglio'", $routes);
         $this->assertStringContainsString('data-record-detail-close', $dialog);
         $this->assertStringNotContainsString('<script', $dialog);

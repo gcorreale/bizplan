@@ -510,7 +510,7 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $this->assertStringContainsString('.table-ledgers-print .ledger-print-row td:nth-child(2)', $printCss);
         $this->assertStringContainsString('.table-ledgers-print .ledger-print-row.is-alt td', $printCss);
         $printStart = (string) file_get_contents(dirname(__DIR__) . '/views/partials/print-document-start.php');
-        $this->assertStringContainsString('/assets/css/print-sheet.css?v=6', $printStart);
+        $this->assertStringContainsString('/assets/css/print-sheet.css?v=7', $printStart);
         $this->assertStringContainsString('name="per_page"', $list);
         $form = (string) file_get_contents(dirname(__DIR__) . '/views/app/ledger-form.php');
         $this->assertStringContainsString('name="attachments[]"', $form);
@@ -549,8 +549,8 @@ final class AccountingLedgerTest extends DatabaseTestCase
         $routes = (string) file_get_contents(dirname(__DIR__) . '/routes/web.php');
         $this->assertStringContainsString("'/schede-contabili/{id}/duplica'", $routes);
         $layout = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/app.php');
-        $this->assertStringContainsString('/assets/js/app.js?v=102', $layout);
-        $this->assertStringContainsString('/assets/css/app.css?v=171', $layout);
+        $this->assertStringContainsString('/assets/js/app.js?v=103', $layout);
+        $this->assertStringContainsString('/assets/css/app.css?v=172', $layout);
     }
 
     /**

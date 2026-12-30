@@ -203,6 +203,27 @@ final class CommercialDocController
         ], 'app');
     }
 
+    public function detail(Request $request): void
+    {
+        [$kind, $base, $title, $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_VIEW, $base);
+        $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section);
+        if ((string) ($doc['kind'] ?? '') !== $kind) {
+            Response::abort(404);
+        }
+        $number = trim((string) ($doc['number'] ?? '')) !== '' ? (string) $doc['number'] : ('#' . (int) $doc['id']);
+        View::render('app.record-detail', [
+            'kind' => 'invoice',
+            'heading' => $title . ' ' . $number,
+            'record' => $doc,
+            'lines' => CommercialDoc::decodeLines($doc['lines_json'] ?? '[]'),
+            'currentUserId' => $uid,
+            'detailUrl' => $base . '/' . (int) $doc['id'],
+        ], '');
+    }
+
     public function edit(Request $request): void
     {
         [$kind, $base, $title, $section, $module] = $this->resolve($request);

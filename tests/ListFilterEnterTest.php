@@ -63,10 +63,10 @@ final class ListFilterEnterTest extends TestCase
         $auth = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/auth.php');
         $public = (string) file_get_contents(dirname(__DIR__) . '/views/layouts/public.php');
 
-        $this->assertStringContainsString('/assets/js/app.js?v=102', $app);
-        $this->assertStringContainsString('/assets/js/app.js?v=102', $admin);
-        $this->assertStringContainsString('/assets/js/app.js?v=102', $auth);
-        $this->assertStringContainsString('/assets/js/app.js?v=102', $public);
+        $this->assertStringContainsString('/assets/js/app.js?v=103', $app);
+        $this->assertStringContainsString('/assets/js/app.js?v=103', $admin);
+        $this->assertStringContainsString('/assets/js/app.js?v=103', $auth);
+        $this->assertStringContainsString('/assets/js/app.js?v=103', $public);
     }
 
     private function enterBlock(string $js): string

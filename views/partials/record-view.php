@@ -6,6 +6,7 @@ $recordViewUrls = [
     'deadline' => '/app/scadenze/' . $recordViewId . '/dettaglio',
     'ledger' => '/app/schede-contabili/' . $recordViewId . '/dettaglio',
     'report' => '/app/rapportini/' . $recordViewId . '/dettaglio',
+    'invoice' => '/app/fatture/' . $recordViewId . '/dettaglio',
     'transaction' => '/app/movimenti/' . $recordViewId . '/dettaglio',
 ];
 $recordViewUrl = $recordViewUrls[$recordViewKind] ?? '';

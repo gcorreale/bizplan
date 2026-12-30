@@ -4889,3 +4889,132 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
   dialog.addEventListener('pointerup', endPointer);
   dialog.addEventListener('pointercancel', endPointer);
 })();
+
+(() => {
+  const loadScript = (src) => new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[src="' + src + '"]');
+    if (existing) {
+      if (window.html2pdf) {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('script')), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('script'));
+    document.head.appendChild(script);
+  });
+
+  const loadCss = (href) => new Promise((resolve, reject) => {
+    if (document.querySelector('link[href="' + href + '"]')) {
+      resolve();
+      return;
+    }
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.onload = () => resolve();
+    link.onerror = () => reject(new Error('css'));
+    document.head.appendChild(link);
+  });
+
+  const waitImages = (root) => Promise.all([...root.querySelectorAll('img')].map((img) => {
+    if (img.complete) return Promise.resolve();
+    return new Promise((resolve) => {
+      img.addEventListener('load', () => resolve(), { once: true });
+      img.addEventListener('error', () => resolve(), { once: true });
+    });
+  }));
+
+  const downloadFile = (file) => {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const buildSheetPdf = async (printUrl, filename) => {
+    const response = await fetch(printUrl, {
+      credentials: 'same-origin',
+      headers: { Accept: 'text/html' },
+    });
+    if (!response.ok) {
+      throw new Error('print');
+    }
+    const html = await response.text();
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    const sheet = parsed.querySelector('[data-print-preview-sheet]');
+    if (!(sheet instanceof HTMLElement)) {
+      throw new Error('sheet');
+    }
+    await loadCss('/assets/css/sheet-pdf.css?v=4');
+    await loadScript('/assets/vendor/html2pdf/html2pdf.bundle.min.js');
+    if (!window.html2pdf) {
+      throw new Error('pdf');
+    }
+    const host = document.createElement('div');
+    host.className = 'sheet-pdf-host';
+    host.appendChild(document.importNode(sheet, true));
+    document.body.appendChild(host);
+    try {
+      await waitImages(host);
+      const blob = await window.html2pdf().set({
+        margin: 10,
+        filename,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: false, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      }).from(host).outputPdf('blob');
+      return new File([blob], filename, { type: 'application/pdf' });
+    } finally {
+      host.remove();
+    }
+  };
+
+  const sharePdf = async (channel, file, title) => {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title, text: title });
+        return;
+      } catch (error) {
+        if (error && error.name === 'AbortError') return;
+      }
+    }
+    downloadFile(file);
+    const note = title + '\nPDF: ' + file.name;
+    if (channel === 'whatsapp') {
+      window.open('https://wa.me/?text=' + encodeURIComponent(note), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    window.location.href = 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(note);
+  };
+
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest('[data-share-pdf]');
+    if (!(button instanceof HTMLElement)) return;
+    event.preventDefault();
+    const channel = button.getAttribute('data-share-pdf') || 'email';
+    const printUrl = button.getAttribute('data-share-url') || '';
+    const filename = button.getAttribute('data-share-filename') || 'scheda.pdf';
+    const title = button.getAttribute('data-share-title') || 'Scheda';
+    if (printUrl === '') return;
+    const menu = button.closest('details.share-menu');
+    if (menu instanceof HTMLDetailsElement) menu.open = false;
+    button.setAttribute('aria-busy', 'true');
+    buildSheetPdf(printUrl, filename).then((file) => sharePdf(channel, file, title)).catch(() => {
+      window.alert('Impossibile preparare il PDF della scheda.');
+    }).finally(() => {
+      button.removeAttribute('aria-busy');
+    });
+  });
+})();

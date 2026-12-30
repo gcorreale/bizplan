@@ -47,7 +47,7 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
 ?>
 <div class="page-action page-action-mobile-sticky">
   <?php if ($canEdit): ?>
-    <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> Nuovo</a>
+    <a class="btn btn-accent" href="<?= e($basePath) ?>/nuovo"><?= icon('plus', 'btn-icon') ?> <?= $isInvoice ? 'Nuova fattura' : 'Nuovo' ?></a>
   <?php endif; ?>
   <?php if ($isInvoice): ?>
     <a class="btn btn-ghost" href="/app/fatture/scadenzario">Scadenzario clienti</a>
@@ -195,7 +195,19 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
             </div>
           </div>
           <div class="row-actions doc-card-actions list-row-actions">
-            <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id']) ?>" title="Visualizza" aria-label="Visualizza"><?= icon('eye', 'btn-icon') ?></a>
+            <?php if ($isInvoice): ?>
+              <?php
+                $sharePdfUrl = $basePath . '/' . (int) $row['id'] . '?stampa=1';
+                $sharePdfFilename = 'fattura-' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $number) . '.pdf';
+                $sharePdfTitle = 'Fattura ' . $number;
+                require __DIR__ . '/../partials/sheet-share.php';
+                $recordViewKind = 'invoice';
+                $recordViewId = (int) $row['id'];
+                require __DIR__ . '/../partials/record-view.php';
+              ?>
+            <?php else: ?>
+              <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id']) ?>" title="Visualizza" aria-label="Visualizza"><?= icon('eye', 'btn-icon') ?></a>
+            <?php endif; ?>
             <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '?stampa=1') ?>" data-print-sheet title="Stampa" aria-label="Stampa"><?= icon('print', 'btn-icon') ?></a>
             <button
               class="btn btn-ghost btn-sm btn-icon-only"

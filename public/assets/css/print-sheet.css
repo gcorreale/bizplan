@@ -189,6 +189,18 @@ em {
   margin: 10px;
   white-space: pre-wrap;
 }
+.report-signature,
+.print-attachment img {
+  max-width: 240px;
+  height: auto;
+}
+.print-attachments {
+  list-style: none;
+  margin: 10px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
 .print-section {
   border: 1px solid #cfd5d1;
   margin: 0 0 14px;

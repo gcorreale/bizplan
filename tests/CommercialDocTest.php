@@ -200,7 +200,11 @@ final class CommercialDocTest extends DatabaseTestCase
         require dirname(__DIR__) . '/views/app/commercial-doc-print.php';
         $printHidden = (string) ob_get_clean();
         $this->assertStringNotContainsString('Nota da nascondere', $printHidden);
-        $this->assertStringNotContainsString('<h2>Note</h2>', $printHidden);
+        $this->assertStringNotContainsString('>Note</h2>', $printHidden);
+        $this->assertStringContainsString('Pagamento', $printHidden);
+        $this->assertStringContainsString('IT60X0542811101000000123456', $printHidden);
+        $this->assertStringContainsString('Anteprima di stampa', $printHidden);
+        $this->assertStringContainsString('data-print-orientation', $printHidden);
 
         $doc = $legacy;
         $lines = CommercialDoc::decodeLines($legacy['lines_json'] ?? '[]');
@@ -208,7 +212,7 @@ final class CommercialDocTest extends DatabaseTestCase
         require dirname(__DIR__) . '/views/app/commercial-doc-print.php';
         $printLegacy = (string) ob_get_clean();
         $this->assertStringContainsString('Nota storica', $printLegacy);
-        $this->assertStringContainsString('<h2>Note</h2>', $printLegacy);
+        $this->assertStringContainsString('>Note</h2>', $printLegacy);
 
         Household::updateFiscalProfile($userId, [
             'fiscal_name' => 'Extras Srl',
@@ -294,11 +298,26 @@ final class CommercialDocTest extends DatabaseTestCase
         ob_start();
         require dirname(__DIR__) . '/views/app/commercial-docs.php';
         $html = (string) ob_get_clean();
-        $this->assertStringContainsString('Visualizza', $html);
+        $this->assertStringContainsString('Nuova fattura', $html);
+        $this->assertStringNotContainsString('> Nuovo</a>', $html);
+        $this->assertStringContainsString('title="Condividi"', $html);
+        $this->assertStringContainsString('aria-label="Condividi"', $html);
+        $this->assertStringContainsString('class="share-menu"', $html);
+        $this->assertStringContainsString('data-share-pdf="email"', $html);
+        $this->assertStringContainsString('data-share-pdf="whatsapp"', $html);
+        $this->assertStringContainsString('data-share-url="/app/fatture/9?stampa=1"', $html);
+        $this->assertStringContainsString('Email', $html);
+        $this->assertStringContainsString('WhatsApp', $html);
+        $this->assertStringContainsString('title="Visualizza"', $html);
+        $this->assertStringContainsString('data-record-url="/app/fatture/9/dettaglio"', $html);
+        $this->assertStringContainsString('title="Stampa"', $html);
         $this->assertStringContainsString('Stampa', $html);
         $this->assertStringContainsString('data-email-doc', $html);
         $this->assertStringContainsString('data-print-sheet', $html);
         $this->assertStringContainsString('doc-card', $html);
+        $this->assertStringContainsString('Scadenzario clienti', $html);
+        $this->assertStringNotContainsString('Fatture fornitori', $html);
+        $this->assertStringNotContainsString('/app/fatture-fornitori', $html);
     }
 
     private function user(string $name = 'Ada', string $email = 'ada-invoice@example.test'): int

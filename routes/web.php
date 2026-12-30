@@ -268,6 +268,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
         $router->get($commercialBase, [CommercialDocController::class, 'index']);
         $router->get($commercialBase . '/nuovo', [CommercialDocController::class, 'create']);
         $router->post($commercialBase, [CommercialDocController::class, 'store']);
+        $router->get($commercialBase . '/{id}/dettaglio', [CommercialDocController::class, 'detail']);
         $router->get($commercialBase . '/{id}', [CommercialDocController::class, 'show']);
         $router->get($commercialBase . '/{id}/modifica', [CommercialDocController::class, 'edit']);
         $router->get($commercialBase . '/{id}/converti', [CommercialDocController::class, 'convertForm']);

@@ -5,6 +5,7 @@ $personnel = $lines['personnel'] ?? [];
 $equipment = $lines['equipment'] ?? [];
 $materials = $lines['materials'] ?? [];
 $subcontractors = $lines['subcontractors'] ?? [];
+$attachments = is_array($attachments ?? null) ? $attachments : [];
 $duration = \App\Models\WorkReport::formatDuration((int) ($report['duration_minutes'] ?? 0));
 $dateLabel = (string) ($report['report_date'] ?? '');
 try {
@@ -168,6 +169,21 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
           <?php endforeach; ?>
         </tbody>
       </table>
+    </section>
+  <?php endif; ?>
+  <?php if ($attachments !== []): ?>
+    <section class="print-section">
+      <h2 class="print-section-title">Allegati</h2>
+      <ul class="print-attachments">
+        <?php foreach ($attachments as $file): ?>
+          <li class="print-attachment">
+            <?= e((string) ($file['original_name'] ?? 'file')) ?>
+            <?php if (!empty($file['mime']) && str_starts_with((string) $file['mime'], 'image/') && trim((string) ($file['path'] ?? '')) !== ''): ?>
+              <div><img src="<?= e((string) $file['path']) ?>" alt=""></div>
+            <?php endif; ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
     </section>
   <?php endif; ?>
   <?php if (\App\Models\WorkReport::isSigned($report)): ?>

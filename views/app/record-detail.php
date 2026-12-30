@@ -266,6 +266,108 @@ $urlHref = record_url_href((string) ($record['url'] ?? ''));
         </table>
       </div>
     <?php endif; ?>
+  <?php elseif ($kind === 'invoice'): ?>
+    <?php
+      $docKind = (string) ($record['kind'] ?? 'invoice');
+      $currency = (string) ($record['currency'] ?? 'EUR');
+      $invoiceLines = $lines;
+      $isInvoiceDoc = $docKind === 'invoice' || $docKind === '';
+      $calc = $isInvoiceDoc
+          ? \App\Services\InvoiceCalculator::compute($record + ['kind' => 'invoice', 'lines_json' => $record['lines_json'] ?? \App\Models\CommercialDoc::encodeLines($invoiceLines)])
+          : null;
+      $totals = $calc === null ? \App\Models\CommercialDoc::totals($invoiceLines) : null;
+      $printLines = $calc !== null ? $calc['lines'] : $invoiceLines;
+      $statuses = ['bozza' => 'Bozza', 'inviato' => 'Inviato', 'confermato' => 'Confermato', 'pagato' => 'Pagato', 'annullato' => 'Annullato', 'emessa' => 'Emessa', 'sdi_scartata' => 'Scartata SDI'];
+      $statusLabel = $statuses[(string) ($record['status'] ?? '')] ?? (string) ($record['status'] ?? '');
+      $typeLabel = \App\Models\CommercialDoc::invoiceTypeLabel($record + ['kind' => $docKind !== '' ? $docKind : 'invoice']);
+      $address = trim((string) ($record['customer_address'] ?? ''));
+      $payMethod = \App\Models\CommercialDoc::normalizePaymentMethod((string) ($record['payment_method'] ?? ''));
+      $payLabel = \App\Models\CommercialDoc::PAYMENT_METHODS[$payMethod] ?? $payMethod;
+      $installments = \App\Models\CommercialDoc::decodeInstallments($record['payment_installments_json'] ?? '[]');
+      $detailUrl = trim((string) ($detailUrl ?? ''));
+    ?>
+    <p class="muted">
+      <?= e($fmtDate((string) ($record['doc_date'] ?? ''))) ?>
+      <?php if ($typeLabel !== ''): ?> · <?= e($typeLabel) ?><?php endif; ?>
+      <?php if ($statusLabel !== ''): ?> · <?= e($statusLabel) ?><?php endif; ?>
+    </p>
+    <dl class="report-details">
+      <?php
+        $detailRow('Cliente', trim((string) ($record['customer_name'] ?? '')));
+        $detailRow('P. IVA', trim((string) ($record['customer_vat'] ?? '')));
+        $detailRow('Codice fiscale', trim((string) ($record['customer_tax_code'] ?? '')));
+        $detailRow('Indirizzo', $address);
+        $detailRow('Codice destinatario', trim((string) ($record['recipient_code'] ?? '')));
+        $detailRow('PEC', trim((string) ($record['pec'] ?? '')));
+        if ($calc !== null) {
+            $detailRow('Imponibile', money((float) $calc['net'], $currency));
+            $detailRow('IVA', money((float) $calc['vat'], $currency));
+            if ((float) $calc['pension_fund_amount'] > 0) {
+                $detailRow('Cassa previdenziale', money((float) $calc['pension_fund_amount'], $currency));
+            }
+            if ((float) $calc['withholding_amount'] > 0) {
+                $detailRow('Ritenuta', money((float) $calc['withholding_amount'], $currency));
+            }
+            if ((float) $calc['stamp_amount'] > 0) {
+                $detailRow('Bollo', money((float) $calc['stamp_amount'], $currency));
+            }
+            $detailRow('Totale documento', money((float) $calc['document_total'], $currency));
+            $detailRow('Netto a pagare', money((float) $calc['amount_due'], $currency));
+        } elseif (is_array($totals)) {
+            $detailRow('Totale', money((float) $totals['net'], $currency));
+            $detailRow('IVA', money((float) $totals['vat'], $currency));
+            $detailRow('Totale ivato', money((float) $totals['gross'], $currency));
+        }
+        $detailRow('Pagamento', $payMethod !== '' ? $payLabel : '');
+        $detailRow('Scadenza', trim((string) ($record['payment_due_on'] ?? '')) !== '' ? $fmtDate((string) $record['payment_due_on']) : '');
+        $detailRow('Banca', trim((string) ($record['bank_name'] ?? '')));
+        $detailRow('IBAN', trim((string) ($record['iban'] ?? '')));
+        $detailRow('Beneficiario', trim((string) ($record['beneficiary_name'] ?? '')));
+        foreach ($installments as $i => $rata) {
+            $rataBits = array_filter([
+                trim((string) ($rata['due_on'] ?? '')) !== '' ? $fmtDate((string) $rata['due_on']) : '',
+                trim((string) ($rata['amount'] ?? '')),
+            ]);
+            $detailRow('Rata ' . ((int) $i + 1), implode(' · ', $rataBits));
+        }
+        if (trim((string) ($record['notes'] ?? '')) !== '' && \App\Models\CommercialDoc::notesVisibleInPrint($record)) {
+            $detailRow('Note', nl2br(e((string) $record['notes'])), true);
+        }
+        $detailRow('Autore', trim((string) ($record['owner_name'] ?? '')));
+      ?>
+    </dl>
+    <?php if ($printLines !== []): ?>
+      <div class="report-section">
+        <h3>Righe</h3>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Descrizione</th>
+              <th>U.M.</th>
+              <th class="num">Q.tà</th>
+              <th class="num">Prezzo</th>
+              <th class="num">IVA %</th>
+              <th class="num">Totale</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($printLines as $row): ?>
+              <tr>
+                <td><?= e((string) ($row['description'] ?? '')) ?></td>
+                <td><?= e(\App\Models\CommercialDoc::normalizeUnit((string) ($row['unit'] ?? 'Pz'))) ?></td>
+                <td class="num"><?= e(format_amount_it((float) ($row['qty'] ?? 0))) ?></td>
+                <td class="num"><?= e(money((float) ($row['price'] ?? 0), $currency)) ?></td>
+                <td class="num"><?= e(format_amount_it((float) ($row['vat_rate'] ?? $row['vat'] ?? 0))) ?></td>
+                <td class="num"><?= e(money(isset($row['net']) ? (float) $row['net'] : \App\Models\CommercialDoc::lineNet($row), $currency)) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+    <?php if ($detailUrl !== ''): ?>
+      <p><a href="<?= e($detailUrl) ?>">Apri scheda</a></p>
+    <?php endif; ?>
   <?php endif; ?>
 
   <?php if ($attachments !== []): ?>

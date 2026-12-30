@@ -100,6 +100,13 @@ final class WorkReportTest extends DatabaseTestCase
         $this->assertStringContainsString('title="Visualizza"', $html);
         $this->assertStringContainsString('aria-label="Visualizza"', $html);
         $this->assertStringContainsString('data-record-url="/app/rapportini/9/dettaglio"', $html);
+        $this->assertStringContainsString('title="Condividi"', $html);
+        $this->assertStringContainsString('aria-label="Condividi"', $html);
+        $this->assertStringContainsString('data-share-pdf="email"', $html);
+        $this->assertStringContainsString('data-share-url="/app/rapportini/9?stampa=1"', $html);
+        $this->assertStringContainsString('title="Stampa"', $html);
+        $this->assertStringContainsString('href="/app/rapportini/9?stampa=1"', $html);
+        $this->assertStringContainsString('data-print-sheet', $html);
         $this->assertStringContainsString('btn-icon-only', $html);
         $this->assertStringContainsString('Modifica', $html);
         $this->assertStringContainsString('title="Elimina"', $html);
@@ -193,7 +200,20 @@ final class WorkReportTest extends DatabaseTestCase
         $this->assertStringContainsString('Anteprima di stampa', $html);
         $this->assertStringContainsString('data-print-action="print"', $html);
         $this->assertStringContainsString('data-print-orientation', $html);
+        $this->assertStringContainsString('Verticale', $html);
+        $this->assertStringContainsString('Orizzontale', $html);
         $this->assertStringContainsString('/assets/js/print-sheet.js?v=3', $html);
+        $attachments = [[
+            'id' => 1,
+            'path' => '/uploads/work-reports/demo.jpg',
+            'original_name' => 'foto-cantiere.jpg',
+            'mime' => 'image/jpeg',
+        ]];
+        ob_start();
+        require dirname(__DIR__) . '/views/app/work-report-print.php';
+        $withFiles = (string) ob_get_clean();
+        $this->assertStringContainsString('Allegati', $withFiles);
+        $this->assertStringContainsString('foto-cantiere.jpg', $withFiles);
     }
 
     public function testFormAllowsCameraAndFileUpload(): void

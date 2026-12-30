@@ -305,6 +305,9 @@ final class Database
             62 => static function (): void {
                 self::ensureGestionaleFatturazione();
             },
+            63 => static function (): void {
+                self::ensureOperationalModules();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -316,7 +319,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 62) {
+                if ($version >= 48 && $version <= 63) {
                     // Outlook / archive-remind / event cost center / schede / allegati / URL / reminder eventi / is_active eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -475,6 +478,11 @@ final class Database
             self::ensureGestionaleFatturazione();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensureGestionaleFatturazione fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureOperationalModules();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureOperationalModules fallito: ' . $e->getMessage());
         }
         Seeder::run();
     }
@@ -2748,6 +2756,185 @@ final class Database
                 );
             }
         }
+    }
+
+    /**
+     * Schema v63: flusso documenti, scarico magazzino, commesse, firma rapportini.
+     * Idempotente e non distruttiva.
+     */
+    private static function ensureOperationalModules(): void
+    {
+        $mysql = self::driver() === 'mysql';
+        $intNull = $mysql ? 'INT NULL' : 'INTEGER';
+        $flagOn = $mysql ? 'TINYINT NOT NULL DEFAULT 1' : 'INTEGER NOT NULL DEFAULT 1';
+        $text = "TEXT NOT NULL DEFAULT ''";
+        if (self::tableExists('households')) {
+            self::ensureColumn('households', 'warehouse_auto_unload', $flagOn);
+        }
+        if (!self::tableExists('jobs')) {
+            if ($mysql) {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS jobs (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        user_id INT NOT NULL,
+                        household_id INT NOT NULL,
+                        contact_id INT NULL,
+                        customer_name VARCHAR(200) NOT NULL DEFAULT \'\',
+                        site_address VARCHAR(500) NOT NULL DEFAULT \'\',
+                        status VARCHAR(20) NOT NULL DEFAULT \'aperta\',
+                        starts_on VARCHAR(10) NOT NULL DEFAULT \'\',
+                        ends_on VARCHAR(10) NOT NULL DEFAULT \'\',
+                        responsible_user_id INT NULL,
+                        notes TEXT NOT NULL,
+                        shared_with_family TINYINT NOT NULL DEFAULT 1,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX idx_jobs_house (household_id, id)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS jobs (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER NOT NULL,
+                        household_id INTEGER NOT NULL,
+                        contact_id INTEGER,
+                        customer_name TEXT NOT NULL DEFAULT \'\',
+                        site_address TEXT NOT NULL DEFAULT \'\',
+                        status TEXT NOT NULL DEFAULT \'aperta\',
+                        starts_on TEXT NOT NULL DEFAULT \'\',
+                        ends_on TEXT NOT NULL DEFAULT \'\',
+                        responsible_user_id INTEGER,
+                        notes TEXT NOT NULL DEFAULT \'\',
+                        shared_with_family INTEGER NOT NULL DEFAULT 1,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+            }
+        }
+        if (!self::tableExists('commercial_doc_links')) {
+            if ($mysql) {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS commercial_doc_links (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        household_id INT NOT NULL,
+                        source_id INT NOT NULL,
+                        dest_id INT NOT NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX idx_doc_links_src (source_id),
+                        INDEX idx_doc_links_dst (dest_id)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS commercial_doc_links (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        household_id INTEGER NOT NULL,
+                        source_id INTEGER NOT NULL,
+                        dest_id INTEGER NOT NULL,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+            }
+        }
+        if (!self::tableExists('commercial_doc_line_uses')) {
+            if ($mysql) {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS commercial_doc_line_uses (
+                        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                        household_id INT NOT NULL,
+                        source_doc_id INT NOT NULL,
+                        source_line_key VARCHAR(40) NOT NULL,
+                        dest_doc_id INT NOT NULL,
+                        qty DECIMAL(14,3) NOT NULL DEFAULT 0,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX idx_line_uses_src (source_doc_id, source_line_key)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } else {
+                self::pdo()->exec(
+                    'CREATE TABLE IF NOT EXISTS commercial_doc_line_uses (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        household_id INTEGER NOT NULL,
+                        source_doc_id INTEGER NOT NULL,
+                        source_line_key TEXT NOT NULL,
+                        dest_doc_id INTEGER NOT NULL,
+                        qty REAL NOT NULL DEFAULT 0,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )'
+                );
+            }
+        }
+        if (self::tableExists('commercial_docs')) {
+            self::ensureColumn('commercial_docs', 'job_id', $intNull);
+            self::ensureColumn('commercial_docs', 'source_doc_id', $intNull);
+        }
+        if (self::tableExists('work_reports')) {
+            self::ensureColumn('work_reports', 'contact_id', $intNull);
+            self::ensureColumn('work_reports', 'job_id', $intNull);
+            self::ensureColumn('work_reports', 'invoice_id', $intNull);
+            self::ensureColumn('work_reports', 'signature_name', $text);
+            self::ensureColumn('work_reports', 'signature_path', $text);
+            self::ensureColumn('work_reports', 'signed_at', $text);
+        }
+        if (self::tableExists('events')) {
+            self::ensureColumn('events', 'job_id', $intNull);
+        }
+        if (self::tableExists('transactions')) {
+            self::ensureColumn('transactions', 'job_id', $intNull);
+        }
+        if (self::tableExists('company_assets')) {
+            self::ensureColumn('company_assets', 'job_id', $intNull);
+        }
+        if (self::tableExists('warehouse_movements')) {
+            self::ensureColumn('warehouse_movements', 'commercial_doc_id', $intNull);
+            self::ensureColumn('warehouse_movements', 'source_ref', $mysql ? 'VARCHAR(80) NULL' : 'TEXT');
+            try {
+                if ($mysql) {
+                    self::pdo()->exec('CREATE UNIQUE INDEX idx_wh_source_ref ON warehouse_movements (household_id, source_ref)');
+                } else {
+                    self::pdo()->exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_wh_source_ref ON warehouse_movements (household_id, source_ref)');
+                }
+            } catch (\Throwable) {
+                // Indice già presente, oppure source_ref ancora vuoto su movimenti manuali.
+            }
+        }
+        if (self::tableExists('pages')) {
+            $home = self::fetch('SELECT id, title, excerpt, content FROM pages WHERE is_home = 1 LIMIT 1');
+            if ($home !== null) {
+                $excerpt = (string) ($home['excerpt'] ?? '');
+                $content = (string) ($home['content'] ?? '');
+                $old = str_contains($excerpt, 'Eventi, spese, budget')
+                    || str_contains($content, 'Calendario condiviso')
+                    || str_contains($excerpt, 'Ogni membro');
+                if ($old) {
+                    self::execute(
+                        'UPDATE pages SET title = ?, excerpt = ?, content = ?, meta_title = ?, meta_description = ?, meta_keywords = ? WHERE id = ?',
+                        [
+                            'BizPlan',
+                            'Il gestionale semplice per artigiani e impiantisti',
+                            self::publicHomeContent(),
+                            'BizPlan — gestionale per artigiani e impiantisti',
+                            'Preventivi, ordini, DDT, fatture, magazzino, rapportini e commesse in un solo gestionale.',
+                            'artigiani, impiantisti, preventivi, fatture, ddt, magazzino, rapportini',
+                            (int) $home['id'],
+                        ]
+                    );
+                }
+            }
+        }
+    }
+
+    public static function publicHomeContent(): string
+    {
+        return '<ul class="feature-list">'
+            . '<li><strong>Preventivi, ordini, DDT e fatture</strong>: converti anche in parte, tieni le quantità residue e scarica l’XML FatturaPA da caricare tu sul portale. BizPlan non invia allo SDI.</li>'
+            . '<li><strong>Magazzino</strong>: prodotti, carichi, giacenze e scarico collegato a DDT o fattura.</li>'
+            . '<li><strong>Commesse e rapportini</strong>: cantiere, materiali, firma del cliente e costi della commessa.</li>'
+            . '<li><strong>Calendario, scadenze e prima nota</strong> per impegni, incassi e spese dell’azienda.</li>'
+            . '<li><strong>Documenti e files</strong> con anteprima, più isolamento dei dati e 2FA.</li>'
+            . '</ul>';
     }
 
     private static function ensureColumn(string $table, string $column, string $definition): void

@@ -305,7 +305,8 @@ final class Household
         $hid = self::ensure($userId);
         $row = Database::fetch(
             'SELECT id, name, logo_path, company_email, privacy_text,
-                    smtp_host, smtp_port, smtp_user, smtp_pass, smtp_encryption, smtp_from_name, show_birthdays
+                    smtp_host, smtp_port, smtp_user, smtp_pass, smtp_encryption, smtp_from_name, show_birthdays,
+                    warehouse_auto_unload
              FROM households WHERE id = ? LIMIT 1',
             [$hid]
         );
@@ -323,6 +324,7 @@ final class Household
             'smtp_encryption' => (string) ($row['smtp_encryption'] ?? 'tls'),
             'smtp_from_name' => (string) ($row['smtp_from_name'] ?? ''),
             'show_birthdays' => (int) ($row['show_birthdays'] ?? 0) === 1 ? 1 : 0,
+            'warehouse_auto_unload' => (int) ($row['warehouse_auto_unload'] ?? 1) === 1 ? 1 : 0,
         ];
     }
 
@@ -348,6 +350,10 @@ final class Household
         if (array_key_exists('show_birthdays', $payload)) {
             $fields[] = 'show_birthdays = ?';
             $params[] = (int) $payload['show_birthdays'] === 1 ? 1 : 0;
+        }
+        if (array_key_exists('warehouse_auto_unload', $payload)) {
+            $fields[] = 'warehouse_auto_unload = ?';
+            $params[] = (int) $payload['warehouse_auto_unload'] === 1 ? 1 : 0;
         }
         if ($fields === []) {
             return;

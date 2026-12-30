@@ -16,6 +16,7 @@ $canEdit = !empty($canEdit);
 $printUrl = (string) ($printUrl ?? ($basePath . '?stampa=1'));
 $isInvoice = $kind === 'invoice';
 $isQuote = $kind === 'quote';
+$isDdt = $kind === 'ddt';
 $queryBase = array_filter([
     'q' => $q !== '' ? $q : null,
     'stato' => $statusFilter !== '' ? $statusFilter : null,
@@ -50,6 +51,9 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
   <?php endif; ?>
   <?php if ($isInvoice): ?>
     <a class="btn btn-ghost" href="/app/fatture/scadenzario">Scadenzario clienti</a>
+  <?php endif; ?>
+  <?php if ($isDdt && $canEdit): ?>
+    <a class="btn btn-ghost" href="/app/ddt/accorpa">Accorpa in fattura</a>
   <?php endif; ?>
 </div>
 <?php if ($showCharts): ?>
@@ -208,10 +212,14 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
               </form>
             <?php endif; ?>
             <?php if ($canEdit && $isQuote): ?>
+              <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '/converti?verso=order') ?>" title="Crea ordine" aria-label="Crea ordine"><?= icon('cart', 'btn-icon') ?></a>
               <form method="post" action="<?= e($basePath . '/' . (int) $row['id'] . '/converti') ?>">
                 <?= csrf_field() ?>
                 <button class="btn btn-ghost btn-sm btn-icon-only" type="submit" data-confirm="Creare una fattura con i dati di questo preventivo?" title="Crea fattura" aria-label="Crea fattura"><?= icon('invoice', 'btn-icon') ?></button>
               </form>
+            <?php endif; ?>
+            <?php if ($canEdit && in_array($kind, ['order', 'ddt'], true)): ?>
+              <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '/converti') ?>" title="Converti" aria-label="Converti"><?= icon('invoice', 'btn-icon') ?></a>
             <?php endif; ?>
             <?php if ($rowIsFiscal && \App\Models\CommercialDoc::isIssued($row + ['kind' => 'invoice'])): ?>
               <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($basePath . '/' . (int) $row['id'] . '/xml') ?>" title="XML" aria-label="XML"><?= icon('download', 'btn-icon') ?></a>

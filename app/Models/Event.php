@@ -17,7 +17,7 @@ final class Event extends UserScopedModel
         'user_id', 'member_id', 'interested_user_id', 'shared_with_family',
         'title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'color',
         'remind_before_minutes', 'remind_from', 'remind_to', 'remind_all_day', 'alert_muted',
-        'cost_center', 'url', 'is_active',
+        'cost_center', 'url', 'is_active', 'job_id',
     ];
 
     /**

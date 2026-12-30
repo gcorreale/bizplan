@@ -170,4 +170,13 @@ require dirname(__DIR__) . '/partials/print-document-start.php';
       </table>
     </section>
   <?php endif; ?>
+  <?php if (\App\Models\WorkReport::isSigned($report)): ?>
+    <section class="print-section">
+      <h2 class="print-section-title">Firma del cliente</h2>
+      <p><?= e((string) ($report['signature_name'] ?? '')) ?> · <?= e((string) ($report['signed_at'] ?? '')) ?></p>
+      <?php if (trim((string) ($report['signature_path'] ?? '')) !== ''): ?>
+        <img class="report-signature" src="<?= e((string) $report['signature_path']) ?>" alt="Firma del cliente">
+      <?php endif; ?>
+    </section>
+  <?php endif; ?>
 <?php require dirname(__DIR__) . '/partials/print-document-end.php'; ?>

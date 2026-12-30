@@ -104,7 +104,12 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
       <?php endif; ?>
     </p>
   <?php else: ?>
-    <div class="report-list" style="margin-top:14px">
+    <form method="post" action="/app/rapportini/fattura" style="margin-top:14px">
+      <?= csrf_field() ?>
+      <div class="row-actions" style="margin-bottom:10px">
+        <button class="btn btn-ghost btn-sm" type="submit">Crea bozza fattura dai selezionati</button>
+      </div>
+    <div class="report-list">
       <?php foreach ($items as $row):
         $mine = (int) ($row['user_id'] ?? 0) === $currentUserId;
         $canManageRow = company_can_manage($row, 'work_reports', $currentUserId);
@@ -122,6 +127,9 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
         }
       ?>
         <article class="report-card">
+          <?php if ((int) ($row['invoice_id'] ?? 0) < 1): ?>
+            <label class="check"><input type="checkbox" name="report_ids[]" value="<?= (int) $row['id'] ?>"></label>
+          <?php endif; ?>
           <span class="report-icon"><?= icon('clipboard') ?></span>
           <div class="report-main">
             <strong><?= e($title) ?></strong>
@@ -139,7 +147,7 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
               $recordViewId = (int) $row['id'];
               require __DIR__ . '/../partials/record-view.php';
             ?>
-            <?php if ($canManageRow): ?>
+            <?php if ($canManageRow && !\App\Models\WorkReport::isSigned($row)): ?>
               <a class="btn btn-ghost btn-sm btn-icon-only" href="/app/rapportini/<?= (int) $row['id'] ?>/modifica" title="Modifica" aria-label="Modifica"><?= icon('pencil', 'btn-icon') ?></a>
               <form method="post" action="/app/rapportini/<?= (int) $row['id'] ?>/elimina" data-confirm="Eliminare questo rapportino?">
                 <?= csrf_field() ?>
@@ -150,6 +158,7 @@ $hasFilters = $chi !== 'famiglia' || $q !== '' || $from !== '' || $to !== '' || 
         </article>
       <?php endforeach; ?>
     </div>
+    </form>
 
     <?php if ($totalPages > 1): ?>
       <nav class="deadline-pager" aria-label="Paginazione rapportini" style="margin-top:16px">

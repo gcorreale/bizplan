@@ -188,6 +188,9 @@ final class Subscription
             return true;
         }
         $plan = self::planModules($user);
+        if ($module === 'jobs' && empty($plan['jobs'])) {
+            return !empty($plan['quotes']) || !empty($plan['orders']) || !empty($plan['invoices']) || !empty($plan['ddt']) || !empty($plan['work_reports']);
+        }
 
         return !empty($plan[$module]);
     }

@@ -16,7 +16,10 @@ use App\Models\CommercialDoc;
 use App\Models\Contact;
 use App\Models\Household;
 use App\Models\HouseholdAccess;
+use App\Models\Job;
 use App\Models\Warehouse;
+use App\Services\DocumentFlow;
+use App\Services\DocumentWarehouse;
 use App\Services\FatturaPaValidator;
 use App\Services\InvoiceCalculator;
 use App\Services\InvoiceCollections;
@@ -128,6 +131,14 @@ final class CommercialDocController
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
         $payload = $this->payload($request, $kind, $uid);
         $id = CommercialDoc::create($payload);
+        $created = CommercialDoc::find($id);
+        if ($created !== null) {
+            $created = DocumentFlow::persistLineKeys($created);
+            $warnings = DocumentWarehouse::syncDoc($created, $uid);
+            if ($warnings !== []) {
+                Session::flash('warn', implode(' ', $warnings));
+            }
+        }
         Session::flash('success', 'Documento creato.');
         Response::redirect($kind === 'invoice' ? $base . '/' . $id : $base);
     }
@@ -159,12 +170,19 @@ final class CommercialDocController
             (int) ($doc['shared_with_family'] ?? 0) === 1
         );
         $locked = CommercialDoc::isLocked($doc);
+        $nextKind = DocumentFlow::nextKind($kind);
+        $remainingKind = $nextKind !== '' ? $nextKind : ($kind === 'quote' ? 'invoice' : '');
         View::render('app.commercial-doc-show', [
             'title' => $title,
             'kind' => $kind,
             'basePath' => $base,
             'doc' => $doc,
-            'lines' => CommercialDoc::decodeLines($doc['lines_json'] ?? '[]'),
+            'lines' => $remainingKind !== ''
+                ? DocumentFlow::remainingLines($doc, $remainingKind)
+                : CommercialDoc::decodeLines($doc['lines_json'] ?? '[]'),
+            'linkedDocs' => DocumentFlow::linkedDocs((int) $doc['id'], (int) ($doc['household_id'] ?? 0)),
+            'warehouseMoves' => DocumentWarehouse::movesForDoc((int) $doc['id'], (int) ($doc['household_id'] ?? 0)),
+            'nextKind' => $nextKind,
             'canEdit' => $canEdit && !$locked,
             'isOwner' => (int) ($doc['user_id'] ?? 0) === $uid,
             'locked' => $locked,
@@ -246,6 +264,14 @@ final class CommercialDocController
             unset($payload['shared_with_family']);
         }
         CommercialDoc::updateById($id, $payload);
+        $updated = CommercialDoc::find($id);
+        if ($updated !== null) {
+            $updated = DocumentFlow::persistLineKeys($updated);
+            $warnings = DocumentWarehouse::syncDoc($updated, $uid);
+            if ($warnings !== []) {
+                Session::flash('warn', implode(' ', $warnings));
+            }
+        }
         Session::flash('success', 'Documento aggiornato.');
         Response::redirect($base);
     }
@@ -263,9 +289,45 @@ final class CommercialDocController
             Session::flash('error', $e->getMessage());
             Response::redirect($base . '/' . (int) $doc['id']);
         }
+        if ((string) ($doc['kind'] ?? '') === 'ddt') {
+            DocumentWarehouse::reverseDoc($doc, $uid);
+        }
+        DocumentFlow::forgetDoc((int) $doc['id']);
         \App\Services\Trash::discardCommercialDoc($doc, $uid);
         Session::flash('success', 'Documento spostato nel cestino.');
         Response::redirect($base);
+    }
+
+    public function convertForm(Request $request): void
+    {
+        [$kind, $base, , $section, $module] = $this->resolve($request);
+        $this->guardModule($module);
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
+        $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section);
+        $dest = $request->string('verso');
+        if ($dest === '') {
+            $dest = $kind === 'quote' ? 'order' : DocumentFlow::nextKind($kind);
+        }
+        if ($kind === 'quote' && $dest === 'invoice') {
+            $dest = 'invoice';
+        } elseif ($dest !== DocumentFlow::nextKind($kind) && !($kind === 'quote' && $dest === 'invoice')) {
+            Response::abort(404);
+        }
+        $destModule = CommercialDoc::MODULES[$dest] ?? '';
+        if ($destModule === '' || !module_enabled(Auth::user(), $destModule)) {
+            Session::flash('error', 'Abilita il modulo di destinazione nel profilo per convertire.');
+            Response::redirect($base . '/' . (int) $doc['id']);
+        }
+        HouseholdAccess::require($uid, CommercialDoc::SECTIONS[$dest], HouseholdAccess::ACTION_EDIT, $base);
+        View::render('app.commercial-doc-convert', [
+            'title' => 'Converti documento',
+            'kind' => $kind,
+            'basePath' => $base,
+            'doc' => $doc,
+            'destKind' => $dest,
+            'lines' => DocumentFlow::remainingLines($doc, $dest),
+        ], 'app');
     }
 
     public function convert(Request $request): void
@@ -274,30 +336,72 @@ final class CommercialDocController
         $this->guardModule($module);
         $uid = Auth::userId();
         HouseholdAccess::require($uid, $section, HouseholdAccess::ACTION_EDIT, $base);
-        if ($kind === 'invoice') {
-            HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_EDIT, $base);
-        } elseif ($kind === 'quote') {
-            if (!module_enabled(Auth::user(), 'invoices')) {
-                Session::flash('error', 'Abilita il modulo Fatture nel profilo per convertire.');
-                Response::redirect($base);
-            }
-            HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_EDIT, $base);
-        } else {
-            Response::abort(404);
-        }
         $doc = CommercialDoc::findAccessible((int) $request->param('id'), $uid, $section);
         try {
-            $created = $kind === 'quote'
-                ? CommercialDoc::convertQuoteToInvoice($doc, $uid)
-                : CommercialDoc::convertProformaToFiscal($doc, $uid);
+            if ($kind === 'invoice') {
+                HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_EDIT, $base);
+                $created = CommercialDoc::convertProformaToFiscal($doc, $uid);
+                Session::flash('success', 'Fattura fiscale creata dalla pro forma.');
+                Response::redirect('/app/fatture/' . (int) $created['id'] . '/modifica');
+            }
+            $dest = $request->string('verso');
+            if ($dest === '') {
+                $dest = $kind === 'quote' ? 'invoice' : DocumentFlow::nextKind($kind);
+            }
+            $destModule = CommercialDoc::MODULES[$dest] ?? '';
+            if ($destModule === '' || !module_enabled(Auth::user(), $destModule)) {
+                throw new \RuntimeException('Abilita il modulo di destinazione nel profilo per convertire.');
+            }
+            HouseholdAccess::require($uid, CommercialDoc::SECTIONS[$dest], HouseholdAccess::ACTION_EDIT, $base);
+            $qtyByKey = [];
+            $keys = $request->input('line_key');
+            $qtys = $request->input('convert_qty');
+            if (is_array($keys) && is_array($qtys)) {
+                foreach ($keys as $i => $key) {
+                    $qtyByKey[(string) $key] = (string) ($qtys[$i] ?? '0');
+                }
+            }
+            $created = DocumentFlow::convert($doc, $uid, $dest, $qtyByKey);
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect($base);
+            Response::redirect($base . '/' . (int) $doc['id']);
         }
-        Session::flash(
-            'success',
-            $kind === 'quote' ? 'Fattura creata dal preventivo.' : 'Fattura fiscale creata dalla pro forma.'
-        );
+        $destPath = CommercialDoc::PATHS[$dest] ?? '/app/fatture';
+        Session::flash('success', 'Documento creato. Controlla le quantità residue sul documento di origine.');
+        Response::redirect($destPath . '/' . (int) $created['id'] . ($dest === 'invoice' ? '/modifica' : ''));
+    }
+
+    public function mergeDdtsForm(Request $request): void
+    {
+        $this->guardModule('ddt');
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'ddt', HouseholdAccess::ACTION_EDIT, '/app/ddt');
+        HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_EDIT, '/app/ddt');
+        $ids = HouseholdAccess::visibleMemberIds($uid, 'ddt');
+        View::render('app.ddt-merge', [
+            'title' => 'Accorpa DDT',
+            'items' => CommercialDoc::listed('ddt', $ids, $uid, []),
+        ], 'app');
+    }
+
+    public function mergeDdts(Request $request): void
+    {
+        $this->guardModule('ddt');
+        $uid = Auth::userId();
+        HouseholdAccess::require($uid, 'ddt', HouseholdAccess::ACTION_EDIT, '/app/ddt');
+        if (!module_enabled(Auth::user(), 'invoices')) {
+            Session::flash('error', 'Abilita il modulo Fatture nel profilo per fatturare i DDT.');
+            Response::redirect('/app/ddt');
+        }
+        HouseholdAccess::require($uid, 'invoices', HouseholdAccess::ACTION_EDIT, '/app/ddt');
+        $ids = $request->input('ddt_ids');
+        try {
+            $created = DocumentFlow::mergeDdtsToInvoice(is_array($ids) ? $ids : [], $uid);
+        } catch (\RuntimeException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/app/ddt/accorpa');
+        }
+        Session::flash('success', 'Fattura creata dai DDT selezionati.');
         Response::redirect('/app/fatture/' . (int) $created['id'] . '/modifica');
     }
 
@@ -354,6 +458,10 @@ final class CommercialDocController
         } catch (\RuntimeException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect($base . '/' . (int) $doc['id']);
+        }
+        $warnings = DocumentWarehouse::syncDoc($issued, $uid);
+        if ($warnings !== []) {
+            Session::flash('warn', implode(' ', $warnings));
         }
         Session::flash('success', 'Fattura emessa con numero ' . (string) ($issued['number'] ?? '') . '. Scarica l’XML e caricalo sul portale dell’Agenzia delle Entrate. BizPlan non sostituisce la conservazione a norma.');
         Response::redirect($base . '/' . (int) $issued['id']);
@@ -572,7 +680,7 @@ final class CommercialDocController
     private function formVars(array $vars, int $uid, string $kind): array
     {
         $warehouseProducts = [];
-        $warehouseEnabled = in_array($kind, ['quote', 'invoice'], true)
+        $warehouseEnabled = in_array($kind, ['quote', 'invoice', 'order', 'ddt'], true)
             && module_enabled(Auth::user(), 'warehouse')
             && HouseholdAccess::can($uid, 'warehouse', HouseholdAccess::ACTION_VIEW);
         if ($warehouseEnabled) {
@@ -597,6 +705,8 @@ final class CommercialDocController
             $vars['contacts'] = Contact::listed(HouseholdAccess::visibleMemberIds($uid, 'contacts'), $uid);
         }
         $vars['fiscalProfile'] = Household::fiscalProfile($uid);
+        $vars['jobOptions'] = Job::options($uid);
+        $vars['jobSelected'] = (int) (($vars['doc']['job_id'] ?? 0));
 
         return $vars;
     }
@@ -635,6 +745,8 @@ final class CommercialDocController
                 }
                 $vat = max(0.0, min(100.0, $vat));
                 $productId = is_array($productIds) ? (int) ($productIds[$i] ?? 0) : 0;
+                $lineKeys = $request->input('line_key');
+                $lineKey = is_array($lineKeys) ? trim((string) ($lineKeys[$i] ?? '')) : '';
                 $naturas = $request->input('line_natura');
                 $normas = $request->input('line_norma');
                 $discPcts = $request->input('line_discount_percent');
@@ -652,6 +764,9 @@ final class CommercialDocController
                 ];
                 if ($productId > 0) {
                     $line['product_id'] = $productId;
+                }
+                if ($lineKey !== '') {
+                    $line['line_key'] = mb_substr($lineKey, 0, 40);
                 }
                 $lines[] = $line;
             }
@@ -699,9 +814,10 @@ final class CommercialDocController
                 ? $request->string('currency', 'EUR')
                 : 'EUR',
             'notes' => mb_substr($request->string('notes'), 0, 4000),
-            'lines_json' => CommercialDoc::encodeLines($lines),
+            'lines_json' => CommercialDoc::encodeLines(DocumentFlow::withLineKeys($lines)),
             'total_amount' => CommercialDoc::sumLines($lines),
             'shared_with_family' => HouseholdAccess::sharedFlag($uid, CommercialDoc::SECTIONS[$kind], $request->bool('shared_with_family')),
+            'job_id' => Job::idForHousehold($request->int('job_id'), $uid),
         ];
         if ($kind === 'invoice') {
             $payload = array_merge($payload, CommercialDoc::invoiceExtrasFrom([
@@ -756,6 +872,11 @@ final class CommercialDocController
                 'customer_address' => $payload['customer_address'],
                 'contact_id' => $payload['contact_id'] ?? null,
             ], JSON_UNESCAPED_UNICODE) ?: '';
+        } else {
+            $contactId = $request->int('contact_id');
+            if ($contactId > 0 && Contact::visibleTo($contactId, $uid) !== null) {
+                $payload['contact_id'] = $contactId;
+            }
         }
 
         return $payload;

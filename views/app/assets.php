@@ -582,6 +582,7 @@ $folderEmpty = $insideFolder && $folders === [] && $items === [] && !$hasFilters
                       <label>Centro di costo</label>
                       <input name="cost_center" maxlength="120" value="<?= e((string) ($raw['cost_center'] ?? '')) ?>" placeholder="(opzionale)">
                     </div>
+                    <?php $jobSelected = (int) ($raw['job_id'] ?? 0); $jobFieldId = 'asset-job-' . $assetId; require __DIR__ . '/../partials/job-select.php'; ?>
                     <div class="field">
                       <label>Descrizione</label>
                       <input name="description" maxlength="2000" value="<?= e((string) ($raw['description'] ?? '')) ?>">

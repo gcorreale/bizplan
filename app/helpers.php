@@ -135,6 +135,7 @@ function app_modules(): array
         'orders' => 'Ordini clienti',
         'invoices' => 'Fatture',
         'ddt' => 'DDT',
+        'jobs' => 'Commesse',
     ];
 }
 
@@ -192,6 +193,7 @@ function module_for_path(string $path): ?string
         '/app/ordini' => 'orders',
         '/app/fatture' => 'invoices',
         '/app/ddt' => 'ddt',
+        '/app/commesse' => 'jobs',
         default => null,
     };
 }

@@ -474,6 +474,7 @@ final class EventController
             'remind_all_day' => $remindAllDay,
             'cost_center' => mb_substr(trim($request->string('cost_center')), 0, 120),
             'url' => $this->optionalUrl($request),
+            'job_id' => \App\Models\Job::idForHousehold($request->int('job_id'), $uid),
         ];
     }
 

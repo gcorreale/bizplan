@@ -976,6 +976,7 @@ final class MemberController
             'smtp_user' => mb_substr(trim($request->string('smtp_user')), 0, 190),
             'smtp_encryption' => $enc,
             'show_birthdays' => $request->bool('show_birthdays') ? 1 : 0,
+            'warehouse_auto_unload' => $request->bool('warehouse_auto_unload') ? 1 : 0,
         ];
         if ($request->bool('clear_smtp_pass')) {
             $payload['smtp_pass'] = '';

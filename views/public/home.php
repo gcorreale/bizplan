@@ -2,8 +2,8 @@
   <div class="wrap hero-grid">
     <div>
       <p class="eyebrow"><?= e(setting('site_name', 'BizPlan')) ?></p>
-      <h1><?= e(setting('site_tagline', 'La vita collega, in un solo posto')) ?></h1>
-      <p class="lede">Eventi, spese, budget e conti. Ogni azienda ha il proprio spazio, protetto e sempre sotto controllo.</p>
+      <h1><?= e(setting('site_tagline', 'Il gestionale semplice per artigiani e impiantisti')) ?></h1>
+      <p class="lede">Preventivi, ordini, DDT, fatture, magazzino, rapportini e commesse. Ogni azienda ha il proprio spazio, protetto e sempre sotto controllo.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="/register">Inizia gratis</a>
         <a class="btn btn-ghost" href="/login">Ho già un account</a>
@@ -11,9 +11,11 @@
     </div>
     <div class="hero-card">
       <ul class="feature-list">
-        <li><strong>Calendario</strong> per ricorrenze, scadenze e impegni.</li>
-        <li><strong>Spese e budget</strong> con categorie e andamento mensile.</li>
-        <li><strong>2FA e isolamento dati</strong>: vedi solo le tue cose.</li>
+        <li><strong>Preventivi, ordini, DDT e fatture</strong>: converti anche in parte e tieni le quantità residue. L’XML FatturaPA lo scarichi e lo carichi tu sul portale. BizPlan non invia allo SDI.</li>
+        <li><strong>Magazzino</strong>: prodotti, carichi, giacenze e scarico da DDT o fattura.</li>
+        <li><strong>Commesse e rapportini</strong>: cantiere, materiali, firma del cliente e costi.</li>
+        <li><strong>Calendario, scadenze e prima nota</strong> per impegni, incassi e spese.</li>
+        <li><strong>2FA e isolamento dati</strong>: vedi solo i dati della tua azienda.</li>
       </ul>
     </div>
   </div>

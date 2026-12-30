@@ -1049,6 +1049,7 @@ final class AssetController
             'currency' => $currency,
             'expires_on' => $expires !== '' ? $expires : null,
             'remind_expiry' => $remind,
+            'job_id' => \App\Models\Job::idForHousehold($request->int('job_id'), Auth::userId()),
         ];
     }
 

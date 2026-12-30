@@ -103,6 +103,7 @@ $destLabel = implode(' / ', array_filter($destParts, static fn (string $p): bool
           <label for="asset-cost-center">Centro di costo <span class="muted">(opzionale)</span></label>
           <input id="asset-cost-center" name="cost_center" maxlength="120" placeholder="(opzionale)">
         </div>
+        <?php $jobSelected = 0; $jobFieldId = 'asset-job-id'; require __DIR__ . '/../partials/job-select.php'; ?>
         <div class="field">
           <label for="asset-description">Descrizione</label>
           <input id="asset-description" name="description" maxlength="2000" placeholder="Breve descrizione">

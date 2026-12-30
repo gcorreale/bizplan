@@ -75,6 +75,7 @@ $isIssuedDoc = $isFiscalDoc && \App\Models\CommercialDoc::isIssued($doc);
           <th>Descrizione</th>
           <th>U.M.</th>
           <th>Q.tà</th>
+          <?php if (isset($lines[0]['qty_remaining'])): ?><th>Residuo</th><?php endif; ?>
           <th>Prezzo</th>
           <th>IVA %</th>
           <th>Totale</th>
@@ -86,6 +87,7 @@ $isIssuedDoc = $isFiscalDoc && \App\Models\CommercialDoc::isIssued($doc);
             <td><?= e((string) ($row['description'] ?? '')) ?></td>
             <td><?= e(\App\Models\CommercialDoc::normalizeUnit((string) ($row['unit'] ?? 'Pz'))) ?></td>
             <td><?= e(format_amount_it((float) ($row['qty'] ?? 0))) ?></td>
+            <?php if (isset($row['qty_remaining'])): ?><td><?= e(format_amount_it((float) $row['qty_remaining'])) ?></td><?php endif; ?>
             <td><?= e(money((float) ($row['price'] ?? 0), $currency)) ?></td>
             <td><?= e(format_amount_it((float) ($row['vat'] ?? 0))) ?></td>
             <td><?= e(money(\App\Models\CommercialDoc::lineNet($row), $currency)) ?></td>
@@ -165,6 +167,44 @@ $isIssuedDoc = $isFiscalDoc && \App\Models\CommercialDoc::isIssued($doc);
     <ul>
       <?php foreach ($events as $event): ?>
         <li><?= e((string) ($event['created_at'] ?? '')) ?> · <?= e((string) ($event['event_type'] ?? '')) ?> · <?= e((string) ($event['detail'] ?? '')) ?></li>
+      <?php endforeach; ?>
+    </ul>
+  <?php endif; ?>
+
+  <?php
+    $linkedDocs = is_array($linkedDocs ?? null) ? $linkedDocs : [];
+    $warehouseMoves = is_array($warehouseMoves ?? null) ? $warehouseMoves : [];
+    $nextKind = (string) ($nextKind ?? '');
+    $canConvert = $canEdit || ($kind !== 'invoice' && !empty($isOwner));
+  ?>
+  <?php if ($kind !== 'invoice' && $canEdit): ?>
+    <div class="row-actions" style="margin-top:16px">
+      <?php if ($kind === 'quote'): ?>
+        <a class="btn btn-accent" href="<?= e($basePath . '/' . (int) $doc['id'] . '/converti?verso=order') ?>">Converti in ordine</a>
+        <a class="btn btn-ghost" href="<?= e($basePath . '/' . (int) $doc['id'] . '/converti?verso=invoice') ?>">Converti in fattura</a>
+      <?php elseif ($nextKind !== ''): ?>
+        <a class="btn btn-accent" href="<?= e($basePath . '/' . (int) $doc['id'] . '/converti') ?>">Converti in <?= e(\App\Models\CommercialDoc::KINDS[$nextKind] ?? $nextKind) ?></a>
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
+  <?php if ($linkedDocs !== []): ?>
+    <h3>Documenti collegati</h3>
+    <ul>
+      <?php foreach ($linkedDocs as $linked): ?>
+        <li>
+          <a href="<?= e((\App\Models\CommercialDoc::PATHS[(string) ($linked['kind'] ?? '')] ?? '/app') . '/' . (int) $linked['id']) ?>">
+            <?= e(\App\Models\CommercialDoc::KINDS[(string) ($linked['kind'] ?? '')] ?? 'Documento') ?>
+            <?= e(trim((string) ($linked['number'] ?? '')) ?: ('#' . (int) $linked['id'])) ?>
+          </a>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  <?php endif; ?>
+  <?php if ($warehouseMoves !== []): ?>
+    <h3>Movimenti di magazzino</h3>
+    <ul>
+      <?php foreach ($warehouseMoves as $move): ?>
+        <li><?= e((string) ($move['happened_on'] ?? '')) ?> · <?= e((string) ($move['product_name'] ?? '')) ?> · <?= e((string) ($move['kind'] ?? '')) ?> <?= e(\App\Models\Warehouse::formatQty((float) ($move['qty'] ?? 0))) ?></li>
       <?php endforeach; ?>
     </ul>
   <?php endif; ?>

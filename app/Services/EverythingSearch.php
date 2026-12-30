@@ -100,7 +100,7 @@ final class EverythingSearch
                     'pension_fund_type', 'withholding_type', 'withholding_reason', 'stamp_duty',
                     'payment_installments_json', 'fiscal_snapshot_json', 'pension_fund_vat',
                 ],
-                'exclude' => ['id', 'user_id', 'household_id', 'created_at', 'updated_at', 'contact_id', 'issued_by', 'related_invoice_id'],
+                'exclude' => ['id', 'user_id', 'household_id', 'created_at', 'updated_at', 'contact_id', 'issued_by', 'related_invoice_id', 'job_id', 'source_doc_id'],
             ],
             'deadlines' => [
                 'table' => 'deadlines',
@@ -130,7 +130,7 @@ final class EverythingSearch
                     'shared_with_family', 'remind_before_minutes', 'remind_from', 'remind_to', 'remind_all_day',
                     'alert_muted', 'cost_center', 'url', 'is_active',
                 ],
-                'exclude' => ['id', 'user_id', 'member_id', 'interested_user_id', 'created_at', 'updated_at'],
+                'exclude' => ['id', 'user_id', 'member_id', 'interested_user_id', 'created_at', 'updated_at', 'job_id'],
             ],
             'event_attachments' => [
                 'table' => 'event_attachments',
@@ -147,7 +147,7 @@ final class EverythingSearch
                 ],
                 'exclude' => [
                     'id', 'user_id', 'household_id', 'path', 'mime', 'size_bytes', 'folder_id',
-                    'deadline_id', 'created_at', 'updated_at',
+                    'deadline_id', 'created_at', 'updated_at', 'job_id',
                 ],
             ],
             'company_asset_folders' => [
@@ -165,7 +165,7 @@ final class EverythingSearch
                 'exclude' => [
                     'id', 'user_id', 'account_id', 'category_id', 'member_id',
                     'transfer_to_user_id', 'transfer_to_account_id', 'created_at', 'updated_at',
-                    'commercial_doc_id', 'invoice_collection_id',
+                    'commercial_doc_id', 'invoice_collection_id', 'job_id',
                 ],
             ],
             'transaction_attachments' => [
@@ -234,9 +234,9 @@ final class EverythingSearch
                     'report_date', 'weather', 'job_number', 'site_description', 'client_name',
                     'supervisor_name', 'work_description', 'notes', 'duration_minutes',
                     'personnel_json', 'equipment_json', 'materials_json', 'subcontractors_json',
-                    'shared_with_family',
+                    'shared_with_family', 'signature_name', 'signed_at',
                 ],
-                'exclude' => ['id', 'user_id', 'created_at', 'updated_at'],
+                'exclude' => ['id', 'user_id', 'created_at', 'updated_at', 'contact_id', 'job_id', 'invoice_id', 'signature_path'],
             ],
             'work_report_attachments' => [
                 'table' => 'work_report_attachments',
@@ -293,6 +293,15 @@ final class EverythingSearch
                 'table' => 'shopping_items',
                 'include' => ['label', 'is_done'],
                 'exclude' => ['id', 'list_id', 'user_id', 'created_at', 'updated_at'],
+            ],
+            'jobs' => [
+                'table' => 'jobs',
+                'include' => [
+                    'customer_name', 'site_address', 'status', 'starts_on', 'ends_on', 'notes', 'shared_with_family',
+                ],
+                'exclude' => [
+                    'id', 'user_id', 'household_id', 'contact_id', 'responsible_user_id', 'created_at', 'updated_at',
+                ],
             ],
             'shopping_lists' => [
                 'table' => 'shopping_lists',

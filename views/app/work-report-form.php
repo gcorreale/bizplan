@@ -22,6 +22,8 @@ $action = $editing ? '/app/rapportini/' . (int) $report['id'] : '/app/rapportini
 $backHref = $editing ? '/app/rapportini/' . (int) $report['id'] : '/app/rapportini';
 $old = is_array($old ?? null) ? $old : [];
 $attachments = is_array($attachments ?? null) ? $attachments : [];
+$contacts = is_array($contacts ?? null) ? $contacts : [];
+$warehouseProducts = is_array($warehouseProducts ?? null) ? $warehouseProducts : [];
 if (array_key_exists('shared_with_family', $old)) {
     $shareChecked = !empty($old['shared_with_family']);
 } elseif ($editing) {
@@ -60,6 +62,16 @@ if (array_key_exists('shared_with_family', $old)) {
         <label for="report-client">Cliente</label>
         <input id="report-client" name="client_name" maxlength="160" value="<?= e((string) ($report['client_name'] ?? '')) ?>" placeholder="Ragione sociale o nome">
       </div>
+      <div class="field">
+        <label for="report-contact">Contatto in rubrica</label>
+        <select id="report-contact" name="contact_id">
+          <option value="0">Nessuno</option>
+          <?php foreach ($contacts as $contact): ?>
+            <option value="<?= (int) $contact['id'] ?>" <?= (int) ($report['contact_id'] ?? 0) === (int) $contact['id'] ? 'selected' : '' ?>><?= e((string) ($contact['display_as'] ?? $contact['company'] ?? '')) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <?php $jobSelected = (int) ($report['job_id'] ?? 0); $jobFieldId = 'report-job-id'; require __DIR__ . '/../partials/job-select.php'; ?>
       <div class="field">
         <label for="report-supervisor">Responsabile</label>
         <input id="report-supervisor" name="supervisor_name" maxlength="160" value="<?= e((string) ($report['supervisor_name'] ?? ($authUser['name'] ?? ''))) ?>">
@@ -150,6 +162,19 @@ if (array_key_exists('shared_with_family', $old)) {
         <?php foreach ($materials as $row): ?>
           <div class="report-row material-row">
             <div class="field"><label>N° bolla</label><input name="material_delivery_note[]" value="<?= e((string) ($row['delivery_note'] ?? '')) ?>"></div>
+            <?php if ($warehouseProducts !== []): ?>
+              <div class="field">
+                <label>Prodotto</label>
+                <select name="material_product_id[]">
+                  <option value="0">Nessuno</option>
+                  <?php foreach ($warehouseProducts as $product): ?>
+                    <option value="<?= (int) $product['id'] ?>" <?= (int) ($row['product_id'] ?? 0) === (int) $product['id'] ? 'selected' : '' ?>><?= e((string) ($product['name'] ?? '')) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+            <?php else: ?>
+              <input type="hidden" name="material_product_id[]" value="0">
+            <?php endif; ?>
             <div class="field field-grow"><label>Descrizione</label><input name="material_description[]" value="<?= e((string) ($row['description'] ?? '')) ?>" placeholder="Materiale impiegato"></div>
             <div class="field"><label>U.M.</label><input name="material_unit[]" value="<?= e((string) ($row['unit'] ?? '')) ?>" placeholder="kg, mc…"></div>
             <div class="field"><label>Quantità</label><input name="material_quantity[]" value="<?= e((string) ($row['quantity'] ?? '')) ?>"></div>
@@ -244,6 +269,19 @@ if (array_key_exists('shared_with_family', $old)) {
 <template id="tpl-materials">
   <div class="report-row material-row">
     <div class="field"><label>N° bolla</label><input name="material_delivery_note[]" value=""></div>
+    <?php if ($warehouseProducts !== []): ?>
+      <div class="field">
+        <label>Prodotto</label>
+        <select name="material_product_id[]">
+          <option value="0">Nessuno</option>
+          <?php foreach ($warehouseProducts as $product): ?>
+            <option value="<?= (int) $product['id'] ?>"><?= e((string) ($product['name'] ?? '')) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    <?php else: ?>
+      <input type="hidden" name="material_product_id[]" value="0">
+    <?php endif; ?>
     <div class="field field-grow"><label>Descrizione</label><input name="material_description[]" value=""></div>
     <div class="field"><label>U.M.</label><input name="material_unit[]" value=""></div>
     <div class="field"><label>Quantità</label><input name="material_quantity[]" value=""></div>

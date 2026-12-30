@@ -4702,3 +4702,57 @@ document.querySelectorAll('[data-check-all]').forEach((master) => {
     });
   });
 })();
+
+(() => {
+  const form = document.querySelector('[data-signature-form]');
+  const canvas = document.querySelector('[data-signature-pad]');
+  if (!(form instanceof HTMLFormElement) || !(canvas instanceof HTMLCanvasElement)) return;
+  const ctx = canvas.getContext('2d');
+  const hidden = form.querySelector('[data-signature-data]');
+  if (!ctx || !(hidden instanceof HTMLInputElement)) return;
+  ctx.strokeStyle = '#1F5C45';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  let drawing = false;
+  const point = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const src = event.touches && event.touches[0] ? event.touches[0] : event;
+    return {
+      x: (src.clientX - rect.left) * (canvas.width / rect.width),
+      y: (src.clientY - rect.top) * (canvas.height / rect.height),
+    };
+  };
+  const start = (event) => {
+    drawing = true;
+    const p = point(event);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    event.preventDefault();
+  };
+  const move = (event) => {
+    if (!drawing) return;
+    const p = point(event);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    event.preventDefault();
+  };
+  const end = () => {
+    drawing = false;
+  };
+  canvas.addEventListener('mousedown', start);
+  canvas.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', end);
+  canvas.addEventListener('touchstart', start, { passive: false });
+  canvas.addEventListener('touchmove', move, { passive: false });
+  canvas.addEventListener('touchend', end);
+  const clearBtn = form.querySelector('[data-signature-clear]');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hidden.value = '';
+    });
+  }
+  form.addEventListener('submit', () => {
+    hidden.value = canvas.toDataURL('image/png');
+  });
+})();

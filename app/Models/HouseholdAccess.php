@@ -35,6 +35,7 @@ final class HouseholdAccess
             'orders' => 'Ordini clienti',
             'invoices' => 'Fatture',
             'ddt' => 'DDT',
+            'jobs' => 'Commesse',
             'shifts' => 'Turni',
             'board' => 'Bacheca',
         ];
@@ -208,6 +209,7 @@ final class HouseholdAccess
             '/app/ordini' => 'orders',
             '/app/fatture' => 'invoices',
             '/app/ddt' => 'ddt',
+            '/app/commesse' => 'jobs',
             '/app/bacheca' => 'board',
             default => null,
         };

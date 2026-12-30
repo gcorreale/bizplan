@@ -58,7 +58,7 @@ final class Settings
     {
         return [
             'site_name' => 'BizPlan',
-            'site_tagline' => 'Il gestionale per la tua azienda',
+            'site_tagline' => 'Il gestionale semplice per artigiani e impiantisti',
             'contact_email' => 'hello@familyplan.local',
             'logo_path' => '',
             'logo_height' => '32',

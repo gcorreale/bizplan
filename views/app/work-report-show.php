@@ -2,6 +2,8 @@
 $report = is_array($report ?? null) ? $report : [];
 $lines = is_array($lines ?? null) ? $lines : [];
 $canEdit = !empty($canEdit);
+$canSign = !empty($canSign);
+$signed = \App\Models\WorkReport::isSigned($report);
 $currentUserId = (int) ($currentUserId ?? 0);
 $printUrl = (string) ($printUrl ?? ('/app/rapportini/' . (int) ($report['id'] ?? 0) . '?stampa=1'));
 $personnel = $lines['personnel'] ?? [];
@@ -163,6 +165,34 @@ if ($heading === '') {
           </li>
         <?php endforeach; ?>
       </ul>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($signed): ?>
+    <div class="report-section">
+      <h3>Firma del cliente</h3>
+      <p><?= e((string) ($report['signature_name'] ?? '')) ?> · <?= e((string) ($report['signed_at'] ?? '')) ?></p>
+      <?php if (trim((string) ($report['signature_path'] ?? '')) !== ''): ?>
+        <img class="report-signature" src="<?= e((string) $report['signature_path']) ?>" alt="Firma del cliente">
+      <?php endif; ?>
+      <p class="muted">Rapportino bloccato dopo la firma.</p>
+    </div>
+  <?php elseif ($canSign): ?>
+    <div class="report-section">
+      <h3>Firma del cliente</h3>
+      <form class="form" method="post" action="/app/rapportini/<?= (int) $report['id'] ?>/firma" data-signature-form>
+        <?= csrf_field() ?>
+        <div class="field">
+          <label for="signature-name">Nome di chi firma</label>
+          <input id="signature-name" name="signature_name" maxlength="160" required>
+        </div>
+        <canvas class="signature-pad" data-signature-pad width="640" height="220"></canvas>
+        <input type="hidden" name="signature_data" data-signature-data>
+        <div class="row-actions">
+          <button class="btn btn-ghost" type="button" data-signature-clear>Cancella firma</button>
+          <button class="btn btn-primary" type="submit">Salva firma</button>
+        </div>
+      </form>
     </div>
   <?php endif; ?>
 

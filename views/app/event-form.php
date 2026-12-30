@@ -86,6 +86,11 @@ $remindFieldId = $duplicating ? 'dup-remind' : 'edit-remind';
       <div class="field"><label>Colore</label><input type="color" name="color" value="<?= e($old['color'] ?? ($event['color'] ?? '#1F5C45')) ?>"></div>
       <div class="field"><label><input type="checkbox" name="all_day" <?= !empty($old['all_day']) || (!$hasOld && (int) ($event['all_day'] ?? 0) === 1) ? 'checked' : '' ?>> Tutto il giorno</label></div>
       <div class="field"><label for="<?= e($costFieldId) ?>">Centro di costo</label><input id="<?= e($costFieldId) ?>" name="cost_center" maxlength="120" value="<?= e($old['cost_center'] ?? ($event['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
+      <?php
+        $jobSelected = (int) ($old['job_id'] ?? ($event['job_id'] ?? 0));
+        $jobFieldId = $duplicating ? 'dup-job-id' : 'edit-job-id';
+        require __DIR__ . '/../partials/job-select.php';
+      ?>
       <div class="field field-span"><label>Note</label><textarea name="description"<?= $readOnly ? ' readonly' : '' ?>><?= e($old['description'] ?? ($event['description'] ?? '')) ?></textarea></div>
       <?php
         $urlFieldId = $duplicating ? 'dup-url' : 'edit-url';

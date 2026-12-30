@@ -5689,3 +5689,22 @@ html[data-theme="dark"] {
 .report-card:hover {
   border-color: color-mix(in srgb, var(--pine) 40%, var(--line));
 }
+
+.signature-pad {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: 220px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  touch-action: none;
+}
+.report-signature {
+  display: block;
+  max-width: 280px;
+  height: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.job-totals { margin: 16px 0; }

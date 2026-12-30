@@ -646,6 +646,7 @@ final class TransactionController
             'payment_method' => $paymentMethod,
             'occurred_on' => $request->string('occurred_on'),
             'hide_from_family' => $request->bool('hide_from_family') ? 1 : 0,
+            'job_id' => \App\Models\Job::idForHousehold($request->int('job_id'), $uid),
         ];
     }
 

@@ -28,6 +28,7 @@ final class CommercialDoc extends UserScopedModel
         'stamp_duty', 'payment_due_on', 'payment_installments_json',
         'pension_fund_type', 'pension_fund_vat', 'withholding_type', 'withholding_reason',
         'fiscal_snapshot_json',
+        'job_id', 'source_doc_id',
     ];
 
     public const KINDS = [
@@ -518,37 +519,8 @@ final class CommercialDoc extends UserScopedModel
         if ((string) ($quote['kind'] ?? '') !== 'quote') {
             throw new \RuntimeException('Solo i preventivi si possono convertire in fattura.');
         }
-        $hid = (int) ($quote['household_id'] ?? Household::ensure($userId));
-        $quoteNumber = trim((string) ($quote['number'] ?? ''));
-        if ($quoteNumber === '') {
-            $quoteNumber = '#' . (int) ($quote['id'] ?? 0);
-        }
-        $quoteDate = (string) ($quote['doc_date'] ?? date('Y-m-d'));
-        $ts = strtotime($quoteDate) ?: time();
-        $note = 'Da preventivo n. ' . $quoteNumber . ' del ' . date('d/m/Y', $ts);
-        $notes = trim((string) ($quote['notes'] ?? ''));
-        $notes = $notes === '' ? $note : ($notes . "\n" . $note);
 
-        $id = self::create([
-            'user_id' => $userId,
-            'household_id' => $hid,
-            'kind' => 'invoice',
-            'invoice_type' => 'fiscale',
-            'number' => '',
-            'doc_date' => date('Y-m-d'),
-            'customer_name' => (string) ($quote['customer_name'] ?? ''),
-            'customer_vat' => (string) ($quote['customer_vat'] ?? ''),
-            'customer_address' => (string) ($quote['customer_address'] ?? ''),
-            'status' => 'bozza',
-            'currency' => (string) ($quote['currency'] ?? 'EUR'),
-            'notes' => mb_substr($notes, 0, 4000),
-            'lines_json' => (string) ($quote['lines_json'] ?? '[]'),
-            'total_amount' => (float) ($quote['total_amount'] ?? 0),
-            'shared_with_family' => (int) ($quote['shared_with_family'] ?? 1) === 1 ? 1 : 0,
-            ...self::invoiceExtrasFrom($quote),
-        ]);
-
-        return self::findOwned($id, $userId);
+        return \App\Services\DocumentFlow::convert($quote, $userId, 'invoice');
     }
 
     /** @return list<array<string, mixed>> */

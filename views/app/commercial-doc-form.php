@@ -57,6 +57,7 @@ foreach ($lines as $row) {
         'price' => $row['price'] ?? '',
         'vat' => $row['vat'] ?? '22',
         'product_id' => (int) ($row['product_id'] ?? 0),
+        'line_key' => (string) ($row['line_key'] ?? ''),
         'natura' => (string) ($row['natura'] ?? ''),
         'riferimento_normativo' => (string) ($row['riferimento_normativo'] ?? ''),
         'discount_percent' => $row['discount_percent'] ?? '',
@@ -219,6 +220,11 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
           <input name="customer_address" maxlength="2000" value="<?= e((string) $current('customer_address')) ?>">
         </div>
       <?php endif; ?>
+      <?php
+        $jobSelected = (int) $current('job_id', 0);
+        $jobFieldId = 'doc-job-id';
+        require __DIR__ . '/../partials/job-select.php';
+      ?>
       <div class="commercial-pair">
         <div class="field">
           <label>Stato</label>
@@ -268,6 +274,7 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
         ?>
         <div class="commercial-line-row" data-row>
           <input type="hidden" name="line_product_id[]" value="<?= (int) $row['product_id'] ?>" data-line-product>
+          <input type="hidden" name="line_key[]" value="<?= e((string) ($row['line_key'] ?? '')) ?>">
           <div class="field commercial-line-desc"><label>Descrizione</label><input name="line_description[]" value="<?= e((string) $row['description']) ?>" data-line-desc></div>
           <div class="field commercial-line-unit">
             <label>U.M.</label>
@@ -507,6 +514,7 @@ $contributions = \App\Models\CommercialDoc::contributionAmounts((float) $totals[
 <template id="tpl-commercial-lines">
   <div class="commercial-line-row" data-row>
     <input type="hidden" name="line_product_id[]" value="0" data-line-product>
+    <input type="hidden" name="line_key[]" value="">
     <div class="field commercial-line-desc"><label>Descrizione</label><input name="line_description[]" value="" data-line-desc></div>
     <div class="field commercial-line-unit">
       <label>U.M.</label>

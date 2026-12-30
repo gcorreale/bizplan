@@ -69,6 +69,13 @@ $enc = (string) ($config['smtp_encryption'] ?? 'tls');
       </label>
       <p class="muted">Se attivo, in Rubrica compare l’icona torta accanto ai contatti con data di nascita.</p>
 
+      <h3>Magazzino</h3>
+      <label class="check">
+        <input type="checkbox" name="warehouse_auto_unload" value="1" <?= !isset($config['warehouse_auto_unload']) || !empty($config['warehouse_auto_unload']) ? 'checked' : '' ?>>
+        Scarica automaticamente il magazzino da DDT confermato o da fattura emessa senza DDT
+      </label>
+      <p class="muted">Ogni quantità esce una sola volta. L’annullamento del DDT storna lo scarico. Se la giacenza non basta, il documento si salva comunque e compare un avviso.</p>
+
       <div class="form-actions" style="margin-top:18px">
         <button class="btn btn-primary" type="submit">Salva configurazione</button>
       </div>

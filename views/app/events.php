@@ -596,6 +596,7 @@ if ($showList) {
         <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
         <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
         <div class="field"><label for="list-cost-center">Centro di costo</label><input id="list-cost-center" name="cost_center" maxlength="120" value="<?= e((string) ($old['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
+        <?php $jobSelected = (int) ($old['job_id'] ?? 0); $jobFieldId = 'list-job-id'; require __DIR__ . '/../partials/job-select.php'; ?>
         <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
         <?php
           $urlFieldId = 'list-url';
@@ -832,6 +833,7 @@ if ($showList) {
       <div class="field"><label>Colore</label><input type="color" name="color" value="#1F5C45"></div>
       <div class="field"><label><input type="checkbox" name="all_day"> Tutto il giorno</label></div>
       <div class="field"><label for="new-cost-center">Centro di costo</label><input id="new-cost-center" name="cost_center" maxlength="120" value="<?= e((string) ($old['cost_center'] ?? '')) ?>" placeholder="Es. sede, progetto, reparto…"></div>
+      <?php $jobSelected = (int) ($old['job_id'] ?? 0); $jobFieldId = 'new-job-id'; require __DIR__ . '/../partials/job-select.php'; ?>
       <div class="field field-span"><label>Note</label><textarea name="description"></textarea></div>
       <?php
         $urlFieldId = 'new-url';

@@ -134,6 +134,7 @@ $sourceAttachments = (int) ($sourceAttachments ?? 0);
       </div>
       <div class="field"><label>Data</label><input type="date" name="occurred_on" required value="<?= e($current('occurred_on', $planned ? ($plannedDate ?? date('Y-m-d')) : date('Y-m-d'))) ?>"></div>
       <div class="field"><label>Descrizione</label><input name="description" value="<?= e($current('description')) ?>"></div>
+      <?php $jobSelected = (int) $current('job_id', 0); $jobFieldId = 'tx-job-id'; require __DIR__ . '/../partials/job-select.php'; ?>
     </div>
     <?php if ($attachments !== []): ?>
       <ul class="report-attachments">

@@ -16,6 +16,8 @@ final class WorkReport extends UserScopedModel
         'client_name', 'supervisor_name', 'work_description', 'notes',
         'duration_minutes', 'personnel_json', 'equipment_json', 'materials_json',
         'subcontractors_json', 'shared_with_family',
+        'contact_id', 'job_id', 'invoice_id',
+        'signature_name', 'signature_path', 'signed_at',
     ];
 
     /**
@@ -176,6 +178,12 @@ final class WorkReport extends UserScopedModel
     public static function encodeJsonList(array $rows): string
     {
         return json_encode(array_values($rows), JSON_UNESCAPED_UNICODE) ?: '[]';
+    }
+
+    public static function isSigned(array $report): bool
+    {
+        return trim((string) ($report['signed_at'] ?? '')) !== ''
+            && trim((string) ($report['signature_path'] ?? '')) !== '';
     }
 
     public static function formatDuration(?int $minutes): string

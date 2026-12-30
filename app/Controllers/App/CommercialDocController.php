@@ -90,6 +90,7 @@ final class CommercialDocController
             'totalRows' => $totalRows,
             'currentUserId' => $uid,
             'canEdit' => HouseholdAccess::can($uid, $section, HouseholdAccess::ACTION_EDIT),
+            'sdiVisible' => $kind === 'invoice' && \App\Services\Sdi\SdiService::userFeaturesVisible($uid),
             'printUrl' => $base . '?' . http_build_query($printQuery),
             'chartSeries' => in_array($kind, ['invoice', 'order'], true) ? $this->docChartSeries($filtered) : [],
             'chartStatus' => in_array($kind, ['invoice', 'order'], true) ? $this->docStatusBreakdown($filtered) : [],
@@ -184,6 +185,7 @@ final class CommercialDocController
             'warehouseMoves' => DocumentWarehouse::movesForDoc((int) $doc['id'], (int) ($doc['household_id'] ?? 0)),
             'nextKind' => $nextKind,
             'canEdit' => $canEdit && !$locked,
+            'canManageSdi' => $canEdit,
             'isOwner' => (int) ($doc['user_id'] ?? 0) === $uid,
             'locked' => $locked,
             'missingXml' => $kind === 'invoice' && CommercialDoc::isFiscal($doc)
@@ -193,6 +195,11 @@ final class CommercialDocController
             'collections' => $kind === 'invoice' ? InvoiceCollections::forDoc((int) $doc['id']) : [],
             'accounts' => $kind === 'invoice' ? Account::forUser($uid) : [],
             'collected' => $kind === 'invoice' ? InvoiceCollections::collectedAmount((int) $doc['id']) : '0.00',
+            'sdiEnabled' => $kind === 'invoice' && \App\Services\Sdi\SdiConfig::enabled(),
+            'sdiVisible' => $kind === 'invoice' && \App\Services\Sdi\SdiService::userFeaturesVisible($uid),
+            'sdiCanSend' => $kind === 'invoice' && \App\Services\Sdi\SdiService::companyReady((int) ($doc['household_id'] ?? 0)),
+            'sdiTransmissions' => $kind === 'invoice' ? \App\Services\Sdi\SdiService::transmissionsForDoc((int) $doc['id'], (int) ($doc['household_id'] ?? 0)) : [],
+            'sdiRecipient' => \App\Services\Sdi\SdiConfig::recipientCode(),
         ], 'app');
     }
 

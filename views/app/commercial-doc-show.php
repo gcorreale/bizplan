@@ -19,6 +19,13 @@ $accounts = is_array($accounts ?? null) ? $accounts : [];
 $collected = (string) ($collected ?? '0.00');
 $isFiscalDoc = $kind === 'invoice' && \App\Models\CommercialDoc::isFiscal($doc + ['kind' => $kind]);
 $isIssuedDoc = $isFiscalDoc && \App\Models\CommercialDoc::isIssued($doc);
+$sdiEnabled = !empty($sdiEnabled);
+$sdiVisible = !empty($sdiVisible);
+$sdiCanSend = !empty($sdiCanSend);
+$canManageSdi = !empty($canManageSdi);
+$sdiTransmissions = is_array($sdiTransmissions ?? null) ? $sdiTransmissions : [];
+$sdiRecipient = (string) ($sdiRecipient ?? 'JKKZDGR');
+$sdiLatest = $sdiTransmissions[0] ?? null;
 ?>
 <section class="card">
   <p><a href="<?= e($basePath) ?>">← Torna all’elenco</a></p>
@@ -46,6 +53,12 @@ $isIssuedDoc = $isFiscalDoc && \App\Models\CommercialDoc::isIssued($doc);
       <?php endif; ?>
       <?php if ($isIssuedDoc): ?>
         <a class="btn btn-ghost" href="<?= e($basePath . '/' . (int) $doc['id'] . '/xml') ?>"><?= icon('download', 'btn-icon') ?> Scarica XML</a>
+      <?php endif; ?>
+      <?php if ($isIssuedDoc && $sdiCanSend && $canManageSdi): ?>
+        <form method="post" action="<?= e($basePath . '/' . (int) $doc['id'] . '/invia-sdi') ?>">
+          <?= csrf_field() ?>
+          <button class="btn btn-accent" type="submit">Invia allo SDI</button>
+        </form>
       <?php endif; ?>
     </div>
   </div>
@@ -109,8 +122,29 @@ $isIssuedDoc = $isFiscalDoc && \App\Models\CommercialDoc::isIssued($doc);
     </div>
   <?php endif; ?>
 
+  <?php if ($sdiVisible): ?>
+    <p><a href="/app/fatture/sdi">Configura SDI</a> · <a href="/app/fatture/passive">Fatture passive</a> · codice destinatario <?= e($sdiRecipient) ?></p>
+  <?php endif; ?>
+
   <?php if ($isIssuedDoc): ?>
-    <p class="muted">Scarica l’XML e caricalo sul portale Fatture e Corrispettivi dell’Agenzia delle Entrate. BizPlan non sostituisce la conservazione a norma e non invia allo SDI.</p>
+    <?php if ($sdiEnabled): ?>
+      <p class="muted">Puoi inviare la fattura allo SDI oppure scaricare l’XML. BizPlan non sostituisce la conservazione a norma.</p>
+      <?php if (is_array($sdiLatest)): ?>
+        <?php
+          $sdiStatusLabels = ['sending' => 'in invio', 'sent' => 'inviata', 'timeout' => 'in attesa di esito', 'pending' => 'in attesa', 'delivered' => 'consegnata', 'rejected' => 'scartata', 'failed' => 'errore'];
+          $sdiStatusLabel = $sdiStatusLabels[(string) ($sdiLatest['status'] ?? '')] ?? (string) ($sdiLatest['status'] ?? '');
+        ?>
+        <p>Stato SDI: <strong><?= e($sdiStatusLabel) ?></strong>
+          <?php if (trim((string) ($sdiLatest['uuid'] ?? '')) !== ''): ?> · UUID <?= e((string) $sdiLatest['uuid']) ?><?php endif; ?>
+          <?php if (trim((string) ($sdiLatest['environment'] ?? '')) !== ''): ?> · <?= e((string) $sdiLatest['environment']) ?><?php endif; ?>
+        </p>
+        <?php if (trim((string) ($sdiLatest['reject_reason'] ?? '')) !== ''): ?>
+          <p class="alert-banner">Motivo dello scarto: <?= e((string) $sdiLatest['reject_reason']) ?></p>
+        <?php endif; ?>
+      <?php endif; ?>
+    <?php else: ?>
+      <p class="muted">Scarica l’XML e caricalo sul portale Fatture e Corrispettivi dell’Agenzia delle Entrate. BizPlan non sostituisce la conservazione a norma e non invia allo SDI.</p>
+    <?php endif; ?>
     <?php if ($locked && $isOwner): ?>
       <form method="post" action="<?= e($basePath . '/' . (int) $doc['id'] . '/scarto-sdi') ?>">
         <?= csrf_field() ?>

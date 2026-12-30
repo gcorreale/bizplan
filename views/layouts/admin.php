@@ -4,6 +4,7 @@ $links = [
     'admin.dashboard' => ['/admin', 'Dashboard', 'grid'],
     'admin.stats' => ['/admin/statistiche', 'Statistiche', 'budget'],
     'admin.settings' => ['/admin/impostazioni', 'Parametri', 'sliders'],
+    'admin.sdi' => ['/admin/sdi', 'SDI', 'invoice'],
     'admin.appearance' => ['/admin/aspetto', 'Aspetto', 'palette'],
     'admin.newsletter' => ['/admin/newsletter', 'Newsletter', 'mail'],
     'admin.newsletter-show' => ['/admin/newsletter', 'Newsletter', 'mail'],
@@ -61,7 +62,7 @@ $bottomKeys = ['admin.dashboard', 'admin.pages', 'admin.users', 'admin.visits'];
       $groups = [
           1 => ['admin.dashboard', 'admin.visits', 'admin.seo', 'admin.users', 'admin.account-profiles', 'admin.stats', 'admin.surveys', 'admin.newsletter'],
           2 => ['admin.banners', 'admin.pages', 'admin.templates', 'admin.cookies'],
-          3 => ['admin.appearance', 'admin.settings', 'admin.profile'],
+          3 => ['admin.appearance', 'admin.settings', 'admin.sdi', 'admin.profile'],
       ];
       foreach ($groups as $group => $keys):
       ?>

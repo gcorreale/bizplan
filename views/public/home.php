@@ -11,7 +11,7 @@
     </div>
     <div class="hero-card">
       <ul class="feature-list">
-        <li><strong>Preventivi, ordini, DDT e fatture</strong>: converti anche in parte e tieni le quantità residue. L’XML FatturaPA lo scarichi e lo carichi tu sul portale. BizPlan non invia allo SDI.</li>
+        <li><strong>Preventivi, ordini, DDT e fatture</strong>: converti anche in parte e tieni le quantità residue. Di default l’XML FatturaPA lo scarichi e lo carichi tu sul portale. L’invio allo SDI non parte da solo.</li>
         <li><strong>Magazzino</strong>: prodotti, carichi, giacenze e scarico da DDT o fattura.</li>
         <li><strong>Commesse e rapportini</strong>: cantiere, materiali, firma del cliente e costi.</li>
         <li><strong>Calendario, scadenze e prima nota</strong> per impegni, incassi e spese.</li>

@@ -55,6 +55,10 @@ $chartPieAria = $isInvoice ? 'Ripartizione per stato delle fatture filtrate' : '
   <?php if ($isDdt && $canEdit): ?>
     <a class="btn btn-ghost" href="/app/ddt/accorpa">Accorpa in fattura</a>
   <?php endif; ?>
+  <?php if ($isInvoice && !empty($sdiVisible)): ?>
+    <a class="btn btn-ghost" href="/app/fatture/sdi">SDI</a>
+    <a class="btn btn-ghost" href="/app/fatture/passive">Fatture passive</a>
+  <?php endif; ?>
 </div>
 <?php if ($showCharts): ?>
 <section class="card chart-panel" data-chart-panel="<?= e($chartKey) ?>" style="margin-bottom:18px">

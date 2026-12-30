@@ -13,7 +13,10 @@ use App\Controllers\Admin\StatsController as AdminStats;
 use App\Controllers\Admin\SurveyController as AdminSurveys;
 use App\Controllers\Admin\TemplateController as AdminTemplates;
 use App\Controllers\Admin\AccountProfileController as AdminAccountProfiles;
+use App\Controllers\Admin\SdiController as AdminSdi;
 use App\Controllers\Admin\UserController as AdminUsers;
+use App\Controllers\App\SdiController as AppSdi;
+use App\Controllers\SdiCallbackController;
 use App\Controllers\Admin\VisitController as AdminVisits;
 use App\Controllers\App\AccountController;
 use App\Controllers\App\BudgetController;
@@ -62,6 +65,7 @@ $router->get('/robots.txt', [HomeController::class, 'robots']);
 $router->get('/manifest.webmanifest', [HomeController::class, 'manifest']);
 $router->get('/icon/{variant}', [HomeController::class, 'icon']);
 $router->get('/sitemap.xml', [HomeController::class, 'sitemap']);
+$router->post('/sdi/callback', [SdiCallbackController::class, 'handle']);
 
 $router->group('', [GuestMiddleware::class], function (Router $router): void {
     $router->get('/login', [AuthController::class, 'showLogin']);
@@ -235,6 +239,12 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
     $router->get('/commesse/{id}/modifica', [JobController::class, 'edit']);
     $router->post('/commesse/{id}', [JobController::class, 'update']);
     $router->post('/commesse/{id}/elimina', [JobController::class, 'destroy']);
+    $router->get('/fatture/sdi', [AppSdi::class, 'setup']);
+    $router->post('/fatture/sdi/piva', [AppSdi::class, 'requestVat']);
+    $router->post('/fatture/sdi/registra', [AppSdi::class, 'register']);
+    $router->get('/fatture/passive', [AppSdi::class, 'received']);
+    $router->get('/fatture/passive/{id}', [AppSdi::class, 'receivedShow']);
+    $router->get('/fatture/passive/{id}/xml', [AppSdi::class, 'receivedXml']);
     foreach (['/preventivi', '/ordini', '/fatture', '/ddt'] as $commercialBase) {
         $router->get($commercialBase, [CommercialDocController::class, 'index']);
         $router->get($commercialBase . '/nuovo', [CommercialDocController::class, 'create']);
@@ -245,6 +255,7 @@ $router->group('/app', [AuthMiddleware::class, SubscriptionGateMiddleware::class
         $router->get($commercialBase . '/{id}/xml', [CommercialDocController::class, 'xml']);
         $router->get($commercialBase . '/{id}/sollecito', [CommercialDocController::class, 'reminderForm']);
         $router->post($commercialBase . '/{id}/emetti', [CommercialDocController::class, 'issue']);
+        $router->post($commercialBase . '/{id}/invia-sdi', [AppSdi::class, 'send']);
         $router->post($commercialBase . '/{id}/scarto-sdi', [CommercialDocController::class, 'markRejected']);
         $router->post($commercialBase . '/{id}/nota-credito', [CommercialDocController::class, 'creditNote']);
         $router->post($commercialBase . '/{id}/incasso', [CommercialDocController::class, 'collect']);
@@ -370,6 +381,14 @@ $router->group('/admin', [AdminMiddleware::class], function (Router $router): vo
     $router->get('/statistiche', [AdminStats::class, 'index']);
     $router->get('/impostazioni', [AdminSettings::class, 'general']);
     $router->post('/impostazioni', [AdminSettings::class, 'saveGeneral']);
+    $router->get('/sdi', [AdminSdi::class, 'index']);
+    $router->post('/sdi', [AdminSdi::class, 'save']);
+    $router->post('/sdi/verifica', [AdminSdi::class, 'verify']);
+    $router->post('/sdi/segreto', [AdminSdi::class, 'rotateSecret']);
+    $router->post('/sdi/piano', [AdminSdi::class, 'savePlan']);
+    $router->post('/sdi/azienda', [AdminSdi::class, 'saveCompany']);
+    $router->post('/sdi/approva-piva', [AdminSdi::class, 'approveVat']);
+    $router->post('/sdi/registra', [AdminSdi::class, 'registerCompany']);
     $router->get('/aspetto', [AdminSettings::class, 'appearance']);
     $router->post('/aspetto', [AdminSettings::class, 'saveAppearance']);
     $router->get('/seo', [AdminSettings::class, 'seo']);

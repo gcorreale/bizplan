@@ -107,6 +107,23 @@ final class Settings
             'auth_forgot_eyebrow' => 'BizPlan',
             'auth_forgot_title' => 'Recupera l\'accesso.',
             'auth_forgot_text' => 'Ti inviamo un link valido per un\'ora. Non indichiamo se l\'email è registrata.',
+            'sdi_enabled' => '0',
+            'sdi_environment' => 'sandbox',
+            'sdi_token_sandbox_enc' => '',
+            'sdi_token_production_enc' => '',
+            'sdi_token_sandbox_expires' => '',
+            'sdi_token_production_expires' => '',
+            'sdi_recipient_code' => 'JKKZDGR',
+            'sdi_apply_signature' => '0',
+            'sdi_apply_legal_storage' => '0',
+            'sdi_receive_passive' => '1',
+            'sdi_monthly_quota' => '50',
+            'sdi_monthly_cap' => '500',
+            'sdi_unit_cost' => '0.10',
+            'sdi_callback_secret_enc' => '',
+            'sdi_verified_ok' => '0',
+            'sdi_verified_at' => '',
+            'sdi_verified_environment' => '',
         ];
     }
 }

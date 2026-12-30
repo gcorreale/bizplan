@@ -35,6 +35,7 @@ final class App
         Database::connect();
         Database::migrate();
         Settings::hydrate();
+        \App\Services\Sdi\SdiConfig::ensureDefaults();
 
         self::$booted = true;
     }

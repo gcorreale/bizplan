@@ -311,6 +311,9 @@ final class Database
             64 => static function (): void {
                 self::ensurePrevisioniTables();
             },
+            65 => static function (): void {
+                self::ensureSdiOpenApi();
+            },
         ];
         foreach ($steps as $version => $callback) {
             if ($version <= $current) {
@@ -322,7 +325,7 @@ final class Database
             } catch (\Throwable $e) {
                 // Non bloccare il boot: log + ritenta al prossimo avvio (versione non registrata).
                 error_log('Database::migrate step ' . $version . ' fallito: ' . $e->getMessage());
-                if ($version >= 48 && $version <= 64) {
+                if ($version >= 48 && $version <= 65) {
                     // Outlook / archive-remind / event cost center / schede / allegati / URL / reminder eventi / is_active eventi: sito resta su, feature degrada finché completa.
                     continue;
                 }
@@ -491,6 +494,11 @@ final class Database
             self::ensurePrevisioniTables();
         } catch (\Throwable $e) {
             error_log('Database::migrate repair ensurePrevisioniTables fallito: ' . $e->getMessage());
+        }
+        try {
+            self::ensureSdiOpenApi();
+        } catch (\Throwable $e) {
+            error_log('Database::migrate repair ensureSdiOpenApi fallito: ' . $e->getMessage());
         }
         Seeder::run();
     }
@@ -2929,6 +2937,18 @@ final class Database
                             (int) $home['id'],
                         ]
                     );
+                } elseif (str_contains($content, 'BizPlan non invia allo SDI')) {
+                    self::execute(
+                        'UPDATE pages SET content = ? WHERE id = ?',
+                        [
+                            str_replace(
+                                'BizPlan non invia allo SDI.',
+                                'Di default l’XML lo scarichi tu. L’invio allo SDI non parte da solo.',
+                                $content
+                            ),
+                            (int) $home['id'],
+                        ]
+                    );
                 }
             }
         }
@@ -2937,7 +2957,7 @@ final class Database
     public static function publicHomeContent(): string
     {
         return '<ul class="feature-list">'
-            . '<li><strong>Preventivi, ordini, DDT e fatture</strong>: converti anche in parte, tieni le quantità residue e scarica l’XML FatturaPA da caricare tu sul portale. BizPlan non invia allo SDI.</li>'
+            . '<li><strong>Preventivi, ordini, DDT e fatture</strong>: converti anche in parte, tieni le quantità residue e scarica l’XML FatturaPA da caricare tu sul portale. L’invio allo SDI non parte da solo.</li>'
             . '<li><strong>Magazzino</strong>: prodotti, carichi, giacenze e scarico collegato a DDT o fattura.</li>'
             . '<li><strong>Commesse e rapportini</strong>: cantiere, materiali, firma del cliente e costi della commessa.</li>'
             . '<li><strong>Calendario, scadenze e prima nota</strong> per impegni, incassi e spese dell’azienda.</li>'
@@ -3125,6 +3145,206 @@ final class Database
         ];
         foreach ($statements as $sql) {
             self::pdo()->exec($sql);
+        }
+    }
+
+    /**
+     * Schema v65: integrazione SDI OpenAPI. Solo tabelle nuove, nessuna riscrittura dei documenti.
+     */
+    public static function ensureSdiOpenApi(): void
+    {
+        $mysql = self::driver() === 'mysql';
+        if (!self::tableExists('sdi_settings_audit')) {
+            self::pdo()->exec($mysql
+                ? 'CREATE TABLE IF NOT EXISTS sdi_settings_audit (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    admin_id INT NOT NULL DEFAULT 0,
+                    action VARCHAR(40) NOT NULL,
+                    detail TEXT NOT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_sdi_audit_id (id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS sdi_settings_audit (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    admin_id INTEGER NOT NULL DEFAULT 0,
+                    action TEXT NOT NULL,
+                    detail TEXT NOT NULL DEFAULT \'\',
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )');
+        }
+        if (!self::tableExists('sdi_plans')) {
+            self::pdo()->exec($mysql
+                ? 'CREATE TABLE IF NOT EXISTS sdi_plans (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    account_profile_id INT NOT NULL,
+                    enabled TINYINT NOT NULL DEFAULT 0,
+                    monthly_quota INT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uq_sdi_plans_profile (account_profile_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS sdi_plans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_profile_id INTEGER NOT NULL UNIQUE,
+                    enabled INTEGER NOT NULL DEFAULT 0,
+                    monthly_quota INTEGER,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )');
+        }
+        if (!self::tableExists('sdi_companies')) {
+            self::pdo()->exec($mysql
+                ? 'CREATE TABLE IF NOT EXISTS sdi_companies (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    enabled TINYINT NOT NULL DEFAULT 0,
+                    vat_number VARCHAR(32) NULL,
+                    vat_status VARCHAR(20) NOT NULL DEFAULT \'\',
+                    notify_email VARCHAR(190) NOT NULL DEFAULT \'\',
+                    monthly_quota INT NULL,
+                    apply_signature TINYINT NULL,
+                    apply_legal_storage TINYINT NULL,
+                    receive_passive TINYINT NULL,
+                    registered_sandbox TINYINT NOT NULL DEFAULT 0,
+                    registered_production TINYINT NOT NULL DEFAULT 0,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uq_sdi_companies_house (household_id),
+                    UNIQUE KEY uq_sdi_companies_vat (vat_number)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS sdi_companies (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    household_id INTEGER NOT NULL UNIQUE,
+                    enabled INTEGER NOT NULL DEFAULT 0,
+                    vat_number TEXT,
+                    vat_status TEXT NOT NULL DEFAULT \'\',
+                    notify_email TEXT NOT NULL DEFAULT \'\',
+                    monthly_quota INTEGER,
+                    apply_signature INTEGER,
+                    apply_legal_storage INTEGER,
+                    receive_passive INTEGER,
+                    registered_sandbox INTEGER NOT NULL DEFAULT 0,
+                    registered_production INTEGER NOT NULL DEFAULT 0,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )');
+            if (!$mysql) {
+                self::pdo()->exec('CREATE UNIQUE INDEX IF NOT EXISTS uq_sdi_companies_vat ON sdi_companies (vat_number) WHERE vat_number IS NOT NULL AND vat_number != \'\'');
+            }
+        }
+        if (!self::tableExists('sdi_transmissions')) {
+            self::pdo()->exec($mysql
+                ? 'CREATE TABLE IF NOT EXISTS sdi_transmissions (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    commercial_doc_id INT NOT NULL,
+                    environment VARCHAR(16) NOT NULL,
+                    generation INT NOT NULL DEFAULT 1,
+                    endpoint VARCHAR(80) NOT NULL DEFAULT \'\',
+                    uuid VARCHAR(64) NOT NULL DEFAULT \'\',
+                    status VARCHAR(20) NOT NULL DEFAULT \'\',
+                    reject_reason TEXT NOT NULL,
+                    last_error TEXT NOT NULL,
+                    xml_sha256 VARCHAR(64) NOT NULL DEFAULT \'\',
+                    created_by INT NOT NULL DEFAULT 0,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uq_sdi_tx_gen (household_id, commercial_doc_id, environment, generation),
+                    INDEX idx_sdi_tx_uuid (environment, uuid),
+                    INDEX idx_sdi_tx_doc (commercial_doc_id, id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS sdi_transmissions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    household_id INTEGER NOT NULL,
+                    commercial_doc_id INTEGER NOT NULL,
+                    environment TEXT NOT NULL,
+                    generation INTEGER NOT NULL DEFAULT 1,
+                    endpoint TEXT NOT NULL DEFAULT \'\',
+                    uuid TEXT NOT NULL DEFAULT \'\',
+                    status TEXT NOT NULL DEFAULT \'\',
+                    reject_reason TEXT NOT NULL DEFAULT \'\',
+                    last_error TEXT NOT NULL DEFAULT \'\',
+                    xml_sha256 TEXT NOT NULL DEFAULT \'\',
+                    created_by INTEGER NOT NULL DEFAULT 0,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (household_id, commercial_doc_id, environment, generation)
+                )');
+        }
+        if (!self::tableExists('sdi_callback_events')) {
+            self::pdo()->exec($mysql
+                ? 'CREATE TABLE IF NOT EXISTS sdi_callback_events (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    fingerprint CHAR(64) NOT NULL,
+                    event_name VARCHAR(80) NOT NULL DEFAULT \'\',
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uq_sdi_cb_fp (fingerprint)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS sdi_callback_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    fingerprint TEXT NOT NULL UNIQUE,
+                    event_name TEXT NOT NULL DEFAULT \'\',
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )');
+        }
+        if (!self::tableExists('sdi_received_invoices')) {
+            self::pdo()->exec($mysql
+                ? 'CREATE TABLE IF NOT EXISTS sdi_received_invoices (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    environment VARCHAR(16) NOT NULL,
+                    uuid VARCHAR(64) NOT NULL,
+                    supplier_name VARCHAR(190) NOT NULL DEFAULT \'\',
+                    supplier_vat VARCHAR(32) NOT NULL DEFAULT \'\',
+                    invoice_number VARCHAR(40) NOT NULL DEFAULT \'\',
+                    invoice_date VARCHAR(16) NOT NULL DEFAULT \'\',
+                    total_amount VARCHAR(24) NOT NULL DEFAULT \'\',
+                    xml_body MEDIUMTEXT NOT NULL,
+                    payload_json MEDIUMTEXT NOT NULL,
+                    contact_id INT NULL,
+                    deadline_id INT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uq_sdi_recv_uuid (household_id, environment, uuid),
+                    INDEX idx_sdi_recv_house (household_id, id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS sdi_received_invoices (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    household_id INTEGER NOT NULL,
+                    environment TEXT NOT NULL,
+                    uuid TEXT NOT NULL,
+                    supplier_name TEXT NOT NULL DEFAULT \'\',
+                    supplier_vat TEXT NOT NULL DEFAULT \'\',
+                    invoice_number TEXT NOT NULL DEFAULT \'\',
+                    invoice_date TEXT NOT NULL DEFAULT \'\',
+                    total_amount TEXT NOT NULL DEFAULT \'\',
+                    xml_body TEXT NOT NULL DEFAULT \'\',
+                    payload_json TEXT NOT NULL DEFAULT \'\',
+                    contact_id INTEGER,
+                    deadline_id INTEGER,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (household_id, environment, uuid)
+                )');
+        }
+        if (!self::tableExists('sdi_usage')) {
+            self::pdo()->exec($mysql
+                ? 'CREATE TABLE IF NOT EXISTS sdi_usage (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    household_id INT NOT NULL,
+                    environment VARCHAR(16) NOT NULL,
+                    month CHAR(7) NOT NULL,
+                    send_count INT NOT NULL DEFAULT 0,
+                    receive_count INT NOT NULL DEFAULT 0,
+                    UNIQUE KEY uq_sdi_usage (household_id, environment, month)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS sdi_usage (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    household_id INTEGER NOT NULL,
+                    environment TEXT NOT NULL,
+                    month TEXT NOT NULL,
+                    send_count INTEGER NOT NULL DEFAULT 0,
+                    receive_count INTEGER NOT NULL DEFAULT 0,
+                    UNIQUE (household_id, environment, month)
+                )');
         }
     }
 
